@@ -14,6 +14,8 @@ export type Activity = {
   filePath: string | null;
   file: { id: string } | null;
   pendingTitlePushes: { target: string; attempts: number; nextAttemptAt: string | null; lastError: string | null }[];
+  /** The activity on Garmin Connect, Strava and Ride with GPS; null where the hub does not know it there. */
+  links: { garmin: string | null; strava: string | null; ridewithgps: string | null };
 };
 
 export type ActivityPage = {
@@ -40,7 +42,7 @@ type Payload<K extends string, T> = { [key in K]: T | null } & { userErrors: Use
 
 const FIELDS =
   'id source sport startedAt durationSeconds distanceMeters elevationGainMeters name description filePath file { id } ' +
-  'pendingTitlePushes { target attempts nextAttemptAt lastError }';
+  'pendingTitlePushes { target attempts nextAttemptAt lastError } links { garmin strava ridewithgps }';
 const GARMIN = 'keySet keyExpiresAt lastSyncAt lastSyncAdded lastSyncRenamed lastSyncError';
 const TARGET = 'name configured connected';
 
