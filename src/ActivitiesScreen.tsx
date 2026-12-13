@@ -6,6 +6,7 @@ import {
   duration,
   getActivity,
   getConnections,
+  importGarminExport,
   importStravaExport,
   km,
   listActivities,
@@ -45,6 +46,7 @@ export function ActivitiesScreen({ token, onSessionExpired }: Props) {
   const [editing, setEditing] = useState<{ name: string; description: string } | null>(null);
   const [key, setKey] = useState({ key: '', expiresAt: '' });
   const [exportPath, setExportPath] = useState('activities/imports/');
+  const [garminExportPath, setGarminExportPath] = useState('activities/imports/');
   const [notice, setNotice] = useState<string | null>(null);
 
   const reloadConnections = useCallback(
@@ -139,6 +141,13 @@ export function ActivitiesScreen({ token, onSessionExpired }: Props) {
     }
   };
 
+  const onImportGarmin = async (event: FormEvent) => {
+    event.preventDefault();
+    if (succeeded(await run(() => importGarminExport(token, garminExportPath.trim())))) {
+      setNotice('Import started: the activities the hub lacks come in over the next minutes.');
+    }
+  };
+
   const connectRideWithGps = () =>
     run(async () => {
       const url = await titleTargetAuthorizeUrl(token, 'ridewithgps', redirectUri(), newState());
@@ -219,6 +228,18 @@ export function ActivitiesScreen({ token, onSessionExpired }: Props) {
           </ul>
         </section>
       )}
+
+      <section className="card" aria-label="Import a Garmin export">
+        <strong>Import a Garmin export</strong>
+        <span className="muted">
+          Your Garmin history at once, with the files (instead of the sync's batches). <a href="/browse?upload=1&folder=activities">Upload the ZIP</a>{' '}
+          to the activities folder first. Best before a Strava export.
+        </span>
+        <form className="edit" onSubmit={(e) => void onImportGarmin(e)}>
+          <input value={garminExportPath} onChange={(e) => setGarminExportPath(e.target.value)} aria-label="Garmin export path in files" />
+          <button disabled={busy || !garminExportPath.trim().endsWith('.zip')}>Import</button>
+        </form>
+      </section>
 
       <section className="card" aria-label="Import a Strava export">
         <strong>Import a Strava export</strong>
