@@ -1,7 +1,7 @@
 // Unit tests of the screens' pure helpers.
 import { describe, expect, it } from 'vitest';
 import { duration, km } from './activities.ts';
-import { encodePath, formatSize, previewKind } from './files.ts';
+import { breadcrumbs, childPath, cleanPath, directoryOf, encodePath, formatSize, previewKind } from './files.ts';
 import { status, type Greeting } from './greetings.ts';
 
 describe('files', () => {
@@ -18,6 +18,22 @@ describe('files', () => {
     expect(previewKind('image/png')).toBe('image');
     expect(previewKind('audio/ogg')).toBe('audio');
     expect(previewKind('application/zip')).toBeNull();
+  });
+  it('walks a path as breadcrumbs', () => {
+    expect(breadcrumbs('photos/2026/june')).toEqual([
+      { name: 'photos', path: 'photos' },
+      { name: '2026', path: 'photos/2026' },
+      { name: 'june', path: 'photos/2026/june' },
+    ]);
+    expect(breadcrumbs('')).toEqual([]);
+  });
+  it('finds the directory of a file', () => {
+    expect(directoryOf('photos/2026/a.jpg')).toBe('photos/2026');
+  });
+  it('cleans typed paths and makes a new folder below the current one', () => {
+    expect(cleanPath(' /photos//2026/ ')).toBe('photos/2026');
+    expect(childPath(null, 'documents')).toBe('documents');
+    expect(childPath('photos', ' 2026/june/ ')).toBe('photos/2026/june');
   });
 });
 
