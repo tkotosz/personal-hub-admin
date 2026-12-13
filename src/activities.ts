@@ -24,7 +24,7 @@ export type ActivityPage = {
 
 export type ActivityFilter = { from: string | null; to: string | null; sport: string | null };
 
-export type GarminConnection = {
+export type GarminStatus = {
   keySet: boolean;
   keyExpiresAt: string | null;
   lastSyncAt: string | null;
@@ -80,15 +80,15 @@ export async function renameActivity(token: string, id: string, name: string, de
 }
 
 /** The Garmin connection and the title targets, for the screen's top. */
-export async function getConnections(token: string): Promise<{ garminConnection: GarminConnection; titleTargets: TitleTarget[] }> {
-  return graphql(token, `query Connections { garminConnection { ${GARMIN} } titleTargets { ${TARGET} } }`);
+export async function getConnections(token: string): Promise<{ garminStatus: GarminStatus; titleTargets: TitleTarget[] }> {
+  return graphql(token, `query Connections { garminStatus { ${GARMIN} } titleTargets { ${TARGET} } }`);
 }
 
-export async function setGarminKey(token: string, key: string, expiresAt: string | null): Promise<Payload<'garminConnection', GarminConnection>> {
-  const data = await graphql<{ setGarminKey: Payload<'garminConnection', GarminConnection> }>(
+export async function setGarminKey(token: string, key: string, expiresAt: string | null): Promise<Payload<'garminStatus', GarminStatus>> {
+  const data = await graphql<{ setGarminKey: Payload<'garminStatus', GarminStatus> }>(
     token,
     `mutation SetGarminKey($key: String!, $expiresAt: DateTime) {
-      setGarminKey(input: { key: $key, expiresAt: $expiresAt }) { garminConnection { ${GARMIN} } userErrors { path code message } }
+      setGarminKey(input: { key: $key, expiresAt: $expiresAt }) { garminStatus { ${GARMIN} } userErrors { path code message } }
     }`,
     { key, expiresAt: expiresAt === null ? null : `${expiresAt}T00:00:00Z` },
   );

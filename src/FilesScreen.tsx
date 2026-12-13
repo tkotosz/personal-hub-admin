@@ -16,7 +16,7 @@ import {
   restoreFile,
   scanDrive,
   uploadFile,
-  type DriveConnection,
+  type DriveStatus,
   type DriveScan,
   type FilePage,
   type Folder,
@@ -64,7 +64,7 @@ export function FilesScreen({ token, driveClientId, onSessionExpired }: Props) {
   const [folders, setFolders] = useState<Folder[]>([]);
   const [page, setPage] = useState<FilePage | null>(null);
   const [deleted, setDeleted] = useState<HubFile[]>([]);
-  const [drive, setDrive] = useState<DriveConnection | null>(null);
+  const [drive, setDrive] = useState<DriveStatus | null>(null);
   const [opened, setOpened] = useState<{ file: HubFile; url: string | null } | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState<string | null>(null);
   const [confirmingDisconnect, setConfirmingDisconnect] = useState(false);

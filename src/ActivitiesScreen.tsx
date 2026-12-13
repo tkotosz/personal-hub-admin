@@ -17,7 +17,7 @@ import {
   type Activity,
   type ActivityFilter,
   type ActivityPage,
-  type GarminConnection,
+  type GarminStatus,
   type TitleTarget,
 } from './activities.ts';
 import { newState, redirectUri, takeRideWithGpsCallback } from './ridewithgps.ts';
@@ -36,7 +36,7 @@ const NO_FILTER: ActivityFilter = { from: null, to: null, sport: null };
  */
 export function ActivitiesScreen({ token, onSessionExpired }: Props) {
   const { busy, error, setError, run, succeeded } = useApi(onSessionExpired);
-  const [garmin, setGarmin] = useState<GarminConnection | null>(null);
+  const [garmin, setGarmin] = useState<GarminStatus | null>(null);
   const [targets, setTargets] = useState<TitleTarget[]>([]);
   const [page, setPage] = useState<ActivityPage | null>(null);
   const [filter, setFilter] = useState<ActivityFilter>(NO_FILTER);
@@ -51,7 +51,7 @@ export function ActivitiesScreen({ token, onSessionExpired }: Props) {
     () =>
       run(async () => {
         const answer = await getConnections(token);
-        setGarmin(answer.garminConnection);
+        setGarmin(answer.garminStatus);
         setTargets(answer.titleTargets);
       }),
     [run, token],
@@ -121,8 +121,8 @@ export function ActivitiesScreen({ token, onSessionExpired }: Props) {
   const onSetKey = async (event: FormEvent) => {
     event.preventDefault();
     const result = await run(() => setGarminKey(token, key.key, key.expiresAt === '' ? null : key.expiresAt));
-    if (succeeded(result) && result?.garminConnection) {
-      setGarmin(result.garminConnection);
+    if (succeeded(result) && result?.garminStatus) {
+      setGarmin(result.garminStatus);
       setKey({ key: '', expiresAt: '' });
       setNotice('The Garmin key is kept.');
     }

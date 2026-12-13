@@ -23,7 +23,7 @@ export type FilePage = {
 
 export type Folder = { name: string; fileCount: number; size: number };
 
-export type DriveConnection = {
+export type DriveStatus = {
   storage: 'google-drive' | 'local-disk' | string;
   connected: boolean;
   account: string | null;
@@ -37,7 +37,7 @@ export type DriveConnection = {
 export type DriveScan = { added: number; moved: number; removed: number; restored: number; skipped: number };
 
 type FilePayload = { file: HubFile | null; userErrors: UserError[] };
-type DrivePayload = { drive: DriveConnection | null; userErrors: UserError[] };
+type DrivePayload = { drive: DriveStatus | null; userErrors: UserError[] };
 
 const FIELDS = 'id path folder name size mediaType createdAt updatedAt deletedAt restorable';
 const PAGE = `nodes { ${FIELDS} } pageInfo { hasNextPage endCursor } totalCount`;
@@ -79,8 +79,8 @@ const fileMutation = async (token: string, name: 'deleteFile' | 'restoreFile', i
 export const deleteFile = (token: string, id: string) => fileMutation(token, 'deleteFile', id);
 export const restoreFile = (token: string, id: string) => fileMutation(token, 'restoreFile', id);
 
-export async function getDrive(token: string): Promise<DriveConnection> {
-  return (await graphql<{ drive: DriveConnection }>(token, `query Drive { drive { ${DRIVE} } }`)).drive;
+export async function getDrive(token: string): Promise<DriveStatus> {
+  return (await graphql<{ drive: DriveStatus }>(token, `query Drive { drive { ${DRIVE} } }`)).drive;
 }
 
 export async function connectGoogleDrive(token: string, code: string, redirectUri: string, codeVerifier: string): Promise<DrivePayload> {

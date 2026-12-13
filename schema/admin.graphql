@@ -179,7 +179,7 @@ type ActivityTotals {
 """
 The Garmin connection: the Personal API key and the last sync.
 """
-type GarminConnection {
+type GarminStatus {
   keySet: Boolean!
   """
   When the key expires, as entered with it: renew it in Garmin Connect before then.
@@ -204,7 +204,7 @@ type Query {
   Count, distance, time and climbing by year, month, week, sport or all.
   """
   activityTotals(groupBy: TotalsGroup!, from: DateTime, to: DateTime, sport: String): [ActivityTotals!]!
-  garminConnection: GarminConnection!
+  garminStatus: GarminStatus!
   titleTargets: [TitleTarget!]!
   """
   Where the owner approves connecting a title target, to come back to redirectUri with a code and state; null when the target is not configured. Ride with GPS is connected from the admin app; Strava with the console command (its app accepts only localhost besides its own domain).
@@ -224,7 +224,7 @@ type Query {
   Soft-deleted files, most recently created first; restorable for 30 days, then purged.
   """
   deletedFiles(first: Int = 20, after: String): FileConnection!
-  drive: DriveConnection!
+  drive: DriveStatus!
   """
   Newest first. Deleted greetings are left out.
   """
@@ -266,7 +266,7 @@ type Mutation {
   """
   renameActivity(input: RenameActivityInput!): ActivityPayload!
   """
-  Starts a sync with Garmin now (it also runs every hour); the result shows in garminConnection.
+  Starts a sync with Garmin now (it also runs every hour); the result shows in garminStatus.
   """
   syncActivities: JobPayload!
   """
@@ -304,11 +304,11 @@ type Mutation {
   """
   Owner only: connects Google Drive with the code from Google's consent screen (full Drive access, scope `drive`; offline access, PKCE). Refused (GOOGLE_REFUSED) when Google granted less.
   """
-  connectGoogleDrive(code: String!, redirectUri: String!, codeVerifier: String!): DriveConnectionPayload!
+  connectGoogleDrive(code: String!, redirectUri: String!, codeVerifier: String!): DriveStatusPayload!
   """
   Owner only: forgets the Google Drive connection (the files stay in Drive).
   """
-  disconnectGoogleDrive: DriveConnectionPayload!
+  disconnectGoogleDrive: DriveStatusPayload!
   createGreeting(input: CreateGreetingInput!): GreetingPayload!
   updateGreeting(input: UpdateGreetingInput!): GreetingPayload!
   """
@@ -369,7 +369,7 @@ type JobPayload {
 }
 
 type GarminKeyPayload {
-  garminConnection: GarminConnection
+  garminStatus: GarminStatus
   userErrors: [UserError!]!
 }
 
@@ -394,7 +394,7 @@ type Folder {
 """
 The connection to the owner's Google Drive (only when the service stores in Drive).
 """
-type DriveConnection {
+type DriveStatus {
   """
   Where the files service keeps the bytes: `google-drive` or `local-disk`.
   """
@@ -467,8 +467,8 @@ type ScanDrivePayload {
   userErrors: [UserError!]!
 }
 
-type DriveConnectionPayload {
-  drive: DriveConnection
+type DriveStatusPayload {
+  drive: DriveStatus
   userErrors: [UserError!]!
 }
 
