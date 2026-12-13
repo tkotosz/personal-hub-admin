@@ -68,6 +68,18 @@ test('activities: start a Garmin export import (the mutation is accepted by the 
   assert.equal(await page.locator('.error').count(), 0, (await page.locator('.error').allTextContents()).join('; '));
 });
 
+test('activities: an opened activity links to Garmin Connect, Strava and Ride with GPS', async (t) => {
+  const page = await openApp(t);
+  await page.getByRole('navigation').getByRole('link', { name: 'Activities' }).click();
+  await page.locator('ul.list li .message a').first().click();
+  const opened = page.getByRole('region', { name: 'Opened activity' });
+  for (const name of ['Garmin Connect', 'Strava', 'Ride with GPS']) {
+    const link = opened.getByRole('link', { name, exact: true });
+    await link.waitFor();
+    assert.equal(await link.getAttribute('target'), '_blank');
+  }
+});
+
 test('files: browse into a folder and a directory, make a new folder (the API accepts each query)', async (t) => {
   const page = await openApp(t);
   await page.getByRole('navigation').getByRole('link', { name: 'Files' }).click();

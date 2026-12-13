@@ -54,6 +54,9 @@ type Activity {
   Name and description changes still to be sent to Strava or Ride with GPS.
   """
   pendingTitlePushes: [PendingTitlePush!]!
+
+  """The activity on Garmin Connect, Strava and Ride with GPS, where the hub knows its id there."""
+  links: ActivityLinks!
 }
 
 """
@@ -851,4 +854,12 @@ input RenderVideoInput {
   Also make a public link (30 days) when the video is done.
   """
   share: Boolean = false
+}
+"""
+Addresses of an activity elsewhere; null where the hub does not know it there (yet: a Strava or Ride with GPS id is learnt from the owner's Strava export and when a name is sent).
+"""
+type ActivityLinks {
+  garmin: String
+  strava: String
+  ridewithgps: String
 }

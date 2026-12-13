@@ -267,6 +267,9 @@ export function ActivitiesScreen({ token, onSessionExpired }: Props) {
             <div className="actions">
               <button disabled={busy} onClick={() => setEditing({ name: opened.name, description: opened.description })}>Rename</button>
               {opened.file !== null && <a href={`/browse?file=${encodeURIComponent(opened.file.id)}`}>Original file</a>}
+              {opened.links.garmin !== null && <a href={opened.links.garmin} target="_blank" rel="noopener noreferrer">Garmin Connect</a>}
+              {opened.links.strava !== null && <a href={opened.links.strava} target="_blank" rel="noopener noreferrer">Strava</a>}
+              {opened.links.ridewithgps !== null && <a href={opened.links.ridewithgps} target="_blank" rel="noopener noreferrer">Ride with GPS</a>}
               <button onClick={close}>Close</button>
             </div>
           ) : (
