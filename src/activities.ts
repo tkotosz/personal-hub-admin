@@ -112,6 +112,16 @@ export async function importStravaExport(token: string, path: string): Promise<J
   return data.importStravaExport;
 }
 
+/** Starts importing a Garmin account export ZIP already uploaded to the hub's files (its path there). */
+export async function importGarminExport(token: string, path: string): Promise<JobPayload> {
+  const data = await graphql<{ importGarminExport: JobPayload }>(
+    token,
+    'mutation ImportGarminExport($path: String!) { importGarminExport(path: $path) { started userErrors { path code message } } }',
+    { path },
+  );
+  return data.importGarminExport;
+}
+
 export async function titleTargetAuthorizeUrl(token: string, target: string, redirectUri: string, state: string): Promise<string | null> {
   const data = await graphql<{ titleTargetAuthorizeUrl: string | null }>(
     token,

@@ -278,6 +278,10 @@ type Mutation {
   """
   importStravaExport(path: String!): JobPayload!
   """
+  Starts importing a Garmin account export ZIP the owner uploaded to the hub's files (its path there): the activities the hub does not have yet, with their FIT files; ones it has from Garmin are left alone, ones it has from a Strava export are linked to their Garmin id.
+  """
+  importGarminExport(path: String!): JobPayload!
+  """
   Keeps the owner's Garmin Personal API key (encrypted).
   """
   setGarminKey(input: SetGarminKeyInput!): GarminKeyPayload!

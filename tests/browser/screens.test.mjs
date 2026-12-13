@@ -58,6 +58,16 @@ test('greetings: add one (the mutation is accepted by the API)', async (t) => {
   assert.equal(await page.locator('.error').count(), 0, (await page.locator('.error').allTextContents()).join('; '));
 });
 
+test('activities: start a Garmin export import (the mutation is accepted by the API)', async (t) => {
+  const page = await openApp(t);
+  await page.getByRole('navigation').getByRole('link', { name: 'Activities' }).click();
+  const card = page.getByRole('region', { name: 'Import a Garmin export' });
+  await card.getByLabel('Garmin export path in files').fill('activities/imports/garmin.zip');
+  await card.getByRole('button', { name: 'Import' }).click();
+  await page.getByText('Import started').waitFor();
+  assert.equal(await page.locator('.error').count(), 0, (await page.locator('.error').allTextContents()).join('; '));
+});
+
 test('files: browse into a folder and a directory, make a new folder (the API accepts each query)', async (t) => {
   const page = await openApp(t);
   await page.getByRole('navigation').getByRole('link', { name: 'Files' }).click();
