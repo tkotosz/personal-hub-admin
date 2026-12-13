@@ -11,6 +11,14 @@ server {
         return 200 '{"authority":"https://${AUTH_HOST}/dex","clientId":"admin","driveClientId":"${GOOGLE_DRIVE_CLIENT_ID}"}';
     }
 
+    # The privacy policy Google's consent screen links to: public, no login.
+    location = /privacy {
+        include /etc/nginx/conf.d/security-headers.inc;
+        add_header Cache-Control "no-cache" always;
+        default_type text/html;
+        try_files /privacy.html =404;
+    }
+
     location /assets/ {
         include /etc/nginx/conf.d/security-headers.inc;
         add_header Cache-Control "public, max-age=31536000, immutable" always;
