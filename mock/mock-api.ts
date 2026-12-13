@@ -1,0 +1,148 @@
+// The mock API for `npm run mock` (vite --mode mock) and the browser tests: the app runs as it
+// does on the platform, unchanged, against stand-ins served by the dev server itself.
+//
+// - /config.json names this server as the identity provider; /mock-oidc/… answers the
+//   OpenID Connect flow the app uses (discovery, authorize, token, logout) and logs in at once,
+//   as the owner, without a screen.
+// - /graphql runs every operation against the committed snapshot of the composed admin API
+//   (schema/admin.graphql, written by personal-hub's bin/compose-schema; refresh it with
+//   `make schema`), with made-up answers. An operation the real API would refuse (a field that
+//   does not exist, a wrong variable type) is refused here too, so the screens are checked
+//   against the real types.
+// - /files/… and /ids/… answer the file route's uploads and downloads with a made-up file.
+import { readFileSync } from 'node:fs';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { addMocksToSchema } from '@graphql-tools/mock';
+import { makeExecutableSchema } from '@graphql-tools/schema';
+import { graphql, isObjectType, type GraphQLSchema } from 'graphql';
+import type { Plugin } from 'vite';
+
+const OWNER = 'owner@example.com';
+const NOW = () => new Date().toISOString();
+
+/** The snapshot with made-up answers; every mutation succeeds (no user errors). */
+function mockSchema(): GraphQLSchema {
+  const typeDefs = readFileSync(new URL('../schema/admin.graphql', import.meta.url), 'utf8');
+  const schema = makeExecutableSchema({ typeDefs });
+  let n = 0;
+  const mocks: Record<string, () => unknown> = {
+    DateTime: NOW,
+    ID: () => crypto.randomUUID(),
+    // Distinct, so lists keyed by a name (folders, settings) stay unique.
+    String: () => `Made-up text ${++n}`,
+    Int: () => 3,
+    Float: () => 1234.5,
+  };
+  for (const type of Object.values(schema.getTypeMap())) {
+    if (isObjectType(type) && type.getFields().userErrors !== undefined) mocks[type.name] = () => ({ userErrors: [] });
+  }
+  return addMocksToSchema({ schema, mocks });
+}
+
+const base64url = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
+
+/** An unsigned token with the owner's claims (the app does not check signatures; the gateway would). */
+function idToken(issuer: string): string {
+  const now = Math.floor(Date.now() / 1000);
+  const claims = { iss: issuer, aud: 'admin', sub: 'mock-owner', email: OWNER, email_verified: true, iat: now, exp: now + 3600 };
+  return `${base64url({ alg: 'none', typ: 'JWT' })}.${base64url(claims)}.`;
+}
+
+async function body(request: IncomingMessage): Promise<string> {
+  let text = '';
+  for await (const chunk of request) text += chunk;
+  return text;
+}
+
+function json(response: ServerResponse, value: unknown, status = 200): void {
+  response.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(value));
+}
+
+const madeUpFile = (path: string) => ({
+  id: crypto.randomUUID(),
+  path,
+  size: 21,
+  mediaType: 'text/plain',
+  sha256: '0'.repeat(64),
+  createdAt: NOW(),
+  updatedAt: NOW(),
+});
+
+/**
+ * Made-up answers report no failures: a field named `error` or `…Error` (a sync's or a render's
+ * last error) is null, so a screen shows its normal state. GraphQL errors (the operation does not
+ * fit the API) stay.
+ */
+function withoutFailures<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(withoutFailures) as T;
+  if (value === null || typeof value !== 'object') return value;
+  return Object.fromEntries(
+    Object.entries(value).map(([key, field]) =>
+      key !== 'errors' && /(^e|E)rror$/.test(key) && typeof field === 'string' ? [key, null] : [key, withoutFailures(field)],
+    ),
+  ) as T;
+}
+
+export function mockApi(): Plugin {
+  const schema = mockSchema();
+  return {
+    name: 'personal-hub-mock-api',
+    configureServer(server) {
+      server.middlewares.use(async (request, response, next) => {
+        const origin = `http://${request.headers.host}`;
+        const issuer = `${origin}/mock-oidc`;
+        const url = new URL(request.url ?? '/', origin);
+        switch (url.pathname) {
+          case '/config.json':
+            return json(response, { authority: issuer, clientId: 'admin', driveClientId: '' });
+          case '/mock-oidc/.well-known/openid-configuration':
+            return json(response, {
+              issuer,
+              authorization_endpoint: `${issuer}/auth`,
+              token_endpoint: `${issuer}/token`,
+              end_session_endpoint: `${issuer}/logout`,
+              jwks_uri: `${issuer}/keys`,
+              response_types_supported: ['code'],
+              code_challenge_methods_supported: ['S256'],
+            });
+          case '/mock-oidc/auth': {
+            // Logged in at once, also for a silent login (prompt=none).
+            const back = new URL(url.searchParams.get('redirect_uri') ?? `${origin}/callback`);
+            back.searchParams.set('code', 'mock-code');
+            back.searchParams.set('state', url.searchParams.get('state') ?? '');
+            response.writeHead(302, { location: back.toString() }).end();
+            return;
+          }
+          case '/mock-oidc/token':
+            await body(request);
+            return json(response, {
+              access_token: 'mock-access-token',
+              id_token: idToken(issuer),
+              refresh_token: 'mock-refresh-token',
+              token_type: 'Bearer',
+              expires_in: 3600,
+              scope: 'openid email profile offline_access',
+            });
+          case '/mock-oidc/logout': {
+            const back = url.searchParams.get('post_logout_redirect_uri') ?? `${origin}/`;
+            response.writeHead(302, { location: back }).end();
+            return;
+          }
+          case '/graphql': {
+            const { query, variables } = JSON.parse(await body(request)) as { query: string; variables?: Record<string, unknown> };
+            return json(response, withoutFailures(await graphql({ schema, source: query, variableValues: variables })));
+          }
+        }
+        if (url.pathname.startsWith('/files/') && request.method === 'PUT') {
+          await body(request);
+          return json(response, madeUpFile(decodeURIComponent(url.pathname.slice('/files/'.length))), 201);
+        }
+        if (url.pathname.startsWith('/files/') || url.pathname.startsWith('/ids/')) {
+          response.writeHead(200, { 'content-type': 'text/plain' }).end('A made-up file body.\n');
+          return;
+        }
+        next();
+      });
+    },
+  };
+}

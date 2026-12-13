@@ -1,0 +1,811 @@
+"""
+Point in time, UTC, ISO 8601.
+"""
+scalar DateTime
+
+"""
+One of the owner's activities.
+"""
+type Activity {
+  id: ID!
+  """
+  Where it came from: GARMIN (the sync) or STRAVA_EXPORT (an activity Garmin did not have).
+  """
+  source: ActivitySource!
+  """
+  Garmin Connect's id, for an activity from Garmin.
+  """
+  garminId: String
+  """
+  Garmin's activity type key: cycling, running, walking, hiking, …
+  """
+  sport: String!
+  startedAt: DateTime!
+  """
+  Elapsed time, seconds.
+  """
+  durationSeconds: Int!
+  """
+  Meters.
+  """
+  distanceMeters: Float!
+  """
+  Meters climbed, when recorded.
+  """
+  elevationGainMeters: Float
+  """
+  Set in Garmin Connect, the admin app or through Claude: the latest change wins, and it is kept the same on Strava and Ride with GPS.
+  """
+  name: String!
+  description: String!
+  """
+  The original file in the hub's files (shared folder activities/); null for a manual entry.
+  """
+  filePath: String
+  """
+  The original file as a file of the hub's files (the gateways fill in its fields); null for a manual entry, or while the files are kept on a local folder.
+  """
+  file: File
+  """
+  The recorded points, read from the original file; at most maxPoints, evenly spread. Null when there is no file.
+  """
+  track(maxPoints: Int = 2000): Track
+  """
+  Name and description changes still to be sent to Strava or Ride with GPS.
+  """
+  pendingTitlePushes: [PendingTitlePush!]!
+}
+
+"""
+A file of the files service; the gateways fill in its fields from there.
+"""
+type File {
+  id: ID!
+  """
+  `<folder>/<rest>`.
+  """
+  path: String!
+  """
+  The first segment of the path: the service's own folder or a shared one.
+  """
+  folder: String!
+  """
+  The last segment of the path.
+  """
+  name: String!
+  """
+  In bytes.
+  """
+  size: Float!
+  mediaType: String!
+  sha256: String!
+  createdAt: DateTime!
+  """
+  When the content was last replaced, or the file moved.
+  """
+  updatedAt: DateTime!
+  """
+  Soft delete: set when deleted; the file is purged 30 days later.
+  """
+  deletedAt: DateTime
+  """
+  False for a deleted file that was moved out of the hub's Google Drive folder or deleted for good in Drive by hand: it cannot be restored through the hub.
+  """
+  restorable: Boolean!
+}
+
+"""
+A place where the names and descriptions are kept the same as the hub's.
+"""
+type TitleTarget {
+  """
+  strava or ridewithgps.
+  """
+  name: String!
+  """
+  Whether this hub has the target's API client (its id and secret are set).
+  """
+  configured: Boolean!
+  """
+  Whether the owner has connected it; changes owed while it is not wait and go out once it is.
+  """
+  connected: Boolean!
+}
+
+type Track {
+  points: [TrackPoint!]!
+}
+
+type TrackPoint {
+  time: DateTime!
+  latitude: Float
+  longitude: Float
+  """
+  Meters above sea level.
+  """
+  elevationMeters: Float
+  """
+  Beats per minute.
+  """
+  heartRate: Int
+  """
+  Watts.
+  """
+  power: Int
+  """
+  Revolutions or steps per minute.
+  """
+  cadence: Int
+}
+
+type PendingTitlePush {
+  """
+  strava or ridewithgps.
+  """
+  target: String!
+  attempts: Int!
+  nextAttemptAt: DateTime
+  lastError: String
+}
+
+type ActivityConnection {
+  nodes: [Activity!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type PageInfo {
+  hasNextPage: Boolean!
+  endCursor: String
+}
+
+type UserError {
+  path: [String!]
+  code: String!
+  message: String!
+}
+
+"""
+Totals of one group: key is a year (2026), a month (2026-11), an ISO week (2026-W47), a sport, or all.
+"""
+type ActivityTotals {
+  key: String!
+  count: Int!
+  distanceMeters: Float!
+  durationSeconds: Int!
+  elevationGainMeters: Float!
+}
+
+"""
+The Garmin connection: the Personal API key and the last sync.
+"""
+type GarminConnection {
+  keySet: Boolean!
+  """
+  When the key expires, as entered with it: renew it in Garmin Connect before then.
+  """
+  keyExpiresAt: DateTime
+  lastSyncAt: DateTime
+  lastSyncAdded: Int
+  lastSyncRenamed: Int
+  """
+  Why the last sync stopped; null when it ran through.
+  """
+  lastSyncError: String
+}
+
+type Query {
+  """
+  Newest first. from is inclusive, to exclusive.
+  """
+  activities(first: Int = 20, after: String, from: DateTime, to: DateTime, sport: String): ActivityConnection!
+  activity(id: ID!): Activity
+  """
+  Count, distance, time and climbing by year, month, week, sport or all.
+  """
+  activityTotals(groupBy: TotalsGroup!, from: DateTime, to: DateTime, sport: String): [ActivityTotals!]!
+  garminConnection: GarminConnection!
+  titleTargets: [TitleTarget!]!
+  """
+  Where the owner approves connecting a title target, to come back to redirectUri with a code and state; null when the target is not configured. Ride with GPS is connected from the admin app; Strava with the console command (its app accepts only localhost besides its own domain).
+  """
+  titleTargetAuthorizeUrl(target: String!, redirectUri: String!, state: String!): String
+  """
+  Newest first. Deleted files are left out. `prefix` limits to paths starting with it.
+  """
+  files(folder: String, prefix: String, first: Int = 20, after: String): FileConnection!
+  file(id: ID!): File
+  fileByPath(path: String!): File
+  """
+  Folders with files, by name.
+  """
+  folders: [Folder!]!
+  """
+  Soft-deleted files, most recently created first; restorable for 30 days, then purged.
+  """
+  deletedFiles(first: Int = 20, after: String): FileConnection!
+  drive: DriveConnection!
+  """
+  Newest first. Deleted greetings are left out.
+  """
+  greetings(first: Int = 20, after: String): GreetingConnection!
+  greeting(id: ID!): Greeting
+  """
+  Soft-deleted greetings, most recently deleted first; restorable for 30 days, then purged.
+  """
+  deletedGreetings(first: Int = 20, after: String): GreetingConnection!
+  """
+  Newest first. The owner sees every link; a service sees the links it made.
+  """
+  shares(first: Int = 20, after: String, fileId: ID, activeOnly: Boolean = false): ShareConnection!
+  share(id: ID!): Share
+  """
+  Newest first; deleted ones are left out.
+  """
+  videos(first: Int = 20, after: String): VideoConnection!
+  """
+  Soft-deleted videos, most recently deleted first; restorable for 30 days.
+  """
+  deletedVideos(first: Int = 20, after: String): VideoConnection!
+  video(id: ID!): Video
+  """
+  Newest first.
+  """
+  renders(first: Int = 20, after: String): RenderJobConnection!
+  render(id: ID!): RenderJob
+  library: Library!
+  """
+  The render settings the CLI takes.
+  """
+  renderSettings: [RenderSettingDefinition!]!
+}
+
+type Mutation {
+  """
+  Names (and describes) an activity; the change goes to Strava and Ride with GPS too.
+  """
+  renameActivity(input: RenameActivityInput!): ActivityPayload!
+  """
+  Starts a sync with Garmin now (it also runs every hour); the result shows in garminConnection.
+  """
+  syncActivities: JobPayload!
+  """
+  Starts importing a Strava export ZIP the owner uploaded to the hub's files (its path there): names for the activities the hub has, the ones it lacks from their FIT files.
+  """
+  importStravaExport(path: String!): JobPayload!
+  """
+  Keeps the owner's Garmin Personal API key (encrypted).
+  """
+  setGarminKey(input: SetGarminKeyInput!): GarminKeyPayload!
+  """
+  The code the title target sent back (with the same redirectUri as in the authorization) is exchanged for its tokens.
+  """
+  connectTitleTarget(input: ConnectTitleTargetInput!): TitleTargetPayload!
+  """
+  Revokes the tokens at the title target and forgets them.
+  """
+  disconnectTitleTarget(target: String!): TitleTargetPayload!
+  """
+  Soft delete (restorable for 30 days).
+  """
+  deleteFile(id: ID!): FilePayload!
+  """
+  Undo a delete, when no other file took the path meanwhile (refused, LEFT_STORAGE, for a file moved out of the hub's Drive folder or deleted for good in Drive by hand).
+  """
+  restoreFile(id: ID!): FilePayload!
+  """
+  Soft-deletes every file in a directory (restorable one by one) and forgets the directory. Refused (FOLDER_HAS_FOREIGN_FILES) in the rare case Drive will not let the hub trash its folder (a file in it someone else owns).
+  """
+  deleteDirectory(path: String!): DeleteDirectoryPayload!
+  """
+  Owner only: scans the hub's Drive folder now for what was changed there by hand (the worker does it every hour): new files registered, moved ones moved, trashed or removed ones deleted, ones taken out of Drive's trash restored. Nothing for the local stand-in.
+  """
+  scanDrive: ScanDrivePayload!
+  """
+  Owner only: connects Google Drive with the code from Google's consent screen (full Drive access, scope `drive`; offline access, PKCE). Refused (GOOGLE_REFUSED) when Google granted less.
+  """
+  connectGoogleDrive(code: String!, redirectUri: String!, codeVerifier: String!): DriveConnectionPayload!
+  """
+  Owner only: forgets the Google Drive connection (the files stay in Drive).
+  """
+  disconnectGoogleDrive: DriveConnectionPayload!
+  createGreeting(input: CreateGreetingInput!): GreetingPayload!
+  updateGreeting(input: UpdateGreetingInput!): GreetingPayload!
+  """
+  Copies the greeting to the public read model (again, if it was already published).
+  """
+  publishGreeting(id: ID!): GreetingPayload!
+  """
+  Soft delete; also removes the public copy.
+  """
+  deleteGreeting(id: ID!): GreetingPayload!
+  """
+  Undo a delete (within 30 days). The greeting comes back as a draft.
+  """
+  restoreGreeting(id: ID!): GreetingPayload!
+  """
+  A new public link to a file the caller may read.
+  """
+  createShare(input: CreateShareInput!): SharePayload!
+  """
+  The link stops working at once. The owner revokes any link; a service only its own.
+  """
+  revokeShare(id: ID!): SharePayload!
+  """
+  Queues a render; it runs when the ones before it are done. Poll render(id) for progress.
+  """
+  renderVideo(input: RenderVideoInput!): RenderJobPayload!
+  """
+  A queued render no longer wanted (a running one finishes).
+  """
+  cancelRender(id: ID!): RenderJobPayload!
+  """
+  Soft delete, the file with it (restorable for 30 days).
+  """
+  deleteVideo(id: ID!): VideoPayload!
+  """
+  Undo a delete (within 30 days).
+  """
+  restoreVideo(id: ID!): VideoPayload!
+  """
+  Imports what is new in the shared activities/ folder now (it also runs every hour).
+  """
+  syncLibrary: LibraryPayload!
+}
+
+type TitleTargetPayload {
+  titleTarget: TitleTarget
+  userErrors: [UserError!]!
+}
+
+type ActivityPayload {
+  activity: Activity
+  userErrors: [UserError!]!
+}
+
+type JobPayload {
+  started: Boolean!
+  userErrors: [UserError!]!
+}
+
+type GarminKeyPayload {
+  garminConnection: GarminConnection
+  userErrors: [UserError!]!
+}
+
+type FileConnection {
+  nodes: [File!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+"""
+A folder that has files: a service's own folder or a shared one.
+"""
+type Folder {
+  name: String!
+  fileCount: Int!
+  """
+  In bytes.
+  """
+  size: Float!
+}
+
+"""
+The connection to the owner's Google Drive (only when the service stores in Drive).
+"""
+type DriveConnection {
+  """
+  Where the files service keeps the bytes: `google-drive` or `local-disk`.
+  """
+  storage: String!
+  connected: Boolean!
+  """
+  The Google account's email address.
+  """
+  account: String
+  connectedAt: DateTime
+  """
+  The last error talking to Google, if the latest call failed.
+  """
+  lastError: String
+  """
+  When the hub's Drive folder was last scanned for changes made by hand (every hour, or scanDrive).
+  """
+  lastScanAt: DateTime
+  """
+  What the last scan changed.
+  """
+  lastScan: DriveScan
+}
+
+"""
+What a scan of the hub's Drive folder changed.
+"""
+type DriveScan {
+  added: Int!
+  moved: Int!
+  removed: Int!
+  restored: Int!
+  skipped: Int!
+}
+
+type FilePayload {
+  file: File
+  userErrors: [UserError!]!
+}
+
+type DeleteDirectoryPayload {
+  """
+  The directory deleted, or null when it was refused.
+  """
+  path: String
+  userErrors: [UserError!]!
+}
+
+type ScanDrivePayload {
+  """
+  Files found in the hub's Drive folder that the hub did not know (added there by hand), now registered.
+  """
+  added: [File!]!
+  """
+  Files moved or renamed in Drive by hand, moved here too.
+  """
+  moved: Int!
+  """
+  Files trashed, deleted or moved out of the hub's folder in Drive by hand, deleted here.
+  """
+  removed: Int!
+  """
+  Deleted files taken out of Drive's trash by hand, restored here.
+  """
+  restored: Int!
+  """
+  Left out: Google Docs files (no file to keep), files directly in the root folder, names that are not valid paths, paths another file holds.
+  """
+  skipped: Int!
+  userErrors: [UserError!]!
+}
+
+type DriveConnectionPayload {
+  drive: DriveConnection
+  userErrors: [UserError!]!
+}
+
+"""
+A greeting as the admin sees it: drafts, published and deleted ones.
+"""
+type Greeting {
+  id: ID!
+  message: String!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  """
+  When the public copy was last written; null while it is a draft.
+  """
+  publishedAt: DateTime
+  """
+  Soft delete: set when deleted.
+  """
+  deletedAt: DateTime
+}
+
+type GreetingConnection {
+  nodes: [Greeting!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type GreetingPayload {
+  greeting: Greeting
+  userErrors: [UserError!]!
+}
+
+"""
+A public link to one file: anyone with the link can download the file until it expires or is revoked.
+"""
+type Share {
+  id: ID!
+  """
+  The public address: https://share.<domain>/<token>.
+  """
+  url: String!
+  file: File!
+  """
+  The file's name when the link was made (the download's name).
+  """
+  fileName: String!
+  """
+  Who made the link: `owner`, or a service's name.
+  """
+  createdBy: String!
+  createdAt: DateTime!
+  """
+  Null: the link does not expire.
+  """
+  expiresAt: DateTime
+  revokedAt: DateTime
+  """
+  Downloads through the link (requests from the start of the file).
+  """
+  views: Int!
+  lastViewedAt: DateTime
+  """
+  Not revoked and not expired: the link works.
+  """
+  active: Boolean!
+}
+
+type ShareConnection {
+  nodes: [Share!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type SharePayload {
+  share: Share
+  userErrors: [UserError!]!
+}
+
+"""
+A replay video of the owner's activities, rendered on the server with the Wornways CLI.
+"""
+type Video {
+  id: ID!
+  title: String!
+  """
+  The preset it was made with (recap, all-at-once, multiday-trip, highlight), or null.
+  """
+  preset: String
+  """
+  The render settings it was made with, as the CLI's flag names and values.
+  """
+  settings: [RenderSetting!]!
+  width: Int!
+  height: Int!
+  durationSeconds: Float!
+  """
+  How many activities it shows.
+  """
+  activityCount: Int!
+  sizeBytes: Float!
+  """
+  In the hub's files, the service's own folder.
+  """
+  filePath: String!
+  """
+  The video file (the gateways fill in its fields from the files service).
+  """
+  file: File!
+  """
+  A public link made with the video (render with share: true), or null. More links: shares.
+  """
+  shareUrl: String
+  createdAt: DateTime!
+  """
+  Soft delete: set when deleted; restorable for 30 days, then purged.
+  """
+  deletedAt: DateTime
+  """
+  The render that made it.
+  """
+  render: RenderJob!
+}
+
+type RenderSetting {
+  name: String!
+  value: String!
+}
+
+"""
+A render: queued, then running (one at a time), then done with a video, or failed.
+"""
+type RenderJob {
+  id: ID!
+  state: RenderJobState!
+  title: String!
+  """
+  While running: LIBRARY (syncing the activities), MAP (map tiles), RENDERING, ENCODING.
+  """
+  phase: String
+  """
+  0 to 1, while rendering.
+  """
+  progress: Float!
+  """
+  Renders queued before this one, while it is queued.
+  """
+  queuePosition: Int
+  """
+  Why it failed.
+  """
+  error: String
+  """
+  The CLI flags it runs with.
+  """
+  flags: [String!]!
+  share: Boolean!
+  video: Video
+  createdAt: DateTime!
+  startedAt: DateTime
+  finishedAt: DateTime
+}
+
+"""
+The CLI's activity library: the shared activities/ folder of the hub's files, imported.
+"""
+type Library {
+  activityCount: Int!
+  lastSyncAt: DateTime
+  lastSyncError: String
+}
+
+"""
+A render setting the CLI takes (its settings table), for a form or for Claude.
+"""
+type RenderSettingDefinition {
+  """
+  The CLI flag's name (without --).
+  """
+  name: String!
+  group: String!
+  help: String!
+  """
+  switch, number, choice, text, list, day, position or size.
+  """
+  type: String!
+  choices: [String!]!
+  """
+  The default, or what decides it when the video does (e.g. 'the first activity').
+  """
+  defaultValue: String
+}
+
+type VideoConnection {
+  nodes: [Video!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type RenderJobConnection {
+  nodes: [RenderJob!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type RenderJobPayload {
+  render: RenderJob
+  userErrors: [UserError!]!
+}
+
+type VideoPayload {
+  video: Video
+  userErrors: [UserError!]!
+}
+
+type LibraryPayload {
+  library: Library!
+  userErrors: [UserError!]!
+}
+
+enum ActivitySource {
+  GARMIN
+  STRAVA_EXPORT
+}
+
+enum TotalsGroup {
+  YEAR
+  MONTH
+  WEEK
+  SPORT
+  ALL
+}
+
+enum RenderJobState {
+  QUEUED
+  RUNNING
+  DONE
+  FAILED
+  CANCELLED
+}
+
+input ConnectTitleTargetInput {
+  target: String!
+  code: String!
+  redirectUri: String!
+}
+
+input RenameActivityInput {
+  id: ID!
+  name: String!
+  """
+  Left out: the description stays as it is.
+  """
+  description: String
+}
+
+input SetGarminKeyInput {
+  key: String!
+  """
+  When the key expires (as chosen in Garmin Connect).
+  """
+  expiresAt: DateTime
+}
+
+input CreateGreetingInput {
+  message: String!
+}
+
+input UpdateGreetingInput {
+  id: ID!
+  message: String!
+}
+
+input CreateShareInput {
+  fileId: ID!
+  """
+  Days until the link stops working, 1 to 3650; null: never.
+  """
+  expiresInDays: Int = 30
+}
+
+input RenderSettingInput {
+  """
+  A CLI flag's name without -- (see renderSettings).
+  """
+  name: String!
+  """
+  Its value; a switch takes true or false.
+  """
+  value: String!
+}
+
+"""
+What to render. Leave out what the preset or the CLI's defaults should decide.
+"""
+input RenderVideoInput {
+  """
+  Shown in the list; made from the preset and the period when left out.
+  """
+  title: String
+  """
+  recap, all-at-once, multiday-trip or highlight (one activity, 15 s, the camera following).
+  """
+  preset: String
+  """
+  First day, month or year: 2026-11-05, 2026-11 or 2026.
+  """
+  from: String
+  """
+  Last day, month or year.
+  """
+  to: String
+  """
+  Sports, e.g. cycling, running (as the activities have them).
+  """
+  sports: [String!]
+  """
+  Only these of the hub's activities (the activities service's ids).
+  """
+  activityIds: [ID!]
+  """
+  Length of the video, 5 to 60 seconds.
+  """
+  durationSeconds: Int
+  """
+  story (1080x1920), square, landscape, or WxH.
+  """
+  size: String
+  """
+  zoom, fixed, follow or home.
+  """
+  camera: String
+  """
+  Any other setting of the CLI (renderSettings lists them).
+  """
+  settings: [RenderSettingInput!]
+  """
+  Also make a public link (30 days) when the video is done.
+  """
+  share: Boolean = false
+}
