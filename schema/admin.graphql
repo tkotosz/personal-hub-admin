@@ -217,9 +217,13 @@ type Query {
   file(id: ID!): File
   fileByPath(path: String!): File
   """
-  Folders with files, by name.
+  Folders, with files or empty, by name.
   """
   folders: [Folder!]!
+  """
+  A directory with its directories and files, for browsing; null when it does not exist (or is not readable). `path` is a folder or a directory below one.
+  """
+  directory(path: String!): Directory
   """
   Soft-deleted files, most recently created first; restorable for 30 days, then purged.
   """
@@ -293,6 +297,10 @@ type Mutation {
   Undo a delete, when no other file took the path meanwhile (refused, LEFT_STORAGE, for a file moved out of the hub's Drive folder or deleted for good in Drive by hand).
   """
   restoreFile(id: ID!): FilePayload!
+  """
+  Creates a directory (and the ones above it): an empty folder, in Google Drive too. Existing already is fine (the directory is returned).
+  """
+  createDirectory(path: String!): DirectoryPayload!
   """
   Soft-deletes every file in a directory (restorable one by one) and forgets the directory. Refused (FOLDER_HAS_FOREIGN_FILES) in the rare case Drive will not let the hub trash its folder (a file in it someone else owns).
   """
@@ -380,7 +388,7 @@ type FileConnection {
 }
 
 """
-A folder that has files: a service's own folder or a shared one.
+A folder: a service's own folder or a shared one, with files or empty.
 """
 type Folder {
   name: String!
@@ -432,6 +440,37 @@ type DriveScan {
 
 type FilePayload {
   file: File
+  userErrors: [UserError!]!
+}
+
+"""
+A directory: a folder (`photos`) or a directory below one (`photos/2026`), with files or empty.
+"""
+type Directory {
+  """
+  `<folder>` or `<folder>/<rest>`.
+  """
+  path: String!
+  """
+  The last segment of the path.
+  """
+  name: String!
+  """
+  The first segment of the path.
+  """
+  folder: String!
+  """
+  The directories directly in it, empty ones too, by name.
+  """
+  directories: [Directory!]!
+  """
+  The files directly in it, by name (not deleted).
+  """
+  files(first: Int = 20, after: String): FileConnection!
+}
+
+type DirectoryPayload {
+  directory: Directory
   userErrors: [UserError!]!
 }
 

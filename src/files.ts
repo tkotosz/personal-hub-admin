@@ -23,6 +23,14 @@ export type FilePage = {
 
 export type Folder = { name: string; fileCount: number; size: number };
 
+/** A folder or a directory below one, with what is directly in it. */
+export type Directory = {
+  path: string;
+  name: string;
+  directories: { path: string; name: string }[];
+  files: FilePage;
+};
+
 export type DriveStatus = {
   storage: 'google-drive' | 'local-disk' | string;
   connected: boolean;
@@ -37,6 +45,7 @@ export type DriveStatus = {
 export type DriveScan = { added: number; moved: number; removed: number; restored: number; skipped: number };
 
 type FilePayload = { file: HubFile | null; userErrors: UserError[] };
+type DirectoryPayload = { directory: { path: string } | null; userErrors: UserError[] };
 type DrivePayload = { drive: DriveStatus | null; userErrors: UserError[] };
 
 const FIELDS = 'id path folder name size mediaType createdAt updatedAt deletedAt restorable';
@@ -45,6 +54,53 @@ const DRIVE = 'storage connected account connectedAt lastError lastScanAt lastSc
 
 export async function listFolders(token: string): Promise<Folder[]> {
   return (await graphql<{ folders: Folder[] }>(token, 'query Folders { folders { name fileCount size } }')).folders;
+}
+
+/** A directory's subdirectories (empty ones too) and files, both by name; null when it does not exist. */
+export async function getDirectory(token: string, path: string, after: string | null): Promise<Directory | null> {
+  const data = await graphql<{ directory: Directory | null }>(
+    token,
+    `query Directory($path: String!, $after: String) { directory(path: $path) { path name directories { path name } files(first: 50, after: $after) { ${PAGE} } } }`,
+    { path, after },
+  );
+  return data.directory;
+}
+
+/** Makes a directory (and the ones above it), an empty folder in Drive too; existing is fine. */
+export async function createDirectory(token: string, path: string): Promise<DirectoryPayload> {
+  const data = await graphql<{ createDirectory: DirectoryPayload }>(
+    token,
+    `mutation CreateDirectory($path: String!) { createDirectory(path: $path) { directory { path } userErrors { path code message } } }`,
+    { path },
+  );
+  return data.createDirectory;
+}
+
+/** `photos/2026/june` → Photos, then each directory down to it, with its path. */
+export function breadcrumbs(path: string): { name: string; path: string }[] {
+  const parts = cleanPath(path).split('/').filter((part) => part !== '');
+  return parts.map((name, index) => ({ name, path: parts.slice(0, index + 1).join('/') }));
+}
+
+/** The directory a file is in: `photos/2026/a.jpg` → `photos/2026`. */
+export function directoryOf(filePath: string): string {
+  const slash = filePath.lastIndexOf('/');
+  return slash === -1 ? filePath : filePath.slice(0, slash);
+}
+
+/** `/photos//2026/` → `photos/2026`: no leading, trailing or doubled slashes. */
+export function cleanPath(path: string): string {
+  return path
+    .split('/')
+    .map((part) => part.trim())
+    .filter((part) => part !== '')
+    .join('/');
+}
+
+/** A name typed for a new folder, below the current directory (or a folder at the top). */
+export function childPath(directory: string | null, name: string): string {
+  const child = cleanPath(name);
+  return directory === null ? child : cleanPath(`${directory}/${child}`);
 }
 
 /** Newest first; deleted files are left out. */

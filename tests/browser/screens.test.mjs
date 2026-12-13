@@ -44,7 +44,9 @@ test('every screen loads its data from the API without an error', async (t) => {
   for (const name of SCREENS) {
     await page.getByRole('navigation').getByRole('link', { name }).click();
     await page.waitForLoadState('networkidle');
-    assert.equal(await page.locator('.error').count(), 0, `${name}: ${await page.locator('.error').allTextContents()}`);
+    // The screen's own error (role="alert"); a made-up failed job or sync shown as data is fine.
+    const failures = page.locator('.error[role="alert"]');
+    assert.equal(await failures.count(), 0, `${name}: ${await failures.allTextContents()}`);
   }
 });
 
@@ -54,6 +56,29 @@ test('greetings: add one (the mutation is accepted by the API)', async (t) => {
   await page.getByRole('button', { name: 'Add' }).click();
   await page.waitForLoadState('networkidle');
   assert.equal(await page.locator('.error').count(), 0, (await page.locator('.error').allTextContents()).join('; '));
+});
+
+test('files: browse into a folder and a directory, make a new folder (the API accepts each query)', async (t) => {
+  const page = await openApp(t);
+  await page.getByRole('navigation').getByRole('link', { name: 'Files' }).click();
+  const folders = page.getByRole('list', { name: 'Folders' });
+  await folders.getByRole('button').first().click();
+  // Inside the folder: the breadcrumbs lead back, and its subdirectories can be opened in turn.
+  await page.getByRole('navigation', { name: 'Where' }).getByRole('button', { name: 'All folders' }).waitFor();
+  await page.waitForLoadState('networkidle');
+  const inside = page.locator('ul.list button.link.folder');
+  assert.ok((await inside.count()) > 0, 'the mock directory has subdirectories');
+  await inside.first().click();
+  await page.waitForLoadState('networkidle');
+  assert.match(page.url(), /\/browse\?path=/);
+  await page.getByRole('button', { name: 'New folder' }).click();
+  await page.getByLabel('New folder name').fill('2026');
+  await page.getByRole('button', { name: 'Make folder' }).click();
+  await page.getByText(/^Made the folder /).waitFor();
+  assert.equal(await page.locator('.error').count(), 0, (await page.locator('.error').allTextContents()).join('; '));
+  // Back to the top through the breadcrumbs.
+  await page.getByRole('navigation', { name: 'Where' }).getByRole('button', { name: 'All folders' }).click();
+  await folders.waitFor();
 });
 
 test('logging out goes through the identity provider and back', async (t) => {

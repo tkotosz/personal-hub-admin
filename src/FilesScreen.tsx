@@ -2,23 +2,28 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useApi } from './useApi.ts';
 import { startDriveConnect, takeDriveCallback } from './drive.ts';
 import {
+  breadcrumbs,
+  childPath,
+  cleanPath,
   connectGoogleDrive,
+  createDirectory,
   deleteFile,
+  directoryOf,
   disconnectGoogleDrive,
   downloadFile,
   formatSize,
+  getDirectory,
   getDrive,
   getFile,
   listDeletedFiles,
-  listFiles,
   listFolders,
   previewKind,
   restoreFile,
   scanDrive,
   uploadFile,
+  type Directory,
   type DriveStatus,
   type DriveScan,
-  type FilePage,
   type Folder,
   type HubFile,
 } from './files.ts';
@@ -28,15 +33,19 @@ type Props = { token: string; driveClientId: string; onSessionExpired: () => voi
 
 const RETENTION_DAYS = 30;
 
-/** The screen's place in the address bar: `/browse?folder=…&file=…&upload=1`. */
+/**
+ * The screen's place in the address bar: `/browse?path=…&file=…&upload=1`. `path` is the folder
+ * or directory shown (none: the list of folders); `folder=` is read too, from older links.
+ */
 function readLocation() {
   const params = new URLSearchParams(location.search);
-  return { folder: params.get('folder'), file: params.get('file'), upload: params.get('upload') === '1' };
+  const path = params.get('path') ?? params.get('folder');
+  return { path: path === null || cleanPath(path) === '' ? null : cleanPath(path), file: params.get('file'), upload: params.get('upload') === '1' };
 }
 
-function writeLocation(next: { folder: string | null; file: string | null }) {
+function writeLocation(next: { path: string | null; file: string | null }) {
   const params = new URLSearchParams();
-  if (next.folder !== null) params.set('folder', next.folder);
+  if (next.path !== null) params.set('path', next.path);
   if (next.file !== null) params.set('file', next.file);
   const query = params.toString();
   history.replaceState(null, '', `/browse${query === '' ? '' : `?${query}`}`);
@@ -53,22 +62,25 @@ function save(blob: Blob, name: string) {
 }
 
 /**
- * The platform's files: folders, upload, open (play or show), download, delete and restore,
- * and the connection to Google Drive. Bytes go through the file route (`/files/…`, `/ids/…`,
+ * The platform's files as a folder browser: the folders, then a folder's (or directory's)
+ * subdirectories, empty ones too, and its files; new folders, upload into the directory shown,
+ * open (play or show), download, share, delete and restore, and the connection to Google Drive. Bytes go through the file route (`/files/…`, `/ids/…`,
  * behind login-check); the list through GraphQL.
  */
 export function FilesScreen({ token, driveClientId, onSessionExpired }: Props) {
   const { busy, error, setError, run, succeeded } = useApi(onSessionExpired);
   const initial = useRef(readLocation());
-  const [folder, setFolder] = useState<string | null>(initial.current.folder);
-  const [folders, setFolders] = useState<Folder[]>([]);
-  const [page, setPage] = useState<FilePage | null>(null);
+  // The directory shown; null: the list of folders.
+  const [path, setPath] = useState<string | null>(initial.current.path);
+  const [folders, setFolders] = useState<Folder[] | null>(null);
+  const [directory, setDirectory] = useState<Directory | null>(null);
+  const [newFolder, setNewFolder] = useState<string | null>(null);
   const [deleted, setDeleted] = useState<HubFile[]>([]);
   const [drive, setDrive] = useState<DriveStatus | null>(null);
   const [opened, setOpened] = useState<{ file: HubFile; url: string | null } | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState<string | null>(null);
   const [confirmingDisconnect, setConfirmingDisconnect] = useState(false);
-  const [uploadFolder, setUploadFolder] = useState(initial.current.folder ?? '');
+  const [uploadFolder, setUploadFolder] = useState(initial.current.path ?? '');
   const [chosen, setChosen] = useState<File[]>([]);
   const [progress, setProgress] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -80,17 +92,18 @@ export function FilesScreen({ token, driveClientId, onSessionExpired }: Props) {
     () =>
       run(async () => {
         const [current, all, removed, connection] = await Promise.all([
-          listFiles(token, folder, null),
+          path === null ? Promise.resolve(null) : getDirectory(token, path, null),
           listFolders(token),
           listDeletedFiles(token),
           getDrive(token),
         ]);
-        setPage(current);
+        if (path !== null && current === null) setError(`The folder ${path} does not exist (any more).`);
+        setDirectory(current);
         setFolders(all);
         setDeleted(removed.nodes);
         setDrive(connection);
       }),
-    [run, token, folder],
+    [run, token, path],
   );
   useEffect(() => void reload(), [reload]);
 
@@ -120,13 +133,13 @@ export function FilesScreen({ token, driveClientId, onSessionExpired }: Props) {
           if (previous?.url) URL.revokeObjectURL(previous.url);
           return { file, url: null };
         });
-        writeLocation({ folder, file: file.id });
+        writeLocation({ path, file: file.id });
         if (previewKind(file.mediaType) !== null) {
           const url = URL.createObjectURL(await downloadFile(token, file.id));
           setOpened({ file, url });
         }
       }),
-    [run, token, folder],
+    [run, token, path],
   );
 
   // A link to one file (`?file=<id>`), for example from Claude.
@@ -135,8 +148,15 @@ export function FilesScreen({ token, driveClientId, onSessionExpired }: Props) {
     if (id === null) return;
     void run(async () => {
       const file = await getFile(token, id);
-      if (file === null) setError('That file does not exist (any more).');
-      else void open(file);
+      if (file === null) {
+        setError('That file does not exist (any more).');
+        return;
+      }
+      // Shown in its directory.
+      const where = directoryOf(file.path);
+      setPath(where);
+      setUploadFolder(where);
+      void open(file);
     });
     // Once, at start.
   }, []);
@@ -149,22 +169,38 @@ export function FilesScreen({ token, driveClientId, onSessionExpired }: Props) {
   const closeOpened = () => {
     if (opened?.url) URL.revokeObjectURL(opened.url);
     setOpened(null);
-    writeLocation({ folder, file: null });
+    writeLocation({ path, file: null });
   };
 
-  const choose = (name: string | null) => {
-    setFolder(name);
-    setUploadFolder(name ?? '');
+  /** Shows a directory (null: the list of folders). */
+  const go = (next: string | null) => {
+    setPath(next);
+    setUploadFolder(next ?? '');
     setOpened(null);
-    writeLocation({ folder: name, file: null });
+    setNewFolder(null);
+    setError(null);
+    writeLocation({ path: next, file: null });
   };
 
   const loadMore = () =>
     run(async () => {
-      if (page === null) return;
-      const next = await listFiles(token, folder, page.pageInfo.endCursor);
-      setPage({ ...next, nodes: [...page.nodes, ...next.nodes] });
+      if (path === null || directory === null) return;
+      const next = await getDirectory(token, path, directory.files.pageInfo.endCursor);
+      if (next !== null) setDirectory({ ...next, files: { ...next.files, nodes: [...directory.files.nodes, ...next.files.nodes] } });
     });
+
+  /** Makes a folder (at the top) or a directory below the one shown; empty, in Drive too. */
+  const onCreateFolder = async (event: FormEvent) => {
+    event.preventDefault();
+    const target = childPath(path, newFolder ?? '');
+    if (target === '') return;
+    const result = await run(() => createDirectory(token, target));
+    if (succeeded(result)) {
+      setNewFolder(null);
+      setNotice(`Made the folder ${target}.`);
+      await reload();
+    }
+  };
 
   const onUpload = async (event: FormEvent) => {
     event.preventDefault();
@@ -298,14 +334,37 @@ export function FilesScreen({ token, driveClientId, onSessionExpired }: Props) {
       {notice !== null && <p className="ok" role="status">{notice}</p>}
       {error !== null && <p className="error" role="alert">{error}</p>}
 
-      <nav className="chips" aria-label="Folders">
-        <button className={folder === null ? 'chip selected' : 'chip'} onClick={() => choose(null)}>All</button>
-        {folders.map((f) => (
-          <button key={f.name} className={folder === f.name ? 'chip selected' : 'chip'} onClick={() => choose(f.name)}>
-            {f.name} <span className="muted">{f.fileCount}</span>
-          </button>
+      <nav className="breadcrumbs" aria-label="Where">
+        {path === null ? (
+          <strong>All folders</strong>
+        ) : (
+          <button className="link" onClick={() => go(null)}>All folders</button>
+        )}
+        {breadcrumbs(path ?? '').map((crumb, index, all) => (
+          <span key={crumb.path}>
+            {' / '}
+            {index === all.length - 1 ? <strong>{crumb.name}</strong> : <button className="link" onClick={() => go(crumb.path)}>{crumb.name}</button>}
+          </span>
         ))}
       </nav>
+
+      <div className="actions">
+        {newFolder === null ? (
+          <button disabled={busy} onClick={() => setNewFolder('')}>New folder</button>
+        ) : (
+          <form className="new-folder" onSubmit={(e) => void onCreateFolder(e)}>
+            <input
+              autoFocus
+              value={newFolder}
+              onChange={(e) => setNewFolder(e.target.value)}
+              placeholder={path === null ? 'Folder, e.g. documents' : 'Name, e.g. 2026'}
+              aria-label="New folder name"
+            />
+            <button className="primary" disabled={busy || cleanPath(newFolder) === ''}>Make folder</button>
+            <button type="button" onClick={() => setNewFolder(null)}>Cancel</button>
+          </form>
+        )}
+      </div>
 
       {opened !== null && (
         <section className="card opened" aria-label="Opened file">
@@ -325,18 +384,44 @@ export function FilesScreen({ token, driveClientId, onSessionExpired }: Props) {
         </section>
       )}
 
-      {page === null ? (
-        <p className="muted">Loading…</p>
-      ) : page.nodes.length === 0 ? (
-        <p className="muted">No files {folder === null ? 'yet' : `in ${folder}`}.</p>
+      {path === null ? (
+        folders === null ? (
+          <p className="muted">Loading…</p>
+        ) : folders.length === 0 ? (
+          <p className="muted">No folders yet: make one, or upload into a new one.</p>
+        ) : (
+          <ul className="list" aria-label="Folders">
+            {folders.map((f) => (
+              <li key={f.name}>
+                <div className="message">
+                  <button className="link folder" onClick={() => go(f.name)}>{f.name}/</button>
+                  <span className="muted">
+                    {f.fileCount === 0 ? 'empty' : `${f.fileCount} ${f.fileCount === 1 ? 'file' : 'files'} · ${formatSize(f.size)}`}
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )
+      ) : directory === null ? (
+        <p className="muted">{busy ? 'Loading…' : ''}</p>
+      ) : directory.directories.length === 0 && directory.files.nodes.length === 0 ? (
+        <p className="muted">This folder is empty.</p>
       ) : (
-        <ul className="list">
-          {page.nodes.map((file) => (
+        <ul className="list" aria-label={`In ${directory.path}`}>
+          {directory.directories.map((d) => (
+            <li key={d.path}>
+              <div className="message">
+                <button className="link folder" onClick={() => go(d.path)}>{d.name}/</button>
+              </div>
+            </li>
+          ))}
+          {directory.files.nodes.map((file) => (
             <li key={file.id}>
               <div className="message">
                 <span>{file.name}</span>
                 <span className="muted">
-                  {file.path} · {formatSize(file.size)} · {new Date(file.updatedAt).toLocaleString()}
+                  {formatSize(file.size)} · {new Date(file.updatedAt).toLocaleString()}
                 </span>
               </div>
               <div className="actions">
@@ -356,16 +441,16 @@ export function FilesScreen({ token, driveClientId, onSessionExpired }: Props) {
           ))}
         </ul>
       )}
-      {page !== null && (
+      {directory !== null && directory.files.totalCount > 0 && (
         <footer className="muted">
-          {page.nodes.length} of {page.totalCount}
-          {page.pageInfo.hasNextPage && (
+          {directory.files.nodes.length} of {directory.files.totalCount} files
+          {directory.files.pageInfo.hasNextPage && (
             <button disabled={busy} onClick={() => void loadMore()}>Load more</button>
           )}
         </footer>
       )}
 
-      <h2 id="upload">Upload</h2>
+      <h2 id="upload">Upload{path !== null && <> to {path}</>}</h2>
       <form className="upload" onSubmit={(e) => void onUpload(e)}>
         <input value={uploadFolder} onChange={(e) => setUploadFolder(e.target.value)} placeholder="Folder, e.g. documents/2026" aria-label="Upload to folder" />
         <input ref={fileInput} type="file" multiple aria-label="Files to upload" onChange={(e) => setChosen(Array.from(e.target.files ?? []))} />
