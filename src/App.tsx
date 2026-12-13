@@ -3,6 +3,8 @@ import { ErrorResponse, type User, type UserManager } from 'oidc-client-ts';
 import { createUserManager, isUsable, isUserKey, loadConfig, type AppConfig } from './auth.ts';
 import { ActivitiesScreen } from './ActivitiesScreen.tsx';
 import { keepDriveCallback } from './drive.ts';
+import { keepThisDeviceCurrent } from './notifications.ts';
+import { NotificationsScreen } from './NotificationsScreen.tsx';
 import { FilesScreen } from './FilesScreen.tsx';
 import { GreetingsScreen } from './GreetingsScreen.tsx';
 import { keepRideWithGpsCallback } from './ridewithgps.ts';
@@ -52,15 +54,16 @@ async function silentLogin(users: UserManager): Promise<void> {
 
 /**
  * The screens, by address: `/activities` the activities, `/videos` Wornways videos, `/browse`
- * files, `/shares` the public links, anything else the greetings.
+ * files, `/shares` the public links, `/notifications` the notifier, anything else the greetings.
  */
-type Screen = 'greetings' | 'activities' | 'videos' | 'files' | 'shares';
+type Screen = 'greetings' | 'activities' | 'videos' | 'files' | 'shares' | 'notifications';
 const SCREENS: { screen: Screen; path: string; label: string }[] = [
   { screen: 'greetings', path: '/', label: 'Greetings' },
   { screen: 'activities', path: '/activities', label: 'Activities' },
   { screen: 'videos', path: '/videos', label: 'Videos' },
   { screen: 'files', path: '/browse', label: 'Files' },
   { screen: 'shares', path: '/shares', label: 'Shares' },
+  { screen: 'notifications', path: '/notifications', label: 'Notifications' },
 ];
 const screenAt = (path: string): Screen => SCREENS.find((s) => s.path !== '/' && s.path === path)?.screen ?? 'greetings';
 
@@ -124,6 +127,13 @@ export function App() {
       }
     })().catch((error: unknown) => setState({ kind: 'failed', message: String(error) }));
   }, []);
+
+  // This device's push subscription kept registered with the notifier (the service worker can't
+  // call the API): a changed subscription or a reinstall registers again, quietly.
+  const signedInToken = state.kind === 'signed-in' ? state.user.access_token : null;
+  useEffect(() => {
+    if (signedInToken !== null) void keepThisDeviceCurrent(signedInToken).catch(() => undefined);
+  }, [signedInToken]);
 
   switch (state.kind) {
     case 'loading':
@@ -193,6 +203,8 @@ export function App() {
             <FilesScreen token={state.user.access_token} driveClientId={state.config.driveClientId} onSessionExpired={sessionExpired} />
           ) : screen === 'shares' ? (
             <SharesScreen token={state.user.access_token} onSessionExpired={sessionExpired} />
+          ) : screen === 'notifications' ? (
+            <NotificationsScreen token={state.user.access_token} onSessionExpired={sessionExpired} />
           ) : (
             <GreetingsScreen token={state.user.access_token} onSessionExpired={sessionExpired} />
           )}

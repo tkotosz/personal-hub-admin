@@ -265,6 +265,20 @@ type Query {
   The render settings the CLI takes.
   """
   renderSettings: [RenderSettingDefinition!]!
+  """
+  The VAPID public key (uncompressed P-256 point, base64url) for PushManager.subscribe.
+  """
+  pushPublicKey: String!
+  """
+  Newest first.
+  """
+  pushDevices(first: Int = 20, after: String): PushDeviceConnection!
+  """
+  Newest first; only one status when given.
+  """
+  notifications(first: Int = 20, after: String, status: NotificationStatus): NotificationConnection!
+  notification(id: ID!): Notification
+  notificationSettings: NotificationSettings!
 }
 
 type Mutation {
@@ -366,6 +380,16 @@ type Mutation {
   Imports what is new in the shared activities/ folder now (it also runs every hour).
   """
   syncLibrary: LibraryPayload!
+  """
+  Registers this device, or updates it when the endpoint is already registered.
+  """
+  registerPushDevice(input: RegisterPushDeviceInput!): RegisterPushDevicePayload!
+  unregisterPushDevice(id: ID!): UnregisterPushDevicePayload!
+  """
+  Sends a test notification to one device, or to all when deviceId is null.
+  """
+  sendTestNotification(deviceId: ID): SendTestNotificationPayload!
+  updateNotificationSettings(input: NotificationSettingsInput!): UpdateNotificationSettingsPayload!
 }
 
 type TitleTargetPayload {
@@ -862,4 +886,145 @@ type ActivityLinks {
   garmin: String
   strava: String
   ridewithgps: String
+}
+
+type PushDevice {
+  id: ID!
+  """
+  What the owner calls the device, for example 'Phone'.
+  """
+  name: String!
+  registeredAt: DateTime!
+  lastSentAt: DateTime
+  lastFailedAt: DateTime
+}
+
+type PushDeviceConnection {
+  nodes: [PushDevice!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+enum NotificationStatus {
+  QUEUED
+  HELD
+  SENT
+  FAILED
+  EXPIRED
+  NO_DEVICE
+  REJECTED
+  DUPLICATE
+}
+
+enum NotificationUrgency {
+  LOW
+  NORMAL
+  HIGH
+}
+
+type Notification {
+  id: ID!
+  """
+  The service that asked (the event's source).
+  """
+  source: String!
+  dedupeKey: String!
+  title: String!
+  text: String
+  """
+  A path in the admin app.
+  """
+  link: String
+  urgency: NotificationUrgency!
+  status: NotificationStatus!
+  requestedAt: DateTime!
+  sentAt: DateTime
+  expiresAt: DateTime!
+  """
+  Why it was rejected, failed or expired.
+  """
+  reason: String
+  deliveries: [NotificationDelivery!]!
+}
+
+type NotificationConnection {
+  nodes: [Notification!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+enum NotificationDeliveryStatus {
+  SENT
+  FAILED
+  GONE
+}
+
+type NotificationDelivery {
+  """
+  Null once the device was removed.
+  """
+  device: PushDevice
+  status: NotificationDeliveryStatus!
+  at: DateTime!
+  error: String
+}
+
+type NotificationSettings {
+  """
+  HH:MM, or null when quiet hours are off.
+  """
+  quietHoursStart: String
+  quietHoursEnd: String
+  """
+  An IANA time zone.
+  """
+  timeZone: String!
+}
+
+input RegisterPushDeviceInput {
+  """
+  The push service's endpoint from the browser's push subscription.
+  """
+  endpoint: String!
+  p256dh: String!
+  auth: String!
+  """
+  What the owner calls the device, for example 'Phone' (1 to 60 characters).
+  """
+  name: String!
+}
+
+input NotificationSettingsInput {
+  """
+  HH:MM, or null (with quietHoursEnd) to turn quiet hours off.
+  """
+  quietHoursStart: String
+  quietHoursEnd: String
+  """
+  An IANA time zone, for example Europe/Budapest.
+  """
+  timeZone: String!
+}
+
+type RegisterPushDevicePayload {
+  pushDevice: PushDevice
+  userErrors: [UserError!]!
+}
+
+type UnregisterPushDevicePayload {
+  """
+  The device removed.
+  """
+  pushDevice: PushDevice
+  userErrors: [UserError!]!
+}
+
+type SendTestNotificationPayload {
+  notification: Notification
+  userErrors: [UserError!]!
+}
+
+type UpdateNotificationSettingsPayload {
+  notificationSettings: NotificationSettings
+  userErrors: [UserError!]!
 }
