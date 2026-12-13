@@ -5,9 +5,11 @@ import { ActivitiesScreen } from './ActivitiesScreen.tsx';
 import { keepDriveCallback } from './drive.ts';
 import { keepThisDeviceCurrent } from './notifications.ts';
 import { NotificationsScreen } from './NotificationsScreen.tsx';
+import { MattersScreen } from './MattersScreen.tsx';
 import { FilesScreen } from './FilesScreen.tsx';
 import { GreetingsScreen } from './GreetingsScreen.tsx';
 import { keepRideWithGpsCallback } from './ridewithgps.ts';
+import { ShareScreen } from './ShareScreen.tsx';
 import { SharesScreen } from './SharesScreen.tsx';
 import { VideosScreen } from './VideosScreen.tsx';
 
@@ -53,19 +55,26 @@ async function silentLogin(users: UserManager): Promise<void> {
 }
 
 /**
- * The screens, by address: `/activities` the activities, `/videos` Wornways videos, `/browse`
- * files, `/shares` the public links, `/notifications` the notifier, anything else the greetings.
+ * The screens, by address: `/matters…` the matters (life admin), `/activities` the activities,
+ * `/videos` Wornways videos, `/browse` files, `/shares` the public links, `/notifications` the
+ * notifier, `/share/<id>` something shared from Android's share sheet, anything else the greetings.
  */
-type Screen = 'greetings' | 'activities' | 'videos' | 'files' | 'shares' | 'notifications';
+type Screen = 'greetings' | 'matters' | 'activities' | 'videos' | 'files' | 'shares' | 'notifications' | 'share';
 const SCREENS: { screen: Screen; path: string; label: string }[] = [
   { screen: 'greetings', path: '/', label: 'Greetings' },
+  { screen: 'matters', path: '/matters', label: 'Matters' },
   { screen: 'activities', path: '/activities', label: 'Activities' },
   { screen: 'videos', path: '/videos', label: 'Videos' },
   { screen: 'files', path: '/browse', label: 'Files' },
   { screen: 'shares', path: '/shares', label: 'Shares' },
   { screen: 'notifications', path: '/notifications', label: 'Notifications' },
 ];
-const screenAt = (path: string): Screen => SCREENS.find((s) => s.path !== '/' && s.path === path)?.screen ?? 'greetings';
+const screenAt = (path: string): Screen =>
+  path === '/matters' || path.startsWith('/matters/')
+    ? 'matters'
+    : path.startsWith('/share/')
+      ? 'share'
+      : (SCREENS.find((s) => s.path !== '/' && s.path === path)?.screen ?? 'greetings');
 
 /**
  * Login gate. Tokens are shared by all tabs (localStorage), so a new tab is usually logged in
@@ -75,9 +84,20 @@ const screenAt = (path: string): Screen => SCREENS.find((s) => s.path !== '/' &&
 export function App() {
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [screen, setScreen] = useState<Screen>(() => screenAt(location.pathname));
+  const [path, setPath] = useState(location.pathname);
+  /** Goes to another address of the app without loading it again. */
+  const navigate = (to: string) => {
+    history.pushState(null, '', to);
+    setPath(location.pathname);
+    setScreen(screenAt(location.pathname));
+    scrollTo(0, 0);
+  };
 
   useEffect(() => {
-    const onBack = () => setScreen(screenAt(location.pathname));
+    const onBack = () => {
+      setPath(location.pathname);
+      setScreen(screenAt(location.pathname));
+    };
     addEventListener('popstate', onBack);
     return () => removeEventListener('popstate', onBack);
   }, []);
@@ -99,6 +119,7 @@ export function App() {
           if (!(error instanceof ErrorResponse && error.error === 'login_required')) throw error;
         }
         history.replaceState(null, '', returnPlace());
+        setPath(location.pathname);
         setScreen(screenAt(location.pathname));
       }
 
@@ -184,8 +205,7 @@ export function App() {
                   aria-current={screen === s.screen ? 'page' : undefined}
                   onClick={(event) => {
                     event.preventDefault();
-                    history.pushState(null, '', s.path);
-                    setScreen(s.screen);
+                    navigate(s.path);
                   }}
                 >
                   {s.label}
@@ -195,7 +215,11 @@ export function App() {
             <span className="muted">{state.user.profile.email}</span>
             <button onClick={signOut}>Log out</button>
           </header>
-          {screen === 'activities' ? (
+          {screen === 'matters' ? (
+            <MattersScreen token={state.user.access_token} path={path} onSessionExpired={sessionExpired} navigate={navigate} />
+          ) : screen === 'share' ? (
+            <ShareScreen token={state.user.access_token} id={path.slice('/share/'.length)} onSessionExpired={sessionExpired} navigate={navigate} />
+          ) : screen === 'activities' ? (
             <ActivitiesScreen token={state.user.access_token} onSessionExpired={sessionExpired} />
           ) : screen === 'videos' ? (
             <VideosScreen token={state.user.access_token} onSessionExpired={sessionExpired} />
