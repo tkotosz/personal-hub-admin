@@ -6,6 +6,8 @@ import { keepDriveCallback } from './drive.ts';
 import { FilesScreen } from './FilesScreen.tsx';
 import { GreetingsScreen } from './GreetingsScreen.tsx';
 import { keepRideWithGpsCallback } from './ridewithgps.ts';
+import { adminRoute } from './search.ts';
+import { SearchScreen } from './SearchScreen.tsx';
 import { SharesScreen } from './SharesScreen.tsx';
 import { VideosScreen } from './VideosScreen.tsx';
 
@@ -52,15 +54,18 @@ async function silentLogin(users: UserManager): Promise<void> {
 
 /**
  * The screens, by address: `/activities` the activities, `/videos` Wornways videos, `/browse`
- * files, `/shares` the public links, anything else the greetings.
+ * files, `/shares` the public links, `/search` one search across every service, anything else the
+ * greetings. A link in the contract's short form (`/activities/<id>`, from a search result or a
+ * notification) is first made into the screen's own address (`adminRoute`).
  */
-type Screen = 'greetings' | 'activities' | 'videos' | 'files' | 'shares';
+type Screen = 'greetings' | 'activities' | 'videos' | 'files' | 'shares' | 'search';
 const SCREENS: { screen: Screen; path: string; label: string }[] = [
   { screen: 'greetings', path: '/', label: 'Greetings' },
   { screen: 'activities', path: '/activities', label: 'Activities' },
   { screen: 'videos', path: '/videos', label: 'Videos' },
   { screen: 'files', path: '/browse', label: 'Files' },
   { screen: 'shares', path: '/shares', label: 'Shares' },
+  { screen: 'search', path: '/search', label: 'Search' },
 ];
 const screenAt = (path: string): Screen => SCREENS.find((s) => s.path !== '/' && s.path === path)?.screen ?? 'greetings';
 
@@ -72,6 +77,8 @@ const screenAt = (path: string): Screen => SCREENS.find((s) => s.path !== '/' &&
 export function App() {
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [screen, setScreen] = useState<Screen>(() => screenAt(location.pathname));
+  // a new search from the top bar opens the search screen anew, with the words from the address
+  const [searchKey, setSearchKey] = useState(0);
 
   useEffect(() => {
     const onBack = () => setScreen(screenAt(location.pathname));
@@ -85,6 +92,9 @@ export function App() {
       keepDriveCallback();
       // Ride with GPS's answer for connecting renames, kept the same way.
       keepRideWithGpsCallback();
+      // a link in the contract's short form opens its screen's own address
+      const route = adminRoute(location.pathname);
+      if (route !== location.pathname && location.search === '') history.replaceState(null, '', route);
       setScreen(screenAt(location.pathname));
       const config = await loadConfig();
       const users = createUserManager(config);
@@ -182,6 +192,19 @@ export function App() {
                 </a>
               ))}
             </nav>
+            <form
+              className="search"
+              role="search"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const words = new FormData(event.currentTarget).get('q');
+                history.pushState(null, '', `/search?q=${encodeURIComponent(typeof words === 'string' ? words : '')}`);
+                setScreen('search');
+                setSearchKey((n) => n + 1);
+              }}
+            >
+              <input name="q" type="search" aria-label="Search everything" placeholder="Search…" />
+            </form>
             <span className="muted">{state.user.profile.email}</span>
             <button onClick={signOut}>Log out</button>
           </header>
@@ -193,6 +216,8 @@ export function App() {
             <FilesScreen token={state.user.access_token} driveClientId={state.config.driveClientId} onSessionExpired={sessionExpired} />
           ) : screen === 'shares' ? (
             <SharesScreen token={state.user.access_token} onSessionExpired={sessionExpired} />
+          ) : screen === 'search' ? (
+            <SearchScreen key={searchKey} token={state.user.access_token} onSessionExpired={sessionExpired} />
           ) : (
             <GreetingsScreen token={state.user.access_token} onSessionExpired={sessionExpired} />
           )}
