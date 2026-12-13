@@ -32,6 +32,10 @@ function mockSchema(): GraphQLSchema {
     String: () => `Made-up text ${++n}`,
     Int: () => 3,
     Float: () => 1234.5,
+    // A made-up matter is an open one: enum values are otherwise picked at random, and a deleted
+    // matter's page offers only Restore, so the screens (and the browser tests) would differ from
+    // run to run.
+    MatterStatus: () => 'OPEN',
   };
   for (const type of Object.values(schema.getTypeMap())) {
     if (isObjectType(type) && type.getFields().userErrors !== undefined) mocks[type.name] = () => ({ userErrors: [] });
