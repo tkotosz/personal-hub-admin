@@ -73,7 +73,7 @@ export function FilesScreen({ token, driveClientId, onSessionExpired }: Props) {
   // The directory shown; null: the list of folders.
   const [path, setPath] = useState<string | null>(initial.current.path);
   const [folders, setFolders] = useState<Folder[] | null>(null);
-  const [directory, setDirectory] = useState<Directory | null>(null);
+  const [directory, setDirectory] = useState<(Directory & { missing?: boolean }) | null>(null);
   const [newFolder, setNewFolder] = useState<string | null>(null);
   const [deleted, setDeleted] = useState<HubFile[]>([]);
   const [drive, setDrive] = useState<DriveStatus | null>(null);
@@ -97,8 +97,13 @@ export function FilesScreen({ token, driveClientId, onSessionExpired }: Props) {
           listDeletedFiles(token),
           getDrive(token),
         ]);
-        if (path !== null && current === null) setError(`The folder ${path} does not exist (any more).`);
-        setDirectory(current);
+        // A directory that does not exist (yet): shown empty, ready for an upload into it (Claude's
+        // upload links name new folders too); uploading makes it.
+        setDirectory(
+          path !== null && current === null
+            ? { path, name: path.slice(path.lastIndexOf('/') + 1), directories: [], files: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null }, totalCount: 0 }, missing: true }
+            : current,
+        );
         setFolders(all);
         setDeleted(removed.nodes);
         setDrive(connection);
@@ -219,7 +224,9 @@ export function FilesScreen({ token, driveClientId, onSessionExpired }: Props) {
       setNotice(`Uploaded ${chosen.length === 1 ? chosen[0].name : `${chosen.length} files`} to ${target}.`);
       setChosen([]);
       if (fileInput.current) fileInput.current.value = '';
-      await reload();
+      // Show where they went.
+      if (target !== path) go(target);
+      else await reload();
     }
   };
 
@@ -405,6 +412,8 @@ export function FilesScreen({ token, driveClientId, onSessionExpired }: Props) {
         )
       ) : directory === null ? (
         <p className="muted">{busy ? 'Loading…' : ''}</p>
+      ) : directory.missing === true ? (
+        <p className="muted">Nothing in {directory.path} yet: upload into it, or make it with New folder.</p>
       ) : directory.directories.length === 0 && directory.files.nodes.length === 0 ? (
         <p className="muted">This folder is empty.</p>
       ) : (
