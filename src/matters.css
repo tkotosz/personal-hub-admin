@@ -1,6 +1,7 @@
 /* The matters screens, after the approved mockup (matters-mockup/): manila folder yellow as the
    one strong colour, black ink, red only for urgency. Everything is under .matters, so nothing
-   here changes the other screens. System fonts: the app loads nothing from other sites. */
+   here changes the other screens. System fonts: the app loads nothing from other sites. The base
+   rules are wrapped in :where() (no specificity), so every component class wins over them. */
 .matters {
   --m-bg: #ffffff; --m-ink: #17150f; --m-muted: #6b665b; --m-line: #ebe6da; --m-soft: #faf6eb;
   --m-manila: #f3d27a; --m-manila-ink: #17150f; --m-tab: #e6c05f; --m-accent: #df4325; --m-warm: #e99b2b;
@@ -15,11 +16,11 @@
     --m-calm: #8a8478; --m-chip: #24211c;
   }
 }
-.matters * { box-sizing: border-box; }
-.matters h1, .matters h2, .matters h3 { letter-spacing: -0.01em; margin: 0; }
-.matters p { margin: 0; }
-.matters a { color: inherit; text-decoration: none; }
-.matters button { font: inherit; color: inherit; }
+:where(.matters) * { box-sizing: border-box; }
+:where(.matters) :is(h1, h2, h3) { letter-spacing: -0.01em; margin: 0; }
+:where(.matters) p { margin: 0; }
+:where(.matters) a { color: inherit; text-decoration: none; }
+:where(.matters) button { font: inherit; color: inherit; }
 .m-icon { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .m-page { max-width: 34rem; margin: 0 auto; }
 

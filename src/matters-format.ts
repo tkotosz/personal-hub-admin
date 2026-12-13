@@ -32,14 +32,18 @@ export function daysBetween(from: string, to: string): number {
   return Math.round((Date.UTC(b.year, b.month - 1, b.date) - Date.UTC(a.year, a.month - 1, a.date)) / 86_400_000);
 }
 
-/** `Mon 14 Dec` */
+const isDay = (text: string) => /^\d{4}-\d{2}-\d{2}$/.test(text);
+
+/** `Mon 14 Dec` (anything that is no day, as it is) */
 export function shortDay(day: string): string {
+  if (!isDay(day)) return day;
   const { month, date, weekday } = parts(day);
   return `${DAY_NAMES[weekday]} ${date} ${MONTH_NAMES[month - 1]}`;
 }
 
 /** `Monday, 14 December` */
 export function longDay(day: string): string {
+  if (!isDay(day)) return day;
   const { month, date, weekday } = parts(day);
   const long = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][weekday];
   return `${long}, ${date} ${LONG_MONTHS[month - 1]}`;

@@ -12,6 +12,7 @@ describe('matters formatting', () => {
   it('writes days as the mockup does', () => {
     expect(shortDay('2026-12-14')).toBe('Mon 14 Dec');
     expect(longDay('2026-12-14')).toBe('Monday, 14 December');
+    expect(shortDay('not a day')).toBe('not a day');
   });
 
   it('writes durations, years and the time pill', () => {
