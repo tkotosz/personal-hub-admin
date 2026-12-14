@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { ErrorResponse, type User, type UserManager } from 'oidc-client-ts';
 import { createUserManager, isUsable, isUserKey, loadConfig, type AppConfig } from './auth.ts';
 import { ActivitiesScreen } from './ActivitiesScreen.tsx';
+import { keepConnectionsCallback } from './connections.ts';
+import { ConnectionsScreen } from './ConnectionsScreen.tsx';
 import { keepDriveCallback } from './drive.ts';
 import { keepThisDeviceCurrent } from './notifications.ts';
 import { NotificationsScreen } from './NotificationsScreen.tsx';
@@ -60,12 +62,13 @@ async function silentLogin(users: UserManager): Promise<void> {
 /**
  * The screens, by address: `/matters…` the matters (life admin), `/activities` the activities,
  * `/videos` Wornways videos, `/media` what was watched, read and played, `/browse` files, `/shares` the public links, `/search` one search
- * across every service, `/notifications` the notifier, `/share/<id>` something shared from
+ * across every service, `/notifications` the notifier, `/connections` the outside accounts
+ * (connections), `/share/<id>` something shared from
  * Android's share sheet, anything else the greetings. A link in the contract's short form
  * (`/activities/<id>`, from a search result or a notification) is first made into the screen's
  * own address (`adminRoute`).
  */
-type Screen = 'greetings' | 'matters' | 'activities' | 'videos' | 'media' | 'files' | 'shares' | 'search' | 'notifications' | 'share';
+type Screen = 'greetings' | 'matters' | 'activities' | 'videos' | 'media' | 'files' | 'shares' | 'search' | 'notifications' | 'connections' | 'share';
 const SCREENS: { screen: Screen; path: string; label: string }[] = [
   { screen: 'greetings', path: '/', label: 'Greetings' },
   { screen: 'matters', path: '/matters', label: 'Matters' },
@@ -76,6 +79,7 @@ const SCREENS: { screen: Screen; path: string; label: string }[] = [
   { screen: 'shares', path: '/shares', label: 'Shares' },
   { screen: 'search', path: '/search', label: 'Search' },
   { screen: 'notifications', path: '/notifications', label: 'Notifications' },
+  { screen: 'connections', path: '/connections', label: 'Connections' },
 ];
 const screenAt = (path: string): Screen =>
   path === '/matters' || path.startsWith('/matters/')
@@ -118,6 +122,8 @@ export function App() {
       keepDriveCallback();
       // Ride with GPS's answer for connecting renames, kept the same way.
       keepRideWithGpsCallback();
+      // A provider's answer for a connection (connections), kept the same way.
+      keepConnectionsCallback();
       // a link in the contract's short form opens its screen's own address
       const route = adminRoute(location.pathname);
       if (route !== location.pathname && location.search === '') history.replaceState(null, '', route);
@@ -259,6 +265,8 @@ export function App() {
             <SearchScreen key={searchKey} token={state.user.access_token} onSessionExpired={sessionExpired} />
           ) : screen === 'notifications' ? (
             <NotificationsScreen token={state.user.access_token} onSessionExpired={sessionExpired} />
+          ) : screen === 'connections' ? (
+            <ConnectionsScreen token={state.user.access_token} onSessionExpired={sessionExpired} />
           ) : (
             <GreetingsScreen token={state.user.access_token} onSessionExpired={sessionExpired} />
           )}

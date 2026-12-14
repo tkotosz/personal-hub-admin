@@ -37,7 +37,7 @@ async function openApp(t) {
   return page;
 }
 
-const SCREENS = ['Greetings', 'Matters', 'Activities', 'Videos', 'Media', 'Files', 'Shares', 'Search', 'Notifications'];
+const SCREENS = ['Greetings', 'Matters', 'Activities', 'Videos', 'Media', 'Files', 'Shares', 'Search', 'Notifications', 'Connections'];
 
 test('every screen loads its data from the API without an error', async (t) => {
   const page = await openApp(t);
@@ -261,4 +261,27 @@ test('media: filter, open an entry, change its status and rating, edit, delete, 
   await page.getByLabel('Export path in files').fill('media/imports/ratings.csv');
   await page.getByRole('button', { name: 'Import' }).click();
   await noErrors('import');
+});
+
+test('connections: the needs, connections and providers load; a connection is made and a client entered', async (t) => {
+  const page = await openApp(t);
+  await page.getByRole('navigation').getByRole('link', { name: 'Connections' }).click();
+  await page.getByRole('region', { name: 'Providers' }).waitFor();
+  const providers = page.getByRole('region', { name: 'Providers' });
+  const enter = providers.getByRole('button', { name: /the client/ }).first();
+  if (await enter.count()) {
+    await enter.click();
+    await providers.getByLabel('Client id').first().fill('client-1');
+    await providers.getByLabel('Client secret').first().fill('secret-1');
+    await providers.getByRole('button', { name: 'Save' }).first().click();
+    await page.getByRole('status').waitFor();
+  }
+  const make = page.getByRole('form', { name: 'New connection' });
+  if (await make.count()) {
+    await make.getByLabel('Provider').selectOption({ index: 1 });
+    await make.getByLabel('Connection name').fill('Browser test');
+    await make.getByRole('button', { name: 'Make' }).click();
+    await page.getByRole('status').waitFor();
+  }
+  assert.equal(await page.locator('.error[role="alert"]').count(), 0, (await page.locator('.error').allTextContents()).join('; '));
 });

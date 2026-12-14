@@ -111,3 +111,12 @@ progress { width: 8rem; accent-color: var(--accent); }
 .facts dt { color: var(--muted); }
 .facts dd { margin: 0; overflow-wrap: anywhere; }
 nav.actions { margin-bottom: 0.75rem; }
+
+/* Connections: a connection's and a provider's state, the services a connection is granted to */
+.badge.connection-connected, .badge.provider-ready { color: var(--ok); }
+.badge.connection-not-connected, .badge.connection-missing, .badge.provider-unconfirmed { color: var(--muted); }
+.badge.connection-failing, .badge.provider-invalid { color: var(--danger); }
+.badge.provider-client-missing, .badge.provider-definition-changed { color: var(--warn); }
+.grants { display: inline-flex; flex-wrap: wrap; gap: 0.25rem; margin-left: 0.5rem; }
+.grants button.link { margin-left: 0.25rem; }
+details pre { white-space: pre-wrap; font-size: 0.8rem; margin: 0.25rem 0; }
