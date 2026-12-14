@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, countdown, daysBetween, duration, heading, longDay, shortDay, shortUrl, when, years } from './matters-format.ts';
+import { addDays, countdown, daysBetween, duration, heading, longDay, shortDay, shortUrl, suggestTags, tagKey, when, withTag, years } from './matters-format.ts';
 
 describe('matters formatting', () => {
   it('counts calendar days across months and years', () => {
@@ -39,5 +39,18 @@ describe('matters formatting', () => {
     expect(heading(0, 1)).toBe('1 close deadline');
     expect(heading(0, 0)).toBe('A quiet week');
     expect(shortUrl('https://ride-notes.example/matra-gravel/')).toBe('ride-notes.example/matra-gravel');
+  });
+
+  it('adds a tag once, spelled as the one in use', () => {
+    expect(tagKey('  Szerződés  Bank ')).toBe('szerzodes bank');
+    expect(withTag(['Contract'], 'contract')).toEqual(['Contract']);
+    expect(withTag([], ' car ', ['Car'])).toEqual(['Car']);
+    expect(withTag(['Car'], '   ')).toEqual(['Car']);
+  });
+
+  it('offers tags in use that start with or hold what is typed', () => {
+    const known = ['Contract', 'Car', 'Bank contract', 'Mortgage'];
+    expect(suggestTags(known, ['Car'], 'con')).toEqual(['Contract', 'Bank contract']);
+    expect(suggestTags(known, [], '', 2)).toEqual(['Contract', 'Car']);
   });
 });

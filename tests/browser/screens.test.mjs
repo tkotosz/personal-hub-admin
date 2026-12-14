@@ -141,6 +141,19 @@ test('matters: Now, Search and Closed load; a new matter is started and its page
   await page.getByRole('button', { name: 'Add the note' }).click();
   await page.getByRole('dialog', { name: 'Add a note' }).waitFor({ state: 'detached' });
   assert.equal(await page.locator('.m-error[role="alert"]').count(), 0, (await page.locator('.m-error').allTextContents()).join('; '));
+  // Tags through their sheet: typed and added with Enter, then saved.
+  await page.getByRole('button', { name: 'Tags', exact: true }).click();
+  const tags = page.getByRole('dialog', { name: 'Tags' });
+  await tags.getByLabel('Tags').fill('contract');
+  await tags.getByLabel('Tags').press('Enter');
+  await tags.getByRole('button', { name: 'Take off the tag contract' }).waitFor();
+  await tags.getByRole('button', { name: 'Save the tags' }).click();
+  await tags.waitFor({ state: 'detached' });
+  // Search by a tag: the matters with it, the tag shown to clear.
+  await page.goto(`${APP}/matters/search?tag=contract`);
+  await page.getByRole('button', { name: /Show matters with any tag/ }).waitFor();
+  await page.waitForLoadState('networkidle');
+  assert.equal(await page.locator('.m-error[role="alert"]').count(), 0, (await page.locator('.m-error').allTextContents()).join('; '));
 });
 
 test('share: what Android shared is added to a new matter', async (t) => {

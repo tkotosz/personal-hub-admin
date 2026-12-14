@@ -117,3 +117,25 @@ export function moment(isoMoment: string, now: Date = new Date()): string {
   if (days > 1 && days < 7) return `${DAY_NAMES[at.getDay()]}, ${hm}`;
   return `${at.getDate()} ${MONTH_NAMES[at.getMonth()]} ${at.getFullYear()}`;
 }
+
+/** A tag as the service matches it: lower case, accents off, single spaces. */
+export function tagKey(tag: string): string {
+  return tag.normalize('NFD').replace(/\p{Mn}+/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
+/** The tags with one more (typed, trimmed): kept once, spelled as a tag in use already when there is one. */
+export function withTag(tags: string[], typed: string, known: string[] = []): string[] {
+  const tag = typed.replace(/\s+/g, ' ').trim().slice(0, 40);
+  if (tag === '' || tags.some((t) => tagKey(t) === tagKey(tag))) return tags;
+  return [...tags, known.find((k) => tagKey(k) === tagKey(tag)) ?? tag];
+}
+
+/** Tags in use worth offering: not chosen yet, starting with (or holding) what is typed, at most `max`. */
+export function suggestTags(known: string[], chosen: string[], typed: string, max = 8): string[] {
+  const want = tagKey(typed);
+  const open = known.filter((k) => !chosen.some((c) => tagKey(c) === tagKey(k)));
+  if (want === '') return open.slice(0, max);
+  const starts = open.filter((k) => tagKey(k).startsWith(want));
+  const holds = open.filter((k) => !tagKey(k).startsWith(want) && tagKey(k).includes(want));
+  return [...starts, ...holds].slice(0, max);
+}
