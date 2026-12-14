@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { UserError } from './api.ts';
 import {
   createRule,
@@ -200,7 +200,12 @@ function RulePage({ id, token, onSessionExpired, go }: ViewProps & { id: string 
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const turn = turner(token, api);
 
+  // Loaded once per page (it is keyed by the rule's id): `run` changes when the app renders
+  // again (a token renewal), and loading again would overwrite what is being typed.
+  const loaded = useRef(false);
   useEffect(() => {
+    if (loaded.current) return;
+    loaded.current = true;
     void run(async () => {
       const [found, known] = await Promise.all([id === null ? null : getRule(token, id), getCatalog(token)]);
       setCatalog(known);
@@ -313,7 +318,7 @@ function RulePage({ id, token, onSessionExpired, go }: ViewProps & { id: string 
                 <button type="button" disabled={busy} onClick={() => setConfirmingDelete(true)}>Delete</button>
               ))}
           </div>
-          {confirmingDelete && <p className="muted">Deleted for good: its unfinished runs are cancelled; its runs stay for their 30 days.</p>}
+          {confirmingDelete && <p className="muted">Deleted for good: its unfinished runs are canceled; its runs stay for their 30 days.</p>}
         </form>
       )}
 

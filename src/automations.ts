@@ -238,6 +238,6 @@ export const STATUS_TEXT: Record<RunStatus, string> = {
   SUCCEEDED: 'succeeded',
   STOPPED: 'stopped',
   FAILED: 'failed',
-  CANCELLED: 'cancelled',
+  CANCELLED: 'canceled',
   TIMED_OUT: 'timed out',
 };

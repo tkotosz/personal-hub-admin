@@ -30,10 +30,10 @@ describe('sharing a video', () => {
 
   it('does nothing when the share sheet is closed without a target', async () => {
     const remove = vi.fn(noErrors);
-    const cancelled = async () => {
+    const canceled = async () => {
       throw new DOMException('Share canceled', 'AbortError');
     };
-    expect(await shareVideo({ id: 'v1', title: 'Highlight', automatic: true }, FILE, cancelled, remove)).toEqual({ kind: 'cancelled' });
+    expect(await shareVideo({ id: 'v1', title: 'Highlight', automatic: true }, FILE, canceled, remove)).toEqual({ kind: 'canceled' });
     expect(remove).not.toHaveBeenCalled();
   });
 

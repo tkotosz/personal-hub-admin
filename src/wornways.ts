@@ -170,7 +170,7 @@ export function canShareFile(file: File): boolean {
 }
 
 export type ShareOutcome =
-  | { kind: 'cancelled' }
+  | { kind: 'canceled' }
   | { kind: 'shared' }
   | { kind: 'shared-and-deleted' }
   | { kind: 'shared-not-deleted'; message: string };
@@ -190,7 +190,7 @@ export async function shareVideo(
   try {
     await share({ files: [file], title: video.title });
   } catch (error) {
-    if ((error as { name?: unknown } | null)?.name === 'AbortError') return { kind: 'cancelled' };
+    if ((error as { name?: unknown } | null)?.name === 'AbortError') return { kind: 'canceled' };
     throw error;
   }
   if (!video.automatic) return { kind: 'shared' };
