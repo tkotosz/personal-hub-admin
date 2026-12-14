@@ -97,7 +97,7 @@ export const STATUS_LABEL: Record<MediaStatus, string> = {
 };
 
 export const ORDER_LABEL: Record<MediaOrder, string> = {
-  ADDED: 'Newest added',
+  ADDED: 'Added to the hub',
   TITLE: 'Title',
   RATING: 'Rating',
   FINISHED: 'Latest finished',
@@ -122,7 +122,8 @@ const FIELDS =
   'rating { score scale outOfTen } note progress startedOn finishedOn ratedOn times sourceIds createdAt updatedAt deletedAt';
 const ENTRY_PAYLOAD = `entry { ${FIELDS} } userErrors { path code message }`;
 
-export const NO_FILTER: MediaFilter = { kind: null, status: null, minOutOfTen: null, text: '', order: 'ADDED', deleted: false };
+/** The list opens latest finished first: the dates from the sources, not when an entry came into the hub (imports). */
+export const NO_FILTER: MediaFilter = { kind: null, status: null, minOutOfTen: null, text: '', order: 'FINISHED', deleted: false };
 
 export async function listEntries(token: string, filter: MediaFilter, after: string | null): Promise<MediaPage> {
   const data = await graphql<{ mediaEntries: MediaPage }>(
@@ -201,6 +202,13 @@ export async function importExport(token: string, source: ImportSource, path: st
   const payload = data[mutation];
   if (payload === undefined) throw new Error('Unexpected response');
   return payload;
+}
+
+/** The date that says when: "finished 2025-03", else "rated 2014-04-28" (IMDb), else "". */
+export function dateText(entry: Pick<MediaEntry, 'finishedOn' | 'ratedOn'>): string {
+  if (entry.finishedOn !== null) return `finished ${entry.finishedOn}`;
+  if (entry.ratedOn !== null) return `rated ${entry.ratedOn}`;
+  return '';
 }
 
 /** "8/10", or "4/5 ★" for a rating on Goodreads' 5-star scale; "" when unrated. */
