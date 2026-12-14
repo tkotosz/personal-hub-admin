@@ -37,7 +37,7 @@ async function openApp(t) {
   return page;
 }
 
-const SCREENS = ['Greetings', 'Activities', 'Videos', 'Files', 'Shares'];
+const SCREENS = ['Greetings', 'Activities', 'Videos', 'Files', 'Shares', 'Notifications'];
 
 test('every screen loads its data from the API without an error', async (t) => {
   const page = await openApp(t);
@@ -109,4 +109,30 @@ test('logging out goes through the identity provider and back', async (t) => {
   // Back in the app: logged in again at once (a silent login, as with Dex's session) or offering
   // "Log in" (the app tries a silent login at most once a minute).
   await page.getByRole('button', { name: /^Log (in|out)$/ }).waitFor();
+});
+
+test('notifications: the app is installable, and quiet hours and a test notification go through the API', async (t) => {
+  const page = await openApp(t);
+  const manifest = await page.evaluate(async () => (await fetch('/manifest.webmanifest')).json());
+  assert.equal(manifest.display, 'standalone');
+  assert.ok(manifest.icons.some((icon) => icon.sizes === '512x512'));
+  assert.ok((await page.evaluate(async () => (await fetch('/sw.js')).text())).includes("addEventListener('push'"));
+
+  await page.getByRole('navigation').getByRole('link', { name: 'Notifications' }).click();
+  // headless Chromium has no push service or refuses the permission: the screen then says so
+  // instead of offering to allow
+  const here = page.getByRole('region', { name: 'This device' });
+  await here.getByRole('heading', { name: 'This device' }).waitFor();
+  await page.waitForLoadState('networkidle');
+  const said = await here.textContent();
+  assert.match(said ?? '', /Allow notifications on this device|can't get push notifications|blocked for this site/, said ?? '');
+  const quiet = page.getByRole('region', { name: 'Quiet hours' });
+  await quiet.getByRole('button', { name: 'Save' }).click();
+  await page.getByText('Quiet hours saved.').waitFor();
+  const first = page.getByRole('region', { name: 'Devices' }).getByRole('button', { name: 'Test' }).first();
+  if (await first.count()) {
+    await first.click();
+    await page.getByText('Test notification sent').waitFor();
+  }
+  assert.equal(await page.locator('.error').count(), 0, (await page.locator('.error').allTextContents()).join('; '));
 });

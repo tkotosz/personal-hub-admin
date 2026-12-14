@@ -47,6 +47,12 @@ Everything runs in containers (Node from the pinned image; the browser tests in 
 - `src/`: the app. `App.tsx` (login gate, screens by address), one `<Name>Screen.tsx` and one
   `<name>.ts` (its API calls) per service, `api.ts` (GraphQL to `/graphql`), `auth.ts` (OIDC with
   PKCE through Dex), `files.ts` (the file route).
+- `public/`: files served as they are: `manifest.webmanifest` and `icons/` (the app is
+  installable), `sw.js` (the service worker: shows the notifier's push messages and opens their
+  link on a tap; a plain file, no build step), `privacy.html`. `src/notifications.ts` registers
+  this device with the notifier and keeps it registered on every start (the worker can't call the
+  API). A later feature that needs the worker (the Android share target) adds its `share_target`
+  to the manifest and a `fetch` listener to `sw.js`: one worker, scope `/`.
 - `nginx/`: serving the built files; `config.json` from the container's environment
   (`AUTH_HOST`, `GOOGLE_DRIVE_CLIENT_ID`); the security headers (strict Content-Security-Policy).
 - `schema/admin.graphql`: the snapshot of the composed admin API.
@@ -60,4 +66,6 @@ Everything runs in containers (Node from the pinned image; the browser tests in 
   file route behind login-check), `/config.json`. Nothing from other sites (the CSP forbids it).
 - An nginx `add_header` inside a `location` drops the server-level ones: every location includes
   the security headers.
+- `sw.js` and `manifest.webmanifest` are served with `no-cache` (nginx): a new version must reach
+  installed apps at once. Never ask for the notification permission on start, only after a tap.
 - Pin exact package and image versions. No real personal data in tests or mocks.
