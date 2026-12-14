@@ -266,7 +266,7 @@ test('media: filter, open an entry, change its status and rating, edit, delete, 
 test('connections: the needs, connections and providers load; a connection is made with its client', async (t) => {
   const page = await openApp(t);
   await page.getByRole('navigation').getByRole('link', { name: 'Connections' }).click();
-  await page.getByRole('region', { name: 'Providers' }).waitFor();
+  await page.getByRole('region', { name: 'Connections' }).waitFor();
   const make = page.getByRole('form', { name: 'New connection' });
   if (await make.count()) {
     await make.getByLabel('Provider').selectOption({ index: 1 });
