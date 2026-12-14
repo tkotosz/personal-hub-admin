@@ -46,7 +46,6 @@ export type DriveScan = { added: number; moved: number; removed: number; restore
 
 type FilePayload = { file: HubFile | null; userErrors: UserError[] };
 type DirectoryPayload = { directory: { path: string } | null; userErrors: UserError[] };
-type DrivePayload = { drive: DriveStatus | null; userErrors: UserError[] };
 
 const FIELDS = 'id path folder name size mediaType createdAt updatedAt deletedAt restorable';
 const PAGE = `nodes { ${FIELDS} } pageInfo { hasNextPage endCursor } totalCount`;
@@ -149,17 +148,6 @@ export async function getDrive(token: string): Promise<DriveStatus> {
   return (await graphql<{ drive: DriveStatus }>(token, `query Drive { drive { ${DRIVE} } }`)).drive;
 }
 
-export async function connectGoogleDrive(token: string, code: string, redirectUri: string, codeVerifier: string): Promise<DrivePayload> {
-  const data = await graphql<{ connectGoogleDrive: DrivePayload }>(
-    token,
-    `mutation ConnectGoogleDrive($code: String!, $redirectUri: String!, $codeVerifier: String!) {
-      connectGoogleDrive(code: $code, redirectUri: $redirectUri, codeVerifier: $codeVerifier) { drive { ${DRIVE} } userErrors { path code message } }
-    }`,
-    { code, redirectUri, codeVerifier },
-  );
-  return data.connectGoogleDrive;
-}
-
 /**
  * Scans the hub's Drive folder now for what was changed there by hand (the files service does
  * it every hour too): files added, moved, trashed, deleted or moved out, taken out of the trash.
@@ -171,14 +159,6 @@ export async function scanDrive(token: string): Promise<DriveScan & { userErrors
   );
   const { added, ...rest } = data.scanDrive;
   return { added: added.length, ...rest };
-}
-
-export async function disconnectGoogleDrive(token: string): Promise<DrivePayload> {
-  const data = await graphql<{ disconnectGoogleDrive: DrivePayload }>(
-    token,
-    `mutation DisconnectGoogleDrive { disconnectGoogleDrive { drive { ${DRIVE} } userErrors { path code message } } }`,
-  );
-  return data.disconnectGoogleDrive;
 }
 
 /** `wornways/videos/a b.mp4` → `wornways/videos/a%20b.mp4`: each segment encoded, the slashes kept. */

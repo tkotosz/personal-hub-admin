@@ -1,15 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useApi } from './useApi.ts';
-import { startDriveConnect, takeDriveCallback } from './drive.ts';
 import {
   breadcrumbs,
   childPath,
   cleanPath,
-  connectGoogleDrive,
   createDirectory,
   deleteFile,
   directoryOf,
-  disconnectGoogleDrive,
   downloadFile,
   formatSize,
   getDirectory,
@@ -30,7 +27,7 @@ import {
 } from './files.ts';
 import { createShare, EXPIRY_CHOICES } from './shares.ts';
 
-type Props = { token: string; driveClientId: string; onSessionExpired: () => void };
+type Props = { token: string; onSessionExpired: () => void };
 
 const RETENTION_DAYS = 30;
 
@@ -68,7 +65,7 @@ function save(blob: Blob, name: string) {
  * open (play or show), download, share, delete and restore, and the connection to Google Drive. Bytes go through the file route (`/files/…`, `/ids/…`,
  * behind login-check); the list through GraphQL.
  */
-export function FilesScreen({ token, driveClientId, onSessionExpired }: Props) {
+export function FilesScreen({ token, onSessionExpired }: Props) {
   const { busy, error, setError, run, succeeded } = useApi(onSessionExpired);
   const initial = useRef(readLocation());
   // The directory shown; null: the list of folders.
@@ -82,7 +79,6 @@ export function FilesScreen({ token, driveClientId, onSessionExpired }: Props) {
   const [confirmingDelete, setConfirmingDelete] = useState<string | null>(null);
   /** The file being moved, with the new path as typed (it starts as the current one). */
   const [moving, setMoving] = useState<{ fileId: string; to: string } | null>(null);
-  const [confirmingDisconnect, setConfirmingDisconnect] = useState(false);
   const [uploadFolder, setUploadFolder] = useState(initial.current.path ?? '');
   const [chosen, setChosen] = useState<File[]>([]);
   const [progress, setProgress] = useState<string | null>(null);
@@ -114,24 +110,6 @@ export function FilesScreen({ token, driveClientId, onSessionExpired }: Props) {
     [run, token, path],
   );
   useEffect(() => void reload(), [reload]);
-
-  // Coming back from Google's consent screen: hand the code to the files service.
-  useEffect(() => {
-    const answer = takeDriveCallback();
-    if (answer === null) return;
-    if ('error' in answer) {
-      setError(answer.error);
-      return;
-    }
-    void (async () => {
-      const result = await run(() => connectGoogleDrive(token, answer.code, answer.redirectUri, answer.codeVerifier));
-      if (succeeded(result)) {
-        setNotice('Google Drive is connected.');
-        await reload();
-      }
-    })();
-    // Once, at start.
-  }, []);
 
   /** Shows one file: plays or shows it when the browser can, otherwise offers the download. */
   const open = useCallback(
@@ -303,11 +281,6 @@ export function FilesScreen({ token, driveClientId, onSessionExpired }: Props) {
     await reload();
   };
 
-  const onDisconnect = async () => {
-    setConfirmingDisconnect(false);
-    if (succeeded(await run(() => disconnectGoogleDrive(token)))) await reload();
-  };
-
   return (
     <main className="content">
       <h1>Files</h1>
@@ -327,25 +300,12 @@ export function FilesScreen({ token, driveClientId, onSessionExpired }: Props) {
                   )}
                 </span>
                 <button disabled={busy} onClick={() => void onScanDrive()}>Check Drive now</button>
-                {confirmingDisconnect ? (
-                  <>
-                    <button className="danger" disabled={busy} onClick={() => void onDisconnect()}>Really disconnect</button>
-                    <button onClick={() => setConfirmingDisconnect(false)}>Keep</button>
-                  </>
-                ) : (
-                  <button disabled={busy} onClick={() => setConfirmingDisconnect(true)}>Disconnect</button>
-                )}
+                <a href="/connections">The connection on the Connections screen</a>
               </div>
             ) : (
               <div className="message">
                 <span>Google Drive is not connected: files cannot be stored yet.</span>
-                {driveClientId === '' ? (
-                  <span className="error">GOOGLE_DRIVE_CLIENT_ID is not set for the admin app.</span>
-                ) : (
-                  <button className="primary" disabled={busy} onClick={() => void startDriveConnect(driveClientId)}>
-                    Connect Google Drive
-                  </button>
-                )}
+                <a href="/connections">Connect it and grant it to files on the Connections screen</a>
               </div>
             )
           ) : (

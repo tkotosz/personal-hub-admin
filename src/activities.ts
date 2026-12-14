@@ -36,7 +36,7 @@ export type GarminStatus = {
 };
 
 /** Where names and descriptions are kept the same as the hub's: strava, ridewithgps. */
-export type TitleTarget = { name: string; configured: boolean; connected: boolean };
+export type TitleTarget = { name: string; connected: boolean };
 
 type Payload<K extends string, T> = { [key in K]: T | null } & { userErrors: UserError[] };
 
@@ -44,7 +44,7 @@ const FIELDS =
   'id source sport startedAt durationSeconds distanceMeters elevationGainMeters name description filePath file { id } ' +
   'pendingTitlePushes { target attempts nextAttemptAt lastError } links { garmin strava ridewithgps }';
 const GARMIN = 'keySet keyExpiresAt lastSyncAt lastSyncAdded lastSyncRenamed lastSyncError';
-const TARGET = 'name configured connected';
+const TARGET = 'name connected';
 
 /** Newest first; `from` and `to` are dates (YYYY-MM-DD), `to` exclusive. */
 export async function listActivities(token: string, filter: ActivityFilter, after: string | null): Promise<ActivityPage> {
@@ -86,17 +86,6 @@ export async function getConnections(token: string): Promise<{ garminStatus: Gar
   return graphql(token, `query Connections { garminStatus { ${GARMIN} } titleTargets { ${TARGET} } }`);
 }
 
-export async function setGarminKey(token: string, key: string, expiresAt: string | null): Promise<Payload<'garminStatus', GarminStatus>> {
-  const data = await graphql<{ setGarminKey: Payload<'garminStatus', GarminStatus> }>(
-    token,
-    `mutation SetGarminKey($key: String!, $expiresAt: DateTime) {
-      setGarminKey(input: { key: $key, expiresAt: $expiresAt }) { garminStatus { ${GARMIN} } userErrors { path code message } }
-    }`,
-    { key, expiresAt: expiresAt === null ? null : `${expiresAt}T00:00:00Z` },
-  );
-  return data.setGarminKey;
-}
-
 type JobPayload = { started: boolean; userErrors: UserError[] };
 
 export async function syncActivities(token: string): Promise<JobPayload> {
@@ -122,35 +111,6 @@ export async function importGarminExport(token: string, path: string): Promise<J
     { path },
   );
   return data.importGarminExport;
-}
-
-export async function titleTargetAuthorizeUrl(token: string, target: string, redirectUri: string, state: string): Promise<string | null> {
-  const data = await graphql<{ titleTargetAuthorizeUrl: string | null }>(
-    token,
-    'query AuthorizeUrl($target: String!, $redirectUri: String!, $state: String!) { titleTargetAuthorizeUrl(target: $target, redirectUri: $redirectUri, state: $state) }',
-    { target, redirectUri, state },
-  );
-  return data.titleTargetAuthorizeUrl;
-}
-
-export async function connectTitleTarget(token: string, target: string, code: string, redirectUri: string): Promise<Payload<'titleTarget', TitleTarget>> {
-  const data = await graphql<{ connectTitleTarget: Payload<'titleTarget', TitleTarget> }>(
-    token,
-    `mutation ConnectTitleTarget($target: String!, $code: String!, $redirectUri: String!) {
-      connectTitleTarget(input: { target: $target, code: $code, redirectUri: $redirectUri }) { titleTarget { ${TARGET} } userErrors { path code message } }
-    }`,
-    { target, code, redirectUri },
-  );
-  return data.connectTitleTarget;
-}
-
-export async function disconnectTitleTarget(token: string, target: string): Promise<Payload<'titleTarget', TitleTarget>> {
-  const data = await graphql<{ disconnectTitleTarget: Payload<'titleTarget', TitleTarget> }>(
-    token,
-    `mutation DisconnectTitleTarget($target: String!) { disconnectTitleTarget(target: $target) { titleTarget { ${TARGET} } userErrors { path code message } } }`,
-    { target },
-  );
-  return data.disconnectTitleTarget;
 }
 
 export const TARGET_LABEL: Record<string, string> = { strava: 'Strava', ridewithgps: 'Ride with GPS' };

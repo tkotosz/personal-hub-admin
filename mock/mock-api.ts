@@ -100,7 +100,7 @@ export function mockApi(): Plugin {
         const url = new URL(request.url ?? '/', origin);
         switch (url.pathname) {
           case '/config.json':
-            return json(response, { authority: issuer, clientId: 'admin', driveClientId: '' });
+            return json(response, { authority: issuer, clientId: 'admin' });
           case '/mock-oidc/.well-known/openid-configuration':
             return json(response, {
               issuer,

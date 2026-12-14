@@ -4,14 +4,12 @@ import { createUserManager, isUsable, isUserKey, loadConfig, type AppConfig } fr
 import { ActivitiesScreen } from './ActivitiesScreen.tsx';
 import { keepConnectionsCallback } from './connections.ts';
 import { ConnectionsScreen } from './ConnectionsScreen.tsx';
-import { keepDriveCallback } from './drive.ts';
 import { keepThisDeviceCurrent } from './notifications.ts';
 import { NotificationsScreen } from './NotificationsScreen.tsx';
 import { MattersScreen } from './MattersScreen.tsx';
 import { MediaScreen } from './MediaScreen.tsx';
 import { FilesScreen } from './FilesScreen.tsx';
 import { GreetingsScreen } from './GreetingsScreen.tsx';
-import { keepRideWithGpsCallback } from './ridewithgps.ts';
 import { adminRoute } from './search.ts';
 import { SearchScreen } from './SearchScreen.tsx';
 import { ShareScreen } from './ShareScreen.tsx';
@@ -118,11 +116,8 @@ export function App() {
 
   useEffect(() => {
     (async () => {
-      // Google's answer for connecting Drive, kept before a login may send the tab to Dex.
-      keepDriveCallback();
-      // Ride with GPS's answer for connecting renames, kept the same way.
-      keepRideWithGpsCallback();
-      // A provider's answer for a connection (connections), kept the same way.
+      // A provider's answer for a connection (connections), kept before a login may send the tab
+      // to Dex.
       keepConnectionsCallback();
       // a link in the contract's short form opens its screen's own address
       const route = adminRoute(location.pathname);
@@ -258,7 +253,7 @@ export function App() {
           ) : screen === 'media' ? (
             <MediaScreen token={state.user.access_token} onSessionExpired={sessionExpired} />
           ) : screen === 'files' ? (
-            <FilesScreen token={state.user.access_token} driveClientId={state.config.driveClientId} onSessionExpired={sessionExpired} />
+            <FilesScreen token={state.user.access_token} onSessionExpired={sessionExpired} />
           ) : screen === 'shares' ? (
             <SharesScreen token={state.user.access_token} onSessionExpired={sessionExpired} />
           ) : screen === 'search' ? (

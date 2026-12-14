@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useApi } from './useApi.ts';
 import {
-  connectTitleTarget,
-  disconnectTitleTarget,
   duration,
   getActivity,
   getConnections,
@@ -11,17 +9,14 @@ import {
   km,
   listActivities,
   renameActivity,
-  setGarminKey,
   syncActivities,
   TARGET_LABEL,
-  titleTargetAuthorizeUrl,
   type Activity,
   type ActivityFilter,
   type ActivityPage,
   type GarminStatus,
   type TitleTarget,
 } from './activities.ts';
-import { newState, redirectUri, takeRideWithGpsCallback } from './ridewithgps.ts';
 
 type Props = { token: string; onSessionExpired: () => void };
 
@@ -30,8 +25,9 @@ const day = (iso: string) => new Date(iso).toLocaleDateString();
 const NO_FILTER: ActivityFilter = { from: null, to: null, sport: null };
 
 /**
- * The owner's activities from the activities service: the Garmin connection (key, sync), where
- * names are kept the same (Strava, Ride with GPS), importing a Strava export, and the list with
+ * The owner's activities from the activities service: the Garmin sync, where names are kept the
+ * same (Strava, Ride with GPS; the key and both connections are on the Connections screen),
+ * importing exports, and the list with
  * filters; an activity opens to rename it, see its file and the names still to send.
  * `/activities?activity=<id>` opens one directly (Claude's links).
  */
@@ -44,7 +40,6 @@ export function ActivitiesScreen({ token, onSessionExpired }: Props) {
   const [draftFilter, setDraftFilter] = useState<ActivityFilter>(NO_FILTER);
   const [opened, setOpened] = useState<Activity | null>(null);
   const [editing, setEditing] = useState<{ name: string; description: string } | null>(null);
-  const [key, setKey] = useState({ key: '', expiresAt: '' });
   const [exportPath, setExportPath] = useState('activities/imports/');
   const [garminExportPath, setGarminExportPath] = useState('activities/imports/');
   const [notice, setNotice] = useState<string | null>(null);
@@ -62,22 +57,6 @@ export function ActivitiesScreen({ token, onSessionExpired }: Props) {
 
   useEffect(() => void reloadConnections(), [reloadConnections]);
   useEffect(() => void reloadList(), [reloadList]);
-
-  // Coming back from Ride with GPS: hand the code to the activities service.
-  useEffect(() => {
-    const answer = takeRideWithGpsCallback();
-    if (answer === null) return;
-    if ('error' in answer) {
-      setError(answer.error);
-      return;
-    }
-    void (async () => {
-      if (succeeded(await run(() => connectTitleTarget(token, 'ridewithgps', answer.code, redirectUri())))) {
-        setNotice('Ride with GPS is connected: names go there from now on.');
-        await reloadConnections();
-      }
-    })();
-  }, [run, succeeded, setError, token, reloadConnections]);
 
   // A link to one activity.
   useEffect(() => {
@@ -120,16 +99,6 @@ export function ActivitiesScreen({ token, onSessionExpired }: Props) {
     }
   };
 
-  const onSetKey = async (event: FormEvent) => {
-    event.preventDefault();
-    const result = await run(() => setGarminKey(token, key.key, key.expiresAt === '' ? null : key.expiresAt));
-    if (succeeded(result) && result?.garminStatus) {
-      setGarmin(result.garminStatus);
-      setKey({ key: '', expiresAt: '' });
-      setNotice('The Garmin key is kept.');
-    }
-  };
-
   const onSync = async () => {
     if (succeeded(await run(() => syncActivities(token)))) setNotice('Sync started: new activities show up in a minute.');
   };
@@ -146,17 +115,6 @@ export function ActivitiesScreen({ token, onSessionExpired }: Props) {
     if (succeeded(await run(() => importGarminExport(token, garminExportPath.trim())))) {
       setNotice('Import started: the activities the hub lacks come in over the next minutes.');
     }
-  };
-
-  const connectRideWithGps = () =>
-    run(async () => {
-      const url = await titleTargetAuthorizeUrl(token, 'ridewithgps', redirectUri(), newState());
-      if (url === null) setError('Ride with GPS is not set up on the server (its API client id and secret).');
-      else location.assign(url);
-    });
-
-  const onDisconnect = async (target: string) => {
-    if (succeeded(await run(() => disconnectTitleTarget(token, target)))) await reloadConnections();
   };
 
   const onFilter = (event: FormEvent) => {
@@ -181,7 +139,9 @@ export function ActivitiesScreen({ token, onSessionExpired }: Props) {
             {garmin.keySet ? (
               <span className="muted">key set{garmin.keyExpiresAt !== null && <>, expires {day(garmin.keyExpiresAt)}</>}</span>
             ) : (
-              <span className="muted">no key yet: create a Personal API key in Garmin Connect</span>
+              <span className="muted">
+                no key yet: create a Personal API key in Garmin Connect and enter it on the <a href="/connections">Connections</a> screen
+              </span>
             )}
           </div>
           <div className="muted">
@@ -191,13 +151,9 @@ export function ActivitiesScreen({ token, onSessionExpired }: Props) {
             )}
           </div>
           {garmin.lastSyncError !== null && <p className="error">Last sync stopped: {garmin.lastSyncError}</p>}
-          <form className="edit" onSubmit={(e) => void onSetKey(e)}>
-            <input type="password" value={key.key} onChange={(e) => setKey({ ...key, key: e.target.value })} placeholder="Personal API key" aria-label="Garmin key" autoComplete="off" />
-            <input type="date" value={key.expiresAt} onChange={(e) => setKey({ ...key, expiresAt: e.target.value })} aria-label="Key expires" />
-            <button className="primary" disabled={busy || key.key.trim() === ''}>{garmin.keySet ? 'Replace key' : 'Save key'}</button>
-          </form>
           <div className="actions">
             <button disabled={busy || !garmin.keySet} onClick={() => void onSync()}>Sync now</button>
+            <a href="/connections">The key on the Connections screen</a>
           </div>
         </section>
       )}
@@ -210,19 +166,13 @@ export function ActivitiesScreen({ token, onSessionExpired }: Props) {
               <li key={target.name}>
                 <div className="message">
                   <span>{TARGET_LABEL[target.name] ?? target.name}</span>
-                  <span className={`badge ${target.connected ? 'active' : 'expired'}`}>
-                    {target.connected ? 'Connected' : target.configured ? 'Not connected' : 'Not set up'}
-                  </span>
+                  <span className={`badge ${target.connected ? 'active' : 'expired'}`}>{target.connected ? 'Connected' : 'Not connected'}</span>
                 </div>
-                <div className="actions">
-                  {target.connected ? (
-                    <button disabled={busy} onClick={() => void onDisconnect(target.name)}>Disconnect</button>
-                  ) : target.name === 'ridewithgps' && target.configured ? (
-                    <button className="primary" disabled={busy} onClick={() => void connectRideWithGps()}>Connect</button>
-                  ) : target.name === 'strava' && target.configured ? (
-                    <span className="muted">Connect with <code>activities:connect-strava</code> on the server</span>
-                  ) : null}
-                </div>
+                {!target.connected && (
+                  <div className="actions">
+                    <a href="/connections">Connect it and grant it to activities on the Connections screen</a>
+                  </div>
+                )}
               </li>
             ))}
           </ul>
