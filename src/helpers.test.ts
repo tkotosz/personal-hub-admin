@@ -59,6 +59,7 @@ describe('search', () => {
   it("opens a link in the contract's short form at the screen's own address", () => {
     expect(adminRoute('/activities/01a2-x')).toBe('/activities?activity=01a2-x');
     expect(adminRoute('/videos/v1')).toBe('/videos?video=v1');
+    expect(adminRoute('/media/m1')).toBe('/media?entry=m1');
     expect(adminRoute('/browse?path=owner-notes&file=f1')).toBe('/browse?path=owner-notes&file=f1');
     expect(adminRoute('/activities')).toBe('/activities');
   });

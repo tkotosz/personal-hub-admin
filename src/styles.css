@@ -101,3 +101,13 @@ progress { width: 8rem; accent-color: var(--accent); }
 .snippet strong, .hits a strong { font-weight: 700; }
 .small { font-size: 0.85rem; }
 .topbar .search { margin: 0; flex: 0 1 16rem; }
+
+/* Media: the kinds above the filter, the add/edit form in two columns, an entry's facts. */
+.create { flex-wrap: wrap; }
+.entry-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 0.6rem; }
+.entry-form .wide { grid-column: 1 / -1; }
+.field { display: grid; gap: 0.2rem; }
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.2rem 1rem; margin: 0; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
+nav.actions { margin-bottom: 0.75rem; }

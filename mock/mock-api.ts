@@ -74,15 +74,17 @@ const madeUpFile = (path: string) => ({
 
 /**
  * Made-up answers report no failures: a field named `error` or `…Error` (a sync's or a render's
- * last error) is null, so a screen shows its normal state. GraphQL errors (the operation does not
- * fit the API) stay.
+ * last error) is null, and so is `deletedAt` (nothing made up is in a bin), so a screen shows its
+ * normal state. GraphQL errors (the operation does not fit the API) stay.
  */
 function withoutFailures<T>(value: T): T {
   if (Array.isArray(value)) return value.map(withoutFailures) as T;
   if (value === null || typeof value !== 'object') return value;
   return Object.fromEntries(
     Object.entries(value).map(([key, field]) =>
-      key !== 'errors' && /(^e|E)rror$/.test(key) && typeof field === 'string' ? [key, null] : [key, withoutFailures(field)],
+      key !== 'errors' && (/(^e|E)rror$/.test(key) || key === 'deletedAt') && typeof field === 'string'
+        ? [key, null]
+        : [key, withoutFailures(field)],
     ),
   ) as T;
 }
