@@ -37,7 +37,7 @@ async function openApp(t) {
   return page;
 }
 
-const SCREENS = ['Greetings', 'Matters', 'Activities', 'Videos', 'Media', 'Files', 'Shares', 'Search', 'Notifications', 'Connections'];
+const SCREENS = ['Greetings', 'Matters', 'Activities', 'Videos', 'Media', 'Files', 'Shares', 'Search', 'Notifications', 'Connections', 'Automations'];
 
 test('every screen loads its data from the API without an error', async (t) => {
   const page = await openApp(t);
@@ -279,4 +279,105 @@ test('connections: the needs, connections and providers load; a connection is ma
     await page.getByRole('status').waitFor();
   }
   assert.equal(await page.locator('.error[role="alert"]').count(), 0, (await page.locator('.error').allTextContents()).join('; '));
+});
+
+test('automations: a rule opens, is turned on or off, saved, run; the run and a new rule open', async (t) => {
+  const page = await openApp(t);
+  const noErrors = async (step) => {
+    await page.waitForLoadState('networkidle');
+    assert.equal(await page.locator('.error').count(), 0, `${step}: ${(await page.locator('.error').allTextContents()).join('; ')}`);
+  };
+  await page.getByRole('navigation').getByRole('link', { name: 'Automations' }).click();
+  const rules = page.getByRole('list', { name: 'Rules' });
+  await rules.waitFor();
+  await page.getByRole('heading', { name: 'Latest runs' }).waitFor();
+  await rules.getByRole('switch').first().click();
+  await noErrors('on or off');
+
+  // A rule: its document as YAML, saved (the API takes the JSON made from it).
+  await rules.getByRole('link').first().click();
+  await page.waitForURL(/\/automations\?rule=/);
+  const editor = page.getByLabel('Rule document');
+  await page.waitForFunction(() => document.querySelector('textarea[aria-label="Rule document"]')?.value.startsWith('trigger:'));
+  await page.getByLabel('Name', { exact: true }).fill('Story highlight');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByText('Saved.').waitFor();
+  await noErrors('save');
+
+  // A YAML error is shown, and nothing can be sent.
+  const yaml = await editor.inputValue();
+  await editor.fill('trigger:\n  event: x\n steps: [');
+  await page.getByLabel('YAML error').waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Save' }).isDisabled(), true);
+  await editor.fill(yaml);
+  await page.getByLabel('YAML error').waitFor({ state: 'detached' });
+
+  // The help box lists the tools from the catalog.
+  await page.getByText('What a rule can use').click();
+  await page.getByRole('list', { name: 'Tools' }).waitFor();
+
+  // Run now, with inputs: the run's page opens.
+  await page.getByLabel('Inputs').fill('id: a1');
+  await page.getByRole('button', { name: 'Run now' }).click();
+  await page.waitForURL(/\/automations\?run=/);
+  await page.getByRole('list', { name: 'Steps' }).waitFor();
+  await page.getByText('Waiting for').waitFor();
+  await noErrors('run');
+
+  // Back to the rule, deleted after a confirm in the page.
+  await page.getByRole('region', { name: 'Run' }).getByRole('link').first().click();
+  await page.waitForURL(/\/automations\?rule=/);
+  await page.getByRole('button', { name: 'Delete' }).click();
+  await page.getByRole('button', { name: 'Really delete' }).click();
+  await page.waitForURL(/\/automations$/);
+  await noErrors('delete');
+
+  // A new rule: made from the starter YAML, then its own page opens.
+  await page.getByRole('button', { name: 'New rule' }).click();
+  await page.waitForURL(/\/automations\?rule=new$/);
+  await page.getByLabel('Name', { exact: true }).fill('By hand');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await page.waitForURL(/\/automations\?rule=[0-9a-f-]{36}$/);
+  await noErrors('new rule');
+
+  // A notification's link opens its run.
+  await page.goto(`${APP}/automations?run=r1`);
+  await page.getByRole('list', { name: 'Steps' }).waitFor();
+  await noErrors('run link');
+});
+
+test('videos: an opened video offers Share where the device can share files, Download always', async (t) => {
+  const page = await openApp(t);
+  await page.getByRole('navigation').getByRole('link', { name: 'Videos' }).click();
+  await page.locator('ul.list li .message a').first().click();
+  const opened = page.getByRole('region', { name: 'Opened video' });
+  await opened.locator('video').waitFor();
+  await opened.getByRole('button', { name: 'Download' }).waitFor();
+  const canShare = await page.evaluate(() => navigator.canShare?.({ files: [new File(['x'], 'v.mp4', { type: 'video/mp4' })] }) ?? false);
+  assert.equal(await opened.getByRole('button', { name: 'Share', exact: true }).count(), canShare ? 1 : 0);
+});
+
+test('videos: Share hands the file to the share sheet; an automatic video is then deleted', async (t) => {
+  const page = await openApp(t);
+  // A device with a share sheet, where the owner picks a target.
+  await page.addInitScript(() => {
+    window.sharedFiles = [];
+    navigator.canShare = (data) => Array.isArray(data?.files);
+    navigator.share = async (data) => {
+      window.sharedFiles.push(...data.files.map((file) => ({ name: file.name, type: file.type })));
+    };
+  });
+  await page.goto(`${APP}/videos`);
+  await page.locator('ul.list li .message a').first().click();
+  const opened = page.getByRole('region', { name: 'Opened video' });
+  await opened.locator('video').waitFor();
+  const automatic = (await opened.getByText('Made by an automation').count()) > 0;
+  await opened.getByRole('button', { name: 'Share', exact: true }).click();
+  await page.getByText(automatic ? 'Shared and deleted' : 'Shared.').waitFor();
+  const shared = await page.evaluate(() => window.sharedFiles);
+  assert.equal(shared.length, 1);
+  assert.equal(shared[0].type, 'video/mp4');
+  assert.match(shared[0].name, /\.mp4$/);
+  // The screen's own error (role="alert"); a made-up failed render shown as data is fine.
+  assert.equal(await page.locator('.error[role="alert"]').count(), 0, (await page.locator('.error[role="alert"]').allTextContents()).join('; '));
 });
