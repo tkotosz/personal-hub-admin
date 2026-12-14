@@ -74,7 +74,8 @@ h2 { font-size: 1.1rem; margin: 2rem 0 0.25rem; }
 button.link { background: none; border: none; padding: 0; color: var(--accent); }
 button.link:hover { text-decoration: underline; }
 button.link.folder { font-weight: 600; }
-.new-folder { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.new-folder, .move { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.move input { min-width: 16rem; flex: 1; }
 .upload { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.5rem; }
 .ok { color: var(--ok); }
 .badge.active { color: var(--ok); }

@@ -103,6 +103,21 @@ test('files: browse into a folder and a directory, make a new folder (the API ac
   await folders.waitFor();
 });
 
+test('files: a file is moved to a new path (the API accepts moveFile)', async (t) => {
+  const page = await openApp(t);
+  await page.getByRole('navigation').getByRole('link', { name: 'Files' }).click();
+  await page.getByRole('list', { name: 'Folders' }).getByRole('button').first().click();
+  await page.waitForLoadState('networkidle');
+  const move = page.getByRole('button', { name: 'Move', exact: true }).first();
+  await move.waitFor();
+  await move.click();
+  const field = page.getByLabel(/^New path for /);
+  await field.fill('documents/2026/moved.pdf');
+  await page.getByRole('button', { name: 'Move here' }).click();
+  await page.getByText('to documents/2026/moved.pdf.').waitFor();
+  assert.equal(await page.locator('.error').count(), 0, (await page.locator('.error').allTextContents()).join('; '));
+});
+
 test('matters: Now, Search and Closed load; a new matter is started and its page opens', async (t) => {
   const page = await openApp(t);
   await page.getByRole('navigation').getByRole('link', { name: 'Matters' }).click();

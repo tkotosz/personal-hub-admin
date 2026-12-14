@@ -133,6 +133,16 @@ const fileMutation = async (token: string, name: 'deleteFile' | 'restoreFile', i
 };
 
 export const deleteFile = (token: string, id: string) => fileMutation(token, 'deleteFile', id);
+
+/** Moves or renames a file to `to`, a full path (`documents/2026/invoice.pdf`); it keeps its id. An existing file at `to` is refused (CONFLICT). */
+export async function moveFile(token: string, id: string, to: string): Promise<FilePayload> {
+  const data = await graphql<{ moveFile: FilePayload }>(
+    token,
+    `mutation MoveFile($id: ID!, $to: String!) { moveFile(id: $id, to: $to) { file { ${FIELDS} } userErrors { path code message } } }`,
+    { id, to },
+  );
+  return data.moveFile;
+}
 export const restoreFile = (token: string, id: string) => fileMutation(token, 'restoreFile', id);
 
 export async function getDrive(token: string): Promise<DriveStatus> {

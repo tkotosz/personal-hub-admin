@@ -17,6 +17,7 @@ import {
   getFile,
   listDeletedFiles,
   listFolders,
+  moveFile,
   previewKind,
   restoreFile,
   scanDrive,
@@ -79,6 +80,8 @@ export function FilesScreen({ token, driveClientId, onSessionExpired }: Props) {
   const [drive, setDrive] = useState<DriveStatus | null>(null);
   const [opened, setOpened] = useState<{ file: HubFile; url: string | null } | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState<string | null>(null);
+  /** The file being moved, with the new path as typed (it starts as the current one). */
+  const [moving, setMoving] = useState<{ fileId: string; to: string } | null>(null);
   const [confirmingDisconnect, setConfirmingDisconnect] = useState(false);
   const [uploadFolder, setUploadFolder] = useState(initial.current.path ?? '');
   const [chosen, setChosen] = useState<File[]>([]);
@@ -243,6 +246,20 @@ export function FilesScreen({ token, driveClientId, onSessionExpired }: Props) {
     setConfirmingDelete(null);
     if (opened?.file.id === file.id) closeOpened();
     await mutate(() => deleteFile(token, file.id));
+  };
+
+  /** Moves or renames a file to the path typed; the list then shows where it went. */
+  const onMove = async (event: FormEvent, file: HubFile) => {
+    event.preventDefault();
+    const to = cleanPath(moving?.to ?? '');
+    if (to === '' || to === file.path) return setMoving(null);
+    const result = await run(() => moveFile(token, file.id, to));
+    if (succeeded(result)) {
+      setMoving(null);
+      if (opened?.file.id === file.id) closeOpened();
+      setNotice(`Moved ${file.name} to ${to}.`);
+      await reload();
+    }
   };
 
   /** Makes a public link to the file (shares service); the link shows with a copy button. */
@@ -436,6 +453,20 @@ export function FilesScreen({ token, driveClientId, onSessionExpired }: Props) {
               <div className="actions">
                 <button disabled={busy} onClick={() => void open(file)}>Open</button>
                 <button disabled={busy} onClick={() => void onDownload(file)}>Download</button>
+                {moving?.fileId === file.id ? (
+                  <form className="move" onSubmit={(e) => void onMove(e, file)}>
+                    <input
+                      autoFocus
+                      value={moving.to}
+                      onChange={(e) => setMoving({ fileId: file.id, to: e.target.value })}
+                      aria-label={`New path for ${file.name}`}
+                    />
+                    <button className="primary" disabled={busy || cleanPath(moving.to) === ''}>Move here</button>
+                    <button type="button" onClick={() => setMoving(null)}>Cancel</button>
+                  </form>
+                ) : (
+                  <button disabled={busy} onClick={() => setMoving({ fileId: file.id, to: file.path })}>Move</button>
+                )}
                 {shareControls(file)}
                 {confirmingDelete === file.id ? (
                   <>
