@@ -14,7 +14,10 @@ const LINK_LABEL: Record<LinkKind, string> = {
   BLOCKS: 'Blocks', BLOCKED_BY: 'Blocked by', BEFORE: 'Before', AFTER: 'After', PART_OF: 'Part of', CONTAINS: 'Contains', RELATED: 'Related',
 };
 
-/** A matter's page: its time, its tags, its links, the actions, and its timeline (or its occurrences). */
+/**
+ * A matter's page: its time, its tags, its links, the actions, its timeline (the matter's own items)
+ * and, for a recurring matter, its occurrences with their items.
+ */
 export function MatterPage({ token, id, onSessionExpired, go }: Props) {
   const { busy, error, run, succeeded } = useApi(onSessionExpired);
   const [matter, setMatter] = useState<Matter | null | undefined>(undefined);
@@ -40,6 +43,9 @@ export function MatterPage({ token, id, onSessionExpired, go }: Props) {
   if (matter === null) return <main className="matters"><div className="m-page"><p className="m-error">No such matter.</p><button className="m-act" onClick={() => go('/matters')}>Back to Now</button></div></main>;
 
   const recurring = matter.time.recurrence !== null;
+  // The matter's own items; a recurring matter's occurrence items are shown with their occurrence.
+  const items: MatterItem[] = matter.items;
+  const ownItems = recurring ? items.filter((item) => item.occurrence === null) : items;
   const open = matter.status === 'OPEN' || matter.status === 'PAST';
   const deadline = matter.time.kind === 'DEADLINE' && matter.time.date !== null ? countdown(matter.time.date, today()) : null;
   const waiting = new Set(matter.waitsFor.map((m) => m.id));
@@ -118,7 +124,12 @@ export function MatterPage({ token, id, onSessionExpired, go }: Props) {
           {matter.status === 'DELETED' && <button className="m-act m-main" disabled={busy} onClick={() => void change(() => restoreMatter(token, matter.id))}>Restore</button>}
         </div>
 
-        {recurring ? (
+        <section className="m-tl">
+          <h2>Timeline</h2>
+          {ownItems.length === 0 ? <p className="m-empty">Nothing yet: add notes, links, files and screenshots as they come.</p> : <Timeline items={ownItems} token={token} onRemove={remove} run={run} />}
+        </section>
+
+        {recurring && (
           <section className="m-occ">
             <h2>Occurrences</h2>
             {matter.occurrences.map((occurrence) => {
@@ -133,16 +144,11 @@ export function MatterPage({ token, id, onSessionExpired, go }: Props) {
                     </span>
                   </summary>
                   <div className="m-in">
-                    {occurrence.items.length === 0 ? <p className="m-empty">{next ? 'Notes, links and files added now go here.' : 'Nothing kept.'}</p> : <Timeline items={occurrence.items} token={token} onRemove={remove} run={run} />}
+                    {occurrence.items.length === 0 ? <p className="m-empty">Nothing kept for this day.</p> : <Timeline items={occurrence.items} token={token} onRemove={remove} run={run} />}
                   </div>
                 </details>
               );
             })}
-          </section>
-        ) : (
-          <section className="m-tl">
-            <h2>Timeline</h2>
-            {matter.items.length === 0 ? <p className="m-empty">Nothing yet: add notes, links, files and screenshots as they come.</p> : <Timeline items={matter.items} token={token} onRemove={remove} run={run} />}
           </section>
         )}
       </div>
