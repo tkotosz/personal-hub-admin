@@ -133,12 +133,12 @@ test('share: what Android shared is added to a new matter', async (t) => {
   // What the service worker keeps for a share (public/sw.js), put in place as it would be.
   await page.evaluate(async () => {
     const cache = await caches.open('shared');
-    const shared = { title: 'Soča valley: four quiet gravel days', text: 'https://ride-notes.example/soca-gravel', url: '', files: [], at: Date.now() };
+    const shared = { title: 'Mátra hills: four quiet gravel days', text: 'https://ride-notes.example/matra-gravel', url: '', files: [], at: Date.now() };
     await cache.put('/shared/test-share', new Response(JSON.stringify(shared), { headers: { 'content-type': 'application/json' } }));
   });
   await page.goto(`${APP}/share/test-share`);
   await page.getByRole('heading', { name: 'Add to a matter' }).waitFor();
-  await page.getByText('ride-notes.example/soca-gravel').waitFor();
+  await page.getByText('ride-notes.example/matra-gravel').waitFor();
   await page.getByRole('button', { name: /New matter from this/ }).click();
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await page.waitForURL(/\/matters\/[0-9a-f-]{36}$/);

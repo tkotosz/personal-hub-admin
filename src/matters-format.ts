@@ -94,7 +94,7 @@ export function heading(todayCount: number, closeDeadlines: number): string {
   return partsList.length === 0 ? 'A quiet week' : partsList.join(', ');
 }
 
-/** A link's address without its scheme: `ride-notes.example/soca-gravel`. */
+/** A link's address without its scheme: `ride-notes.example/matra-gravel`. */
 export function shortUrl(url: string): string {
   return url.replace(/^https?:\/\//, '').replace(/\/$/, '');
 }

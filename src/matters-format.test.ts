@@ -38,6 +38,6 @@ describe('matters formatting', () => {
     expect(heading(1, 2)).toBe('1 today, 2 close deadlines');
     expect(heading(0, 1)).toBe('1 close deadline');
     expect(heading(0, 0)).toBe('A quiet week');
-    expect(shortUrl('https://ride-notes.example/soca-gravel/')).toBe('ride-notes.example/soca-gravel');
+    expect(shortUrl('https://ride-notes.example/matra-gravel/')).toBe('ride-notes.example/matra-gravel');
   });
 });
