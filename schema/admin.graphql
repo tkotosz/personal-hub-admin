@@ -116,10 +116,6 @@ type TitleTarget {
   """
   name: String!
   """
-  Whether this hub has the target's API client (its id and secret are set).
-  """
-  configured: Boolean!
-  """
   Whether the owner has connected it; changes owed while it is not wait and go out once it is.
   """
   connected: Boolean!
@@ -219,10 +215,6 @@ type Query {
   activityTotals(groupBy: TotalsGroup!, from: DateTime, to: DateTime, sport: String): [ActivityTotals!]!
   garminStatus: GarminStatus!
   titleTargets: [TitleTarget!]!
-  """
-  Where the owner approves connecting a title target, to come back to redirectUri with a code and state; null when the target is not configured. Ride with GPS is connected from the admin app; Strava with the console command (its app accepts only localhost besides its own domain).
-  """
-  titleTargetAuthorizeUrl(target: String!, redirectUri: String!, state: String!): String
   """
   Newest first. Deleted files are left out. `prefix` limits to paths starting with it.
   """
@@ -398,18 +390,6 @@ type Mutation {
   """
   importGarminExport(path: String!): JobPayload!
   """
-  Keeps the owner's Garmin Personal API key (encrypted).
-  """
-  setGarminKey(input: SetGarminKeyInput!): GarminKeyPayload!
-  """
-  The code the title target sent back (with the same redirectUri as in the authorization) is exchanged for its tokens.
-  """
-  connectTitleTarget(input: ConnectTitleTargetInput!): TitleTargetPayload!
-  """
-  Revokes the tokens at the title target and forgets them.
-  """
-  disconnectTitleTarget(target: String!): TitleTargetPayload!
-  """
   Soft delete (restorable for 30 days).
   """
   deleteFile(id: ID!): FilePayload!
@@ -437,14 +417,6 @@ type Mutation {
   Owner only: scans the hub's Drive folder now for what was changed there by hand (the worker does it every hour): new files registered, moved ones moved, trashed or removed ones deleted, ones taken out of Drive's trash restored. Nothing for the local stand-in.
   """
   scanDrive: ScanDrivePayload!
-  """
-  Owner only: connects Google Drive with the code from Google's consent screen (full Drive access, scope `drive`; offline access, PKCE). Refused (GOOGLE_REFUSED) when Google granted less.
-  """
-  connectGoogleDrive(code: String!, redirectUri: String!, codeVerifier: String!): DriveStatusPayload!
-  """
-  Owner only: forgets the Google Drive connection (the files stay in Drive).
-  """
-  disconnectGoogleDrive: DriveStatusPayload!
   createGreeting(input: CreateGreetingInput!): GreetingPayload!
   updateGreeting(input: UpdateGreetingInput!): GreetingPayload!
   """
@@ -577,11 +549,6 @@ type Mutation {
   deleteCredential(id: ID!): DeleteCredentialPayload!
 }
 
-type TitleTargetPayload {
-  titleTarget: TitleTarget
-  userErrors: [UserError!]!
-}
-
 type ActivityPayload {
   activity: Activity
   userErrors: [UserError!]!
@@ -589,11 +556,6 @@ type ActivityPayload {
 
 type JobPayload {
   started: Boolean!
-  userErrors: [UserError!]!
-}
-
-type GarminKeyPayload {
-  garminStatus: GarminStatus
   userErrors: [UserError!]!
 }
 
@@ -739,11 +701,6 @@ type ScanDrivePayload {
   Left out: Google Docs files (no file to keep), files directly in the root folder, names that are not valid paths, paths another file holds.
   """
   skipped: Int!
-  userErrors: [UserError!]!
-}
-
-type DriveStatusPayload {
-  drive: DriveStatus
   userErrors: [UserError!]!
 }
 
@@ -1612,12 +1569,6 @@ enum RenderJobState {
   CANCELLED
 }
 
-input ConnectTitleTargetInput {
-  target: String!
-  code: String!
-  redirectUri: String!
-}
-
 input RenameActivityInput {
   id: ID!
   name: String!
@@ -1625,14 +1576,6 @@ input RenameActivityInput {
   Left out: the description stays as it is.
   """
   description: String
-}
-
-input SetGarminKeyInput {
-  key: String!
-  """
-  When the key expires (as chosen in Garmin Connect).
-  """
-  expiresAt: DateTime
 }
 
 input CreateGreetingInput {

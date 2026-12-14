@@ -57,7 +57,7 @@ Everything runs in containers (Node from the pinned image; the browser tests in 
   API). A later feature that needs the worker (the Android share target) adds its `share_target`
   to the manifest and a `fetch` listener to `sw.js`: one worker, scope `/`.
 - `nginx/`: serving the built files; `config.json` from the container's environment
-  (`AUTH_HOST`, `GOOGLE_DRIVE_CLIENT_ID`); the security headers (strict Content-Security-Policy).
+  (`AUTH_HOST`); the security headers (strict Content-Security-Policy).
 - `schema/admin.graphql`: the snapshot of the composed admin API.
 - `mock/`, `tests/browser/`: the mock API and the browser tests against it.
 
