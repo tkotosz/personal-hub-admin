@@ -91,3 +91,12 @@ progress { width: 8rem; accent-color: var(--accent); }
 .badge.notification-queued, .badge.notification-held, .badge.notification-duplicate { color: var(--muted); }
 .badge.notification-failed, .badge.notification-rejected { color: var(--danger); }
 .badge.notification-expired, .badge.notification-no_device { color: var(--warn); }
+
+/* Search: the form, a hit's snippet */
+.search { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0 0 1rem; }
+.search input[type='search'] { flex: 1 1 14rem; }
+.hits .message { align-items: baseline; }
+.snippet { flex-basis: 100%; }
+.snippet strong, .hits a strong { font-weight: 700; }
+.small { font-size: 0.85rem; }
+.topbar .search { margin: 0; flex: 0 1 16rem; }

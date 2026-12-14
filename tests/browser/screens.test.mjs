@@ -37,7 +37,7 @@ async function openApp(t) {
   return page;
 }
 
-const SCREENS = ['Greetings', 'Matters', 'Activities', 'Videos', 'Files', 'Shares', 'Notifications'];
+const SCREENS = ['Greetings', 'Matters', 'Activities', 'Videos', 'Files', 'Shares', 'Search', 'Notifications'];
 
 test('every screen loads its data from the API without an error', async (t) => {
   const page = await openApp(t);
@@ -154,6 +154,17 @@ test('logging out goes through the identity provider and back', async (t) => {
   // Back in the app: logged in again at once (a silent login, as with Dex's session) or offering
   // "Log in" (the app tries a silent login at most once a minute).
   await page.getByRole('button', { name: /^Log (in|out)$/ }).waitFor();
+});
+
+test('search: words from the top bar find things, shown with a link to open them', async (t) => {
+  const page = await openApp(t);
+  await page.getByLabel('Search everything').fill('ride');
+  await page.getByLabel('Search everything').press('Enter');
+  await page.waitForLoadState('networkidle');
+  assert.equal(new URL(page.url()).pathname, '/search');
+  assert.equal(await page.getByLabel('Search words').inputValue(), 'ride');
+  assert.equal(await page.locator('.error').count(), 0, (await page.locator('.error').allTextContents()).join('; '));
+  assert.ok((await page.locator('.hits li').count()) > 0, 'the made-up hits are listed');
 });
 
 test('notifications: the app is installable, and quiet hours and a test notification go through the API', async (t) => {

@@ -9,6 +9,8 @@ import { MattersScreen } from './MattersScreen.tsx';
 import { FilesScreen } from './FilesScreen.tsx';
 import { GreetingsScreen } from './GreetingsScreen.tsx';
 import { keepRideWithGpsCallback } from './ridewithgps.ts';
+import { adminRoute } from './search.ts';
+import { SearchScreen } from './SearchScreen.tsx';
 import { ShareScreen } from './ShareScreen.tsx';
 import { SharesScreen } from './SharesScreen.tsx';
 import { VideosScreen } from './VideosScreen.tsx';
@@ -56,10 +58,13 @@ async function silentLogin(users: UserManager): Promise<void> {
 
 /**
  * The screens, by address: `/matters…` the matters (life admin), `/activities` the activities,
- * `/videos` Wornways videos, `/browse` files, `/shares` the public links, `/notifications` the
- * notifier, `/share/<id>` something shared from Android's share sheet, anything else the greetings.
+ * `/videos` Wornways videos, `/browse` files, `/shares` the public links, `/search` one search
+ * across every service, `/notifications` the notifier, `/share/<id>` something shared from
+ * Android's share sheet, anything else the greetings. A link in the contract's short form
+ * (`/activities/<id>`, from a search result or a notification) is first made into the screen's
+ * own address (`adminRoute`).
  */
-type Screen = 'greetings' | 'matters' | 'activities' | 'videos' | 'files' | 'shares' | 'notifications' | 'share';
+type Screen = 'greetings' | 'matters' | 'activities' | 'videos' | 'files' | 'shares' | 'search' | 'notifications' | 'share';
 const SCREENS: { screen: Screen; path: string; label: string }[] = [
   { screen: 'greetings', path: '/', label: 'Greetings' },
   { screen: 'matters', path: '/matters', label: 'Matters' },
@@ -67,6 +72,7 @@ const SCREENS: { screen: Screen; path: string; label: string }[] = [
   { screen: 'videos', path: '/videos', label: 'Videos' },
   { screen: 'files', path: '/browse', label: 'Files' },
   { screen: 'shares', path: '/shares', label: 'Shares' },
+  { screen: 'search', path: '/search', label: 'Search' },
   { screen: 'notifications', path: '/notifications', label: 'Notifications' },
 ];
 const screenAt = (path: string): Screen =>
@@ -84,6 +90,8 @@ const screenAt = (path: string): Screen =>
 export function App() {
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [screen, setScreen] = useState<Screen>(() => screenAt(location.pathname));
+  // a new search from the top bar opens the search screen anew, with the words from the address
+  const [searchKey, setSearchKey] = useState(0);
   const [path, setPath] = useState(location.pathname);
   /** Goes to another address of the app without loading it again. */
   const navigate = (to: string) => {
@@ -108,6 +116,10 @@ export function App() {
       keepDriveCallback();
       // Ride with GPS's answer for connecting renames, kept the same way.
       keepRideWithGpsCallback();
+      // a link in the contract's short form opens its screen's own address
+      const route = adminRoute(location.pathname);
+      if (route !== location.pathname && location.search === '') history.replaceState(null, '', route);
+      setPath(location.pathname);
       setScreen(screenAt(location.pathname));
       const config = await loadConfig();
       const users = createUserManager(config);
@@ -212,6 +224,18 @@ export function App() {
                 </a>
               ))}
             </nav>
+            <form
+              className="search"
+              role="search"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const words = new FormData(event.currentTarget).get('q');
+                navigate(`/search?q=${encodeURIComponent(typeof words === 'string' ? words : '')}`);
+                setSearchKey((n) => n + 1);
+              }}
+            >
+              <input name="q" type="search" aria-label="Search everything" placeholder="Search…" />
+            </form>
             <span className="muted">{state.user.profile.email}</span>
             <button onClick={signOut}>Log out</button>
           </header>
@@ -227,6 +251,8 @@ export function App() {
             <FilesScreen token={state.user.access_token} driveClientId={state.config.driveClientId} onSessionExpired={sessionExpired} />
           ) : screen === 'shares' ? (
             <SharesScreen token={state.user.access_token} onSessionExpired={sessionExpired} />
+          ) : screen === 'search' ? (
+            <SearchScreen key={searchKey} token={state.user.access_token} onSessionExpired={sessionExpired} />
           ) : screen === 'notifications' ? (
             <NotificationsScreen token={state.user.access_token} onSessionExpired={sessionExpired} />
           ) : (

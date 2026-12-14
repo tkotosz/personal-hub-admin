@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { duration, km } from './activities.ts';
 import { breadcrumbs, childPath, cleanPath, directoryOf, encodePath, formatSize, previewKind } from './files.ts';
 import { status, type Greeting } from './greetings.ts';
+import { adminRoute } from './search.ts';
 
 describe('files', () => {
   it('encodes each path segment and keeps the slashes', () => {
@@ -53,3 +54,17 @@ describe('greetings', () => {
     expect(status(greeting('2026-01-02T00:00:00Z', '2026-01-03T00:00:00Z'))).toBe('changed');
   });
 });
+
+describe('search', () => {
+  it("opens a link in the contract's short form at the screen's own address", () => {
+    expect(adminRoute('/activities/01a2-x')).toBe('/activities?activity=01a2-x');
+    expect(adminRoute('/videos/v1')).toBe('/videos?video=v1');
+    expect(adminRoute('/browse?path=owner-notes&file=f1')).toBe('/browse?path=owner-notes&file=f1');
+    expect(adminRoute('/activities')).toBe('/activities');
+  });
+  it('opens the start page for anything that is not a path of the app', () => {
+    expect(adminRoute('https://evil.example/x')).toBe('/');
+    expect(adminRoute('//evil.example/x')).toBe('/');
+  });
+});
+

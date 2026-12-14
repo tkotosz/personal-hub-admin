@@ -46,7 +46,9 @@ Everything runs in containers (Node from the pinned image; the browser tests in 
 
 - `src/`: the app. `App.tsx` (login gate, screens by address), one `<Name>Screen.tsx` and one
   `<name>.ts` (its API calls) per service, `api.ts` (GraphQL to `/graphql`), `auth.ts` (OIDC with
-  PKCE through Dex), `files.ts` (the file route).
+  PKCE through Dex), `files.ts` (the file route). `search.ts` has `adminRoute`: a link into the
+  app in the contract's short form (`/activities/<id>`, from search results and notifications)
+  made into the screen's own address (`/activities?activity=<id>`).
 - `public/`: files served as they are: `manifest.webmanifest` and `icons/` (the app is
   installable), `sw.js` (the service worker: shows the notifier's push messages and opens their
   link on a tap; a plain file, no build step), `privacy.html`. `src/notifications.ts` registers
