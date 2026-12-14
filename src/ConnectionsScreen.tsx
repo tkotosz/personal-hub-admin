@@ -85,6 +85,12 @@ export function ConnectionsScreen({ token, onSessionExpired }: Props) {
   const providers = status?.providers ?? [];
   const credentials = status?.credentials ?? [];
   const named = (id: string | null) => credentials.find((c) => c.id === id)?.name ?? null;
+  // a provider whose definition is no use is a problem like the catalog's own
+  const problems = [
+    ...(status?.problems ?? []),
+    ...providers.filter((p) => p.state === 'INVALID' && p.problem !== null).map((p) => `${p.key}: ${p.problem}`),
+  ];
+  const changed = providers.filter((p) => p.state === 'DEFINITION_CHANGED' && p.offeredDefinition !== null);
 
   return (
     <main className="content">
@@ -95,16 +101,42 @@ export function ConnectionsScreen({ token, onSessionExpired }: Props) {
       </p>
       {notice !== null && <p className="ok" role="status">{notice}</p>}
       {error !== null && <p className="error" role="alert">{error}</p>}
-      {status !== null && status.problems.length > 0 && (
+      {status !== null && problems.length > 0 && (
         <section className="card" aria-label="Problems">
           <h2>Problems in the services' connections.yaml</h2>
           <ul>
-            {status.problems.map((problem) => (
+            {problems.map((problem) => (
               <li key={problem}>{problem}</li>
             ))}
           </ul>
         </section>
       )}
+      {changed.map((provider) => (
+        <section key={provider.key} className="card" aria-label={`${provider.name ?? provider.key} definition changed`}>
+          <h2>{provider.name ?? provider.key}: its definition changed</h2>
+          <p className="muted">
+            {provider.definedBy.join(', ') || 'A service'} now offers other settings for {provider.name ?? provider.key}. Until you confirm
+            them, its connections keep using the ones you confirmed: check where the client secret and tokens would go.
+          </p>
+          <details open>
+            <summary>In use</summary>
+            <pre>{definitionLines(provider.definition).join('\n')}</pre>
+          </details>
+          <details open>
+            <summary>Offered now</summary>
+            <pre>{definitionLines(provider.offeredDefinition).join('\n')}</pre>
+          </details>
+          <div className="actions">
+            <button
+              className="primary"
+              disabled={busy}
+              onClick={() => void act(() => confirmProviderDefinition(token, provider.key), `The new definition of ${provider.name ?? provider.key} is in use.`)}
+            >
+              Confirm the new definition
+            </button>
+          </div>
+        </section>
+      ))}
 
       <section className="card" aria-label="Needs">
         <h2>What the services need</h2>
@@ -170,21 +202,6 @@ export function ConnectionsScreen({ token, onSessionExpired }: Props) {
           />
         )}
       </section>
-
-      <section className="card" aria-label="Providers">
-        <h2>Providers</h2>
-        {status !== null && providers.length === 0 && <p className="muted">No service defines a provider.</p>}
-        <ul className="list">
-          {providers.map((provider) => (
-            <ProviderRow
-              key={provider.key}
-              provider={provider}
-              busy={busy}
-              onConfirm={() => void act(() => confirmProviderDefinition(token, provider.key), `The new definition of ${provider.name ?? provider.key} is in use.`)}
-            />
-          ))}
-        </ul>
-      </section>
     </main>
   );
 }
@@ -245,6 +262,7 @@ function CredentialRow(props: {
         {credential.expiresAt !== null && <span className="muted"> · expires {day(credential.expiresAt)}</span>}
         {credential.lastUsedAt !== null && <span className="muted"> · last used {when(credential.lastUsedAt)}</span>}
         {credential.lastError !== null && <span className="error"> {credential.lastError}</span>}
+        {provider?.state === 'DEFINITION_CHANGED' && <span className="badge provider-definition-changed">definition changed: confirm above</span>}
         {credential.fields.length > 0 && (
           <span className="muted">
             {' · '}
@@ -413,6 +431,12 @@ function NewCredential(props: {
       <button className="primary" disabled={props.busy || provider === '' || name.trim() === ''}>
         Make
       </button>
+      {chosen !== undefined && chosen.definition !== null && (
+        <details className="wide">
+          <summary>{chosen.kind === 'OAUTH2' ? 'Where the client secret and tokens go' : 'What it asks for'}</summary>
+          <pre>{definitionLines(chosen.definition).join('\n')}</pre>
+        </details>
+      )}
     </form>
   );
 }
@@ -435,37 +459,5 @@ function ClientForm(props: { busy: boolean; onSave: (clientId: string, secret: s
         Save
       </button>
     </form>
-  );
-}
-
-function ProviderRow(props: { provider: Provider; busy: boolean; onConfirm: () => void }) {
-  const { provider } = props;
-  return (
-    <li>
-      <div className="message">
-        <strong>{provider.name ?? provider.key}</strong>
-        <span className="muted"> {provider.key}</span>
-        <span className={`badge provider-${provider.state.toLowerCase().replace('_', '-')}`}>{STATE_LABEL[provider.state]}</span>
-        {provider.definedBy.length > 0 && <span className="muted"> · defined by {provider.definedBy.join(', ')}</span>}
-        {provider.problem !== null && <span className="error"> {provider.problem}</span>}
-        <details>
-          <summary>Definition in use</summary>
-          <pre>{definitionLines(provider.definition).join('\n')}</pre>
-        </details>
-        {provider.offeredDefinition !== null && (
-          <details open>
-            <summary>Offered now, not in use until you confirm it</summary>
-            <pre>{definitionLines(provider.offeredDefinition).join('\n')}</pre>
-          </details>
-        )}
-      </div>
-      {provider.state === 'DEFINITION_CHANGED' && provider.offeredDefinition !== null && (
-        <div className="actions">
-          <button className="primary" disabled={props.busy} onClick={props.onConfirm}>
-            Confirm the new definition
-          </button>
-        </div>
-      )}
-    </li>
   );
 }
