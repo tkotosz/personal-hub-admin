@@ -3,6 +3,7 @@ import { useApi } from './useApi.ts';
 import {
   changesOf,
   createEntry,
+  dateText,
   deleteEntry,
   formOf,
   getEntry,
@@ -405,7 +406,7 @@ export function MediaScreen({ token, onSessionExpired }: Props) {
                 <dd>{opened.sourceIds.join(', ')}</dd>
               </>
             )}
-            <dt>Added</dt>
+            <dt>In the hub since</dt>
             <dd>
               {when(opened.createdAt)}
               {opened.updatedAt !== opened.createdAt && <>, changed {when(opened.updatedAt)}</>}
@@ -482,7 +483,7 @@ export function MediaScreen({ token, onSessionExpired }: Props) {
                 </a>
                 <span className="badge draft">{KIND_LABEL[entry.kind]}</span>
                 <span className="muted">
-                  {[entry.year, STATUS_LABEL[entry.status], ratingText(entry.rating), entry.progress]
+                  {[entry.year, STATUS_LABEL[entry.status], ratingText(entry.rating), dateText(entry), entry.progress]
                     .filter((part) => part !== null && part !== '')
                     .join(' · ')}
                 </span>

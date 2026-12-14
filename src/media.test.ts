@@ -1,6 +1,6 @@
 // Unit tests of the media screen's helpers: the form to the API's input and back.
 import { describe, expect, it } from 'vitest';
-import { changesOf, formOf, inputOf, ratingText, thisMonth, type MediaEntry } from './media.ts';
+import { changesOf, dateText, formOf, inputOf, ratingText, thisMonth, type MediaEntry } from './media.ts';
 
 const entry: MediaEntry = {
   id: 'm1',
@@ -55,6 +55,12 @@ describe('media', () => {
     expect(input.links).toEqual([{ site: 'imdb', url: 'https://example.org/t/1' }]);
     expect(input).not.toHaveProperty('times');
     expect(input.rating).toBeNull();
+  });
+
+  it('says when: finished, else rated', () => {
+    expect(dateText({ finishedOn: '2025-03', ratedOn: '2025-04-01' })).toBe('finished 2025-03');
+    expect(dateText({ finishedOn: null, ratedOn: '2014-04-28' })).toBe('rated 2014-04-28');
+    expect(dateText({ finishedOn: null, ratedOn: null })).toBe('');
   });
 
   it('writes this month as a partial date', () => {
