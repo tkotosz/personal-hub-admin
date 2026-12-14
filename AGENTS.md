@@ -39,7 +39,8 @@ Everything runs in containers (Node from the pinned image; the browser tests in 
   (unsigned tokens: the app does not check signatures; gateway-admin does).
 - `/graphql`: every operation runs against `schema/admin.graphql` with made-up answers. An
   operation the real API would refuse (a missing field, a wrong variable type) is refused here
-  too. Every mutation succeeds; fields named `error` or `…Error` are null.
+  too. Every mutation succeeds; fields named `error` or `…Error` are null, and so is `deletedAt`
+  (nothing made up is in a bin).
 - `/files/…`, `/ids/…`: uploads accepted, downloads answer a made-up file.
 
 ## Layout

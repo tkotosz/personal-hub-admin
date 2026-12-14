@@ -70,15 +70,16 @@ export async function reindexSearch(token: string): Promise<{ userErrors: UserEr
 /**
  * Where a link into the admin app (personal-hub contract/notifications.md, "Links": a path such as
  * `/activities/<id>`) opens: the contract's short form made into the screen's own address
- * (`/activities?activity=<id>`, `/videos?video=<id>`); any other path as it is. Anything that is
+ * (`/activities?activity=<id>`, `/videos?video=<id>`, `/media?entry=<id>`); any other path as it is. Anything that is
  * not a path of this app (a full URL, `//host`) opens the start page.
  */
 export function adminRoute(link: string): string {
   if (!link.startsWith('/') || link.startsWith('//')) return '/';
-  const short = /^\/(activities|videos)\/([^/?#]+)$/.exec(link);
+  const short = /^\/(activities|videos|media)\/([^/?#]+)$/.exec(link);
   if (short === null) return link;
   const [, screen, id] = short;
-  return `/${screen}?${screen === 'activities' ? 'activity' : 'video'}=${id}`;
+  const parameter = { activities: 'activity', videos: 'video', media: 'entry' }[screen as 'activities' | 'videos' | 'media'];
+  return `/${screen}?${parameter}=${id}`;
 }
 
 /** The names of the things a hit can be, for the screen: the service's own word, readable. */

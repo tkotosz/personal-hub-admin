@@ -6,6 +6,7 @@ import { keepDriveCallback } from './drive.ts';
 import { keepThisDeviceCurrent } from './notifications.ts';
 import { NotificationsScreen } from './NotificationsScreen.tsx';
 import { MattersScreen } from './MattersScreen.tsx';
+import { MediaScreen } from './MediaScreen.tsx';
 import { FilesScreen } from './FilesScreen.tsx';
 import { GreetingsScreen } from './GreetingsScreen.tsx';
 import { keepRideWithGpsCallback } from './ridewithgps.ts';
@@ -58,18 +59,19 @@ async function silentLogin(users: UserManager): Promise<void> {
 
 /**
  * The screens, by address: `/matters…` the matters (life admin), `/activities` the activities,
- * `/videos` Wornways videos, `/browse` files, `/shares` the public links, `/search` one search
+ * `/videos` Wornways videos, `/media` what was watched, read and played, `/browse` files, `/shares` the public links, `/search` one search
  * across every service, `/notifications` the notifier, `/share/<id>` something shared from
  * Android's share sheet, anything else the greetings. A link in the contract's short form
  * (`/activities/<id>`, from a search result or a notification) is first made into the screen's
  * own address (`adminRoute`).
  */
-type Screen = 'greetings' | 'matters' | 'activities' | 'videos' | 'files' | 'shares' | 'search' | 'notifications' | 'share';
+type Screen = 'greetings' | 'matters' | 'activities' | 'videos' | 'media' | 'files' | 'shares' | 'search' | 'notifications' | 'share';
 const SCREENS: { screen: Screen; path: string; label: string }[] = [
   { screen: 'greetings', path: '/', label: 'Greetings' },
   { screen: 'matters', path: '/matters', label: 'Matters' },
   { screen: 'activities', path: '/activities', label: 'Activities' },
   { screen: 'videos', path: '/videos', label: 'Videos' },
+  { screen: 'media', path: '/media', label: 'Media' },
   { screen: 'files', path: '/browse', label: 'Files' },
   { screen: 'shares', path: '/shares', label: 'Shares' },
   { screen: 'search', path: '/search', label: 'Search' },
@@ -247,6 +249,8 @@ export function App() {
             <ActivitiesScreen token={state.user.access_token} onSessionExpired={sessionExpired} />
           ) : screen === 'videos' ? (
             <VideosScreen token={state.user.access_token} onSessionExpired={sessionExpired} />
+          ) : screen === 'media' ? (
+            <MediaScreen token={state.user.access_token} onSessionExpired={sessionExpired} />
           ) : screen === 'files' ? (
             <FilesScreen token={state.user.access_token} driveClientId={state.config.driveClientId} onSessionExpired={sessionExpired} />
           ) : screen === 'shares' ? (

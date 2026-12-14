@@ -37,7 +37,7 @@ async function openApp(t) {
   return page;
 }
 
-const SCREENS = ['Greetings', 'Matters', 'Activities', 'Videos', 'Files', 'Shares', 'Search', 'Notifications'];
+const SCREENS = ['Greetings', 'Matters', 'Activities', 'Videos', 'Media', 'Files', 'Shares', 'Search', 'Notifications'];
 
 test('every screen loads its data from the API without an error', async (t) => {
   const page = await openApp(t);
@@ -206,4 +206,46 @@ test('notifications: the app is installable, and quiet hours and a test notifica
     await page.getByText('Test notification sent').waitFor();
   }
   assert.equal(await page.locator('.error').count(), 0, (await page.locator('.error').allTextContents()).join('; '));
+});
+
+test('media: filter, open an entry, change its status and rating, edit, delete, add, import', async (t) => {
+  const page = await openApp(t);
+  const noErrors = async (step) => {
+    await page.waitForLoadState('networkidle');
+    assert.equal(await page.locator('.error').count(), 0, `${step}: ${(await page.locator('.error').allTextContents()).join('; ')}`);
+  };
+  await page.getByRole('navigation').getByRole('link', { name: 'Media' }).click();
+  await page.getByRole('navigation', { name: 'Kinds' }).getByRole('button', { name: 'Movies' }).click();
+  await page.getByLabel('Order').selectOption('RATING');
+  await page.getByLabel('Title or creator').fill('orchards');
+  await page.getByRole('button', { name: 'Find' }).click();
+  await noErrors('filter');
+
+  await page.locator('.list li a').first().click();
+  const opened = page.getByRole('region', { name: 'Opened entry' });
+  await opened.waitFor();
+  await opened.getByRole('button', { name: 'Dropped' }).click();
+  await noErrors('status');
+  await opened.getByLabel('Rating').selectOption('8');
+  await noErrors('rating');
+  await opened.getByRole('button', { name: 'Edit' }).click();
+  await page.getByLabel('Hungarian title').fill('Üveg gyümölcsösök');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await noErrors('edit');
+
+  await page.getByRole('region', { name: 'Opened entry' }).getByRole('button', { name: 'Delete' }).click();
+  await noErrors('delete');
+  await page.getByRole('status').getByRole('button', { name: 'Undo' }).click();
+  await noErrors('undo');
+
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await page.getByLabel('Original title').fill('Salt and Signals');
+  await page.getByLabel('Rating out of 10').fill('7');
+  await page.getByRole('region', { name: 'Add an entry' }).getByRole('button', { name: 'Add' }).click();
+  await noErrors('add');
+
+  await page.getByText('Import an export').click();
+  await page.getByLabel('Export path in files').fill('media/imports/ratings.csv');
+  await page.getByRole('button', { name: 'Import' }).click();
+  await noErrors('import');
 });
