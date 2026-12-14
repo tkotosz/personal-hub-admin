@@ -174,7 +174,7 @@ function Search({ token, onSessionExpired, go }: ScreenProps) {
           <h1>Search</h1>
           <div className="m-field">
             <Icon name="search" />
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="bank contract, Slovenia, dentist…" aria-label="Search matters" autoFocus />
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="bank contract, bike trip, dentist…" aria-label="Search matters" autoFocus />
           </div>
         </div>
         {error !== null && <p className="m-error" role="alert">{error}</p>}
