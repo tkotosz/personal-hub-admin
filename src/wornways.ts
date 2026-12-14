@@ -1,4 +1,4 @@
-import { graphql, type UserError } from './api.ts';
+import { graphql, SessionExpired, type UserError } from './api.ts';
 
 /** A replay video of the owner's activities, rendered on the server (the wornways service). */
 export type Video = {
@@ -15,6 +15,8 @@ export type Video = {
   shareUrl: string | null;
   createdAt: string;
   deletedAt: string | null;
+  /** Made by an automation, not by hand: deleted once shared from here (restorable for 30 days). */
+  automatic: boolean;
 };
 
 export type RenderState = 'QUEUED' | 'RUNNING' | 'DONE' | 'FAILED' | 'CANCELLED';
@@ -62,7 +64,7 @@ export const SIZES: { name: string; label: string }[] = [
   { name: 'landscape', label: 'Landscape 1920×1080' },
 ];
 
-const VIDEO = 'id title preset settings { name value } width height durationSeconds activityCount sizeBytes file { id } shareUrl createdAt deletedAt';
+const VIDEO = 'id title preset settings { name value } width height durationSeconds activityCount sizeBytes file { id } shareUrl createdAt deletedAt automatic';
 const RENDER = 'id state title phase progress queuePosition error video { id } createdAt finishedAt';
 const PAGE = 'pageInfo { hasNextPage endCursor } totalCount';
 
@@ -155,4 +157,50 @@ export function parseSettingLines(text: string): { name: string; value: string }
 export function videoLength(seconds: number): string {
   const s = Math.round(seconds);
   return s < 60 ? `${s} s` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+/** A video's file for the device's share sheet: an MP4 named after the video. */
+export function videoFile(blob: Blob, title: string): File {
+  return new File([blob], `${title.replace(/[\\/:*?"<>|]+/g, '-').trim() || 'video'}.mp4`, { type: 'video/mp4' });
+}
+
+/** Whether this device can share the file itself (the share sheet: Android, iOS, some desktops). */
+export function canShareFile(file: File): boolean {
+  return typeof navigator !== 'undefined' && typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] });
+}
+
+export type ShareOutcome =
+  | { kind: 'cancelled' }
+  | { kind: 'shared' }
+  | { kind: 'shared-and-deleted' }
+  | { kind: 'shared-not-deleted'; message: string };
+
+/**
+ * Shares a video's file through the share sheet (`share`: navigator.share). Closing the sheet
+ * without a target (AbortError) does nothing. Once shared, an automatic video (made by an
+ * automation) is deleted with `remove` (the soft delete: restorable for 30 days); a video made by
+ * hand never is. Any other failure of the share is thrown.
+ */
+export async function shareVideo(
+  video: Pick<Video, 'id' | 'title' | 'automatic'>,
+  file: File,
+  share: (data: ShareData) => Promise<void>,
+  remove: (id: string) => Promise<{ userErrors: UserError[] }>,
+): Promise<ShareOutcome> {
+  try {
+    await share({ files: [file], title: video.title });
+  } catch (error) {
+    if ((error as { name?: unknown } | null)?.name === 'AbortError') return { kind: 'cancelled' };
+    throw error;
+  }
+  if (!video.automatic) return { kind: 'shared' };
+  try {
+    const removed = await remove(video.id);
+    return removed.userErrors.length === 0
+      ? { kind: 'shared-and-deleted' }
+      : { kind: 'shared-not-deleted', message: removed.userErrors.map((e) => e.message).join(' ') };
+  } catch (error) {
+    if (error instanceof SessionExpired) throw error;
+    return { kind: 'shared-not-deleted', message: error instanceof Error ? error.message : String(error) };
+  }
 }
