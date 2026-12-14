@@ -12,7 +12,7 @@ import {
   loadConnections,
   revokeCredentialGrant,
   setCredentialFields,
-  setProviderClient,
+  setCredentialClient,
   STATE_LABEL,
   STATUS_LABEL,
   takeConnectionsCallback,
@@ -153,6 +153,9 @@ export function ConnectionsScreen({ token, onSessionExpired }: Props) {
               onFields={(values, expiresAt) =>
                 act(() => setCredentialFields(token, credential.id, values, expiresAt), `${credential.name}: saved.`)
               }
+              onClient={(clientId, secret) =>
+                act(() => setCredentialClient(token, credential.id, clientId, secret), `${credential.name}: the client is replaced; connect it again to use it.`)
+              }
               onRevoke={(service) => void act(() => revokeCredentialGrant(token, credential.id, service), `${service} no longer gets ${credential.name}.`)}
               onDisconnect={() => void act(() => disconnectCredential(token, credential.id), `${credential.name} is disconnected.`)}
               onDelete={() => void act(() => deleteCredential(token, credential.id), `${credential.name} is deleted.`)}
@@ -163,7 +166,7 @@ export function ConnectionsScreen({ token, onSessionExpired }: Props) {
           <NewCredential
             providers={providers.filter((p) => p.kind !== null && p.state !== 'INVALID')}
             busy={busy}
-            onCreate={(provider, name, scopes) => act(() => createCredential(token, provider, name, scopes), `${name} is made: connect it next.`)}
+            onCreate={(provider, name, scopes, client) => act(() => createCredential(token, provider, name, scopes, client), `${name} is made: connect it next.`)}
           />
         )}
       </section>
@@ -177,9 +180,6 @@ export function ConnectionsScreen({ token, onSessionExpired }: Props) {
               key={provider.key}
               provider={provider}
               busy={busy}
-              onClient={(clientId, secret) =>
-                act(() => setProviderClient(token, provider.key, clientId, secret), `The client of ${provider.name ?? provider.key} is saved.`)
-              }
               onConfirm={() => void act(() => confirmProviderDefinition(token, provider.key), `The new definition of ${provider.name ?? provider.key} is in use.`)}
             />
           ))}
@@ -223,6 +223,7 @@ function CredentialRow(props: {
   busy: boolean;
   onConnect: () => void;
   onFields: (values: { name: string; value: string }[], expiresAt: string | null) => Promise<boolean>;
+  onClient: (clientId: string, secret: string) => Promise<boolean>;
   onRevoke: (service: string) => void;
   onDisconnect: () => void;
   onDelete: () => void;
@@ -230,6 +231,7 @@ function CredentialRow(props: {
   const { credential, provider } = props;
   const [confirming, setConfirming] = useState<'disconnect' | 'delete' | null>(null);
   const [editing, setEditing] = useState(false);
+  const [editingClient, setEditingClient] = useState(false);
   const scopes = credential.status === 'NOT_CONNECTED' ? credential.scopes : credential.grantedScopes;
   return (
     <li>
@@ -238,6 +240,7 @@ function CredentialRow(props: {
         <span className="muted"> {provider?.name ?? credential.provider}</span>
         <span className={`badge connection-${credential.status.toLowerCase().replace('_', '-')}`}>{STATUS_LABEL[credential.status]}</span>
         {credential.account !== null && <span className="muted"> as {credential.account}</span>}
+        {credential.clientId !== null && <span className="muted"> · app {credential.clientId}</span>}
         {scopes.length > 0 && <span className="muted"> · {credential.status === 'NOT_CONNECTED' ? 'asks for' : 'scopes'}: {scopes.join(', ')}</span>}
         {credential.expiresAt !== null && <span className="muted"> · expires {day(credential.expiresAt)}</span>}
         {credential.lastUsedAt !== null && <span className="muted"> · last used {when(credential.lastUsedAt)}</span>}
@@ -264,9 +267,14 @@ function CredentialRow(props: {
       </div>
       <div className="actions">
         {credential.kind === 'OAUTH2' ? (
-          <button className="primary" disabled={props.busy || provider?.state === 'CLIENT_MISSING'} onClick={props.onConnect}>
-            {credential.status === 'NOT_CONNECTED' ? 'Connect' : 'Reconnect'}
-          </button>
+          <>
+            <button className="primary" disabled={props.busy || credential.clientId === null} onClick={props.onConnect}>
+              {credential.status === 'NOT_CONNECTED' ? 'Connect' : 'Reconnect'}
+            </button>
+            <button disabled={props.busy} onClick={() => setEditingClient(!editingClient)}>
+              Replace the client
+            </button>
+          </>
         ) : (
           <button className="primary" disabled={props.busy} onClick={() => setEditing(!editing)}>
             {credential.status === 'NOT_CONNECTED' ? 'Enter values' : 'Replace values'}
@@ -300,6 +308,9 @@ function CredentialRow(props: {
           </>
         )}
       </div>
+      {editingClient && (
+        <ClientForm busy={props.busy} onSave={async (clientId, secret) => (await props.onClient(clientId, secret)) && setEditingClient(false)} />
+      )}
       {editing && provider !== undefined && (
         <FieldsForm provider={provider} busy={props.busy} onSave={async (values, expiresAt) => (await props.onFields(values, expiresAt)) && setEditing(false)} />
       )}
@@ -338,10 +349,15 @@ function FieldsForm(props: {
   );
 }
 
-function NewCredential(props: { providers: Provider[]; busy: boolean; onCreate: (provider: string, name: string, scopes: string[]) => Promise<boolean> }) {
+function NewCredential(props: {
+  providers: Provider[];
+  busy: boolean;
+  onCreate: (provider: string, name: string, scopes: string[], client: { clientId: string; clientSecret: string } | null) => Promise<boolean>;
+}) {
   const [provider, setProvider] = useState('');
   const [name, setName] = useState('');
   const [scopes, setScopes] = useState('');
+  const [client, setClient] = useState({ clientId: '', clientSecret: '' });
   const chosen = props.providers.find((p) => p.key === provider);
   const choose = (key: string) => {
     setProvider(key);
@@ -353,10 +369,11 @@ function NewCredential(props: { providers: Provider[]; busy: boolean; onCreate: 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     const list = chosen?.kind === 'OAUTH2' ? scopes.split(/[\s,]+/).filter((s) => s !== '') : [];
-    if (await props.onCreate(provider, name.trim(), list)) {
+    if (await props.onCreate(provider, name.trim(), list, chosen?.kind === 'OAUTH2' ? client : null)) {
       setProvider('');
       setName('');
       setScopes('');
+      setClient({ clientId: '', clientSecret: '' });
     }
   };
   if (props.providers.length === 0) return null;
@@ -372,7 +389,26 @@ function NewCredential(props: { providers: Provider[]; busy: boolean; onCreate: 
       </select>
       <input aria-label="Connection name" placeholder="Name" value={name} maxLength={80} onChange={(event) => setName(event.target.value)} required />
       {chosen?.kind === 'OAUTH2' && (
-        <input aria-label="Scopes" placeholder="Scopes" value={scopes} onChange={(event) => setScopes(event.target.value)} />
+        <>
+          <input aria-label="Scopes" placeholder="Scopes" value={scopes} onChange={(event) => setScopes(event.target.value)} />
+          <input
+            aria-label="Client id"
+            placeholder="Client id (the app at the provider)"
+            autoComplete="off"
+            value={client.clientId}
+            onChange={(event) => setClient({ ...client, clientId: event.target.value })}
+            required
+          />
+          <input
+            aria-label="Client secret"
+            placeholder="Client secret"
+            type="password"
+            autoComplete="off"
+            value={client.clientSecret}
+            onChange={(event) => setClient({ ...client, clientSecret: event.target.value })}
+            required
+          />
+        </>
       )}
       <button className="primary" disabled={props.busy || provider === '' || name.trim() === ''}>
         Make
@@ -381,19 +417,29 @@ function NewCredential(props: { providers: Provider[]; busy: boolean; onCreate: 
   );
 }
 
-function ProviderRow(props: {
-  provider: Provider;
-  busy: boolean;
-  onClient: (clientId: string, secret: string) => Promise<boolean>;
-  onConfirm: () => void;
-}) {
-  const { provider } = props;
-  const [editing, setEditing] = useState(false);
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
+function ClientForm(props: { busy: boolean; onSave: (clientId: string, secret: string) => Promise<unknown> }) {
+  const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    if (await props.onClient(String(form.get('clientId') ?? ''), String(form.get('clientSecret') ?? ''))) setEditing(false);
+    void props.onSave(String(form.get('clientId') ?? ''), String(form.get('clientSecret') ?? ''));
   };
+  return (
+    <form className="actions" onSubmit={submit}>
+      <label>
+        Client id <input name="clientId" autoComplete="off" required />
+      </label>
+      <label>
+        Client secret <input name="clientSecret" type="password" autoComplete="off" required />
+      </label>
+      <button className="primary" disabled={props.busy}>
+        Save
+      </button>
+    </form>
+  );
+}
+
+function ProviderRow(props: { provider: Provider; busy: boolean; onConfirm: () => void }) {
+  const { provider } = props;
   return (
     <li>
       <div className="message">
@@ -401,12 +447,6 @@ function ProviderRow(props: {
         <span className="muted"> {provider.key}</span>
         <span className={`badge provider-${provider.state.toLowerCase().replace('_', '-')}`}>{STATE_LABEL[provider.state]}</span>
         {provider.definedBy.length > 0 && <span className="muted"> · defined by {provider.definedBy.join(', ')}</span>}
-        {provider.clientId !== null && (
-          <span className="muted">
-            {' '}
-            · client {provider.clientId} (since {day(provider.clientSetAt)})
-          </span>
-        )}
         {provider.problem !== null && <span className="error"> {provider.problem}</span>}
         <details>
           <summary>Definition in use</summary>
@@ -419,30 +459,12 @@ function ProviderRow(props: {
           </details>
         )}
       </div>
-      <div className="actions">
-        {provider.state === 'DEFINITION_CHANGED' && provider.offeredDefinition !== null && (
+      {provider.state === 'DEFINITION_CHANGED' && provider.offeredDefinition !== null && (
+        <div className="actions">
           <button className="primary" disabled={props.busy} onClick={props.onConfirm}>
             Confirm the new definition
           </button>
-        )}
-        {provider.kind === 'OAUTH2' && (
-          <button disabled={props.busy} onClick={() => setEditing(!editing)}>
-            {provider.clientId === null ? 'Enter the client' : 'Replace the client'}
-          </button>
-        )}
-      </div>
-      {editing && (
-        <form className="actions" onSubmit={(event) => void submit(event)}>
-          <label>
-            Client id <input name="clientId" autoComplete="off" required />
-          </label>
-          <label>
-            Client secret <input name="clientSecret" type="password" autoComplete="off" required />
-          </label>
-          <button className="primary" disabled={props.busy}>
-            Save
-          </button>
-        </form>
+        </div>
       )}
     </li>
   );

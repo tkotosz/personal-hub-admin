@@ -6,7 +6,7 @@ import { graphql, type UserError } from './api.ts';
  * service needs. No secret ever comes back: the app sends a client secret or a key once, and
  * never sees a token.
  */
-export type ProviderState = 'INVALID' | 'UNCONFIRMED' | 'DEFINITION_CHANGED' | 'CLIENT_MISSING' | 'READY';
+export type ProviderState = 'INVALID' | 'UNCONFIRMED' | 'DEFINITION_CHANGED' | 'READY';
 export type CredentialStatus = 'NOT_CONNECTED' | 'CONNECTED' | 'FAILING';
 
 export type Provider = {
@@ -19,8 +19,6 @@ export type Provider = {
   definition: string | null;
   offeredDefinition: string | null;
   definedBy: string[];
-  clientId: string | null;
-  clientSetAt: string | null;
   fields: { name: string; label: string; secret: boolean }[];
   expires: boolean;
   needs: { service: string; scopes: string[]; credentialId: string | null }[];
@@ -31,6 +29,8 @@ export type Credential = {
   provider: string;
   name: string;
   kind: 'OAUTH2' | 'FIELDS';
+  /** The id of its client, the app at the provider (oauth2); the secret is never shown. */
+  clientId: string | null;
   status: CredentialStatus;
   scopes: string[];
   grantedScopes: string[];
@@ -47,9 +47,9 @@ export type Credential = {
 export type ConnectionsStatus = { providers: Provider[]; credentials: Credential[]; problems: string[] };
 
 const PROVIDER =
-  'key name kind grant state problem definition offeredDefinition definedBy clientId clientSetAt fields { name label secret } expires needs { service scopes credentialId }';
+  'key name kind grant state problem definition offeredDefinition definedBy fields { name label secret } expires needs { service scopes credentialId }';
 const CREDENTIAL =
-  'id provider name kind status scopes grantedScopes account fields { name value secret set } expiresAt connectedAt lastUsedAt lastError createdAt grants { service missingScopes extraScopes }';
+  'id provider name kind clientId status scopes grantedScopes account fields { name value secret set } expiresAt connectedAt lastUsedAt lastError createdAt grants { service missingScopes extraScopes }';
 const ERRORS = 'userErrors { path code message }';
 
 export async function loadConnections(token: string): Promise<ConnectionsStatus> {
@@ -63,13 +63,14 @@ export async function loadConnections(token: string): Promise<ConnectionsStatus>
 type ProviderPayload = { provider: Provider | null; userErrors: UserError[] };
 type CredentialPayload = { credential: Credential | null; userErrors: UserError[] };
 
-export async function setProviderClient(token: string, provider: string, clientId: string, clientSecret: string): Promise<ProviderPayload> {
-  const data = await graphql<{ setProviderClient: ProviderPayload }>(
+/** Replaces an oauth2 connection's client (the app at its provider); connect it again to use it. */
+export async function setCredentialClient(token: string, id: string, clientId: string, clientSecret: string): Promise<CredentialPayload> {
+  const data = await graphql<{ setCredentialClient: CredentialPayload }>(
     token,
-    `mutation SetProviderClient($input: SetProviderClientInput!) { setProviderClient(input: $input) { provider { ${PROVIDER} } ${ERRORS} } }`,
-    { input: { provider, clientId, clientSecret } },
+    `mutation SetCredentialClient($input: SetCredentialClientInput!) { setCredentialClient(input: $input) { credential { ${CREDENTIAL} } ${ERRORS} } }`,
+    { input: { id, clientId, clientSecret } },
   );
-  return data.setProviderClient;
+  return data.setCredentialClient;
 }
 
 export async function confirmProviderDefinition(token: string, provider: string): Promise<ProviderPayload> {
@@ -81,11 +82,18 @@ export async function confirmProviderDefinition(token: string, provider: string)
   return data.confirmProviderDefinition;
 }
 
-export async function createCredential(token: string, provider: string, name: string, scopes: string[]): Promise<CredentialPayload> {
+/** A new connection; for oauth2 with its client (the app at the provider) and the scopes to ask for. */
+export async function createCredential(
+  token: string,
+  provider: string,
+  name: string,
+  scopes: string[],
+  client: { clientId: string; clientSecret: string } | null,
+): Promise<CredentialPayload> {
   const data = await graphql<{ createCredential: CredentialPayload }>(
     token,
     `mutation CreateCredential($input: CreateCredentialInput!) { createCredential(input: $input) { credential { ${CREDENTIAL} } ${ERRORS} } }`,
-    { input: { provider, name, scopes } },
+    { input: { provider, name, scopes, ...(client ?? {}) } },
   );
   return data.createCredential;
 }
@@ -219,7 +227,6 @@ export const STATE_LABEL: Record<ProviderState, string> = {
   INVALID: 'Definition unusable',
   UNCONFIRMED: 'Not confirmed yet',
   DEFINITION_CHANGED: 'Definition changed',
-  CLIENT_MISSING: 'Client missing',
   READY: 'Ready',
 };
 
