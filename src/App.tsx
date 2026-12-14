@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ErrorResponse, type User, type UserManager } from 'oidc-client-ts';
 import { createUserManager, isUsable, isUserKey, loadConfig, type AppConfig } from './auth.ts';
 import { ActivitiesScreen } from './ActivitiesScreen.tsx';
+import { AutomationsScreen } from './AutomationsScreen.tsx';
 import { keepConnectionsCallback } from './connections.ts';
 import { ConnectionsScreen } from './ConnectionsScreen.tsx';
 import { keepThisDeviceCurrent } from './notifications.ts';
@@ -61,12 +62,24 @@ async function silentLogin(users: UserManager): Promise<void> {
  * The screens, by address: `/matters…` the matters (life admin), `/activities` the activities,
  * `/videos` Wornways videos, `/media` what was watched, read and played, `/browse` files, `/shares` the public links, `/search` one search
  * across every service, `/notifications` the notifier, `/connections` the outside accounts
- * (connections), `/share/<id>` something shared from
+ * (connections), `/automations` the rules and their runs (automations), `/share/<id>` something shared from
  * Android's share sheet, anything else the greetings. A link in the contract's short form
  * (`/activities/<id>`, from a search result or a notification) is first made into the screen's
  * own address (`adminRoute`).
  */
-type Screen = 'greetings' | 'matters' | 'activities' | 'videos' | 'media' | 'files' | 'shares' | 'search' | 'notifications' | 'connections' | 'share';
+type Screen =
+  | 'greetings'
+  | 'matters'
+  | 'activities'
+  | 'videos'
+  | 'media'
+  | 'files'
+  | 'shares'
+  | 'search'
+  | 'notifications'
+  | 'connections'
+  | 'automations'
+  | 'share';
 const SCREENS: { screen: Screen; path: string; label: string }[] = [
   { screen: 'greetings', path: '/', label: 'Greetings' },
   { screen: 'matters', path: '/matters', label: 'Matters' },
@@ -78,6 +91,7 @@ const SCREENS: { screen: Screen; path: string; label: string }[] = [
   { screen: 'search', path: '/search', label: 'Search' },
   { screen: 'notifications', path: '/notifications', label: 'Notifications' },
   { screen: 'connections', path: '/connections', label: 'Connections' },
+  { screen: 'automations', path: '/automations', label: 'Automations' },
 ];
 const screenAt = (path: string): Screen =>
   path === '/matters' || path.startsWith('/matters/')
@@ -97,19 +111,23 @@ export function App() {
   // a new search from the top bar opens the search screen anew, with the words from the address
   const [searchKey, setSearchKey] = useState(0);
   const [path, setPath] = useState(location.pathname);
+  // the query string, for the screens whose pages are in it (automations: ?rule=, ?run=)
+  const [search, setSearch] = useState(location.search);
+  /** Shows the screen of the address the tab is at now. */
+  const showPlace = () => {
+    setPath(location.pathname);
+    setSearch(location.search);
+    setScreen(screenAt(location.pathname));
+  };
   /** Goes to another address of the app without loading it again. */
   const navigate = (to: string) => {
     history.pushState(null, '', to);
-    setPath(location.pathname);
-    setScreen(screenAt(location.pathname));
+    showPlace();
     scrollTo(0, 0);
   };
 
   useEffect(() => {
-    const onBack = () => {
-      setPath(location.pathname);
-      setScreen(screenAt(location.pathname));
-    };
+    const onBack = () => showPlace();
     addEventListener('popstate', onBack);
     return () => removeEventListener('popstate', onBack);
   }, []);
@@ -122,8 +140,7 @@ export function App() {
       // a link in the contract's short form opens its screen's own address
       const route = adminRoute(location.pathname);
       if (route !== location.pathname && location.search === '') history.replaceState(null, '', route);
-      setPath(location.pathname);
-      setScreen(screenAt(location.pathname));
+      showPlace();
       const config = await loadConfig();
       const users = createUserManager(config);
       if (location.pathname === '/callback') {
@@ -134,8 +151,7 @@ export function App() {
           if (!(error instanceof ErrorResponse && error.error === 'login_required')) throw error;
         }
         history.replaceState(null, '', returnPlace());
-        setPath(location.pathname);
-        setScreen(screenAt(location.pathname));
+        showPlace();
       }
 
       /** Shows whatever tokens are stored now: a renewal or logout may come from another tab. */
@@ -262,6 +278,8 @@ export function App() {
             <NotificationsScreen token={state.user.access_token} onSessionExpired={sessionExpired} />
           ) : screen === 'connections' ? (
             <ConnectionsScreen token={state.user.access_token} onSessionExpired={sessionExpired} />
+          ) : screen === 'automations' ? (
+            <AutomationsScreen token={state.user.access_token} search={search} onSessionExpired={sessionExpired} navigate={navigate} />
           ) : (
             <GreetingsScreen token={state.user.access_token} onSessionExpired={sessionExpired} />
           )}

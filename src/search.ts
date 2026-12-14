@@ -70,7 +70,8 @@ export async function reindexSearch(token: string): Promise<{ userErrors: UserEr
 /**
  * Where a link into the admin app (personal-hub contract/notifications.md, "Links": a path such as
  * `/activities/<id>`) opens: the contract's short form made into the screen's own address
- * (`/activities?activity=<id>`, `/videos?video=<id>`, `/media?entry=<id>`); any other path as it is. Anything that is
+ * (`/activities?activity=<id>`, `/videos?video=<id>`, `/media?entry=<id>`); any other path as it is
+ * (the automations' `/automations?run=<id>`, `/automations?rule=<id>`). Anything that is
  * not a path of this app (a full URL, `//host`) opens the start page.
  */
 export function adminRoute(link: string): string {
