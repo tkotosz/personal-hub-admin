@@ -1,0 +1,53 @@
+/**
+ * What Android's share sheet sent to the installed app: the service worker (`public/sw.js`) keeps
+ * it in the browser's cache under /shared/<id>; the share screen reads it here and forgets it once
+ * it is added to a matter (or after a day).
+ */
+const SHARED = 'shared';
+const KEEP_MS = 86_400_000;
+
+export type SharedFile = { key: string; name: string; type: string; size: number };
+export type Shared = { title: string; text: string; url: string; files: SharedFile[]; at: number };
+
+export async function readShared(id: string): Promise<Shared | null> {
+  if (!('caches' in window)) return null;
+  const cache = await caches.open(SHARED);
+  const response = await cache.match(`/shared/${id}`);
+  return response === undefined ? null : ((await response.json()) as Shared);
+}
+
+export async function sharedFile(file: SharedFile): Promise<File | null> {
+  const response = await (await caches.open(SHARED)).match(file.key);
+  return response === undefined ? null : new File([await response.blob()], file.name, { type: file.type });
+}
+
+export async function forgetShared(id: string, shared: Shared): Promise<void> {
+  const cache = await caches.open(SHARED);
+  await Promise.all([cache.delete(`/shared/${id}`), ...shared.files.map((file) => cache.delete(file.key))]);
+}
+
+/** Forgets what was shared more than a day ago and never added. */
+export async function forgetOldShared(now = Date.now()): Promise<void> {
+  if (!('caches' in window)) return;
+  const cache = await caches.open(SHARED);
+  for (const request of await cache.keys()) {
+    const path = new URL(request.url).pathname;
+    if (!/^\/shared\/[^/]+$/.test(path)) continue;
+    const response = await cache.match(request);
+    const shared = response === undefined ? null : ((await response.json()) as Shared);
+    if (shared !== null && now - shared.at > KEEP_MS) await forgetShared(path.slice('/shared/'.length), shared);
+  }
+}
+
+/** The web address in what was shared: its url, or the first address in its text. */
+export function sharedUrl(shared: Pick<Shared, 'url' | 'text'>): string | null {
+  if (/^https?:\/\//i.test(shared.url)) return shared.url;
+  return shared.text.match(/https?:\/\/\S+/i)?.[0] ?? null;
+}
+
+/** The text without the address (what is left is a note, when anything is). */
+export function sharedNote(shared: Pick<Shared, 'url' | 'text' | 'title'>): string {
+  const url = sharedUrl(shared);
+  const text = (url === null ? shared.text : shared.text.replace(url, '')).trim();
+  return text === shared.title.trim() ? '' : text;
+}

@@ -266,6 +266,49 @@ type Query {
   """
   renderSettings: [RenderSettingDefinition!]!
   """
+  The VAPID public key (uncompressed P-256 point, base64url) for PushManager.subscribe.
+  """
+  pushPublicKey: String!
+  """
+  Newest first.
+  """
+  pushDevices(first: Int = 20, after: String): PushDeviceConnection!
+  """
+  Newest first; only one status when given.
+  """
+  notifications(first: Int = 20, after: String, status: NotificationStatus): NotificationConnection!
+  notification(id: ID!): Notification
+  notificationSettings: NotificationSettings!
+  matter(id: ID!): Matter
+  """
+  The matters at a time from one day to another (both included, at most 366 days), day by day. One-off events that are over only with withPast.
+  """
+  agenda(from: String!, to: String!, withPast: Boolean = false): [MatterOccurrence!]!
+  """
+  The open matters with a deadline, the soonest first.
+  """
+  radar: [Matter!]!
+  """
+  The open matters without a time, recently touched first.
+  """
+  shelf(first: Int = 20, after: String): MatterConnection!
+  """
+  The open matters, recently touched first (to pick one, as when sharing).
+  """
+  recentMatters(first: Int = 10): [Matter!]!
+  """
+  Matters whose title, items or outcome hold every word (case and accents ignored), open and closed.
+  """
+  findMatters(query: String!, first: Int = 20, after: String): MatterConnection!
+  """
+  The closed matters and the one-off events that are over, newest first.
+  """
+  closedMatters(first: Int = 20, after: String): MatterConnection!
+  """
+  The deleted matters (restorable for 30 days), the latest deleted first.
+  """
+  deletedMatters(first: Int = 20, after: String): MatterConnection!
+  """
   Things matching the words, best first; typos and word beginnings match. Blank words find nothing.
   """
   search(
@@ -393,6 +436,38 @@ type Mutation {
   Imports what is new in the shared activities/ folder now (it also runs every hour).
   """
   syncLibrary: LibraryPayload!
+  """
+  Registers this device, or updates it when the endpoint is already registered.
+  """
+  registerPushDevice(input: RegisterPushDeviceInput!): RegisterPushDevicePayload!
+  unregisterPushDevice(id: ID!): UnregisterPushDevicePayload!
+  """
+  Sends a test notification to one device, or to all when deviceId is null.
+  """
+  sendTestNotification(deviceId: ID): SendTestNotificationPayload!
+  updateNotificationSettings(input: NotificationSettingsInput!): UpdateNotificationSettingsPayload!
+  createMatter(input: CreateMatterInput!): MatterPayload!
+  updateMatter(id: ID!, input: UpdateMatterInput!): MatterPayload!
+  addMatterNote(input: AddMatterNoteInput!): MatterItemPayload!
+  addMatterLink(input: AddMatterLinkInput!): MatterItemPayload!
+  addMatterFile(input: AddMatterFileInput!): MatterItemPayload!
+  removeMatterItem(id: ID!): RemoveMatterItemPayload!
+  """
+  Closes a matter with an outcome line; the open matters it blocked are told.
+  """
+  closeMatter(id: ID!, outcome: String): MatterPayload!
+  reopenMatter(id: ID!): MatterPayload!
+  linkMatters(input: LinkMattersInput!): MatterPayload!
+  unlinkMatters(input: LinkMattersInput!): MatterPayload!
+  """
+  No reminders before the day (YYYY-MM-DD); null: remind again.
+  """
+  snoozeMatter(id: ID!, until: String): MatterPayload!
+  """
+  Deletes a matter: restorable for 30 days, then purged.
+  """
+  deleteMatter(id: ID!): MatterPayload!
+  restoreMatter(id: ID!): MatterPayload!
   """
   Asks every service (or the listed ones) to send its documents again.
   """
@@ -895,6 +970,450 @@ type ActivityLinks {
   ridewithgps: String
 }
 
+type PushDevice {
+  id: ID!
+  """
+  What the owner calls the device, for example 'Phone'.
+  """
+  name: String!
+  registeredAt: DateTime!
+  lastSentAt: DateTime
+  lastFailedAt: DateTime
+}
+
+type PushDeviceConnection {
+  nodes: [PushDevice!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+enum NotificationStatus {
+  QUEUED
+  HELD
+  SENT
+  FAILED
+  EXPIRED
+  NO_DEVICE
+  REJECTED
+  DUPLICATE
+}
+
+enum NotificationUrgency {
+  LOW
+  NORMAL
+  HIGH
+}
+
+type Notification {
+  id: ID!
+  """
+  The service that asked (the event's source).
+  """
+  source: String!
+  dedupeKey: String!
+  title: String!
+  text: String
+  """
+  A path in the admin app.
+  """
+  link: String
+  urgency: NotificationUrgency!
+  status: NotificationStatus!
+  requestedAt: DateTime!
+  sentAt: DateTime
+  expiresAt: DateTime!
+  """
+  Why it was rejected, failed or expired.
+  """
+  reason: String
+  deliveries: [NotificationDelivery!]!
+}
+
+type NotificationConnection {
+  nodes: [Notification!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+enum NotificationDeliveryStatus {
+  SENT
+  FAILED
+  GONE
+}
+
+type NotificationDelivery {
+  """
+  Null once the device was removed.
+  """
+  device: PushDevice
+  status: NotificationDeliveryStatus!
+  at: DateTime!
+  error: String
+}
+
+type NotificationSettings {
+  """
+  HH:MM, or null when quiet hours are off.
+  """
+  quietHoursStart: String
+  quietHoursEnd: String
+  """
+  An IANA time zone.
+  """
+  timeZone: String!
+}
+
+input RegisterPushDeviceInput {
+  """
+  The push service's endpoint from the browser's push subscription.
+  """
+  endpoint: String!
+  p256dh: String!
+  auth: String!
+  """
+  What the owner calls the device, for example 'Phone' (1 to 60 characters).
+  """
+  name: String!
+}
+
+input NotificationSettingsInput {
+  """
+  HH:MM, or null (with quietHoursEnd) to turn quiet hours off.
+  """
+  quietHoursStart: String
+  quietHoursEnd: String
+  """
+  An IANA time zone, for example Europe/Budapest.
+  """
+  timeZone: String!
+}
+
+type RegisterPushDevicePayload {
+  pushDevice: PushDevice
+  userErrors: [UserError!]!
+}
+
+type UnregisterPushDevicePayload {
+  """
+  The device removed.
+  """
+  pushDevice: PushDevice
+  userErrors: [UserError!]!
+}
+
+type SendTestNotificationPayload {
+  notification: Notification
+  userErrors: [UserError!]!
+}
+
+type UpdateNotificationSettingsPayload {
+  notificationSettings: NotificationSettings
+  userErrors: [UserError!]!
+}
+
+"""
+A matter (Hungarian ügy): a living folder with a title, a time (or none), a timeline of items
+and links to other matters. Open until closed with an outcome line; recurring matters never
+close. Days are YYYY-MM-DD and times HH:MM in the owner's time zone.
+"""
+type Matter {
+  id: ID!
+  title: String!
+  time: MatterTime!
+  """
+  OPEN, CLOSED, PAST (a one-off event whose time is over) or DELETED.
+  """
+  status: MatterStatus!
+  """
+  The line it was closed with.
+  """
+  outcome: String
+  createdAt: DateTime!
+  """
+  When it last changed or got an item.
+  """
+  touchedAt: DateTime!
+  closedAt: DateTime
+  deletedAt: DateTime
+  """
+  No reminders before this day.
+  """
+  snoozedUntil: String
+  """
+  Its reminder steps (its own, or its kind's defaults).
+  """
+  reminders: [MatterReminderStep!]!
+  remindersAreDefault: Boolean!
+  nextReminderAt: DateTime
+  """
+  The next occurrence (today or ahead) of a recurring matter; else its day.
+  """
+  nextOccurrence: String
+  """
+  Its items, newest first (a recurring matter's: of every occurrence).
+  """
+  items: [MatterItem!]!
+  itemCount: Int!
+  """
+  For a recurring matter: the latest three past occurrences and the next three, in order.
+  """
+  occurrences: [MatterOccurrence!]!
+  links: [MatterLink!]!
+  """
+  The open matters that block it.
+  """
+  waitsFor: [Matter!]!
+}
+
+type MatterTime {
+  kind: MatterTimeKind!
+  """
+  The day (YYYY-MM-DD): the first one of a recurring matter, or the deadline.
+  """
+  date: String
+  """
+  HH:MM, or null for a whole day.
+  """
+  time: String
+  durationMinutes: Int
+  recurrence: MatterRecurrence
+  """
+  For a yearly matter that counts: the first year (a birth year, a wedding year).
+  """
+  firstYear: Int
+  countStyle: MatterCountStyle
+}
+
+type MatterRecurrence {
+  frequency: MatterFrequency!
+  interval: Int!
+  weekdays: [MatterWeekday!]!
+  until: String
+  count: Int
+  """
+  In words: every 6 months, every week on tue and thu.
+  """
+  text: String!
+}
+
+"""
+When a reminder goes out: before (ISO 8601 duration) the day at a local time, or before the start.
+"""
+type MatterReminderStep {
+  before: String!
+  at: String
+}
+
+"""
+A matter on one day: an agenda entry, or an occurrence of a recurring matter with its own items.
+"""
+type MatterOccurrence {
+  matter: Matter!
+  date: String!
+  """
+  Years since the first year: turns 35, the 10th anniversary.
+  """
+  years: Int
+  items: [MatterItem!]!
+}
+
+type MatterItem {
+  id: ID!
+  kind: MatterItemKind!
+  """
+  The occurrence (day) of a recurring matter it belongs to.
+  """
+  occurrence: String
+  createdAt: DateTime!
+  """
+  A note's text.
+  """
+  text: String
+  """
+  A link's address and title.
+  """
+  url: String
+  title: String
+  """
+  A file's id in the files service (download through /ids/<fileId>), path, name, media type, size.
+  """
+  fileId: ID
+  path: String
+  name: String
+  mediaType: String
+  size: Int
+}
+
+type MatterLink {
+  kind: MatterLinkKind!
+  matter: Matter!
+}
+
+type MatterConnection {
+  nodes: [Matter!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type MatterPayload {
+  matter: Matter
+  userErrors: [UserError!]!
+}
+
+type MatterItemPayload {
+  item: MatterItem
+  matter: Matter
+  userErrors: [UserError!]!
+}
+
+type RemoveMatterItemPayload {
+  removedItemId: ID
+  matter: Matter
+  userErrors: [UserError!]!
+}
+
+enum MatterStatus {
+  OPEN
+  CLOSED
+  PAST
+  DELETED
+}
+
+enum MatterTimeKind {
+  AT
+  DEADLINE
+  NONE
+}
+
+enum MatterCountStyle {
+  AGE
+  ANNIVERSARY
+}
+
+enum MatterFrequency {
+  DAILY
+  WEEKLY
+  MONTHLY
+  YEARLY
+}
+
+enum MatterWeekday {
+  MO
+  TU
+  WE
+  TH
+  FR
+  SA
+  SU
+}
+
+enum MatterItemKind {
+  NOTE
+  LINK
+  FILE
+}
+
+"""
+How a matter is linked, from its own side.
+"""
+enum MatterLinkKind {
+  BLOCKS
+  BLOCKED_BY
+  BEFORE
+  AFTER
+  PART_OF
+  CONTAINS
+  RELATED
+}
+
+"""
+A link to make, from the first matter's side.
+"""
+enum MatterLinkInputKind {
+  BLOCKS
+  BEFORE
+  PART_OF
+  RELATED
+}
+
+input MatterTimeInput {
+  kind: MatterTimeKind!
+  date: String
+  time: String
+  durationMinutes: Int
+  recurrence: MatterRecurrenceInput
+  firstYear: Int
+  countStyle: MatterCountStyle
+}
+
+input MatterRecurrenceInput {
+  frequency: MatterFrequency!
+  interval: Int = 1
+  weekdays: [MatterWeekday!]
+  until: String
+  count: Int
+}
+
+input MatterReminderStepInput {
+  before: String!
+  at: String
+}
+
+input CreateMatterInput {
+  """
+  1 to 200 characters.
+  """
+  title: String!
+  time: MatterTimeInput!
+}
+
+input UpdateMatterInput {
+  title: String
+  time: MatterTimeInput
+  """
+  Its own reminder steps (an empty list: none).
+  """
+  reminders: [MatterReminderStepInput!]
+  """
+  Back to its kind's default reminders.
+  """
+  defaultReminders: Boolean
+}
+
+input AddMatterNoteInput {
+  matterId: ID!
+  text: String!
+  """
+  For a recurring matter: the occurrence (YYYY-MM-DD); by default the next one.
+  """
+  occurrence: String
+}
+
+input AddMatterLinkInput {
+  matterId: ID!
+  url: String!
+  title: String
+  occurrence: String
+}
+
+"""
+A file already uploaded to the files service at matters/<matterId>/<name> (the answer of the upload gives the rest).
+"""
+input AddMatterFileInput {
+  matterId: ID!
+  fileId: ID!
+  path: String!
+  name: String!
+  mediaType: String
+  size: Int
+  occurrence: String
+}
+
+input LinkMattersInput {
+  fromId: ID!
+  kind: MatterLinkInputKind!
+  toId: ID!
+}
 enum SearchOrder {
   """
   Best match first.

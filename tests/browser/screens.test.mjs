@@ -37,7 +37,7 @@ async function openApp(t) {
   return page;
 }
 
-const SCREENS = ['Greetings', 'Activities', 'Videos', 'Files', 'Shares', 'Search'];
+const SCREENS = ['Greetings', 'Matters', 'Activities', 'Videos', 'Files', 'Shares', 'Search', 'Notifications'];
 
 test('every screen loads its data from the API without an error', async (t) => {
   const page = await openApp(t);
@@ -103,6 +103,51 @@ test('files: browse into a folder and a directory, make a new folder (the API ac
   await folders.waitFor();
 });
 
+test('matters: Now, Search and Closed load; a new matter is started and its page opens', async (t) => {
+  const page = await openApp(t);
+  await page.getByRole('navigation').getByRole('link', { name: 'Matters' }).click();
+  await page.getByRole('region', { name: 'Radar' }).waitFor();
+  for (const name of ['Search', 'Closed', 'Now']) {
+    await page.getByRole('navigation', { name: 'Matters' }).getByRole('link', { name }).click();
+    await page.waitForLoadState('networkidle');
+    assert.equal(await page.locator('.m-error[role="alert"]').count(), 0, name);
+  }
+  await page.getByRole('button', { name: 'New matter' }).click();
+  const sheet = page.getByRole('dialog', { name: 'New matter' });
+  await sheet.getByLabel('Title').fill('Book the bank appointment');
+  await sheet.getByRole('button', { name: 'By a deadline' }).click();
+  await sheet.getByRole('button', { name: 'Start the matter' }).click();
+  await page.waitForURL(/\/matters\/[0-9a-f-]{36}$/);
+  await page.getByRole('heading', { level: 2, name: /Timeline|Occurrences/ }).waitFor();
+  assert.equal(await page.locator('.m-error[role="alert"]').count(), 0, (await page.locator('.m-error').allTextContents()).join('; '));
+  // A note through its sheet (the mutation is accepted by the API).
+  await page.getByRole('button', { name: 'Note', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Add a note' }).getByLabel('Note').fill('Bring the income certificate');
+  await page.getByRole('button', { name: 'Add the note' }).click();
+  await page.getByRole('dialog', { name: 'Add a note' }).waitFor({ state: 'detached' });
+  assert.equal(await page.locator('.m-error[role="alert"]').count(), 0, (await page.locator('.m-error').allTextContents()).join('; '));
+});
+
+test('share: what Android shared is added to a new matter', async (t) => {
+  const page = await openApp(t);
+  // What the service worker keeps for a share (public/sw.js), put in place as it would be.
+  await page.evaluate(async () => {
+    const cache = await caches.open('shared');
+    const shared = { title: 'Soča valley: four quiet gravel days', text: 'https://ride-notes.example/soca-gravel', url: '', files: [], at: Date.now() };
+    await cache.put('/shared/test-share', new Response(JSON.stringify(shared), { headers: { 'content-type': 'application/json' } }));
+  });
+  await page.goto(`${APP}/share/test-share`);
+  await page.getByRole('heading', { name: 'Add to a matter' }).waitFor();
+  await page.getByText('ride-notes.example/soca-gravel').waitFor();
+  await page.getByRole('button', { name: /New matter from this/ }).click();
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await page.waitForURL(/\/matters\/[0-9a-f-]{36}$/);
+  assert.equal(await page.locator('.m-error[role="alert"]').count(), 0, (await page.locator('.m-error').allTextContents()).join('; '));
+  // Forgotten once added: opening it again says nothing is there.
+  await page.goto(`${APP}/share/test-share`);
+  await page.getByRole('heading', { name: 'Nothing shared' }).waitFor();
+});
+
 test('logging out goes through the identity provider and back', async (t) => {
   const page = await openApp(t);
   await page.getByRole('button', { name: 'Log out' }).click();
@@ -122,3 +167,28 @@ test('search: words from the top bar find things, shown with a link to open them
   assert.ok((await page.locator('.hits li').count()) > 0, 'the made-up hits are listed');
 });
 
+test('notifications: the app is installable, and quiet hours and a test notification go through the API', async (t) => {
+  const page = await openApp(t);
+  const manifest = await page.evaluate(async () => (await fetch('/manifest.webmanifest')).json());
+  assert.equal(manifest.display, 'standalone');
+  assert.ok(manifest.icons.some((icon) => icon.sizes === '512x512'));
+  assert.ok((await page.evaluate(async () => (await fetch('/sw.js')).text())).includes("addEventListener('push'"));
+
+  await page.getByRole('navigation').getByRole('link', { name: 'Notifications' }).click();
+  // headless Chromium has no push service or refuses the permission: the screen then says so
+  // instead of offering to allow
+  const here = page.getByRole('region', { name: 'This device' });
+  await here.getByRole('heading', { name: 'This device' }).waitFor();
+  await page.waitForLoadState('networkidle');
+  const said = await here.textContent();
+  assert.match(said ?? '', /Allow notifications on this device|can't get push notifications|blocked for this site/, said ?? '');
+  const quiet = page.getByRole('region', { name: 'Quiet hours' });
+  await quiet.getByRole('button', { name: 'Save' }).click();
+  await page.getByText('Quiet hours saved.').waitFor();
+  const first = page.getByRole('region', { name: 'Devices' }).getByRole('button', { name: 'Test' }).first();
+  if (await first.count()) {
+    await first.click();
+    await page.getByText('Test notification sent').waitFor();
+  }
+  assert.equal(await page.locator('.error').count(), 0, (await page.locator('.error').allTextContents()).join('; '));
+});

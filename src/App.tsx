@@ -3,11 +3,15 @@ import { ErrorResponse, type User, type UserManager } from 'oidc-client-ts';
 import { createUserManager, isUsable, isUserKey, loadConfig, type AppConfig } from './auth.ts';
 import { ActivitiesScreen } from './ActivitiesScreen.tsx';
 import { keepDriveCallback } from './drive.ts';
+import { keepThisDeviceCurrent } from './notifications.ts';
+import { NotificationsScreen } from './NotificationsScreen.tsx';
+import { MattersScreen } from './MattersScreen.tsx';
 import { FilesScreen } from './FilesScreen.tsx';
 import { GreetingsScreen } from './GreetingsScreen.tsx';
 import { keepRideWithGpsCallback } from './ridewithgps.ts';
 import { adminRoute } from './search.ts';
 import { SearchScreen } from './SearchScreen.tsx';
+import { ShareScreen } from './ShareScreen.tsx';
 import { SharesScreen } from './SharesScreen.tsx';
 import { VideosScreen } from './VideosScreen.tsx';
 
@@ -53,21 +57,30 @@ async function silentLogin(users: UserManager): Promise<void> {
 }
 
 /**
- * The screens, by address: `/activities` the activities, `/videos` Wornways videos, `/browse`
- * files, `/shares` the public links, `/search` one search across every service, anything else the
- * greetings. A link in the contract's short form (`/activities/<id>`, from a search result or a
- * notification) is first made into the screen's own address (`adminRoute`).
+ * The screens, by address: `/matters…` the matters (life admin), `/activities` the activities,
+ * `/videos` Wornways videos, `/browse` files, `/shares` the public links, `/search` one search
+ * across every service, `/notifications` the notifier, `/share/<id>` something shared from
+ * Android's share sheet, anything else the greetings. A link in the contract's short form
+ * (`/activities/<id>`, from a search result or a notification) is first made into the screen's
+ * own address (`adminRoute`).
  */
-type Screen = 'greetings' | 'activities' | 'videos' | 'files' | 'shares' | 'search';
+type Screen = 'greetings' | 'matters' | 'activities' | 'videos' | 'files' | 'shares' | 'search' | 'notifications' | 'share';
 const SCREENS: { screen: Screen; path: string; label: string }[] = [
   { screen: 'greetings', path: '/', label: 'Greetings' },
+  { screen: 'matters', path: '/matters', label: 'Matters' },
   { screen: 'activities', path: '/activities', label: 'Activities' },
   { screen: 'videos', path: '/videos', label: 'Videos' },
   { screen: 'files', path: '/browse', label: 'Files' },
   { screen: 'shares', path: '/shares', label: 'Shares' },
   { screen: 'search', path: '/search', label: 'Search' },
+  { screen: 'notifications', path: '/notifications', label: 'Notifications' },
 ];
-const screenAt = (path: string): Screen => SCREENS.find((s) => s.path !== '/' && s.path === path)?.screen ?? 'greetings';
+const screenAt = (path: string): Screen =>
+  path === '/matters' || path.startsWith('/matters/')
+    ? 'matters'
+    : path.startsWith('/share/')
+      ? 'share'
+      : (SCREENS.find((s) => s.path !== '/' && s.path === path)?.screen ?? 'greetings');
 
 /**
  * Login gate. Tokens are shared by all tabs (localStorage), so a new tab is usually logged in
@@ -79,9 +92,20 @@ export function App() {
   const [screen, setScreen] = useState<Screen>(() => screenAt(location.pathname));
   // a new search from the top bar opens the search screen anew, with the words from the address
   const [searchKey, setSearchKey] = useState(0);
+  const [path, setPath] = useState(location.pathname);
+  /** Goes to another address of the app without loading it again. */
+  const navigate = (to: string) => {
+    history.pushState(null, '', to);
+    setPath(location.pathname);
+    setScreen(screenAt(location.pathname));
+    scrollTo(0, 0);
+  };
 
   useEffect(() => {
-    const onBack = () => setScreen(screenAt(location.pathname));
+    const onBack = () => {
+      setPath(location.pathname);
+      setScreen(screenAt(location.pathname));
+    };
     addEventListener('popstate', onBack);
     return () => removeEventListener('popstate', onBack);
   }, []);
@@ -95,6 +119,7 @@ export function App() {
       // a link in the contract's short form opens its screen's own address
       const route = adminRoute(location.pathname);
       if (route !== location.pathname && location.search === '') history.replaceState(null, '', route);
+      setPath(location.pathname);
       setScreen(screenAt(location.pathname));
       const config = await loadConfig();
       const users = createUserManager(config);
@@ -106,6 +131,7 @@ export function App() {
           if (!(error instanceof ErrorResponse && error.error === 'login_required')) throw error;
         }
         history.replaceState(null, '', returnPlace());
+        setPath(location.pathname);
         setScreen(screenAt(location.pathname));
       }
 
@@ -134,6 +160,13 @@ export function App() {
       }
     })().catch((error: unknown) => setState({ kind: 'failed', message: String(error) }));
   }, []);
+
+  // This device's push subscription kept registered with the notifier (the service worker can't
+  // call the API): a changed subscription or a reinstall registers again, quietly.
+  const signedInToken = state.kind === 'signed-in' ? state.user.access_token : null;
+  useEffect(() => {
+    if (signedInToken !== null) void keepThisDeviceCurrent(signedInToken).catch(() => undefined);
+  }, [signedInToken]);
 
   switch (state.kind) {
     case 'loading':
@@ -184,8 +217,7 @@ export function App() {
                   aria-current={screen === s.screen ? 'page' : undefined}
                   onClick={(event) => {
                     event.preventDefault();
-                    history.pushState(null, '', s.path);
-                    setScreen(s.screen);
+                    navigate(s.path);
                   }}
                 >
                   {s.label}
@@ -198,8 +230,7 @@ export function App() {
               onSubmit={(event) => {
                 event.preventDefault();
                 const words = new FormData(event.currentTarget).get('q');
-                history.pushState(null, '', `/search?q=${encodeURIComponent(typeof words === 'string' ? words : '')}`);
-                setScreen('search');
+                navigate(`/search?q=${encodeURIComponent(typeof words === 'string' ? words : '')}`);
                 setSearchKey((n) => n + 1);
               }}
             >
@@ -208,7 +239,11 @@ export function App() {
             <span className="muted">{state.user.profile.email}</span>
             <button onClick={signOut}>Log out</button>
           </header>
-          {screen === 'activities' ? (
+          {screen === 'matters' ? (
+            <MattersScreen token={state.user.access_token} path={path} onSessionExpired={sessionExpired} navigate={navigate} />
+          ) : screen === 'share' ? (
+            <ShareScreen token={state.user.access_token} id={path.slice('/share/'.length)} onSessionExpired={sessionExpired} navigate={navigate} />
+          ) : screen === 'activities' ? (
             <ActivitiesScreen token={state.user.access_token} onSessionExpired={sessionExpired} />
           ) : screen === 'videos' ? (
             <VideosScreen token={state.user.access_token} onSessionExpired={sessionExpired} />
@@ -218,6 +253,8 @@ export function App() {
             <SharesScreen token={state.user.access_token} onSessionExpired={sessionExpired} />
           ) : screen === 'search' ? (
             <SearchScreen key={searchKey} token={state.user.access_token} onSessionExpired={sessionExpired} />
+          ) : screen === 'notifications' ? (
+            <NotificationsScreen token={state.user.access_token} onSessionExpired={sessionExpired} />
           ) : (
             <GreetingsScreen token={state.user.access_token} onSessionExpired={sessionExpired} />
           )}
