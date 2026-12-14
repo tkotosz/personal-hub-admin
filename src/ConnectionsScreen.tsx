@@ -11,6 +11,7 @@ import {
   grantCredential,
   loadConnections,
   revokeCredentialGrant,
+  scopeText,
   setCredentialFields,
   setCredentialClient,
   STATE_LABEL,
@@ -151,7 +152,12 @@ export function ConnectionsScreen({ token, onSessionExpired }: Props) {
                 <li key={`${provider.key} ${need.service}`}>
                   <div className="message">
                     <strong>{need.service}</strong> needs <strong>{provider.name ?? provider.key}</strong>
-                    {need.scopes.length > 0 && <span className="muted"> ({need.scopes.join(', ')})</span>}
+                    {need.scopes.length > 0 && (
+                      <span className="muted" title={scopeText(need.scopes).title}>
+                        {' '}
+                        ({scopeText(need.scopes).text})
+                      </span>
+                    )}
                     <span className={`badge ${need.credentialId === null ? 'connection-missing' : 'active'}`}>
                       {need.credentialId === null ? 'Nothing granted' : named(need.credentialId)}
                     </span>
@@ -258,7 +264,12 @@ function CredentialRow(props: {
         <span className={`badge connection-${credential.status.toLowerCase().replace('_', '-')}`}>{STATUS_LABEL[credential.status]}</span>
         {credential.account !== null && <span className="muted"> as {credential.account}</span>}
         {credential.clientId !== null && <span className="muted"> · app {credential.clientId}</span>}
-        {scopes.length > 0 && <span className="muted"> · {credential.status === 'NOT_CONNECTED' ? 'asks for' : 'scopes'}: {scopes.join(', ')}</span>}
+        {scopes.length > 0 && (
+          <span className="muted" title={scopeText(scopes).title}>
+            {' '}
+            · {credential.status === 'NOT_CONNECTED' ? 'asks for' : 'scopes'}: {scopeText(scopes).text}
+          </span>
+        )}
         {credential.expiresAt !== null && <span className="muted"> · expires {day(credential.expiresAt)}</span>}
         {credential.lastUsedAt !== null && <span className="muted"> · last used {when(credential.lastUsedAt)}</span>}
         {credential.lastError !== null && <span className="error"> {credential.lastError}</span>}
@@ -274,7 +285,7 @@ function CredentialRow(props: {
             {credential.grants.map((grant) => (
               <span key={grant.service} className="badge">
                 {grant.service}
-                {grant.missingScopes.length > 0 && ` (lacks ${grant.missingScopes.join(', ')})`}
+                {grant.missingScopes.length > 0 && ` (lacks ${scopeText(grant.missingScopes).text})`}
                 <button className="link" aria-label={`Revoke ${grant.service}`} disabled={props.busy} onClick={() => props.onRevoke(grant.service)}>
                   ×
                 </button>

@@ -208,6 +208,21 @@ export function readConnectAnswer(search: string): ConnectAnswer | { error: stri
   return { state, code, scope: params.get('scope') };
 }
 
+/**
+ * A scope as Google Cloud's console shows it: one that is an address
+ * (`https://www.googleapis.com/auth/drive`) without its scheme and host (`.../auth/drive`); any
+ * other (`activity:write`) as it is. Only for showing: the API takes and gives the full scope.
+ */
+export function shortScope(scope: string): string {
+  const match = /^https?:\/\/[^/]+\/(.+)$/.exec(scope);
+  return match === null ? scope : `.../${match[1]}`;
+}
+
+/** Scopes as a short list to show, and the full ones for the hover text. */
+export function scopeText(scopes: string[]): { text: string; title: string } {
+  return { text: scopes.map(shortScope).join(', '), title: scopes.join(' ') };
+}
+
 /** The definition as the owner reads it: one `name: value` line per setting. */
 export function definitionLines(json: string | null): string[] {
   if (json === null) return [];
