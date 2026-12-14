@@ -7,7 +7,7 @@ PLATFORM_DIR ?= ../personal-hub
 IMAGE := tkotosz/personal-hub-admin
 # This repository's release: personal-hub's compose.yaml pins tkotosz/personal-hub-admin:<VERSION>
 # (a release: bump it, tag vVERSION, push; the image workflow publishes it).
-VERSION := 0.5.1
+VERSION := 0.6.0
 NODE := docker run --rm -u $(HOST_UID):$(HOST_GID) -e npm_config_cache=/tmp/npm -v $(CURDIR):/app -w /app
 PLAYWRIGHT := mcr.microsoft.com/playwright:v1.65.2-noble
 PLATFORM := docker compose --project-directory $(PLATFORM_DIR) -f $(PLATFORM_DIR)/compose.yaml
