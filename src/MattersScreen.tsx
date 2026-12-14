@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Icon, type IconName } from './MattersIcons.tsx';
-import { MatterPage } from './MatterPage.tsx';
+import { MatterPage, tagSearch } from './MatterPage.tsx';
 import { NewMatterSheet } from './MatterSheets.tsx';
-import { closedMatters, findMatters, getNow, type AgendaEntry, type MatterPage as Page, type MatterSummary } from './matters.ts';
+import { closedMatters, findMatters, getNow, matterTags, type AgendaEntry, type MatterPage as Page, type MatterSummary, type MatterTag } from './matters.ts';
 import { addDays, countdown, dayColumn, daysBetween, duration, heading, longDay, monthOf, moment, shortDay, today, when, years } from './matters-format.ts';
 import { useApi } from './useApi.ts';
 import './matters.css';
@@ -157,16 +157,26 @@ function Due({ matter, day, go }: { matter: MatterSummary; day: string; go: (pat
   );
 }
 
-/** Search: open and closed matters whose title, notes, links, files or outcome hold the words. */
+/**
+ * Search: open and closed matters whose title, tags, notes, links, files or outcome hold the
+ * words, and that have the chosen tag (`?tag=`); with neither, the tags in use to pick from.
+ */
 function Search({ token, onSessionExpired, go }: ScreenProps) {
   const { error, run } = useApi(onSessionExpired);
   const [query, setQuery] = useState(() => new URLSearchParams(location.search).get('q') ?? '');
+  const [tag, setTag] = useState<string | null>(() => new URLSearchParams(location.search).get('tag'));
   const [found, setFound] = useState<Page | null>(null);
+  const [tags, setTags] = useState<MatterTag[] | null>(null);
+  useEffect(() => void run(async () => setTags(await matterTags(token))), [run, token]);
   useEffect(() => {
-    if (query.trim() === '') return setFound(null);
-    const timer = setTimeout(() => void run(async () => setFound(await findMatters(token, query))), 250);
+    if (query.trim() === '' && tag === null) return setFound(null);
+    const timer = setTimeout(() => void run(async () => setFound(await findMatters(token, query.trim() === '' ? null : query, tag))), 250);
     return () => clearTimeout(timer);
-  }, [query, run, token]);
+  }, [query, tag, run, token]);
+  const pick = (next: string | null) => {
+    setTag(next);
+    history.replaceState(null, '', next === null ? '/matters/search' : tagSearch(next));
+  };
   return (
     <main className="matters">
       <div className="m-page">
@@ -174,10 +184,29 @@ function Search({ token, onSessionExpired, go }: ScreenProps) {
           <h1>Search</h1>
           <div className="m-field">
             <Icon name="search" />
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="bank contract, bike trip, dentist…" aria-label="Search matters" autoFocus />
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="bank contract, bike trip, dentist…" aria-label="Search matters" autoFocus={tag === null} />
           </div>
+          {tag !== null && (
+            <div className="m-tags">
+              <button className="m-chip m-on" onClick={() => pick(null)} aria-label={`Show matters with any tag, not only ${tag}`}>
+                <Icon name="tag" />{tag} <span aria-hidden="true">×</span>
+              </button>
+            </div>
+          )}
         </div>
         {error !== null && <p className="m-error" role="alert">{error}</p>}
+        {found === null && tags !== null && tags.length > 0 && (
+          <section className="m-sec" aria-label="Tags">
+            <h2>Tags</h2>
+            <div className="m-tags">
+              {tags.map((t) => (
+                <button key={t.name} className="m-chip" onClick={() => pick(t.name)}>
+                  <Icon name="tag" />{t.name} <small>{t.count}</small>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
         <div className="m-res">
           {found !== null && found.nodes.length === 0 && <p className="m-empty">Nothing found.</p>}
           {found?.nodes.map((matter) => <Hit key={matter.id} matter={matter} go={go} />)}
@@ -193,7 +222,10 @@ function Hit({ matter, go }: { matter: MatterSummary; go: (path: string) => void
       <span className="m-ic"><Icon name={matter.status === 'CLOSED' ? 'check' : 'folder'} /></span>
       <span>
         <b>{matter.title}</b>
-        <span>{matter.status === 'CLOSED' ? `Closed${matter.outcome !== null ? `: ${matter.outcome}` : ''}` : when(matter.time)}</span>
+        <span>
+          {matter.status === 'CLOSED' ? `Closed${matter.outcome !== null ? `: ${matter.outcome}` : ''}` : when(matter.time)}
+          {matter.tags.length > 0 && ` · ${matter.tags.join(', ')}`}
+        </span>
       </span>
     </button>
   );

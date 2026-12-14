@@ -9,8 +9,10 @@ import {
   createMatter,
   filePath,
   linkMatters,
+  matterTags,
   recentMatters,
   snoozeMatter,
+  updateMatter,
   type Frequency,
   type LinkInputKind,
   type Matter,
@@ -19,7 +21,7 @@ import {
   type TimeKind,
   type Weekday,
 } from './matters.ts';
-import { today } from './matters-format.ts';
+import { suggestTags, today, withTag } from './matters-format.ts';
 import type { UserError } from './api.ts';
 
 /** A sheet coming up from the bottom, over a dimmed screen; a tap outside closes it. */
@@ -49,7 +51,83 @@ const WEEKDAYS: { day: Weekday; label: string }[] = [
   { day: 'FR', label: 'Fri' }, { day: 'SA', label: 'Sat' }, { day: 'SU', label: 'Sun' },
 ];
 
-/** New matter: a title and its kind of time (at a time, by a deadline, or none). */
+/** The tags in use (their names), loaded once for suggestions. */
+function useKnownTags(token: string, run: Run): string[] {
+  const [known, setKnown] = useState<string[]>([]);
+  useEffect(() => void run(async () => setKnown((await matterTags(token)).map((t) => t.name))), [run, token]);
+  return known;
+}
+
+/**
+ * Tags: chips to take one off, a field to add one (Enter, a comma, or leaving the field), and
+ * tags in use to tap, those starting with what is typed first.
+ */
+export function TagsField({ tags, onChange, known }: { tags: string[]; onChange: (tags: string[]) => void; known: string[] }) {
+  const [typed, setTyped] = useState('');
+  const add = (text: string) => {
+    onChange(withTag(tags, text, known));
+    setTyped('');
+  };
+  const offered = suggestTags(known, tags, typed);
+  return (
+    <div className="m-tagsfield">
+      {tags.length > 0 && (
+        <div className="m-tags">
+          {tags.map((tag) => (
+            <button type="button" key={tag} className="m-chip m-on" onClick={() => onChange(tags.filter((t) => t !== tag))} aria-label={`Take off the tag ${tag}`}>
+              {tag} <span aria-hidden="true">×</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <input
+        id="m-tags"
+        value={typed}
+        onChange={(e) => (e.target.value.endsWith(',') ? add(e.target.value.slice(0, -1)) : setTyped(e.target.value))}
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter') return;
+          e.preventDefault();
+          add(typed);
+        }}
+        onBlur={() => typed.trim() !== '' && add(typed)}
+        maxLength={40}
+        placeholder="contract, car, bank…"
+      />
+      {offered.length > 0 && (
+        <div className="m-tags">
+          {offered.map((tag) => (
+            // pointerdown kept from the field, so tapping a tag does not first add what is typed
+            <button type="button" key={tag} className="m-chip" onPointerDown={(e) => e.preventDefault()} onClick={() => add(tag)}>
+              + {tag}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** A matter's tags, to find it again by (papers such as contracts, a car, a bank). */
+export function TagsSheet({ token, run, succeeded, busy, onClose, matter, onSaved }: SheetProps & { matter: Matter; onSaved: () => void }) {
+  const [tags, setTags] = useState(matter.tags);
+  const known = useKnownTags(token, run);
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (succeeded(await run(() => updateMatter(token, matter.id, { tags })))) onSaved();
+  };
+  return (
+    <Sheet title="Tags" onClose={onClose}>
+      <form onSubmit={(e) => void submit(e)}>
+        <label htmlFor="m-tags">Tags</label>
+        <TagsField tags={tags} onChange={setTags} known={known} />
+        <p className="m-note">Search finds it again by a tag, open or closed. Case and accents do not matter.</p>
+        <button className="m-primary" disabled={busy}>Save the tags</button>
+      </form>
+    </Sheet>
+  );
+}
+
+/** New matter: a title, its kind of time (at a time, by a deadline, or none) and its tags. */
 export function NewMatterSheet({ token, run, succeeded, busy, onClose, onCreated, initialTitle = '' }: SheetProps & { onCreated: (matter: Matter) => void; initialTitle?: string }) {
   const [title, setTitle] = useState(initialTitle);
   const [kind, setKind] = useState<TimeKind>('AT');
@@ -61,6 +139,8 @@ export function NewMatterSheet({ token, run, succeeded, busy, onClose, onCreated
   const [weekdays, setWeekdays] = useState<Weekday[]>([]);
   const [firstYear, setFirstYear] = useState('');
   const [countStyle, setCountStyle] = useState<'AGE' | 'ANNIVERSARY'>('AGE');
+  const [tags, setTags] = useState<string[]>([]);
+  const known = useKnownTags(token, run);
 
   const timeInput = (): TimeInput => {
     if (kind === 'NONE') return { kind };
@@ -78,7 +158,7 @@ export function NewMatterSheet({ token, run, succeeded, busy, onClose, onCreated
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    const result = await run(() => createMatter(token, title, timeInput()));
+    const result = await run(() => createMatter(token, title, timeInput(), tags));
     if (succeeded(result) && result?.matter) onCreated(result.matter);
   };
 
@@ -164,6 +244,8 @@ export function NewMatterSheet({ token, run, succeeded, busy, onClose, onCreated
             )}
           </>
         )}
+        <label htmlFor="m-tags">Tags (optional)</label>
+        <TagsField tags={tags} onChange={setTags} known={known} />
         <button className="m-primary" disabled={busy || title.trim() === ''}>Start the matter</button>
       </form>
     </Sheet>

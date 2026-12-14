@@ -1,20 +1,20 @@
 import { useCallback, useEffect, useState } from 'react';
 import { downloadFile } from './files.ts';
 import { Icon, type IconName } from './MattersIcons.tsx';
-import { CloseSheet, FileSheet, LinkMatterSheet, LinkSheet, NoteSheet, SnoozeSheet } from './MatterSheets.tsx';
+import { CloseSheet, FileSheet, LinkMatterSheet, LinkSheet, NoteSheet, SnoozeSheet, TagsSheet } from './MatterSheets.tsx';
 import { deleteMatter, getMatter, removeItem, reopenMatter, restoreMatter, type LinkKind, type Matter, type MatterItem } from './matters.ts';
 import { countdown, moment, shortDay, shortUrl, today, when, years } from './matters-format.ts';
 import { useApi } from './useApi.ts';
 import type { UserError } from './api.ts';
 
 type Props = { token: string; id: string; onSessionExpired: () => void; go: (path: string) => void };
-type SheetName = 'note' | 'link' | 'file' | 'link-matter' | 'close' | 'snooze' | null;
+type SheetName = 'note' | 'link' | 'file' | 'link-matter' | 'tags' | 'close' | 'snooze' | null;
 
 const LINK_LABEL: Record<LinkKind, string> = {
   BLOCKS: 'Blocks', BLOCKED_BY: 'Blocked by', BEFORE: 'Before', AFTER: 'After', PART_OF: 'Part of', CONTAINS: 'Contains', RELATED: 'Related',
 };
 
-/** A matter's page: its time, its links, the actions, and its timeline (or its occurrences). */
+/** A matter's page: its time, its tags, its links, the actions, and its timeline (or its occurrences). */
 export function MatterPage({ token, id, onSessionExpired, go }: Props) {
   const { busy, error, run, succeeded } = useApi(onSessionExpired);
   const [matter, setMatter] = useState<Matter | null | undefined>(undefined);
@@ -62,6 +62,15 @@ export function MatterPage({ token, id, onSessionExpired, go }: Props) {
             {matter.status === 'DELETED' && <span className="m-pill"><Icon name="trash" />Deleted</span>}
             {matter.snoozedUntil !== null && <span className="m-pill"><Icon name="bell" />quiet until {shortDay(matter.snoozedUntil)}</span>}
           </div>
+          {matter.tags.length > 0 && (
+            <div className="m-tags" aria-label="Tags">
+              {matter.tags.map((tag) => (
+                <a key={tag} className="m-chip" href={tagSearch(tag)} onClick={(e) => { e.preventDefault(); go(tagSearch(tag)); }}>
+                  <Icon name="tag" />{tag}
+                </a>
+              ))}
+            </div>
+          )}
         </header>
 
         {error !== null && <p className="m-error" role="alert">{error}</p>}
@@ -92,6 +101,7 @@ export function MatterPage({ token, id, onSessionExpired, go }: Props) {
               <button className="m-act" onClick={() => setSheet('link')}><Icon name="link" />Link</button>
               <button className="m-act" onClick={() => setSheet('file')}><Icon name="file" />File</button>
               <button className="m-act" onClick={() => setSheet('link-matter')}><Icon name="link" />Link a matter</button>
+              <button className="m-act" onClick={() => setSheet('tags')}><Icon name="tag" />Tags</button>
               {matter.time.kind !== 'NONE' && open && <button className="m-act" onClick={() => setSheet('snooze')}><Icon name="bell" />Quiet</button>}
               {!recurring && open && <button className="m-act m-main" onClick={() => setSheet('close')}><Icon name="check" />Close…</button>}
               {matter.status === 'CLOSED' && <button className="m-act" disabled={busy} onClick={() => void change(() => reopenMatter(token, matter.id))}>Reopen</button>}
@@ -141,11 +151,15 @@ export function MatterPage({ token, id, onSessionExpired, go }: Props) {
       {sheet === 'link' && <LinkSheet {...sheetProps} matterId={matter.id} onAdded={done} />}
       {sheet === 'file' && <FileSheet {...sheetProps} matterId={matter.id} onAdded={done} />}
       {sheet === 'link-matter' && <LinkMatterSheet {...sheetProps} matter={matter} onLinked={done} />}
+      {sheet === 'tags' && <TagsSheet {...sheetProps} matter={matter} onSaved={done} />}
       {sheet === 'close' && <CloseSheet {...sheetProps} matter={matter} onClosed={done} />}
       {sheet === 'snooze' && <SnoozeSheet {...sheetProps} matter={matter} onSnoozed={done} />}
     </main>
   );
 }
+
+/** Search's address for the matters with a tag. */
+export const tagSearch = (tag: string): string => `/matters/search?tag=${encodeURIComponent(tag)}`;
 
 const ITEM_ICON = (item: MatterItem): IconName => (item.kind === 'NOTE' ? 'note' : item.kind === 'LINK' ? 'link' : item.mediaType?.startsWith('image/') ? 'image' : 'file');
 

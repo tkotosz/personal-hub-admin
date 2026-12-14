@@ -39,6 +39,7 @@ export type MatterSummary = {
   title: string;
   status: MatterStatus;
   outcome: string | null;
+  tags: string[];
   time: MatterTime;
   touchedAt: string;
   closedAt: string | null;
@@ -68,12 +69,14 @@ export type AgendaEntry = {
   matter: { id: string; title: string; time: MatterTime; itemCount: number };
 };
 
+export type MatterTag = { name: string; count: number };
+
 export type MatterPage = { nodes: MatterSummary[]; pageInfo: { hasNextPage: boolean; endCursor: string | null }; totalCount: number };
 
 const TIME = 'time { kind date time durationMinutes recurrence { frequency interval weekdays until count text } firstYear countStyle }';
-const SUMMARY = `id title status outcome ${TIME} touchedAt closedAt snoozedUntil nextReminderAt itemCount items { kind mediaType } waitsFor { id title }`;
+const SUMMARY = `id title status outcome tags ${TIME} touchedAt closedAt snoozedUntil nextReminderAt itemCount items { kind mediaType } waitsFor { id title }`;
 const ITEM = 'id kind occurrence createdAt text url title fileId name mediaType size';
-const PAGE_FIELDS = `id title status outcome ${TIME} createdAt touchedAt closedAt deletedAt snoozedUntil nextReminderAt nextOccurrence
+const PAGE_FIELDS = `id title status outcome tags ${TIME} createdAt touchedAt closedAt deletedAt snoozedUntil nextReminderAt nextOccurrence
   reminders { before at } remindersAreDefault itemCount items { ${ITEM} } occurrences { date years items { ${ITEM} } }
   links { kind matter { id title status ${TIME} } } waitsFor { id title }`;
 const PAGE = `nodes { ${SUMMARY} } pageInfo { hasNextPage endCursor } totalCount`;
@@ -98,8 +101,20 @@ export async function getNow(token: string, from: string, to: string): Promise<{
   );
 }
 
-export async function findMatters(token: string, query: string): Promise<MatterPage> {
-  return (await graphql<{ findMatters: MatterPage }>(token, `query FindMatters($query: String!) { findMatters(query: $query, first: 50) { ${PAGE} } }`, { query })).findMatters;
+/** Open and closed matters holding every word and having the tag: words, a tag or both. */
+export async function findMatters(token: string, query: string | null, tag: string | null = null): Promise<MatterPage> {
+  return (
+    await graphql<{ findMatters: MatterPage }>(
+      token,
+      `query FindMatters($query: String, $tag: String) { findMatters(query: $query, tag: $tag, first: 50) { ${PAGE} } }`,
+      { query, tag },
+    )
+  ).findMatters;
+}
+
+/** Every tag in use, the most used first. */
+export async function matterTags(token: string): Promise<MatterTag[]> {
+  return (await graphql<{ matterTags: MatterTag[] }>(token, 'query MatterTags { matterTags { name count } }')).matterTags;
 }
 
 export async function closedMatters(token: string, after: string | null): Promise<MatterPage> {
@@ -128,10 +143,10 @@ async function mutate<T>(token: string, name: string, signature: string, call: s
 const PAYLOAD = `matter { ${PAGE_FIELDS} } userErrors { path code message }`;
 const ITEM_PAYLOAD = `item { ${ITEM} } userErrors { path code message }`;
 
-export const createMatter = (token: string, title: string, time: TimeInput) =>
-  mutate<Payload>(token, 'createMatter', '$title: String!, $time: MatterTimeInput!', 'input: { title: $title, time: $time }', PAYLOAD, { title, time });
+export const createMatter = (token: string, title: string, time: TimeInput, tags: string[] = []) =>
+  mutate<Payload>(token, 'createMatter', '$title: String!, $time: MatterTimeInput!, $tags: [String!]', 'input: { title: $title, time: $time, tags: $tags }', PAYLOAD, { title, time, tags });
 
-export const updateMatter = (token: string, id: string, input: { title?: string; time?: TimeInput }) =>
+export const updateMatter = (token: string, id: string, input: { title?: string; time?: TimeInput; tags?: string[] }) =>
   mutate<Payload>(token, 'updateMatter', '$id: ID!, $input: UpdateMatterInput!', 'id: $id, input: $input', PAYLOAD, { id, input });
 
 export const closeMatter = (token: string, id: string, outcome: string) =>
