@@ -37,7 +37,7 @@ async function openApp(t) {
   return page;
 }
 
-const SCREENS = ['Greetings', 'Activities', 'Videos', 'Files', 'Shares', 'Notifications'];
+const SCREENS = ['Greetings', 'Matters', 'Activities', 'Videos', 'Files', 'Shares', 'Notifications'];
 
 test('every screen loads its data from the API without an error', async (t) => {
   const page = await openApp(t);
@@ -101,6 +101,51 @@ test('files: browse into a folder and a directory, make a new folder (the API ac
   // Back to the top through the breadcrumbs.
   await page.getByRole('navigation', { name: 'Where' }).getByRole('button', { name: 'All folders' }).click();
   await folders.waitFor();
+});
+
+test('matters: Now, Search and Closed load; a new matter is started and its page opens', async (t) => {
+  const page = await openApp(t);
+  await page.getByRole('navigation').getByRole('link', { name: 'Matters' }).click();
+  await page.getByRole('region', { name: 'Radar' }).waitFor();
+  for (const name of ['Search', 'Closed', 'Now']) {
+    await page.getByRole('navigation', { name: 'Matters' }).getByRole('link', { name }).click();
+    await page.waitForLoadState('networkidle');
+    assert.equal(await page.locator('.m-error[role="alert"]').count(), 0, name);
+  }
+  await page.getByRole('button', { name: 'New matter' }).click();
+  const sheet = page.getByRole('dialog', { name: 'New matter' });
+  await sheet.getByLabel('Title').fill('Book the bank appointment');
+  await sheet.getByRole('button', { name: 'By a deadline' }).click();
+  await sheet.getByRole('button', { name: 'Start the matter' }).click();
+  await page.waitForURL(/\/matters\/[0-9a-f-]{36}$/);
+  await page.getByRole('heading', { level: 2, name: /Timeline|Occurrences/ }).waitFor();
+  assert.equal(await page.locator('.m-error[role="alert"]').count(), 0, (await page.locator('.m-error').allTextContents()).join('; '));
+  // A note through its sheet (the mutation is accepted by the API).
+  await page.getByRole('button', { name: 'Note', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Add a note' }).getByLabel('Note').fill('Bring the income certificate');
+  await page.getByRole('button', { name: 'Add the note' }).click();
+  await page.getByRole('dialog', { name: 'Add a note' }).waitFor({ state: 'detached' });
+  assert.equal(await page.locator('.m-error[role="alert"]').count(), 0, (await page.locator('.m-error').allTextContents()).join('; '));
+});
+
+test('share: what Android shared is added to a new matter', async (t) => {
+  const page = await openApp(t);
+  // What the service worker keeps for a share (public/sw.js), put in place as it would be.
+  await page.evaluate(async () => {
+    const cache = await caches.open('shared');
+    const shared = { title: 'Soča valley: four quiet gravel days', text: 'https://ride-notes.example/soca-gravel', url: '', files: [], at: Date.now() };
+    await cache.put('/shared/test-share', new Response(JSON.stringify(shared), { headers: { 'content-type': 'application/json' } }));
+  });
+  await page.goto(`${APP}/share/test-share`);
+  await page.getByRole('heading', { name: 'Add to a matter' }).waitFor();
+  await page.getByText('ride-notes.example/soca-gravel').waitFor();
+  await page.getByRole('button', { name: /New matter from this/ }).click();
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await page.waitForURL(/\/matters\/[0-9a-f-]{36}$/);
+  assert.equal(await page.locator('.m-error[role="alert"]').count(), 0, (await page.locator('.m-error').allTextContents()).join('; '));
+  // Forgotten once added: opening it again says nothing is there.
+  await page.goto(`${APP}/share/test-share`);
+  await page.getByRole('heading', { name: 'Nothing shared' }).waitFor();
 });
 
 test('logging out goes through the identity provider and back', async (t) => {
