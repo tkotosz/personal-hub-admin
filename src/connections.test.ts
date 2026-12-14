@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { definitionLines, readConnectAnswer } from './connections.ts';
+import { definitionLines, readConnectAnswer, scopeText, shortScope } from './connections.ts';
 
 describe('a provider sending the browser back', () => {
   it('gives the state, the code and the scopes it granted', () => {
@@ -24,5 +24,16 @@ describe('a definition as the owner reads it', () => {
     ]);
     expect(definitionLines(null)).toEqual([]);
     expect(definitionLines('not JSON')).toEqual(['not JSON']);
+  });
+});
+
+describe('a scope as Google Cloud shows it', () => {
+  it('drops the scheme and host of a scope that is an address, and keeps any other', () => {
+    expect(shortScope('https://www.googleapis.com/auth/drive')).toBe('.../auth/drive');
+    expect(shortScope('activity:write')).toBe('activity:write');
+    expect(scopeText(['https://www.googleapis.com/auth/drive', 'read'])).toEqual({
+      text: '.../auth/drive, read',
+      title: 'https://www.googleapis.com/auth/drive read',
+    });
   });
 });
