@@ -252,7 +252,7 @@ export function NewMatterSheet({ token, run, succeeded, busy, onClose, onCreated
   );
 }
 
-/** A note for the matter's timeline (a recurring matter's: its next occurrence). */
+/** A note for the matter's timeline (on a recurring matter too: the matter itself, not one occurrence). */
 export function NoteSheet({ token, run, succeeded, busy, onClose, matterId, onAdded }: SheetProps & { matterId: string; onAdded: () => void }) {
   const [text, setText] = useState('');
   const submit = async (event: FormEvent) => {

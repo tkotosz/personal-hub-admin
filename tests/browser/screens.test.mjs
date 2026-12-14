@@ -133,7 +133,7 @@ test('matters: Now, Search and Closed load; a new matter is started and its page
   await sheet.getByRole('button', { name: 'By a deadline' }).click();
   await sheet.getByRole('button', { name: 'Start the matter' }).click();
   await page.waitForURL(/\/matters\/[0-9a-f-]{36}$/);
-  await page.getByRole('heading', { level: 2, name: /Timeline|Occurrences/ }).waitFor();
+  await page.getByRole('heading', { level: 2, name: 'Timeline' }).waitFor();
   assert.equal(await page.locator('.m-error[role="alert"]').count(), 0, (await page.locator('.m-error').allTextContents()).join('; '));
   // A note through its sheet (the mutation is accepted by the API).
   await page.getByRole('button', { name: 'Note', exact: true }).click();
