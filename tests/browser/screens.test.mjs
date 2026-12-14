@@ -263,23 +263,18 @@ test('media: filter, open an entry, change its status and rating, edit, delete, 
   await noErrors('import');
 });
 
-test('connections: the needs, connections and providers load; a connection is made and a client entered', async (t) => {
+test('connections: the needs, connections and providers load; a connection is made with its client', async (t) => {
   const page = await openApp(t);
   await page.getByRole('navigation').getByRole('link', { name: 'Connections' }).click();
   await page.getByRole('region', { name: 'Providers' }).waitFor();
-  const providers = page.getByRole('region', { name: 'Providers' });
-  const enter = providers.getByRole('button', { name: /the client/ }).first();
-  if (await enter.count()) {
-    await enter.click();
-    await providers.getByLabel('Client id').first().fill('client-1');
-    await providers.getByLabel('Client secret').first().fill('secret-1');
-    await providers.getByRole('button', { name: 'Save' }).first().click();
-    await page.getByRole('status').waitFor();
-  }
   const make = page.getByRole('form', { name: 'New connection' });
   if (await make.count()) {
     await make.getByLabel('Provider').selectOption({ index: 1 });
     await make.getByLabel('Connection name').fill('Browser test');
+    if (await make.getByLabel('Client id').count()) {
+      await make.getByLabel('Client id').fill('client-1');
+      await make.getByLabel('Client secret').fill('secret-1');
+    }
     await make.getByRole('button', { name: 'Make' }).click();
     await page.getByRole('status').waitFor();
   }
