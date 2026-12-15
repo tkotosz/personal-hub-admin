@@ -3,7 +3,9 @@ Point in time, UTC, ISO 8601.
 """
 scalar DateTime
 
-"Any JSON value: a rule's document, a step's inputs and result, an event's data."
+"""
+Any JSON value: a rule's document, a step's inputs and result, an event's data.
+"""
 scalar JSON
 
 """
@@ -119,7 +121,7 @@ type TitleTarget {
   """
   name: String!
   """
-  Whether the owner has connected it; changes owed while it is not wait and go out once it is.
+  Whether activities gets a token for it (connected and granted on the Connections screen); changes owed while it does not wait and go out once it does.
   """
   connected: Boolean!
 }
@@ -189,7 +191,7 @@ type ActivityTotals {
 }
 
 """
-The Garmin connection: the Personal API key and the last sync.
+The Garmin connection: the Personal API key (entered on the Connections screen) and the last sync.
 """
 type GarminStatus {
   keySet: Boolean!
@@ -219,6 +221,36 @@ type Query {
   garminStatus: GarminStatus!
   titleTargets: [TitleTarget!]!
   """
+  The rules, by name.
+  """
+  automationRules(first: Int, after: String): AutomationRuleConnection!
+  automationRule(id: ID!): AutomationRule
+  """
+  The runs, newest first: of one rule or every rule's, in one state or any.
+  """
+  automationRuns(ruleId: ID, status: AutomationRunStatus, first: Int, after: String): AutomationRunConnection!
+  automationRun(id: ID!): AutomationRun
+  automationCatalog: AutomationCatalog!
+  """
+  The properties by name; archived ones only when asked.
+  """
+  properties(archivedToo: Boolean = false): [Property!]!
+  property(id: ID!): Property
+  """
+  Bills, the latest usage period first.
+  """
+  bills(filter: BillFilter, first: Int, after: String): BillConnection!
+  bill(id: ID!): Bill
+  """
+  Statements, the latest month first.
+  """
+  statements(filter: StatementFilter, first: Int, after: String): StatementConnection!
+  statement(id: ID!): Statement
+  """
+  Where every provider, need and connection stands.
+  """
+  connectionsStatus: ConnectionsStatus!
+  """
   Newest first. Deleted files are left out. `prefix` limits to paths starting with it.
   """
   files(folder: String, prefix: String, first: Int = 20, after: String): FileConnection!
@@ -246,6 +278,39 @@ type Query {
   Soft-deleted greetings, most recently deleted first; restorable for 30 days, then purged.
   """
   deletedGreetings(first: Int = 20, after: String): GreetingConnection!
+  """
+  An item (a deleted one too, to restore it).
+  """
+  item(id: ID!): Item
+  """
+  Items the filter takes (in use by default), the latest arrived first.
+  """
+  items(filter: ItemFilter, first: Int = 20, after: String): ItemConnection!
+  """
+  The deleted items (restorable for 30 days), the latest deleted first.
+  """
+  deletedItems(first: Int = 20, after: String): ItemConnection!
+  purchase(id: ID!): Purchase
+  """
+  Purchases, the latest ordered first.
+  """
+  purchases(filter: PurchaseFilter, first: Int = 20, after: String): PurchaseConnection!
+  """
+  The owner's categories, by name.
+  """
+  itemCategories: [ItemCategory!]!
+  """
+  The locations of the items in use, the most used first.
+  """
+  itemLocations: [ItemLocation!]!
+  """
+  Items in use whose warranty runs out or whose return window closes from today to within the days (0 to 3660), the soonest first.
+  """
+  warrantiesEnding(withinDays: Int = 60): [ItemDeadline!]!
+  """
+  Item prices less refunds, by category or by year, per currency; from and to (YYYY-MM-DD) take the items of those days.
+  """
+  itemSpending(groupBy: ItemSpendingGroupBy!, from: String, to: String): [ItemSpendingGroup!]!
   matter(id: ID!): Matter
   """
   The matters at a time from one day to another (both included, at most 366 days), day by day. One-off events that are over only with withPast.
@@ -371,15 +436,6 @@ type Query {
   The render settings the CLI takes.
   """
   renderSettings: [RenderSettingDefinition!]!
-  "Where every provider, need and connection stands."
-  connectionsStatus: ConnectionsStatus!
-  "The rules, by name."
-  automationRules(first: Int, after: String): AutomationRuleConnection!
-  automationRule(id: ID!): AutomationRule
-  "The runs, newest first: of one rule or every rule's, in one state or any."
-  automationRuns(ruleId: ID, status: AutomationRunStatus, first: Int, after: String): AutomationRunConnection!
-  automationRun(id: ID!): AutomationRun
-  automationCatalog: AutomationCatalog!
 }
 
 type Mutation {
@@ -399,6 +455,113 @@ type Mutation {
   Starts importing a Garmin account export ZIP the owner uploaded to the hub's files (its path there): the activities the hub does not have yet, with their FIT files; ones it has from Garmin are left alone, ones it has from a Strava export are linked to their Garmin id.
   """
   importGarminExport(path: String!): JobPayload!
+  """
+  A new rule, on. Its document is checked against the catalog: each problem is a userError at its place.
+  """
+  createAutomationRule(input: CreateAutomationRuleInput!): AutomationRulePayload!
+  """
+  A rule's name and document replaced (checked as on create); on or off as it was.
+  """
+  updateAutomationRule(input: UpdateAutomationRuleInput!): AutomationRulePayload!
+  """
+  On: it starts on its trigger again (a pause cleared).
+  """
+  enableAutomationRule(id: ID!): AutomationRulePayload!
+  """
+  Off: it no longer starts on its trigger; its unfinished runs are cancelled.
+  """
+  disableAutomationRule(id: ID!): AutomationRulePayload!
+  """
+  Deleted for good; its unfinished runs are cancelled, its runs kept for their 30 days.
+  """
+  deleteAutomationRule(id: ID!): AutomationRulePayload!
+  """
+  Runs a rule now (on or off), with inputs; the run goes on in the background.
+  """
+  runAutomationRule(input: RunAutomationRuleInput!): AutomationRunPayload!
+  createProperty(input: CreatePropertyInput!): PropertyPayload!
+  updateProperty(id: ID!, input: UpdatePropertyInput!): PropertyPayload!
+  archiveProperty(id: ID!): PropertyPayload!
+  """
+  Makes a property forget a place-of-use identifier it learned by mistake (one that became ambiguous).
+  """
+  forgetIdentifier(input: ForgetIdentifierInput!): PropertyPayload!
+  """
+  Imports the files waiting in the drop folder (bills/import/ in files) now.
+  """
+  importBills: ImportBillsPayload!
+  """
+  Gives a bill its property: the property learns its place-of-use identifiers, the document moves, the bill is read.
+  """
+  assignBill(input: AssignBillInput!): BillPayload!
+  correctBill(id: ID!, input: CorrectBillInput!): BillPayload!
+  """
+  Reads one bill again with the current parsers, or (no id) every UNREADABLE and UNASSIGNED one.
+  """
+  reparseBills(id: ID): ReparseBillsPayload!
+  addManualBill(input: AddManualBillInput!): BillPayload!
+  deleteBill(id: ID!): BillPayload!
+  """
+  Marks bills as passed on outside the hub (all or none): no statement takes them, and they no longer wait to be passed on.
+  """
+  markBillsHandledOutside(input: MarkBillsHandledOutsideInput!): MarkBillsHandledOutsidePayload!
+  """
+  Takes the mark off a bill marked by mistake.
+  """
+  unmarkBillHandledOutside(id: ID!): BillPayload!
+  defineRecurringBill(input: DefineRecurringBillInput!): RecurringBillPayload!
+  changeRecurringAmount(input: ChangeRecurringAmountInput!): RecurringBillPayload!
+  endRecurringBill(input: EndRecurringBillInput!): RecurringBillPayload!
+  createStatement(input: CreateStatementInput!): StatementPayload!
+  updateStatement(id: ID!, input: UpdateStatementInput!): StatementPayload!
+  deleteStatement(id: ID!): StatementPayload!
+  markStatementSent(id: ID!, input: MarkStatementSentInput!): MarkStatementSentPayload!
+  markStatementPaid(id: ID!): StatementPayload!
+  voidStatement(id: ID!): StatementPayload!
+  """
+  Puts a ZIP of the statement's documents in files and makes a share link to it (30 days).
+  """
+  shareStatement(id: ID!): StatementPayload!
+  """
+  Confirms the definition the files offer now: it is used from now on.
+  """
+  confirmProviderDefinition(input: ConfirmProviderDefinitionInput!): ConnectionProviderPayload!
+  """
+  Makes a named connection at a provider, not connected yet (with its client, for oauth2); the first one confirms the provider's definition.
+  """
+  createCredential(input: CreateCredentialInput!): CredentialPayload!
+  """
+  Replaces an oauth2 connection's client (a rotated secret, another app); connect it again to use it.
+  """
+  setCredentialClient(input: SetCredentialClientInput!): CredentialPayload!
+  """
+  Starts an oauth2 connect: the address to send the browser to (or, with client credentials, connects now).
+  """
+  connectCredential(id: ID!): ConnectCredentialPayload!
+  """
+  Finishes a connect with what the provider sent the browser back with (the admin app's callback page).
+  """
+  completeCredentialConnect(input: CompleteCredentialConnectInput!): CredentialPayload!
+  """
+  Enters a fields connection's values.
+  """
+  setCredentialFields(input: SetCredentialFieldsInput!): CredentialPayload!
+  """
+  Grants a connection to a service (replacing its grant of another connection of the provider).
+  """
+  grantCredential(input: GrantCredentialInput!): CredentialPayload!
+  """
+  Ends a service's grant of a connection.
+  """
+  revokeCredentialGrant(input: RevokeCredentialGrantInput!): CredentialPayload!
+  """
+  Forgets a connection's tokens or values; nothing is revoked at the provider. Its grants stay.
+  """
+  disconnectCredential(id: ID!): CredentialPayload!
+  """
+  Deletes a connection with its secrets and grants; nothing is revoked at the provider.
+  """
+  deleteCredential(id: ID!): DeleteCredentialPayload!
   """
   Soft delete (restorable for 30 days).
   """
@@ -441,6 +604,41 @@ type Mutation {
   Undo a delete (within 30 days). The greeting comes back as a draft.
   """
   restoreGreeting(id: ID!): GreetingPayload!
+  """
+  A purchase with its items in one go, each linked to the matters given.
+  """
+  createPurchase(input: CreatePurchaseInput!): PurchasePayload!
+  updatePurchase(id: ID!, input: UpdatePurchaseInput!): PurchasePayload!
+  addPurchaseFile(input: AddPurchaseFileInput!): PurchaseFilePayload!
+  """
+  Takes a file's record off its purchase (the file stays in the files service).
+  """
+  removePurchaseFile(id: ID!): PurchasePayload!
+  """
+  Removes a purchase for good; its items stay, without it.
+  """
+  deletePurchase(id: ID!): PurchasePayload!
+  createItem(input: CreateItemInput!): ItemPayload!
+  updateItem(id: ID!, input: UpdateItemInput!): ItemPayload!
+  markItemGone(input: MarkItemGoneInput!): ItemPayload!
+  markItemInUse(id: ID!): ItemPayload!
+  addItemNote(input: AddItemNoteInput!): ItemEntryPayload!
+  addItemLink(input: AddItemLinkInput!): ItemEntryPayload!
+  addItemFile(input: AddItemFileInput!): ItemEntryPayload!
+  removeItemEntry(id: ID!): RemoveItemEntryPayload!
+  linkItemMatter(input: ItemMatterInput!): ItemPayload!
+  unlinkItemMatter(input: ItemMatterInput!): ItemPayload!
+  createItemCategory(input: CreateItemCategoryInput!): ItemCategoryPayload!
+  renameItemCategory(id: ID!, input: RenameItemCategoryInput!): ItemCategoryPayload!
+  """
+  Deletes an empty category.
+  """
+  deleteItemCategory(id: ID!): ItemCategoryPayload!
+  """
+  Deletes an item (a mistake; gone is not deleted): restorable for 30 days, then purged.
+  """
+  deleteItem(id: ID!): ItemPayload!
+  restoreItem(id: ID!): ItemPayload!
   createMatter(input: CreateMatterInput!): MatterPayload!
   updateMatter(id: ID!, input: UpdateMatterInput!): MatterPayload!
   addMatterNote(input: AddMatterNoteInput!): MatterItemPayload!
@@ -537,38 +735,6 @@ type Mutation {
   Imports what is new in the shared activities/ folder now (it also runs every hour).
   """
   syncLibrary: LibraryPayload!
-  "Confirms the definition the files offer now: it is used from now on."
-  confirmProviderDefinition(input: ConfirmProviderDefinitionInput!): ConnectionProviderPayload!
-  "Makes a named connection at a provider, not connected yet (with its client, for oauth2); the first one confirms the provider's definition."
-  createCredential(input: CreateCredentialInput!): CredentialPayload!
-  "Replaces an oauth2 connection's client (a rotated secret, another app); connect it again to use it."
-  setCredentialClient(input: SetCredentialClientInput!): CredentialPayload!
-  "Starts an oauth2 connect: the address to send the browser to (or, with client credentials, connects now)."
-  connectCredential(id: ID!): ConnectCredentialPayload!
-  "Finishes a connect with what the provider sent the browser back with (the admin app's callback page)."
-  completeCredentialConnect(input: CompleteCredentialConnectInput!): CredentialPayload!
-  "Enters a fields connection's values."
-  setCredentialFields(input: SetCredentialFieldsInput!): CredentialPayload!
-  "Grants a connection to a service (replacing its grant of another connection of the provider)."
-  grantCredential(input: GrantCredentialInput!): CredentialPayload!
-  "Ends a service's grant of a connection."
-  revokeCredentialGrant(input: RevokeCredentialGrantInput!): CredentialPayload!
-  "Forgets a connection's tokens or values; nothing is revoked at the provider. Its grants stay."
-  disconnectCredential(id: ID!): CredentialPayload!
-  "Deletes a connection with its secrets and grants; nothing is revoked at the provider."
-  deleteCredential(id: ID!): DeleteCredentialPayload!
-  "A new rule, on. Its document is checked against the catalog: each problem is a userError at its place."
-  createAutomationRule(input: CreateAutomationRuleInput!): AutomationRulePayload!
-  "A rule's name and document replaced (checked as on create); on or off as it was."
-  updateAutomationRule(input: UpdateAutomationRuleInput!): AutomationRulePayload!
-  "On: it starts on its trigger again (a pause cleared)."
-  enableAutomationRule(id: ID!): AutomationRulePayload!
-  "Off: it no longer starts on its trigger; its unfinished runs are cancelled."
-  disableAutomationRule(id: ID!): AutomationRulePayload!
-  "Deleted for good; its unfinished runs are cancelled, its runs kept for their 30 days."
-  deleteAutomationRule(id: ID!): AutomationRulePayload!
-  "Runs a rule now (on or off), with inputs; the run goes on in the background."
-  runAutomationRule(input: RunAutomationRuleInput!): AutomationRunPayload!
 }
 
 type ActivityPayload {
@@ -578,6 +744,666 @@ type ActivityPayload {
 
 type JobPayload {
   started: Boolean!
+  userErrors: [UserError!]!
+}
+
+"""
+A rule of the owner's: "when this happens, do that". Its document has a `trigger` (an event type,
+a schedule, or by hand only) and `steps` (call, check, wait, delay, notify); see the automations
+service's README for the document's shape.
+"""
+type AutomationRule {
+  id: ID!
+  name: String!
+  """
+  The trigger and the steps, as written (JSON; the admin app shows and edits it as YAML).
+  """
+  document: JSON!
+  """
+  What starts it: EVENT, SCHEDULE or MANUAL (by hand only).
+  """
+  triggerKind: AutomationTriggerKind!
+  """
+  The event type it starts on (trigger.event), for an EVENT rule.
+  """
+  triggerEvent: String
+  """
+  On: it starts on its trigger. Off: only by hand.
+  """
+  enabled: Boolean!
+  """
+  Why it turned itself off (it started too often within an hour); null when not paused.
+  """
+  pausedReason: String
+  """
+  Whether a run that fails for good notifies the owner.
+  """
+  notifyOnFailure: Boolean!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  """
+  Its runs, newest first.
+  """
+  runs(first: Int, after: String): AutomationRunConnection!
+}
+
+type AutomationRuleConnection {
+  nodes: [AutomationRule!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+"""
+One start of a rule: what started it, where it is, what each step did. Runs are kept 30 days after
+they end.
+"""
+type AutomationRun {
+  id: ID!
+  ruleId: ID!
+  """
+  The rule's name when the run started.
+  """
+  ruleName: String!
+  """
+  The rule, null once deleted.
+  """
+  rule: AutomationRule
+  """
+  What started it: `kind` (event, schedule, manual) and its values (an event's type, id, subject, data; a run by hand's inputs).
+  """
+  trigger: JSON!
+  status: AutomationRunStatus!
+  """
+  Every step started so far, in order.
+  """
+  steps: [AutomationRunStep!]!
+  """
+  The events it waits for ({ event, match }), while WAITING for one.
+  """
+  waitingFor: JSON!
+  """
+  When its wait ends: a delay over, a retry due, a wait timed out.
+  """
+  resumeAt: DateTime
+  startedAt: DateTime!
+  finishedAt: DateTime
+  """
+  Why it failed, was cancelled or timed out.
+  """
+  error: String
+}
+
+type AutomationRunStep {
+  """
+  The step's id in the rule (`steps.<id>` in references).
+  """
+  stepId: String!
+  """
+  call, check, wait, delay or notify.
+  """
+  kind: String!
+  status: AutomationStepStatus!
+  """
+  What it was given, its references resolved (a call's inputs, a notification, a wait's events).
+  """
+  inputs: JSON
+  """
+  What it gave: a call's data, the event a wait saw, a check's answer.
+  """
+  result: JSON
+  error: String
+  """
+  How many times it was tried (calls are tried again after 1, 5 and 25 minutes).
+  """
+  attempts: Int!
+  startedAt: DateTime!
+  finishedAt: DateTime
+}
+
+type AutomationRunConnection {
+  nodes: [AutomationRun!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+"""
+What rules can use: the services' tool operations (call steps) and the event types they publish.
+"""
+type AutomationCatalog {
+  tools: [AutomationTool!]!
+  """
+  The services' published event types, as their labels list them (`wornways.video.rendered`, `activities.activity.*`).
+  """
+  events: [String!]!
+}
+
+type AutomationTool {
+  """
+  The name a call step uses (wornways_render).
+  """
+  name: String!
+  service: String!
+  description: String!
+  inputs: [AutomationToolInput!]!
+  """
+  A mutation (it changes something).
+  """
+  writes: Boolean!
+  """
+  It deletes or cannot be taken back: a call step needs allowDestructive: true.
+  """
+  destructive: Boolean!
+}
+
+type AutomationToolInput {
+  name: String!
+  """
+  Its GraphQL type (ID!, [String!], Int).
+  """
+  type: String!
+  required: Boolean!
+}
+
+type AutomationRulePayload {
+  rule: AutomationRule
+  userErrors: [UserError!]!
+}
+
+type AutomationRunPayload {
+  run: AutomationRun
+  userErrors: [UserError!]!
+}
+
+"""
+A property of the owner's (a home, a flat): its bills are filed under it, its statements say what
+was charged on to a tenant. Bills find their property by its place-of-use identifiers (learned from
+its bills) or by its address, never by the billing address or an account number.
+"""
+type Property {
+  id: ID!
+  name: String!
+  address: PropertyAddress!
+  """
+  An archived property keeps its bills and statements and gets no new bills by matching.
+  """
+  archived: Boolean!
+  archivedAt: DateTime
+  createdAt: DateTime!
+  """
+  The place-of-use identifiers learned from its bills.
+  """
+  identifiers: [PropertyIdentifier!]!
+  recurringBills: [RecurringBill!]!
+}
+
+type PropertyAddress {
+  postcode: String!
+  city: String!
+  street: String!
+  number: String!
+  """
+  For a flat: floor and door, as written ("2/5", "2. em. 5.").
+  """
+  floorDoor: String
+  """
+  The whole address in one line.
+  """
+  text: String!
+}
+
+type PropertyIdentifier {
+  value: String!
+  kind: BillNumberKind!
+  """
+  Known for another property too: no longer used to match bills.
+  """
+  ambiguous: Boolean!
+}
+
+"""
+A bill: one document from a provider, a bill entered by hand, or a month of a recurring bill.
+Days are YYYY-MM-DD; amounts are whole units of its currency.
+"""
+type Bill {
+  id: ID!
+  origin: BillOrigin!
+  state: BillState!
+  """
+  Why it is not parsed.
+  """
+  reason: String
+  propertyId: ID
+  propertyName: String
+  provider: String
+  type: BillType
+  """
+  The bill's own number.
+  """
+  number: String
+  issuedOn: String
+  """
+  The usage period, first and last day included. Statements go by it.
+  """
+  periodFrom: String
+  periodTo: String
+  dueOn: String
+  kind: BillKind
+  """
+  The bill's gross value.
+  """
+  total: Int
+  """
+  What is to be paid: lower than the total when an earlier credit was used up.
+  """
+  amountToPay: Int
+  """
+  The account's balance when the bill was issued, when the bill prints it.
+  """
+  balance: Int
+  currency: String!
+  """
+  A manual or recurring bill's label.
+  """
+  label: String
+  """
+  The numbers found on it, with their kinds.
+  """
+  numbers: [BillNumber!]!
+  """
+  The place-of-use address printed on it.
+  """
+  placeAddress: String
+  """
+  Its PDF (or a manual bill's photo) in files; the admin app opens /ids/<fileId>.
+  """
+  document: BillDocument
+  """
+  The parser that read it, with its version.
+  """
+  parser: String
+  """
+  The fields corrected by hand (a later reading keeps them).
+  """
+  corrected: [String!]!
+  recurringBillId: ID
+  recurringMonth: String
+  """
+  The active statement it is in.
+  """
+  statement: BillStatementRef
+  """
+  Passed on (or settled) outside the hub, before it kept statements: no statement takes it.
+  """
+  handledOutside: BillHandledOutside
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+
+type BillHandledOutside {
+  note: String!
+  at: DateTime!
+}
+
+type BillNumber {
+  kind: BillNumberKind!
+  value: String!
+}
+
+type BillDocument {
+  fileId: String!
+  path: String!
+  name: String!
+  sha256: String!
+  mediaType: String
+}
+
+type BillStatementRef {
+  id: ID!
+  month: String!
+  status: StatementStatus!
+}
+
+type BillConnection {
+  nodes: [Bill!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+"""
+A fixed monthly charge of a property (common cost, rent, a mortgage installment): each month makes its bill.
+"""
+type RecurringBill {
+  id: ID!
+  propertyId: ID!
+  label: String!
+  type: BillType!
+  """
+  The amounts over time, each from a month on.
+  """
+  amounts: [RecurringAmount!]!
+  """
+  The first month (YYYY-MM) it makes a bill for.
+  """
+  firstMonth: String!
+  """
+  The last one, or null while it goes on.
+  """
+  lastMonth: String
+  currency: String!
+  createdAt: DateTime!
+}
+
+type RecurringAmount {
+  fromMonth: String!
+  amount: Int!
+}
+
+"""
+What was charged on to a tenant for one month: DRAFT until sent; SENT, then PAID, or VOID (its bills free again).
+"""
+type Statement {
+  id: ID!
+  propertyId: ID!
+  propertyName: String
+  """
+  The month it is for (YYYY-MM).
+  """
+  month: String!
+  status: StatementStatus!
+  bills: [StatementBill!]!
+  """
+  One-off lines (a repair shared with the tenant).
+  """
+  lines: [StatementLine!]!
+  """
+  The charged amounts added up by type, in the order the bills come.
+  """
+  subtotals: [StatementSubtotal!]!
+  """
+  The total the service computes: the charged amounts and the lines. Null when it cannot be added up.
+  """
+  total: Int
+  currency: String!
+  """
+  The message as it was sent.
+  """
+  message: String
+  createdAt: DateTime!
+  sentAt: DateTime
+  paidAt: DateTime
+  voidedAt: DateTime
+  """
+  The link to the ZIP of its bills' documents.
+  """
+  share: StatementShare
+}
+
+type StatementBill {
+  bill: Bill!
+  charge: BillCharge!
+  """
+  The amount charged (null when the bill does not have it).
+  """
+  amount: Int
+}
+
+type StatementLine {
+  label: String!
+  amount: Int!
+}
+
+type StatementSubtotal {
+  type: BillType!
+  amount: Int!
+}
+
+type StatementShare {
+  url: String!
+  fileId: String!
+  path: String!
+  expiresAt: DateTime
+}
+
+type StatementConnection {
+  nodes: [Statement!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type PropertyPayload {
+  property: Property
+  userErrors: [UserError!]!
+}
+
+type ImportBillsPayload {
+  """
+  The bills recorded by this run.
+  """
+  bills: [Bill!]!
+  """
+  Files removed from the drop folder as duplicates of a bill kept already.
+  """
+  duplicates: [String!]!
+  """
+  Files left in the drop folder this time, with the reason ("<path>: <reason>"); the next run tries again.
+  """
+  failed: [String!]!
+  userErrors: [UserError!]!
+}
+
+type BillPayload {
+  bill: Bill
+  userErrors: [UserError!]!
+}
+
+type MarkBillsHandledOutsidePayload {
+  bills: [Bill!]!
+  userErrors: [UserError!]!
+}
+
+type ReparseBillsPayload {
+  bills: [Bill!]!
+  userErrors: [UserError!]!
+}
+
+type RecurringBillPayload {
+  recurringBill: RecurringBill
+  """
+  The bills it made now (its months up to the current one).
+  """
+  bills: [Bill!]!
+  """
+  The bills removed (made for months after its new end).
+  """
+  removedBillIds: [ID!]!
+  userErrors: [UserError!]!
+}
+
+type StatementPayload {
+  statement: Statement
+  userErrors: [UserError!]!
+}
+
+type MarkStatementSentPayload {
+  statement: Statement
+  """
+  Why its documents could not be shared (shareStatement tries again).
+  """
+  shareProblem: String
+  userErrors: [UserError!]!
+}
+
+"""
+Where the platform's outside credentials stand (personal-hub contract/connections.md). No secret
+is ever in it: not a client secret, not a token, not a field value marked secret.
+"""
+type ConnectionsStatus {
+  """
+  Every provider a service defines or needs, or connections has stored, by key.
+  """
+  providers: [ConnectionProvider!]!
+  """
+  Every connection, oldest first. (A connection is a Credential here: a type name ending in Connection is a paged list.)
+  """
+  credentials: [Credential!]!
+  """
+  What went wrong collecting the services' connections.yaml files.
+  """
+  problems: [String!]!
+}
+
+"""
+An outside service as connections knows it.
+"""
+type ConnectionProvider {
+  """
+  Its key, the outside-service id (strava, google-drive).
+  """
+  key: String!
+  name: String
+  kind: ProviderKind
+  grant: ProviderGrant
+  state: ProviderState!
+  """
+  Why the offered definition is no use, when it is not.
+  """
+  problem: String
+  """
+  The definition in use (the confirmed one, else the one offered), as JSON text.
+  """
+  definition: String
+  """
+  The definition the files offer now, when it differs from the confirmed one, as JSON text.
+  """
+  offeredDefinition: String
+  """
+  The services whose connections.yaml defines it.
+  """
+  definedBy: [String!]!
+  """
+  The values a fields connection of it takes.
+  """
+  fields: [ProviderField!]!
+  """
+  Whether a fields connection of it has an expiry date the owner enters.
+  """
+  expires: Boolean!
+  """
+  What each service needs of it, and the connection granted for that.
+  """
+  needs: [CredentialNeed!]!
+}
+
+type ProviderField {
+  name: String!
+  label: String!
+  secret: Boolean!
+}
+
+type CredentialNeed {
+  service: String!
+  """
+  The scopes the service cannot work without.
+  """
+  scopes: [String!]!
+  """
+  The connection granted to the service; null when none is.
+  """
+  credentialId: ID
+}
+
+"""
+A connection: a named credential of the owner's at a provider, with its own client (oauth2).
+"""
+type Credential {
+  id: ID!
+  provider: String!
+  name: String!
+  kind: ProviderKind!
+  """
+  The id of its client, the app at the provider (oauth2); the secret is never shown.
+  """
+  clientId: String
+  status: CredentialStatus!
+  """
+  The scopes asked for when connecting (oauth2).
+  """
+  scopes: [String!]!
+  """
+  The scopes the provider granted (oauth2); empty until connected.
+  """
+  grantedScopes: [String!]!
+  """
+  The account the provider named, when it does.
+  """
+  account: String
+  """
+  The values of a fields connection; a secret one's value is never shown.
+  """
+  fields: [CredentialField!]!
+  """
+  A known expiry (the owner entered it): reminders 14 and 2 days before.
+  """
+  expiresAt: DateTime
+  connectedAt: DateTime
+  lastUsedAt: DateTime
+  """
+  The provider's reason, when it refused the connection.
+  """
+  lastError: String
+  createdAt: DateTime!
+  """
+  The services it is granted to.
+  """
+  grants: [CredentialGrant!]!
+}
+
+type CredentialField {
+  name: String!
+  """
+  The value, for a field not marked secret; null for a secret one.
+  """
+  value: String
+  secret: Boolean!
+  """
+  Whether it has a value.
+  """
+  set: Boolean!
+}
+
+type CredentialGrant {
+  service: String!
+  """
+  Scopes the service needs that the connection lacks (a provider may grant less than asked).
+  """
+  missingScopes: [String!]!
+  """
+  Scopes the connection has that the service does not need.
+  """
+  extraScopes: [String!]!
+}
+
+type ConnectionProviderPayload {
+  provider: ConnectionProvider
+  userErrors: [UserError!]!
+}
+
+type CredentialPayload {
+  credential: Credential
+  userErrors: [UserError!]!
+}
+
+type ConnectCredentialPayload {
+  credential: Credential
+  """
+  Where to send the browser next (the provider's login page); null when connected already (client credentials).
+  """
+  authorizeUrl: String
+  userErrors: [UserError!]!
+}
+
+type DeleteCredentialPayload {
+  deletedId: ID
   userErrors: [UserError!]!
 }
 
@@ -626,13 +1452,16 @@ type Directory {
 }
 
 """
-The connection to the owner's Google Drive (only when the service stores in Drive).
+The connection to the owner's Google Drive (only when the service stores in Drive): connected on the admin app's Connections screen (personal-hub's connections service keeps the token).
 """
 type DriveStatus {
   """
   Where the files service keeps the bytes: `google-drive` or `local-disk`.
   """
   storage: String!
+  """
+  Whether files gets a Drive token from connections now.
+  """
   connected: Boolean!
   """
   The Google account's email address.
@@ -756,12 +1585,92 @@ type GreetingPayload {
 }
 
 """
-A matter (Hungarian ügy): a living folder with a title, a time (or none), a timeline of items
-and links to other matters. Open until closed with an outcome line; recurring matters never
-close. Days are YYYY-MM-DD and times HH:MM in the owner's time zone.
+Something the owner has or had (sports gear, appliances, electronics, tools): what it is, when
+and where it was bought, what it cost, until when the warranty runs, where it is, and its
+papers. Days are YYYY-MM-DD in the owner's time zone.
+"""
+type Item {
+  id: ID!
+  """
+  What the owner calls it: Frame bag, Dishwasher.
+  """
+  name: String!
+  brand: String
+  model: String
+  """
+  One line: size, color, capacity.
+  """
+  details: String
+  serialNumber: String
+  """
+  How many (3 pairs of socks); the price is what all of them cost.
+  """
+  quantity: Int!
+  category: ItemCategory
+  """
+  Where it is: home, garage, the bikepacking box.
+  """
+  location: String
+  acquired: ItemAcquired!
+  """
+  The day it arrived: YYYY-MM-DD, or only YYYY-MM or YYYY.
+  """
+  acquiredOn: String
+  """
+  Its line on the order; shipping stays on the purchase's total.
+  """
+  price: InventoryMoney
+  warrantyUntil: String
+  warrantyNote: String
+  """
+  The last day it can be sent back.
+  """
+  returnBy: String
+  status: ItemStatus!
+  """
+  The day it went (for a status other than IN_USE).
+  """
+  goneOn: String
+  """
+  The refund of a return, or what a sale brought.
+  """
+  goneAmount: InventoryMoney
+  purchase: Purchase
+  """
+  Its first photo.
+  """
+  picture: InventoryFile
+  """
+  Its notes, links and files, newest first.
+  """
+  entries: [ItemEntry!]!
+  """
+  Its purchase's files (the invoice), shared by the purchase's items.
+  """
+  purchaseFiles: [InventoryFile!]!
+  """
+  The matters it is linked to (a matter deleted in matters has no matter).
+  """
+  matterLinks: [ItemMatterLink!]!
+  """
+  When its next warranty or return reminder goes out.
+  """
+  nextReminderAt: DateTime
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  deletedAt: DateTime
+}
+
+"""
+A matter of the matters service, with the items linked to it. Named inventoryItems: matters'
+own Matter.items is its timeline.
 """
 type Matter {
   id: ID!
+  """
+  The items (not deleted) linked to the matter, by name.
+  """
+  inventoryItems: [Item!]!
   title: String!
   time: MatterTime!
   """
@@ -813,12 +1722,174 @@ type Matter {
   waitsFor: [Matter!]!
 }
 
-type MatterTag {
+type ItemMatterLink {
+  matterId: ID!
+  matter: Matter
+}
+
+"""
+One order: a shop, a day, often several items, shipping on top.
+"""
+type Purchase {
+  id: ID!
+  shop: String!
+  """
+  Who sold it, when not the shop itself (a marketplace partner): a warranty claim goes to them.
+  """
+  seller: String
+  orderNumber: String
+  orderedOn: String!
+  """
+  What was paid in all, shipping and fees included.
+  """
+  total: InventoryMoney
+  """
+  The order in the shop's account.
+  """
+  orderLink: String
+  """
+  Its papers (the invoice), oldest first.
+  """
+  files: [InventoryFile!]!
+  """
+  Its items (not deleted; in use and gone).
+  """
+  items: [Item!]!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+
+"""
+An amount: a decimal with two places (412300.00) and an ISO 4217 currency. Never converted.
+"""
+type InventoryMoney {
+  amount: String!
+  currency: String!
+}
+
+type ItemCategory {
+  id: ID!
   name: String!
   """
-  How many matters (not deleted) have it.
+  Items in it, not deleted (in use and gone).
   """
-  count: Int!
+  itemCount: Int!
+  inUseCount: Int!
+}
+
+type ItemLocation {
+  name: String!
+  """
+  Items in use there.
+  """
+  itemCount: Int!
+}
+
+"""
+A file kept by the files service (open it at /ids/<fileId>), and what it is to the item or purchase.
+"""
+type InventoryFile {
+  """
+  The record's id here (to remove it).
+  """
+  id: ID!
+  fileId: ID!
+  path: String!
+  name: String!
+  mediaType: String
+  size: Int
+  role: ItemFileRole!
+  createdAt: DateTime!
+}
+
+type ItemEntry {
+  id: ID!
+  kind: ItemEntryKind!
+  createdAt: DateTime!
+  """
+  A note's text.
+  """
+  text: String
+  """
+  A link's address and title.
+  """
+  url: String
+  title: String
+  """
+  A file's.
+  """
+  file: InventoryFile
+}
+
+"""
+An item in use whose warranty runs out or whose return window closes soon.
+"""
+type ItemDeadline {
+  kind: ItemDeadlineKind!
+  date: String!
+  daysLeft: Int!
+  item: Item!
+}
+
+"""
+What one category's or one year's items cost, one total per currency (never converted).
+"""
+type ItemSpendingGroup {
+  """
+  Null: items without a category (grouped by category).
+  """
+  category: ItemCategory
+  """
+  Null: items without a day (grouped by year).
+  """
+  year: Int
+  totals: [InventoryMoney!]!
+  itemCount: Int!
+}
+
+type ItemConnection {
+  nodes: [Item!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type PurchaseConnection {
+  nodes: [Purchase!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type ItemPayload {
+  item: Item
+  userErrors: [UserError!]!
+}
+
+type PurchasePayload {
+  purchase: Purchase
+  userErrors: [UserError!]!
+}
+
+type ItemEntryPayload {
+  entry: ItemEntry
+  item: Item
+  userErrors: [UserError!]!
+}
+
+type RemoveItemEntryPayload {
+  removedEntryId: ID
+  item: Item
+  userErrors: [UserError!]!
+}
+
+type PurchaseFilePayload {
+  file: InventoryFile
+  purchase: Purchase
+  userErrors: [UserError!]!
+}
+
+type ItemCategoryPayload {
+  category: ItemCategory
+  userErrors: [UserError!]!
 }
 
 type MatterTime {
@@ -838,6 +1909,14 @@ type MatterTime {
   """
   firstYear: Int
   countStyle: MatterCountStyle
+}
+
+type MatterTag {
+  name: String!
+  """
+  How many matters (not deleted) have it.
+  """
+  count: Int!
 }
 
 type MatterRecurrence {
@@ -1317,15 +2396,15 @@ type Video {
   A public link made with the video (render with share: true), or null. More links: shares.
   """
   shareUrl: String
+  """
+  Made by an automation (renderVideo with automatic: true), not by hand: the admin app deletes it after it is shared.
+  """
+  automatic: Boolean!
   createdAt: DateTime!
   """
   Soft delete: set when deleted; restorable for 30 days, then purged.
   """
   deletedAt: DateTime
-  """
-  Made by an automation (renderVideo with automatic: true), not by hand: the admin app deletes it after it is shared.
-  """
-  automatic: Boolean!
   """
   The render that made it.
   """
@@ -1445,6 +2524,172 @@ enum TotalsGroup {
   ALL
 }
 
+enum AutomationTriggerKind {
+  EVENT
+  SCHEDULE
+  MANUAL
+}
+
+enum AutomationRunStatus {
+  RUNNING
+  WAITING
+  SUCCEEDED
+  STOPPED
+  FAILED
+  CANCELLED
+  TIMED_OUT
+}
+
+enum AutomationStepStatus {
+  DONE
+  SKIPPED
+  WAITING
+  STOPPED
+  FAILED
+}
+
+"""
+What a number on a bill is. Only PLACE_OF_USE and METER (meter or POD number) identify a property.
+"""
+enum BillNumberKind {
+  PLACE_OF_USE
+  METER
+  CONTRACT_ACCOUNT
+  CUSTOMER
+  PAYER
+}
+
+"""
+What a bill is for.
+"""
+enum BillType {
+  ELECTRICITY
+  GAS
+  WATER
+  HEATING
+  COMMON_COST
+  RENT
+  MORTGAGE
+  OTHER
+}
+
+"""
+A regular bill, one of several partial bills, or a settlement squaring up a longer period.
+"""
+enum BillKind {
+  REGULAR
+  PARTIAL
+  SETTLEMENT
+}
+
+"""
+UNASSIGNED: no property found for it. UNREADABLE: its property is known, its fields are not read. PARSED: complete.
+"""
+enum BillState {
+  UNASSIGNED
+  UNREADABLE
+  PARSED
+}
+
+"""
+How a bill came in: a document imported from the drop folder, entered by hand, or made by a recurring bill.
+"""
+enum BillOrigin {
+  IMPORTED
+  MANUAL
+  RECURRING
+}
+
+"""
+Which amount of a bill a statement charges: the amount to pay, or the total (for an account shared between properties).
+"""
+enum BillCharge {
+  AMOUNT_TO_PAY
+  TOTAL
+}
+
+enum StatementStatus {
+  DRAFT
+  SENT
+  PAID
+  VOID
+}
+
+enum ProviderKind {
+  OAUTH2
+  FIELDS
+}
+
+enum ProviderGrant {
+  AUTHORIZATION_CODE
+  CLIENT_CREDENTIALS
+}
+
+"""
+Where a provider stands, the first that applies: INVALID (no definition connections can use),
+UNCONFIRMED (none confirmed yet: the first connection made confirms it), DEFINITION_CHANGED
+(the files offer another definition than the confirmed one, which stays in use until confirmed),
+READY.
+"""
+enum ProviderState {
+  INVALID
+  UNCONFIRMED
+  DEFINITION_CHANGED
+  READY
+}
+
+enum CredentialStatus {
+  NOT_CONNECTED
+  CONNECTED
+  FAILING
+}
+
+enum ItemAcquired {
+  BOUGHT
+  GIFT
+  OTHER
+}
+
+enum ItemStatus {
+  IN_USE
+  RETURNED
+  SOLD
+  GIVEN_AWAY
+  THROWN_OUT
+  LOST
+  BROKEN
+}
+
+enum ItemStatusFilter {
+  IN_USE
+  GONE
+  ANY
+}
+
+enum ItemEntryKind {
+  NOTE
+  LINK
+  FILE
+}
+
+enum ItemFileRole {
+  RECEIPT
+  WARRANTY
+  MANUAL
+  PHOTO
+  OTHER
+}
+
+enum ItemDeadlineKind {
+  WARRANTY
+  RETURN
+}
+
+enum ItemSpendingGroupBy {
+  CATEGORY
+  YEAR
+}
+
 enum MatterStatus {
   OPEN
   CLOSED
@@ -1544,7 +2789,7 @@ enum MediaEntryOrder {
   """
   ADDED
   """
-  By the title shown, A to Z.
+  By the title shown, A to Z, whatever its case and accents.
   """
   TITLE
   """
@@ -1608,6 +2853,246 @@ input RenameActivityInput {
   description: String
 }
 
+input CreateAutomationRuleInput {
+  name: String!
+  document: JSON!
+  """
+  Default true.
+  """
+  notifyOnFailure: Boolean
+}
+
+input UpdateAutomationRuleInput {
+  id: ID!
+  name: String!
+  document: JSON!
+  """
+  Kept as it was when left out.
+  """
+  notifyOnFailure: Boolean
+}
+
+input RunAutomationRuleInput {
+  id: ID!
+  """
+  The run's inputs (`trigger.inputs`; for an event rule also `trigger.data`, so it can be tried with made-up data).
+  """
+  inputs: JSON
+}
+
+"""
+Which bills: each filter given narrows the list. periodFrom/periodTo (YYYY-MM-DD): the usage
+period overlaps them. inStatement: in an active statement (true), or waiting to be passed on
+(false: in none, and not handled outside the hub).
+"""
+input BillFilter {
+  propertyId: ID
+  state: BillState
+  type: BillType
+  provider: String
+  periodFrom: String
+  periodTo: String
+  inStatement: Boolean
+}
+
+input StatementFilter {
+  propertyId: ID
+  status: StatementStatus
+}
+
+input PropertyAddressInput {
+  postcode: String!
+  city: String!
+  street: String!
+  number: String!
+  floorDoor: String
+}
+
+input CreatePropertyInput {
+  name: String!
+  address: PropertyAddressInput!
+}
+
+input UpdatePropertyInput {
+  name: String
+  address: PropertyAddressInput
+}
+
+input ForgetIdentifierInput {
+  propertyId: ID!
+  """
+  The identifier as the property knows it (spaces and case ignored).
+  """
+  value: String!
+}
+
+input AssignBillInput {
+  billId: ID!
+  propertyId: ID!
+}
+
+"""
+The fields to correct; each one given replaces the bill's and is marked corrected.
+"""
+input CorrectBillInput {
+  provider: String
+  type: BillType
+  number: String
+  issuedOn: String
+  periodFrom: String
+  periodTo: String
+  dueOn: String
+  kind: BillKind
+  total: Int
+  amountToPay: Int
+  balance: Int
+  currency: String
+}
+
+input AddManualBillInput {
+  propertyId: ID!
+  type: BillType!
+  periodFrom: String!
+  periodTo: String!
+  amount: Int!
+  label: String
+  """
+  A photo as its document: a file in the bills folder of files, outside bills/import/.
+  """
+  documentFileId: String
+  currency: String = "HUF"
+}
+
+input DefineRecurringBillInput {
+  propertyId: ID!
+  label: String!
+  type: BillType!
+  amount: Int!
+  firstMonth: String!
+  lastMonth: String
+  currency: String = "HUF"
+}
+
+input ChangeRecurringAmountInput {
+  recurringBillId: ID!
+  fromMonth: String!
+  amount: Int!
+}
+
+input EndRecurringBillInput {
+  recurringBillId: ID!
+  lastMonth: String!
+}
+
+input MarkBillsHandledOutsideInput {
+  billIds: [ID!]!
+  """
+  Why: how they were passed on or settled ("passed on before the hub, in the saved messages").
+  """
+  note: String!
+}
+
+input StatementBillInput {
+  billId: ID!
+  """
+  AMOUNT_TO_PAY by default.
+  """
+  charge: BillCharge
+}
+
+input StatementLineInput {
+  label: String!
+  amount: Int!
+}
+
+input CreateStatementInput {
+  propertyId: ID!
+  month: String!
+  bills: [StatementBillInput!]!
+  lines: [StatementLineInput!]
+  message: String
+}
+
+"""
+What a draft changes to; a field left out is kept, an empty message removes it.
+"""
+input UpdateStatementInput {
+  bills: [StatementBillInput!]
+  lines: [StatementLineInput!]
+  message: String
+}
+
+input MarkStatementSentInput {
+  """
+  The total the owner approved: refused when it is not the one the service computes.
+  """
+  approvedTotal: Int!
+  """
+  The message as it was sent (the draft's when left out).
+  """
+  message: String
+}
+
+input SetCredentialClientInput {
+  id: ID!
+  clientId: String!
+  clientSecret: String!
+}
+
+input ConfirmProviderDefinitionInput {
+  provider: String!
+}
+
+input CreateCredentialInput {
+  provider: String!
+  """
+  The owner's name for it, 1 to 80 characters.
+  """
+  name: String!
+  """
+  The scopes to ask for (oauth2).
+  """
+  scopes: [String!] = []
+  """
+  Its client, the app registered at the provider (oauth2): 1 to 500 characters each.
+  """
+  clientId: String
+  clientSecret: String
+}
+
+input CompleteCredentialConnectInput {
+  """
+  What the provider sent the browser back with.
+  """
+  state: String!
+  code: String!
+  scope: String
+}
+
+input CredentialFieldInput {
+  name: String!
+  value: String!
+}
+
+input SetCredentialFieldsInput {
+  id: ID!
+  values: [CredentialFieldInput!]!
+  """
+  Required when the provider has an expiry.
+  """
+  expiresAt: DateTime
+}
+
+input GrantCredentialInput {
+  id: ID!
+  service: String!
+}
+
+input RevokeCredentialGrantInput {
+  id: ID!
+  service: String!
+}
+
 input CreateGreetingInput {
   message: String!
 }
@@ -1615,6 +3100,220 @@ input CreateGreetingInput {
 input UpdateGreetingInput {
   id: ID!
   message: String!
+}
+
+"""
+An amount: 24.99 or 412300 (spaces and a decimal comma allowed, at most two decimals); the owner's currency (HUF) unless given.
+"""
+input InventoryMoneyInput {
+  amount: String!
+  currency: String
+}
+
+input ItemFilter {
+  categoryId: ID
+  """
+  IN_USE by default.
+  """
+  status: ItemStatusFilter = IN_USE
+  """
+  Case and accents ignored.
+  """
+  location: String
+  """
+  Every word, in the name, brand, model, details, serial number, purchase, category, location, notes, link titles, file names; case and accents ignored.
+  """
+  query: String
+}
+
+input PurchaseFilter {
+  shop: String
+  """
+  Every word, in the shop, seller, order number and items' names.
+  """
+  query: String
+}
+
+input CreateItemInput {
+  """
+  1 to 200 characters.
+  """
+  name: String!
+  brand: String
+  model: String
+  details: String
+  serialNumber: String
+  """
+  1 by default.
+  """
+  quantity: Int
+  """
+  A category's name: the one of that name (case and accents ignored), or a new one.
+  """
+  category: String
+  location: String
+  """
+  BOUGHT by default.
+  """
+  acquired: ItemAcquired
+  """
+  YYYY-MM-DD, YYYY-MM or YYYY; by default the purchase's day.
+  """
+  acquiredOn: String
+  price: InventoryMoneyInput
+  """
+  YYYY-MM-DD; or warrantyMonths from acquiredOn.
+  """
+  warrantyUntil: String
+  warrantyMonths: Int
+  warrantyNote: String
+  returnBy: String
+  purchaseId: ID
+  """
+  Matters (ids in matters) to link it to.
+  """
+  matterIds: [ID!]
+}
+
+"""
+An item of a new purchase: as CreateItemInput, the purchase given by it.
+"""
+input PurchaseItemInput {
+  name: String!
+  brand: String
+  model: String
+  details: String
+  serialNumber: String
+  quantity: Int
+  category: String
+  location: String
+  acquired: ItemAcquired
+  acquiredOn: String
+  price: InventoryMoneyInput
+  warrantyUntil: String
+  warrantyMonths: Int
+  warrantyNote: String
+  returnBy: String
+}
+
+"""
+The fields to change; those left out stay, those given null are cleared.
+"""
+input UpdateItemInput {
+  name: String
+  brand: String
+  model: String
+  details: String
+  serialNumber: String
+  quantity: Int
+  category: String
+  location: String
+  acquired: ItemAcquired
+  acquiredOn: String
+  price: InventoryMoneyInput
+  warrantyUntil: String
+  warrantyMonths: Int
+  warrantyNote: String
+  returnBy: String
+  purchaseId: ID
+}
+
+input CreatePurchaseInput {
+  shop: String!
+  seller: String
+  orderNumber: String
+  """
+  YYYY-MM-DD.
+  """
+  orderedOn: String!
+  total: InventoryMoneyInput
+  """
+  An http or https address.
+  """
+  orderLink: String
+  """
+  Its items, at most 100.
+  """
+  items: [PurchaseItemInput!]
+  """
+  Matters (ids in matters) to link every item to.
+  """
+  matterIds: [ID!]
+}
+
+"""
+The fields to change; those left out stay, those given null are cleared.
+"""
+input UpdatePurchaseInput {
+  shop: String
+  seller: String
+  orderNumber: String
+  orderedOn: String
+  total: InventoryMoneyInput
+  orderLink: String
+}
+
+"""
+A file already in the files service (an upload's answer gives the rest), recorded where it is.
+"""
+input AddPurchaseFileInput {
+  purchaseId: ID!
+  fileId: ID!
+  path: String!
+  name: String!
+  mediaType: String
+  size: Int
+  role: ItemFileRole = RECEIPT
+}
+
+input AddItemFileInput {
+  itemId: ID!
+  fileId: ID!
+  path: String!
+  name: String!
+  mediaType: String
+  size: Int
+  role: ItemFileRole = OTHER
+}
+
+input AddItemNoteInput {
+  itemId: ID!
+  text: String!
+}
+
+input AddItemLinkInput {
+  itemId: ID!
+  url: String!
+  title: String
+}
+
+input MarkItemGoneInput {
+  itemId: ID!
+  """
+  Anything but IN_USE.
+  """
+  status: ItemStatus!
+  """
+  YYYY-MM-DD; today by default.
+  """
+  on: String
+  """
+  The refund of a return, or what a sale brought.
+  """
+  amount: InventoryMoneyInput
+}
+
+input ItemMatterInput {
+  itemId: ID!
+  matterId: ID!
+}
+
+input CreateItemCategoryInput {
+  name: String!
+}
+
+input RenameItemCategoryInput {
+  name: String!
 }
 
 input MatterTimeInput {
@@ -1673,7 +3372,7 @@ input AddMatterNoteInput {
   matterId: ID!
   text: String!
   """
-  For a recurring matter: the occurrence (YYYY-MM-DD); by default the next one.
+  For a recurring matter: the occurrence (YYYY-MM-DD) it belongs to; none: the matter itself.
   """
   occurrence: String
 }
@@ -1682,6 +3381,9 @@ input AddMatterLinkInput {
   matterId: ID!
   url: String!
   title: String
+  """
+  As in AddMatterNoteInput.
+  """
   occurrence: String
 }
 
@@ -1695,6 +3397,9 @@ input AddMatterFileInput {
   name: String!
   mediaType: String
   size: Int
+  """
+  As in AddMatterNoteInput.
+  """
   occurrence: String
 }
 
@@ -1865,363 +3570,4 @@ input RenderVideoInput {
   Asked for by an automation, not by hand: the admin app deletes the video after it is shared.
   """
   automatic: Boolean = false
-}
-
-"""
-Where the platform's outside credentials stand (personal-hub contract/connections.md). No secret
-is ever in it: not a client secret, not a token, not a field value marked secret.
-"""
-type ConnectionsStatus {
-  "Every provider a service defines or needs, or connections has stored, by key."
-  providers: [ConnectionProvider!]!
-  "Every connection, oldest first. (A connection is a Credential here: a type name ending in Connection is a paged list.)"
-  credentials: [Credential!]!
-  "What went wrong collecting the services' connections.yaml files."
-  problems: [String!]!
-}
-
-enum ProviderKind {
-  OAUTH2
-  FIELDS
-}
-
-enum ProviderGrant {
-  AUTHORIZATION_CODE
-  CLIENT_CREDENTIALS
-}
-
-"""
-Where a provider stands, the first that applies: INVALID (no definition connections can use),
-UNCONFIRMED (none confirmed yet: the first connection made confirms it), DEFINITION_CHANGED
-(the files offer another definition than the confirmed one, which stays in use until confirmed),
-READY.
-"""
-enum ProviderState {
-  INVALID
-  UNCONFIRMED
-  DEFINITION_CHANGED
-  READY
-}
-
-"An outside service as connections knows it."
-type ConnectionProvider {
-  "Its key, the outside-service id (strava, google-drive)."
-  key: String!
-  name: String
-  kind: ProviderKind
-  grant: ProviderGrant
-  state: ProviderState!
-  "Why the offered definition is no use, when it is not."
-  problem: String
-  "The definition in use (the confirmed one, else the one offered), as JSON text."
-  definition: String
-  "The definition the files offer now, when it differs from the confirmed one, as JSON text."
-  offeredDefinition: String
-  "The services whose connections.yaml defines it."
-  definedBy: [String!]!
-  "The values a fields connection of it takes."
-  fields: [ProviderField!]!
-  "Whether a fields connection of it has an expiry date the owner enters."
-  expires: Boolean!
-  "What each service needs of it, and the connection granted for that."
-  needs: [CredentialNeed!]!
-}
-
-type ProviderField {
-  name: String!
-  label: String!
-  secret: Boolean!
-}
-
-type CredentialNeed {
-  service: String!
-  "The scopes the service cannot work without."
-  scopes: [String!]!
-  "The connection granted to the service; null when none is."
-  credentialId: ID
-}
-
-enum CredentialStatus {
-  NOT_CONNECTED
-  CONNECTED
-  FAILING
-}
-
-"A connection: a named credential of the owner's at a provider, with its own client (oauth2)."
-type Credential {
-  id: ID!
-  provider: String!
-  name: String!
-  kind: ProviderKind!
-  "The id of its client, the app at the provider (oauth2); the secret is never shown."
-  clientId: String
-  status: CredentialStatus!
-  "The scopes asked for when connecting (oauth2)."
-  scopes: [String!]!
-  "The scopes the provider granted (oauth2); empty until connected."
-  grantedScopes: [String!]!
-  "The account the provider named, when it does."
-  account: String
-  "The values of a fields connection; a secret one's value is never shown."
-  fields: [CredentialField!]!
-  "A known expiry (the owner entered it): reminders 14 and 2 days before."
-  expiresAt: DateTime
-  connectedAt: DateTime
-  lastUsedAt: DateTime
-  "The provider's reason, when it refused the connection."
-  lastError: String
-  createdAt: DateTime!
-  "The services it is granted to."
-  grants: [CredentialGrant!]!
-}
-
-type CredentialField {
-  name: String!
-  "The value, for a field not marked secret; null for a secret one."
-  value: String
-  secret: Boolean!
-  "Whether it has a value."
-  set: Boolean!
-}
-
-type CredentialGrant {
-  service: String!
-  "Scopes the service needs that the connection lacks (a provider may grant less than asked)."
-  missingScopes: [String!]!
-  "Scopes the connection has that the service does not need."
-  extraScopes: [String!]!
-}
-
-type ConnectionProviderPayload {
-  provider: ConnectionProvider
-  userErrors: [UserError!]!
-}
-
-type CredentialPayload {
-  credential: Credential
-  userErrors: [UserError!]!
-}
-
-type ConnectCredentialPayload {
-  credential: Credential
-  "Where to send the browser next (the provider's login page); null when connected already (client credentials)."
-  authorizeUrl: String
-  userErrors: [UserError!]!
-}
-
-type DeleteCredentialPayload {
-  deletedId: ID
-  userErrors: [UserError!]!
-}
-
-input SetCredentialClientInput {
-  id: ID!
-  clientId: String!
-  clientSecret: String!
-}
-
-input ConfirmProviderDefinitionInput {
-  provider: String!
-}
-
-input CreateCredentialInput {
-  provider: String!
-  "The owner's name for it, 1 to 80 characters."
-  name: String!
-  "The scopes to ask for (oauth2)."
-  scopes: [String!] = []
-  "Its client, the app registered at the provider (oauth2): 1 to 500 characters each."
-  clientId: String
-  clientSecret: String
-}
-
-input CompleteCredentialConnectInput {
-  "What the provider sent the browser back with."
-  state: String!
-  code: String!
-  scope: String
-}
-
-input CredentialFieldInput {
-  name: String!
-  value: String!
-}
-
-input SetCredentialFieldsInput {
-  id: ID!
-  values: [CredentialFieldInput!]!
-  "Required when the provider has an expiry."
-  expiresAt: DateTime
-}
-
-input GrantCredentialInput {
-  id: ID!
-  service: String!
-}
-
-input RevokeCredentialGrantInput {
-  id: ID!
-  service: String!
-}
-
-"""
-A rule of the owner's: "when this happens, do that". Its document has a `trigger` (an event type,
-a schedule, or by hand only) and `steps` (call, check, wait, delay, notify); see the automations
-service's README for the document's shape.
-"""
-type AutomationRule {
-  id: ID!
-  name: String!
-  "The trigger and the steps, as written (JSON; the admin app shows and edits it as YAML)."
-  document: JSON!
-  "What starts it: EVENT, SCHEDULE or MANUAL (by hand only)."
-  triggerKind: AutomationTriggerKind!
-  "The event type it starts on (trigger.event), for an EVENT rule."
-  triggerEvent: String
-  "On: it starts on its trigger. Off: only by hand."
-  enabled: Boolean!
-  "Why it turned itself off (it started too often within an hour); null when not paused."
-  pausedReason: String
-  "Whether a run that fails for good notifies the owner."
-  notifyOnFailure: Boolean!
-  createdAt: DateTime!
-  updatedAt: DateTime!
-  "Its runs, newest first."
-  runs(first: Int, after: String): AutomationRunConnection!
-}
-
-enum AutomationTriggerKind {
-  EVENT
-  SCHEDULE
-  MANUAL
-}
-
-type AutomationRuleConnection {
-  nodes: [AutomationRule!]!
-  pageInfo: PageInfo!
-  totalCount: Int!
-}
-
-"""
-One start of a rule: what started it, where it is, what each step did. Runs are kept 30 days after
-they end.
-"""
-type AutomationRun {
-  id: ID!
-  ruleId: ID!
-  "The rule's name when the run started."
-  ruleName: String!
-  "The rule, null once deleted."
-  rule: AutomationRule
-  "What started it: `kind` (event, schedule, manual) and its values (an event's type, id, subject, data; a run by hand's inputs)."
-  trigger: JSON!
-  status: AutomationRunStatus!
-  "Every step started so far, in order."
-  steps: [AutomationRunStep!]!
-  "The events it waits for ({ event, match }), while WAITING for one."
-  waitingFor: JSON!
-  "When its wait ends: a delay over, a retry due, a wait timed out."
-  resumeAt: DateTime
-  startedAt: DateTime!
-  finishedAt: DateTime
-  "Why it failed, was cancelled or timed out."
-  error: String
-}
-
-enum AutomationRunStatus {
-  RUNNING
-  WAITING
-  SUCCEEDED
-  STOPPED
-  FAILED
-  CANCELLED
-  TIMED_OUT
-}
-
-type AutomationRunStep {
-  "The step's id in the rule (`steps.<id>` in references)."
-  stepId: String!
-  "call, check, wait, delay or notify."
-  kind: String!
-  status: AutomationStepStatus!
-  "What it was given, its references resolved (a call's inputs, a notification, a wait's events)."
-  inputs: JSON
-  "What it gave: a call's data, the event a wait saw, a check's answer."
-  result: JSON
-  error: String
-  "How many times it was tried (calls are tried again after 1, 5 and 25 minutes)."
-  attempts: Int!
-  startedAt: DateTime!
-  finishedAt: DateTime
-}
-
-enum AutomationStepStatus {
-  DONE
-  SKIPPED
-  WAITING
-  STOPPED
-  FAILED
-}
-
-type AutomationRunConnection {
-  nodes: [AutomationRun!]!
-  pageInfo: PageInfo!
-  totalCount: Int!
-}
-
-"What rules can use: the services' tool operations (call steps) and the event types they publish."
-type AutomationCatalog {
-  tools: [AutomationTool!]!
-  "The services' published event types, as their labels list them (`wornways.video.rendered`, `activities.activity.*`)."
-  events: [String!]!
-}
-
-type AutomationTool {
-  "The name a call step uses (wornways_render)."
-  name: String!
-  service: String!
-  description: String!
-  inputs: [AutomationToolInput!]!
-  "A mutation (it changes something)."
-  writes: Boolean!
-  "It deletes or cannot be taken back: a call step needs allowDestructive: true."
-  destructive: Boolean!
-}
-
-type AutomationToolInput {
-  name: String!
-  "Its GraphQL type (ID!, [String!], Int)."
-  type: String!
-  required: Boolean!
-}
-
-input CreateAutomationRuleInput {
-  name: String!
-  document: JSON!
-  "Default true."
-  notifyOnFailure: Boolean
-}
-
-input UpdateAutomationRuleInput {
-  id: ID!
-  name: String!
-  document: JSON!
-  "Kept as it was when left out."
-  notifyOnFailure: Boolean
-}
-
-input RunAutomationRuleInput {
-  id: ID!
-  "The run's inputs (`trigger.inputs`; for an event rule also `trigger.data`, so it can be tried with made-up data)."
-  inputs: JSON
-}
-
-type AutomationRulePayload {
-  rule: AutomationRule
-  userErrors: [UserError!]!
-}
-
-type AutomationRunPayload {
-  run: AutomationRun
-  userErrors: [UserError!]!
 }
