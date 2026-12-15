@@ -78,6 +78,7 @@ button.link.folder { font-weight: 600; }
 .move input { min-width: 16rem; flex: 1; }
 .upload { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.5rem; }
 .ok { color: var(--ok); }
+.warning { color: var(--warn); }
 .badge.active { color: var(--ok); }
 .badge.expired { color: var(--muted); }
 .badge.revoked { color: var(--danger); }

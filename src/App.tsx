@@ -6,6 +6,7 @@ import { AutomationsScreen } from './AutomationsScreen.tsx';
 import { keepConnectionsCallback } from './connections.ts';
 import { ConnectionsScreen } from './ConnectionsScreen.tsx';
 import { keepThisDeviceCurrent } from './notifications.ts';
+import { MailScreen } from './MailScreen.tsx';
 import { NotificationsScreen } from './NotificationsScreen.tsx';
 import { MattersScreen } from './MattersScreen.tsx';
 import { MediaScreen } from './MediaScreen.tsx';
@@ -62,7 +63,8 @@ async function silentLogin(users: UserManager): Promise<void> {
  * The screens, by address: `/matters…` the matters (life admin), `/activities` the activities,
  * `/videos` Wornways videos, `/media` what was watched, read and played, `/browse` files, `/shares` the public links, `/search` one search
  * across every service, `/notifications` the notifier, `/connections` the outside accounts
- * (connections), `/automations` the rules and their runs (automations), `/share/<id>` something shared from
+ * (connections), `/automations` the rules and their runs (automations), `/mail` the owner's Gmail
+ * as the hub sees it (mail), `/share/<id>` something shared from
  * Android's share sheet, anything else the greetings. A link in the contract's short form
  * (`/activities/<id>`, from a search result or a notification) is first made into the screen's
  * own address (`adminRoute`).
@@ -79,6 +81,7 @@ type Screen =
   | 'notifications'
   | 'connections'
   | 'automations'
+  | 'mail'
   | 'share';
 const SCREENS: { screen: Screen; path: string; label: string }[] = [
   { screen: 'greetings', path: '/', label: 'Greetings' },
@@ -92,6 +95,7 @@ const SCREENS: { screen: Screen; path: string; label: string }[] = [
   { screen: 'notifications', path: '/notifications', label: 'Notifications' },
   { screen: 'connections', path: '/connections', label: 'Connections' },
   { screen: 'automations', path: '/automations', label: 'Automations' },
+  { screen: 'mail', path: '/mail', label: 'Mail' },
 ];
 const screenAt = (path: string): Screen =>
   path === '/matters' || path.startsWith('/matters/')
@@ -276,6 +280,8 @@ export function App() {
             <SearchScreen key={searchKey} token={state.user.access_token} onSessionExpired={sessionExpired} />
           ) : screen === 'notifications' ? (
             <NotificationsScreen token={state.user.access_token} onSessionExpired={sessionExpired} />
+          ) : screen === 'mail' ? (
+            <MailScreen token={state.user.access_token} onSessionExpired={sessionExpired} />
           ) : screen === 'connections' ? (
             <ConnectionsScreen token={state.user.access_token} onSessionExpired={sessionExpired} />
           ) : screen === 'automations' ? (

@@ -247,6 +247,18 @@ type Query {
   statements(filter: StatementFilter, first: Int, after: String): StatementConnection!
   statement(id: ID!): Statement
   """
+  What the PARSED bills whose usage period starts in the months from..to (YYYY-MM, both included) add up to, grouped; never converted between currencies. RENT is left out: here it is what a tenant owes the owner.
+  """
+  costs(from: String!, to: String!, groupBy: CostGrouping = MONTH): Costs!
+  """
+  The recurring bills running in a month (YYYY-MM; the current one by default) and what they come to per month; RENT (a tenant's) left out.
+  """
+  recurringCosts(month: String): RecurringCosts!
+  """
+  The customer, contract and payer numbers learned from the owner's own bills: later bills with no place of use carrying one are kept personal.
+  """
+  personalIdentifiers: [PersonalIdentifier!]!
+  """
   Where every provider, need and connection stands.
   """
   connectionsStatus: ConnectionsStatus!
@@ -311,6 +323,11 @@ type Query {
   Item prices less refunds, by category or by year, per currency; from and to (YYYY-MM-DD) take the items of those days.
   """
   itemSpending(groupBy: ItemSpendingGroupBy!, from: String, to: String): [ItemSpendingGroup!]!
+  mailStatus: MailStatus!
+  """
+  A message by its Gmail id; null when there is none.
+  """
+  mailMessage(messageId: String!): MailMessage
   matter(id: ID!): Matter
   """
   The matters at a time from one day to another (both included, at most 366 days), day by day. One-off events that are over only with withPast.
@@ -487,11 +504,15 @@ type Mutation {
   """
   forgetIdentifier(input: ForgetIdentifierInput!): PropertyPayload!
   """
+  Forgets a number learned from a bill kept personal by mistake (spaces and case ignored).
+  """
+  forgetPersonalIdentifier(value: String!): PersonalIdentifiersPayload!
+  """
   Imports the files waiting in the drop folder (bills/import/ in files) now.
   """
   importBills: ImportBillsPayload!
   """
-  Gives a bill its property: the property learns its place-of-use identifiers, the document moves, the bill is read.
+  Gives a bill its property (the property learns its place-of-use identifiers) or keeps it as the owner's own (their side learns its customer, contract and payer numbers); the document moves, the bill is read.
   """
   assignBill(input: AssignBillInput!): BillPayload!
   correctBill(id: ID!, input: CorrectBillInput!): BillPayload!
@@ -639,6 +660,18 @@ type Mutation {
   """
   deleteItem(id: ID!): ItemPayload!
   restoreItem(id: ID!): ItemPayload!
+  """
+  Writes an attachment of a message to the hub's files. Saving it again gives the same file.
+  """
+  saveMailAttachment(input: SaveMailAttachmentInput!): SaveMailAttachmentPayload!
+  """
+  Sends mail from the owner's Gmail. It cannot be taken back.
+  """
+  sendMail(input: SendMailInput!): SendMailPayload!
+  """
+  Starts or renews the watch now, then reads the history once.
+  """
+  renewMailWatch: RenewMailWatchPayload!
   createMatter(input: CreateMatterInput!): MatterPayload!
   updateMatter(id: ID!, input: UpdateMatterInput!): MatterPayload!
   addMatterNote(input: AddMatterNoteInput!): MatterItemPayload!
@@ -974,6 +1007,10 @@ type Bill {
   reason: String
   propertyId: ID
   propertyName: String
+  """
+  The owner's own (no property): never in a statement.
+  """
+  personal: Boolean!
   provider: String
   type: BillType
   """
@@ -1070,11 +1107,18 @@ type BillConnection {
 }
 
 """
-A fixed monthly charge of a property (common cost, rent, a mortgage installment): each month makes its bill.
+A fixed charge made into a bill on schedule: of a property (common cost, rent, a mortgage
+installment) or the owner's own (no property: a premium, a subscription). Monthly, quarterly or
+yearly from its first month.
 """
 type RecurringBill {
   id: ID!
-  propertyId: ID!
+  """
+  Null for the owner's own.
+  """
+  propertyId: ID
+  personal: Boolean!
+  frequency: RecurringFrequency!
   label: String!
   type: BillType!
   """
@@ -1168,6 +1212,71 @@ type StatementConnection {
   nodes: [Statement!]!
   pageInfo: PageInfo!
   totalCount: Int!
+}
+
+type CostAmount {
+  currency: String!
+  amount: Int!
+}
+
+type CostGroup {
+  """
+  2026-11, PHONE, a property's id or `personal`, a provider (lowercase).
+  """
+  key: String!
+  label: String!
+  totals: [CostAmount!]!
+}
+
+type Costs {
+  from: String!
+  to: String!
+  groupBy: CostGrouping!
+  groups: [CostGroup!]!
+  totals: [CostAmount!]!
+  """
+  Bills starting in those months that are not PARSED (unreadable): not counted, to be corrected.
+  """
+  notCounted: Int!
+  """
+  Bills waiting for their place (UNASSIGNED), whatever their months: not counted until placed.
+  """
+  unassigned: Int!
+}
+
+type RecurringCost {
+  recurringBill: RecurringBill!
+  """
+  Its property's name; null for the owner's own.
+  """
+  propertyName: String
+  """
+  Its amount in that month.
+  """
+  amount: Int!
+  """
+  That amount spread per month (a yearly one's twelfth, rounded).
+  """
+  perMonth: Int!
+}
+
+type RecurringCosts {
+  month: String!
+  costs: [RecurringCost!]!
+  """
+  What they come to per month, per currency.
+  """
+  perMonth: [CostAmount!]!
+}
+
+type PersonalIdentifier {
+  value: String!
+  kind: BillNumberKind!
+}
+
+type PersonalIdentifiersPayload {
+  identifiers: [PersonalIdentifier!]!
+  userErrors: [UserError!]!
 }
 
 type PropertyPayload {
@@ -1892,6 +2001,123 @@ type ItemCategoryPayload {
   userErrors: [UserError!]!
 }
 
+"""
+The owner's Gmail as mail sees it: whether Gmail announces new mail to the hub (the watch), how
+far the mailbox's history was read, what went wrong last, and the messages announced last.
+"""
+type MailStatus {
+  """
+  Why the last watch or read failed: NOT_GRANTED, NOT_CONNECTED, CLIENT_MISSING, FAILING (reconnect Gmail on the Connections screen), MISSING_SCOPE, NOT_CONFIGURED (no push on this server), UNAVAILABLE (Gmail did not answer). Null when the last one worked.
+  """
+  problem: String
+  problemAt: DateTime
+  """
+  When the watch was last started or renewed (daily).
+  """
+  watchedAt: DateTime
+  """
+  When Gmail stops announcing unless the watch is renewed.
+  """
+  watchExpiresAt: DateTime
+  """
+  When Gmail last announced a change.
+  """
+  lastNotificationAt: DateTime
+  """
+  When the history was last read.
+  """
+  lastReadAt: DateTime
+  """
+  How many times Gmail no longer had the history and the mail since the last read was listed instead.
+  """
+  gaps: Int!
+  lastGapAt: DateTime
+  """
+  The messages announced last (mail.message.received), newest first.
+  """
+  recentMessages(first: Int = 10): [MailAnnouncement!]!
+}
+
+"""
+A message announced: its Gmail id and when; read it with mailMessage.
+"""
+type MailAnnouncement {
+  """
+  Gmail's message id.
+  """
+  messageId: String!
+  receivedAt: DateTime!
+  announcedAt: DateTime!
+  """
+  The message in Gmail on the web.
+  """
+  gmailUrl: String!
+}
+
+"""
+A message of the owner's Gmail, read from Gmail now (mail keeps no copy).
+"""
+type MailMessage {
+  """
+  Gmail's message id.
+  """
+  messageId: String!
+  threadId: String!
+  from: MailAddress
+  to: [MailAddress!]!
+  subject: String!
+  receivedAt: DateTime!
+  """
+  Label names (system labels as Gmail names them: INBOX, IMPORTANT, CATEGORY_UPDATES, …).
+  """
+  labels: [String!]!
+  attachments: [MailAttachment!]!
+  """
+  The plain-text body (an HTML-only message made plain text).
+  """
+  text: String!
+  gmailUrl: String!
+}
+
+type MailAddress {
+  address: String!
+  name: String
+}
+
+type MailAttachment {
+  name: String!
+  mimeType: String!
+  """
+  In bytes.
+  """
+  size: Int!
+}
+
+type SaveMailAttachmentPayload {
+  """
+  The file's id in the hub's files.
+  """
+  fileId: ID
+  """
+  Where it was written: mail/attachments/<yyyy-mm>/<message id>/<name>.
+  """
+  path: String
+  userErrors: [UserError!]!
+}
+
+type SendMailPayload {
+  """
+  The sent message's Gmail id (in Sent).
+  """
+  messageId: String
+  userErrors: [UserError!]!
+}
+
+type RenewMailWatchPayload {
+  status: MailStatus!
+  userErrors: [UserError!]!
+}
+
 type MatterTime {
   kind: MatterTimeKind!
   """
@@ -2560,7 +2786,7 @@ enum BillNumberKind {
 }
 
 """
-What a bill is for.
+What a bill is for. INSURANCE covers every premium (home, car, life); its label tells them apart.
 """
 enum BillType {
   ELECTRICITY
@@ -2570,7 +2796,30 @@ enum BillType {
   COMMON_COST
   RENT
   MORTGAGE
+  PHONE
+  INTERNET
+  INSURANCE
+  SUBSCRIPTION
   OTHER
+}
+
+"""
+How often a recurring bill makes a bill: each one covers 1, 3 or 12 months from its month.
+"""
+enum RecurringFrequency {
+  MONTHLY
+  QUARTERLY
+  YEARLY
+}
+
+"""
+How costs are added up: per month (the month a bill's usage period starts), bill type, property (the owner's own as one group, key `personal`) or provider.
+"""
+enum CostGrouping {
+  MONTH
+  TYPE
+  PROPERTY
+  PROVIDER
 }
 
 """
@@ -2583,7 +2832,7 @@ enum BillKind {
 }
 
 """
-UNASSIGNED: no property found for it. UNREADABLE: its property is known, its fields are not read. PARSED: complete.
+UNASSIGNED: no place found for it (no property, not the owner's own). UNREADABLE: its place is known, its fields are not read. PARSED: complete.
 """
 enum BillState {
   UNASSIGNED
@@ -2883,7 +3132,8 @@ input RunAutomationRuleInput {
 """
 Which bills: each filter given narrows the list. periodFrom/periodTo (YYYY-MM-DD): the usage
 period overlaps them. inStatement: in an active statement (true), or waiting to be passed on
-(false: in none, and not handled outside the hub).
+(false: in none, not handled outside the hub, not the owner's own). personal: the owner's own
+(true), or not.
 """
 input BillFilter {
   propertyId: ID
@@ -2893,6 +3143,7 @@ input BillFilter {
   periodFrom: String
   periodTo: String
   inStatement: Boolean
+  personal: Boolean
 }
 
 input StatementFilter {
@@ -2926,9 +3177,13 @@ input ForgetIdentifierInput {
   value: String!
 }
 
+"""
+A property (propertyId), or the owner's own (personal: true): exactly one.
+"""
 input AssignBillInput {
   billId: ID!
-  propertyId: ID!
+  propertyId: ID
+  personal: Boolean = false
 }
 
 """
@@ -2949,8 +3204,12 @@ input CorrectBillInput {
   currency: String
 }
 
+"""
+A property (propertyId), or the owner's own (personal: true): exactly one.
+"""
 input AddManualBillInput {
-  propertyId: ID!
+  propertyId: ID
+  personal: Boolean = false
   type: BillType!
   periodFrom: String!
   periodTo: String!
@@ -2963,14 +3222,19 @@ input AddManualBillInput {
   currency: String = "HUF"
 }
 
+"""
+A property (propertyId), or the owner's own (personal: true): exactly one. firstMonth also sets the months it falls in.
+"""
 input DefineRecurringBillInput {
-  propertyId: ID!
+  propertyId: ID
+  personal: Boolean = false
   label: String!
   type: BillType!
   amount: Int!
   firstMonth: String!
   lastMonth: String
   currency: String = "HUF"
+  frequency: RecurringFrequency = MONTHLY
 }
 
 input ChangeRecurringAmountInput {
@@ -3314,6 +3578,33 @@ input CreateItemCategoryInput {
 
 input RenameItemCategoryInput {
   name: String!
+}
+
+input SaveMailAttachmentInput {
+  messageId: String!
+  """
+  The attachment's file name, as the message lists it.
+  """
+  name: String!
+}
+
+input SendMailInput {
+  """
+  1 to 20 addresses.
+  """
+  to: [String!]!
+  """
+  1 to 250 characters, one line.
+  """
+  subject: String!
+  """
+  Plain text, at most 100,000 characters.
+  """
+  text: String!
+  """
+  Paths of files in the hub's files to attach (mail reads its own folder, mail/); at most 10, 18 MB in all.
+  """
+  attachments: [String!] = []
 }
 
 input MatterTimeInput {

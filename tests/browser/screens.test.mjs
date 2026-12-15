@@ -37,7 +37,7 @@ async function openApp(t) {
   return page;
 }
 
-const SCREENS = ['Greetings', 'Matters', 'Activities', 'Videos', 'Media', 'Files', 'Shares', 'Search', 'Notifications', 'Connections', 'Automations'];
+const SCREENS = ['Greetings', 'Matters', 'Activities', 'Videos', 'Media', 'Files', 'Shares', 'Search', 'Notifications', 'Connections', 'Automations', 'Mail'];
 
 test('every screen loads its data from the API without an error', async (t) => {
   const page = await openApp(t);
@@ -278,6 +278,20 @@ test('connections: the needs, connections and providers load; a connection is ma
     await make.getByRole('button', { name: 'Make' }).click();
     await page.getByRole('status').waitFor();
   }
+  assert.equal(await page.locator('.error[role="alert"]').count(), 0, (await page.locator('.error').allTextContents()).join('; '));
+});
+
+test('mail: the status loads, the watch is renewed, a message opens and an attachment is saved', async (t) => {
+  const page = await openApp(t);
+  await page.getByRole('navigation').getByRole('link', { name: 'Mail' }).click();
+  await page.getByRole('region', { name: 'Status' }).waitFor();
+  await page.getByRole('button', { name: 'Renew now' }).click();
+  await page.getByRole('status').waitFor();
+  await page.getByRole('list', { name: 'Announced messages' }).getByRole('button', { name: 'Open' }).first().click();
+  const opened = page.getByRole('region', { name: 'Opened message' });
+  await opened.waitFor();
+  await opened.getByRole('button', { name: 'Save to files' }).first().click();
+  await page.getByRole('status').filter({ hasText: 'Saved to' }).waitFor();
   assert.equal(await page.locator('.error[role="alert"]').count(), 0, (await page.locator('.error').allTextContents()).join('; '));
 });
 
