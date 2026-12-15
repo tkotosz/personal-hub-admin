@@ -362,7 +362,7 @@ type Query {
   """
   deletedMatters(first: Int = 20, after: String): MatterConnection!
   """
-  Entries in the order asked (newest added first by default); filtered by kinds, statuses, the least rating out of 10 (then only rated ones) and words.
+  Entries in the order asked (newest added first by default); filtered by kinds, statuses, the least rating out of 10 (then only rated ones), words and the day finished from.
   """
   mediaEntries(
     first: Int = 20
@@ -406,6 +406,10 @@ type Query {
   notifications(first: Int = 20, after: String, status: NotificationStatus): NotificationConnection!
   notification(id: ID!): Notification
   notificationSettings: NotificationSettings!
+  """
+  The document kept under the key; null before the first save.
+  """
+  preferences(key: String!): Preferences
   """
   Things matching the words, best first; typos and word beginnings match. Blank words find nothing.
   """
@@ -748,6 +752,10 @@ type Mutation {
   Sets the channels for one sender's notifications from now on, or (null) back to what it asks.
   """
   setNotificationChannels(input: NotificationChannelsInput!): NotificationSettingsPayload!
+  """
+  Keeps the document under the key, replacing what was there.
+  """
+  savePreferences(key: String!, document: JSON!): SavePreferencesPayload!
   """
   Asks every service (or the listed ones) to send its documents again.
   """
@@ -2512,6 +2520,26 @@ type SendTestNotificationPayload {
 
 type UpdateNotificationSettingsPayload {
   notificationSettings: NotificationSettings
+  userErrors: [UserError!]!
+}
+
+"""
+A settings document of the owner's, by key.
+"""
+type Preferences {
+  """
+  `a-z0-9.-`, at most 64 characters.
+  """
+  key: String!
+  """
+  A JSON object, at most 64 KB.
+  """
+  document: JSON!
+  updatedAt: DateTime!
+}
+
+type SavePreferencesPayload {
+  preferences: Preferences
   userErrors: [UserError!]!
 }
 

@@ -8,8 +8,7 @@
 //   (schema/admin.graphql, written by personal-hub's bin/compose-schema; refresh it with
 //   `make schema`), with made-up answers. An operation the real API would refuse (a field that
 //   does not exist, a wrong variable type) is refused here too, so the pages and widgets are
-//   checked against the real types. The planned `preferences` API (schema/preferences.graphql)
-//   is added until the preferences app is in the composition; what is saved is kept in memory,
+//   checked against the real types. What `savePreferences` saves is kept in memory,
 //   per `mock-session` cookie (the browser tests give each test its own).
 // - Two cookies for the browser tests: `mock-fail=<operation>,…` answers those operations with an
 //   error (a failing service); `mock-missing=<field>,…` leaves those root fields out of the
@@ -27,7 +26,7 @@ const NOW = () => new Date().toISOString();
 
 /** The snapshot with made-up answers; every mutation succeeds (no user errors). */
 function mockSchema(): GraphQLSchema {
-  const typeDefs = ['admin', 'preferences'].map((name) => readFileSync(new URL(`../schema/${name}.graphql`, import.meta.url), 'utf8'));
+  const typeDefs = readFileSync(new URL('../schema/admin.graphql', import.meta.url), 'utf8');
   const schema = makeExecutableSchema({ typeDefs });
   let n = 0;
   let track = 0;

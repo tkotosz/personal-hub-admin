@@ -33,10 +33,7 @@ Everything runs in containers (Node from the pinned image; the browser tests in 
 `mock/mock-api.ts`, a Vite plugin active with `--mode mock`: the app runs unchanged against it.
 
 - `/config.json` and `/mock-oidc/…`: an OpenID Connect stand-in that logs in at once as the owner.
-- `/graphql`: every operation runs against `schema/admin.graphql` plus
-  `schema/preferences.graphql` (the `preferences` API, kept apart until the snapshot is refreshed
-  from a platform that runs preferences; then this file goes) with
-  made-up answers. An operation the real API would refuse is refused here too.
+- `/graphql`: every operation runs against `schema/admin.graphql` with made-up answers. An operation the real API would refuse is refused here too.
   `savePreferences` keeps what it is given in memory, per `mock-session` cookie.
 - Cookies for the browser tests: `mock-session=<id>` (a session of its own), `mock-fail=<operation>,…`
   (those operations answer an error: a failing service), `mock-missing=<field>,…` (those root
