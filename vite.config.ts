@@ -12,11 +12,11 @@ export default defineConfig(({ mode }) => ({
   plugins: mode === 'mock' ? [react(), mockApi()] : [react()],
   server:
     mode === 'mock'
-      ? { host: true, port: 5173, strictPort: true }
+      ? { host: true, port: 5180, strictPort: true }
       : {
           proxy: Object.fromEntries(
             ['/graphql', '/config.json', '/files', '/ids'].map((path) => [path, { target: 'https://admin.localhost', changeOrigin: true, secure: false }]),
           ),
         },
-  test: { include: ['src/**/*.test.ts'] },
+  test: { include: ['src/**/*.test.{ts,tsx}'], server: { deps: { inline: [/@graphql-tools/] } } },
 }));

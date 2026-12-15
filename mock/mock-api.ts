@@ -7,8 +7,13 @@
 // - /graphql runs every operation against the committed snapshot of the composed admin API
 //   (schema/admin.graphql, written by personal-hub's bin/compose-schema; refresh it with
 //   `make schema`), with made-up answers. An operation the real API would refuse (a field that
-//   does not exist, a wrong variable type) is refused here too, so the screens are checked
-//   against the real types.
+//   does not exist, a wrong variable type) is refused here too, so the pages and widgets are
+//   checked against the real types. The planned `preferences` API (schema/preferences.graphql)
+//   is added until the preferences app is in the composition; what is saved is kept in memory,
+//   per `mock-session` cookie (the browser tests give each test its own).
+// - Two cookies for the browser tests: `mock-fail=<operation>,…` answers those operations with an
+//   error (a failing service); `mock-missing=<field>,…` leaves those root fields out of the
+//   composition (a service that is not running).
 // - /files/… and /ids/… answer the file route's uploads and downloads with a made-up file.
 import { readFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -22,9 +27,10 @@ const NOW = () => new Date().toISOString();
 
 /** The snapshot with made-up answers; every mutation succeeds (no user errors). */
 function mockSchema(): GraphQLSchema {
-  const typeDefs = readFileSync(new URL('../schema/admin.graphql', import.meta.url), 'utf8');
+  const typeDefs = ['admin', 'preferences'].map((name) => readFileSync(new URL(`../schema/${name}.graphql`, import.meta.url), 'utf8'));
   const schema = makeExecutableSchema({ typeDefs });
   let n = 0;
+  let track = 0;
   const mocks: Record<string, () => unknown> = {
     DateTime: NOW,
     ID: () => crypto.randomUUID(),
@@ -39,6 +45,9 @@ function mockSchema(): GraphQLSchema {
     // A made-up media entry is one in progress, so the screen's status buttons (Dropped, …) can be
     // pressed; picked at random, a DROPPED entry's Dropped button is disabled.
     MediaStatus: () => 'IN_PROGRESS',
+    // A made-up inventory item is in use, so its page offers "No longer have it"; picked at random,
+    // a gone item offers "Back in use" instead.
+    ItemStatus: () => 'IN_USE',
     // Any JSON value (automations: a rule's document, a run's trigger, a step's inputs and result):
     // a small rule, so the rule editor shows real YAML and saving it sends it back.
     JSON: () => ({
@@ -51,11 +60,56 @@ function mockSchema(): GraphQLSchema {
     // A made-up run waits for an event: the run page then shows the most (what it waits for, when it goes on).
     AutomationRunStatus: () => 'WAITING',
     AutomationTriggerKind: () => 'EVENT',
+    // Made-up statements are drafts, so the statement page offers its main action (mark sent).
+    StatementStatus: () => 'DRAFT',
+    // A made-up track: a wobbly loop of 60 points, so the activity widgets and pages draw a line.
+    Track: () => ({ points: Array.from({ length: 60 }, () => ({})) }),
+    TrackPoint: () => {
+      const step = (track = (track + 1) % 60);
+      const angle = (step / 60) * 2 * Math.PI;
+      const wobble = 1 + 0.25 * Math.sin(angle * 5);
+      return { time: NOW(), latitude: 47.5 + 0.03 * wobble * Math.sin(angle), longitude: 19.04 + 0.05 * wobble * Math.cos(angle), elevationMeters: 120 };
+    },
   };
   for (const type of Object.values(schema.getTypeMap())) {
     if (isObjectType(type) && type.getFields().userErrors !== undefined) mocks[type.name] = () => ({ userErrors: [] });
   }
-  return addMocksToSchema({ schema, mocks });
+  return addMocksToSchema({
+    schema,
+    mocks,
+    preserveResolvers: false,
+    resolvers: () => ({
+      Query: {
+        preferences: (_: unknown, { key }: { key: string }, { session }: Context) => saved.get(`${session}:${key}`) ?? null,
+      },
+      Mutation: {
+        savePreferences: (_: unknown, { key, document }: { key: string; document: unknown }, { session }: Context) => {
+          const preferences = { key, document, updatedAt: NOW() };
+          saved.set(`${session}:${key}`, preferences);
+          return { preferences, userErrors: [] };
+        },
+      },
+    }),
+  });
+}
+
+type Context = { session: string };
+/** What was saved through `savePreferences`, by session and key. */
+const saved = new Map<string, { key: string; document: unknown; updatedAt: string }>();
+
+/** A cookie's comma-separated values. */
+function cookieList(request: IncomingMessage, name: string): string[] {
+  const cookie = (request.headers.cookie ?? '').split(/;\s*/).find((c) => c.startsWith(`${name}=`));
+  return cookie === undefined ? [] : decodeURIComponent(cookie.slice(name.length + 1)).split(',').filter((v) => v !== '');
+}
+
+/** The introspection answer without the root fields the test left out. */
+function withoutFields(result: { data?: unknown }, missing: string[]): typeof result {
+  const schema = (result.data as { __schema?: { queryType: { fields: { name: string }[] }; mutationType?: { fields: { name: string }[] } } } | undefined)?.__schema;
+  if (schema === undefined || missing.length === 0) return result;
+  schema.queryType.fields = schema.queryType.fields.filter((f) => !missing.includes(f.name));
+  if (schema.mutationType) schema.mutationType.fields = schema.mutationType.fields.filter((f) => !missing.includes(f.name));
+  return result;
 }
 
 const base64url = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -152,7 +206,12 @@ export function mockApi(): Plugin {
           }
           case '/graphql': {
             const { query, variables } = JSON.parse(await body(request)) as { query: string; variables?: Record<string, unknown> };
-            return json(response, withoutFailures(await graphql({ schema, source: query, variableValues: variables })));
+            const operation = /^\s*(?:query|mutation)\s+(\w+)/.exec(query)?.[1] ?? '';
+            if (cookieList(request, 'mock-fail').includes(operation)) return json(response, { errors: [{ message: `${operation}: made-up failure` }] });
+            const missing = cookieList(request, 'mock-missing');
+            const contextValue: Context = { session: cookieList(request, 'mock-session')[0] ?? 'default' };
+            const result = await graphql({ schema, source: query, variableValues: variables, contextValue });
+            return json(response, withoutFields(withoutFailures(result), missing));
           }
         }
         if (url.pathname.startsWith('/files/') && request.method === 'PUT') {
