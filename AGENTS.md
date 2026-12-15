@@ -22,6 +22,10 @@ Everything runs in containers (Node from the pinned image; the browser tests in 
   a running personal-hub (`PLATFORM_DIR`, default `../personal-hub`). Refresh it when a service's
   API changes, in the same change as the widgets and pages that use it.
 - `make image` — builds the image locally.
+- `make dev` — with personal-hub running beside this repository: builds this checkout as
+  `personal-hub-app:dev` and runs it in the platform in place of the pinned admin app, at
+  `https://admin.localhost` with the `admin` login client (`compose.platform-dev.yaml`): the app
+  against the real services. `make dev-stop` goes back to the pinned image.
 
 ## The mock API
 

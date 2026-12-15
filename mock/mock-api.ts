@@ -45,6 +45,9 @@ function mockSchema(): GraphQLSchema {
     // A made-up media entry is one in progress, so the screen's status buttons (Dropped, …) can be
     // pressed; picked at random, a DROPPED entry's Dropped button is disabled.
     MediaStatus: () => 'IN_PROGRESS',
+    // A made-up inventory item is in use, so its page offers "No longer have it"; picked at random,
+    // a gone item offers "Back in use" instead.
+    ItemStatus: () => 'IN_USE',
     // Any JSON value (automations: a rule's document, a run's trigger, a step's inputs and result):
     // a small rule, so the rule editor shows real YAML and saving it sends it back.
     JSON: () => ({

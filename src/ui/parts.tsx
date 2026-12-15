@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { service, type ServiceId } from '../services.ts';
 
 /** The service's sign on its color: widgets, Apps, Quick add. */
@@ -120,6 +120,13 @@ export function ErrorNote({ message, onRetry }: { message: string | null; onRetr
 
 /** A panel from the bottom (phone) or in the middle (wide): forms, choices, details. */
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  }, [onClose]);
   return (
     <div className="sheet" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="panel" role="dialog" aria-label={title}>

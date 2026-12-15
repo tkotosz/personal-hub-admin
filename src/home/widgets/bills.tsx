@@ -1,4 +1,4 @@
-import { amount, monthEnd, monthOf } from '../../bills/api.ts';
+import { amount, monthOf } from '../../bills/api.ts';
 import { monthName } from '../../ui/format.ts';
 import { Bars, Rows, Tile } from '../../ui/parts.tsx';
 import { defineWidget } from '../widget.ts';
@@ -54,7 +54,7 @@ export const billsWidgets = [
     description: 'What the bills of this month come to',
     shape: 'tile',
     query: 'query BillsThisMonth($from: String!, $to: String!) { costs(from: $from, to: $to, groupBy: TYPE) { totals { currency amount } unassigned } }',
-    variables: (_option, now) => ({ from: `${monthOf(now)}-01`, to: monthEnd(monthOf(now)) }),
+    variables: (_option, now) => ({ from: monthOf(now), to: monthOf(now) }),
     draw: ({ costs }) => {
       const { big, other } = mainTotal(costs.totals);
       const notes = [other, costs.unassigned > 0 ? `${costs.unassigned} not assigned` : ''].filter((n) => n !== '');
@@ -83,7 +83,7 @@ export const billsWidgets = [
     description: 'The last 6 months as bars',
     shape: 'visual',
     query: 'query BillsCostsPerMonth($from: String!, $to: String!) { costs(from: $from, to: $to, groupBy: MONTH) { groups { key label totals { currency amount } } } }',
-    variables: (_option, now) => ({ from: `${monthOf(now, -5)}-01`, to: monthEnd(monthOf(now)) }),
+    variables: (_option, now) => ({ from: monthOf(now, -5), to: monthOf(now) }),
     draw: ({ costs }, _option, now) => {
       const months = Array.from({ length: 6 }, (_, i) => monthOf(now, i - 5));
       const byMonth = new Map(costs.groups.map((g) => [g.key, g.totals.find((t) => t.currency === 'HUF')?.amount ?? 0]));

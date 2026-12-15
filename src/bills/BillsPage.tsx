@@ -695,11 +695,12 @@ const GROUPINGS: { value: Grouping; label: string }[] = [
   { value: 'PROVIDER', label: 'By provider' },
 ];
 
+/** The months (YYYY-MM, both included) a range of the Costs tab covers. */
 function rangeOf(range: Range, now: Date): { from: string; to: string } {
   const month = monthOf(now);
-  if (range === 'month') return { from: `${month}-01`, to: monthEnd(month) };
-  if (range === 'year') return { from: `${now.getFullYear()}-01-01`, to: `${now.getFullYear()}-12-31` };
-  return { from: `${monthOf(now, -11)}-01`, to: monthEnd(month) };
+  if (range === 'month') return { from: month, to: month };
+  if (range === 'year') return { from: `${now.getFullYear()}-01`, to: `${now.getFullYear()}-12` };
+  return { from: monthOf(now, -11), to: month };
 }
 
 function CostsView({ token, onSessionExpired }: PageProps) {

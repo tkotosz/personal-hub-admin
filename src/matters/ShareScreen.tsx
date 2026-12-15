@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { uploadFile } from '../files/api.ts';
-import { Icon } from './MattersIcons.tsx';
+import { MatterPick } from './MatterSheets.tsx';
 import { addFile, addLink, addNote, createMatter, filePath, recentMatters, type MatterSummary } from './api.ts';
-import { shortUrl, when } from './format.ts';
+import { shortUrl } from './format.ts';
 import { forgetOldShared, forgetShared, readShared, sharedFile, sharedNote, sharedUrl, type Shared } from './shared.ts';
 import { useApi } from '../useApi.ts';
-import './matters.css';
+import { ErrorNote, PageHead } from '../ui/parts.tsx';
 
 type Props = { token: string; id: string; onSessionExpired: () => void; navigate: (path: string) => void };
 
@@ -30,18 +30,20 @@ export function ShareScreen({ token, id, onSessionExpired, navigate }: Props) {
     });
   }, [id]);
   const load = useCallback(() => run(async () => setMatters(await recentMatters(token))), [run, token]);
-  useEffect(() => void load(), [load]);
+  useEffect(() => {
+    void load();
+  }, [load]);
 
-  if (shared === undefined) return <div className="matters"><p className="m-ok">Loading…</p></div>;
+  if (shared === undefined) return <p className="muted">Loading…</p>;
   if (shared === null) {
     return (
-      <div className="matters">
-        <div className="m-page">
-          <div className="m-stop"><h1>Nothing shared</h1></div>
-          <p className="m-ok">It was added already, or more than a day ago. Share it again from the app it is in.</p>
-          <button className="m-act" style={{ margin: '12px 20px' }} onClick={() => navigate('/matters')}>Go to Now</button>
-        </div>
-      </div>
+      <>
+        <PageHead title="Nothing shared" />
+        <p className="muted">It was added already, or more than a day ago. Share it again from the app it is in.</p>
+        <button className="btn" onClick={() => navigate('/matters')}>
+          Go to Matters
+        </button>
+      </>
     );
   }
 
@@ -74,34 +76,61 @@ export function ShareScreen({ token, id, onSessionExpired, navigate }: Props) {
   };
 
   return (
-    <div className="matters">
-      <div className="m-page">
-        <div className="m-stop">
-          <h1>Add to a matter</h1>
-          <div className="m-shared">
-            {url !== null && <><b>{shared.title.trim() || shortUrl(url)}</b><span><Icon name="link" /> {shortUrl(url)}</span></>}
-            {shared.files.map((file) => <span key={file.key}><Icon name={file.type.startsWith('image/') ? 'image' : 'file'} /> {file.name}</span>)}
-            {url === null && shared.files.length === 0 && <b>{shared.text}</b>}
+    <>
+      <PageHead title="Add to a matter" />
+      <div className="card list">
+        {url !== null && (
+          <div className="r">
+            <span className="ic svc-matters" aria-hidden="true">↗</span>
+            <div className="t">
+              <b>{shared.title.trim() || shortUrl(url)}</b>
+              <span>{shortUrl(url)}</span>
+            </div>
           </div>
-        </div>
-        {error !== null && <p className="m-error" role="alert">{error}</p>}
-        <form className="m-sec" onSubmit={(e) => void add(e)}>
-          <div className="m-pick" role="group" aria-label="Matter">
-            <button type="button" className="m-newm" aria-pressed={target === 'new'} onClick={() => setTarget('new')}>
-              <Icon name="plus" /><b>New matter from this</b><span>no time</span>
-            </button>
-            {matters === null ? <p className="m-note">Loading your matters…</p> : matters.map((m) => (
-              <button key={m.id} type="button" aria-pressed={target === m.id} onClick={() => setTarget(m.id)}>
-                <Icon name="folder" /><b>{m.title}</b><span>{m.time.kind === 'NONE' ? `${m.itemCount} items` : when(m.time)}</span>
-              </button>
-            ))}
+        )}
+        {shared.files.map((file) => (
+          <div key={file.key} className="r">
+            <span className="ic svc-matters" aria-hidden="true">{file.type.startsWith('image/') ? '▣' : '▤'}</span>
+            <div className="t">
+              <b>{file.name}</b>
+              <span>{file.type}</span>
+            </div>
           </div>
-          <label htmlFor="m-share-note" style={{ display: 'block', fontWeight: 600, fontSize: 14, margin: '14px 0 6px' }}>Note (optional)</label>
-          <textarea id="m-share-note" rows={3} value={note} onChange={(e) => setNote(e.target.value)} style={{ width: '100%', border: '1.5px solid var(--m-line)', borderRadius: 14, padding: '11px 12px', background: 'var(--m-soft)', color: 'var(--m-ink)', font: 'inherit' }} />
-          {progress !== null && <p className="m-note">{progress}</p>}
-          <button className="m-primary" disabled={busy || target === null}>Add</button>
-        </form>
+        ))}
+        {url === null && shared.files.length === 0 && (
+          <div className="r">
+            <span className="ic svc-matters" aria-hidden="true">✎</span>
+            <div className="t wrap">
+              <b className="prose note">{shared.text}</b>
+            </div>
+          </div>
+        )}
       </div>
-    </div>
+      <ErrorNote message={error} />
+      <form className="form" onSubmit={(e) => void add(e)}>
+        <div className="field">
+          <label>Matter</label>
+          <div className="card list pick" role="group" aria-label="New matter">
+            <button type="button" className="r" aria-pressed={target === 'new'} onClick={() => setTarget('new')}>
+              <span className="ic svc-matters" aria-hidden="true">+</span>
+              <div className="t">
+                <b>New matter from this</b>
+                <span>no time</span>
+              </div>
+              <div className="end">{target === 'new' ? '✓' : ''}</div>
+            </button>
+          </div>
+          {matters === null ? <p className="muted">Loading your matters…</p> : <MatterPick label="Matter" matters={matters} picked={target} onPick={setTarget} />}
+        </div>
+        <label>
+          Note (optional)
+          <textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} />
+        </label>
+        {progress !== null && <p className="muted">{progress}</p>}
+        <button className="btn primary" disabled={busy || target === null}>
+          Add
+        </button>
+      </form>
+    </>
   );
 }
