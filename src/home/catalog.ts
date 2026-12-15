@@ -1,22 +1,34 @@
 import { SERVICES, type ServiceId } from '../services.ts';
 import { activitiesWidgets } from './widgets/activities.tsx';
+import { automationsWidgets } from './widgets/automations.tsx';
 import { billsWidgets } from './widgets/bills.tsx';
+import { connectionsWidgets } from './widgets/connections.tsx';
 import { filesWidgets } from './widgets/files.tsx';
 import { inventoryWidgets } from './widgets/inventory.tsx';
+import { mailWidgets } from './widgets/mail.tsx';
 import { mattersWidgets } from './widgets/matters.tsx';
 import { mediaWidgets } from './widgets/media.tsx';
 import { notificationsWidgets } from './widgets/notifications.tsx';
+import { searchWidgets } from './widgets/search.tsx';
+import { sharesWidgets } from './widgets/shares.tsx';
+import { videosWidgets } from './widgets/videos.tsx';
 import type { Widget } from './widget.ts';
 
 /** Every widget Home can show, by service in the Apps order. */
 export const CATALOG: Widget[] = [
   ...mattersWidgets,
   ...activitiesWidgets,
+  ...videosWidgets,
   ...mediaWidgets,
   ...inventoryWidgets,
   ...billsWidgets,
+  ...mailWidgets,
   ...filesWidgets,
+  ...sharesWidgets,
   ...notificationsWidgets,
+  ...automationsWidgets,
+  ...connectionsWidgets,
+  ...searchWidgets,
 ].sort(
   (a, b) => SERVICES.findIndex((s) => s.id === a.service) - SERVICES.findIndex((s) => s.id === b.service),
 );

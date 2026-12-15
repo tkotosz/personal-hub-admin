@@ -163,3 +163,20 @@ export function Facts({ facts }: { facts: [string, ReactNode][] }) {
     </dl>
   );
 }
+
+/** The way back from an opened item: the previous page, or the list when opened by a link. */
+export function Back({ to, label, navigate }: { to: string; label: string; navigate: (to: string) => void }) {
+  return (
+    <a
+      className="back"
+      href={to}
+      onClick={(e) => {
+        e.preventDefault();
+        if (history.length > 1) history.back();
+        else navigate(to);
+      }}
+    >
+      ‹ {label}
+    </a>
+  );
+}

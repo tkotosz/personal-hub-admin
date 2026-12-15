@@ -12,10 +12,10 @@ const ENTRIES: { service: ServiceId; title: string; description: string; to: str
   { service: 'bills', title: 'Bill by hand', description: 'one that came on paper', to: '/bills?new' },
 ];
 
-/** Quick add: only the services running, and only those whose pages this app has. */
+/** Quick add: only the services running. */
 export function QuickAdd({ navigate, onClose }: { navigate: (to: string) => void; onClose: () => void }) {
   const available = useAvailable();
-  const offered = ENTRIES.filter((e) => service(e.service).pages && available.queries.has(service(e.service).field));
+  const offered = ENTRIES.filter((e) => available.queries.has(service(e.service).field));
   return (
     <Sheet title="Quick add" onClose={onClose}>
       {offered.length === 0 && <p className="muted">No service to add to is running.</p>}

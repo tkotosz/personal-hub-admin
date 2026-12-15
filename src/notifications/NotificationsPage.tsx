@@ -4,6 +4,7 @@ import type { PageProps } from '../shell/Shell.tsx';
 import { when } from '../ui/format.ts';
 import { ErrorNote, PageHead, Pill, Sheet } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
+import { NotificationSettings } from './NotificationSettings.tsx';
 import { deliveryText, listNotifications, STATUS_LABEL, type Notification, type NotificationStatus, type Page } from './api.ts';
 
 const TONE: Record<NotificationStatus, 'ok' | 'warn' | 'bad' | 'plain'> = {
@@ -17,8 +18,13 @@ const TONE: Record<NotificationStatus, 'ok' | 'warn' | 'bad' | 'plain'> = {
   DUPLICATE: 'plain',
 };
 
-/** Notifications: what the services asked to tell the owner, and what became of each. */
-export function NotificationsPage({ token, navigate, onSessionExpired }: PageProps) {
+/** Notifications: what the services asked to tell the owner, and what became of each. `?settings`: where they reach the owner. */
+export function NotificationsPage(props: PageProps) {
+  if (props.search.has('settings')) return <NotificationSettings {...props} />;
+  return <History {...props} />;
+}
+
+function History({ token, navigate, onSessionExpired }: PageProps) {
   const { busy, error, run } = useApi(onSessionExpired);
   const [page, setPage] = useState<Page<Notification> | null>(null);
   const [opened, setOpened] = useState<Notification | null>(null);
@@ -38,6 +44,9 @@ export function NotificationsPage({ token, navigate, onSessionExpired }: PagePro
       <PageHead title="Notifications" sub="What the services told you, newest first.">
         <button className="btn" disabled={busy} onClick={() => void reload()}>
           Refresh
+        </button>
+        <button className="btn" onClick={() => navigate('/notifications?settings')}>
+          Settings
         </button>
       </PageHead>
       <ErrorNote message={error} />

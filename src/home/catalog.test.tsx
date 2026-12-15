@@ -54,6 +54,13 @@ describe.each(CATALOG.flatMap((w) => (w.options ?? [{ key: null }]).map((o) => [
       expect(result.errors ?? [], JSON.stringify(result.errors)).toEqual([]);
       data = result.data;
     }
+    if (widget.more !== undefined) {
+      data = await widget.more(data, async (query, variables) => {
+        const more = await graphql({ schema, source: query, variableValues: variables });
+        expect(more.errors ?? [], JSON.stringify(more.errors)).toEqual([]);
+        return more.data;
+      });
+    }
     expect(renderToStaticMarkup(<>{widget.draw(data, option, now)}</>)).not.toBe('');
     expect(widget.link(option, data as never)).toMatch(/^\//);
   });

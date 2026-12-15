@@ -2,19 +2,23 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { graphql, SessionExpired } from '../api.ts';
 import { AvailableContext, loadAvailable, type Available } from '../available.ts';
 import { ActivitiesPage } from '../activities/ActivitiesPage.tsx';
+import { AutomationsPage } from '../automations/AutomationsPage.tsx';
 import { BillsPage } from '../bills/BillsPage.tsx';
+import { ConnectionsPage } from '../connections/ConnectionsPage.tsx';
 import { FilesPage } from '../files/FilesPage.tsx';
 import { Home } from '../home/Home.tsx';
 import { InventoryPage } from '../inventory/InventoryPage.tsx';
+import { MailPage } from '../mail/MailPage.tsx';
 import { MattersScreen } from '../matters/MattersScreen.tsx';
 import { MediaPage } from '../media/MediaPage.tsx';
 import { ShareScreen } from '../matters/ShareScreen.tsx';
 import { NotificationsPage } from '../notifications/NotificationsPage.tsx';
 import { SearchPage } from '../search/SearchPage.tsx';
-import { serviceAt } from '../services.ts';
+import { SharesPage } from '../shares/SharesPage.tsx';
 import { ErrorNote } from '../ui/parts.tsx';
+import { VideosPage } from '../videos/VideosPage.tsx';
 import { AppsPage } from './AppsPage.tsx';
-import { NotBuilt } from './NotBuilt.tsx';
+import { NotFound } from './NotFound.tsx';
 import { QuickAdd } from './QuickAdd.tsx';
 
 type Props = {
@@ -206,10 +210,14 @@ function Page({ page, name, onEditing }: { page: PageProps; name: string | null;
   if (path === '/media') return <MediaPage key={['status', 'kind', 'order'].map((k) => page.search.get(k)).join('|')} {...page} />;
   if (path === '/inventory') return <InventoryPage {...page} />;
   if (path === '/bills') return <BillsPage key={page.search.get('status') ?? ''} {...page} />;
+  if (path === '/videos') return <VideosPage {...page} />;
+  if (path === '/mail') return <MailPage {...page} />;
+  if (path === '/shares') return <SharesPage {...page} />;
+  if (path === '/automations') return <AutomationsPage {...page} />;
+  if (path === '/connections') return <ConnectionsPage {...page} />;
   if (path === '/matters' || path.startsWith('/matters/'))
     return <MattersScreen token={page.token} path={path} startNew={page.search.has('new')} onSessionExpired={page.onSessionExpired} navigate={page.navigate} />;
   if (path.startsWith('/share/'))
     return <ShareScreen token={page.token} id={path.slice('/share/'.length)} onSessionExpired={page.onSessionExpired} navigate={page.navigate} />;
-  const service = serviceAt(path);
-  return <NotBuilt service={service} navigate={page.navigate} />;
+  return <NotFound navigate={page.navigate} />;
 }

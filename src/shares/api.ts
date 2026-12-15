@@ -5,7 +5,7 @@ export type Share = {
   id: string;
   url: string;
   fileName: string;
-  file: { id: string };
+  file: { id: string; path: string };
   createdBy: string;
   createdAt: string;
   expiresAt: string | null;
@@ -30,15 +30,15 @@ export const EXPIRY_CHOICES: { label: string; days: number | null }[] = [
   { label: 'Never', days: null },
 ];
 
-const FIELDS = 'id url fileName file { id } createdBy createdAt expiresAt revokedAt views lastViewedAt active';
+const FIELDS = 'id url fileName file { id path } createdBy createdAt expiresAt revokedAt views lastViewedAt active';
 const PAYLOAD = `share { ${FIELDS} } userErrors { path code message }`;
 
-/** Newest first, every link (active, expired and revoked). */
-export async function listShares(token: string, after: string | null): Promise<SharePage> {
+/** Newest first: every link (active, expired and revoked), or only those that work now. */
+export async function listShares(token: string, after: string | null, activeOnly = false): Promise<SharePage> {
   const data = await graphql<{ shares: SharePage }>(
     token,
-    `query Shares($after: String) { shares(first: 50, after: $after) { nodes { ${FIELDS} } pageInfo { hasNextPage endCursor } totalCount } }`,
-    { after },
+    `query Shares($after: String, $activeOnly: Boolean) { shares(first: 50, after: $after, activeOnly: $activeOnly) { nodes { ${FIELDS} } pageInfo { hasNextPage endCursor } totalCount } }`,
+    { after, activeOnly },
   );
   return data.shares;
 }

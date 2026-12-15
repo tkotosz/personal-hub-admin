@@ -51,7 +51,9 @@ export function WidgetCard({ widget, option, token, refresh, now, navigate, onSe
     }
     let current = true;
     setState('loading');
-    graphql(token, widget.query, widget.variables?.(option, new Date()) ?? {})
+    const ask = (query: string, variables: Record<string, unknown>) => graphql(token, query, variables);
+    ask(widget.query, widget.variables?.(option, new Date()) ?? {})
+      .then((data) => (widget.more === undefined ? data : widget.more(data, ask)))
       .then((data) => {
         if (!current) return;
         const fresh = { data, at: Date.now() };

@@ -77,8 +77,8 @@ h2 { font-size: 17px; } h3 { font-size: 12px; text-transform: uppercase; letter-
 .rows .r, .list .r { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); width: 100%; text-align: left; }
 .rows .r:first-child, .list .r:first-child { border-top: 0; }
 .r .t { flex: 1; min-width: 0; }
-.r .t b { display: block; font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.r .t span { display: block; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.r .t > b { display: block; font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.r .t > span { display: block; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .r .end { font-size: 12px; color: var(--muted); white-space: nowrap; }
 .r.link:hover b { color: var(--accent); }
 .empty { margin: 6px 0; font-size: 13px; }
@@ -187,3 +187,22 @@ h2 { font-size: 17px; } h3 { font-size: 12px; text-transform: uppercase; letter-
 .covers .cv span { display: block; font-size: 11px; color: var(--muted); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kind-MOVIE { background: #f59e0b; } .kind-SERIES { background: #fb7185; } .kind-ANIME { background: #a78bfa; }
 .kind-MANGA { background: #f472b6; } .kind-BOOK { background: #34d399; } .kind-GAME { background: #60a5fa; }
+
+/* Phase 3 widgets */
+.video { height: 120px; border-radius: 10px; background: linear-gradient(135deg, #3b1d12, #1b2c3c); display: grid; place-items: center; font-size: 30px; margin-bottom: 6px; }
+.searchbox { border: 1px solid var(--line); background: var(--card2); border-radius: 12px; padding: 11px 14px; color: var(--muted); font-size: 14px; }
+
+/* Code: rule documents, run data */
+.code { font-family: ui-monospace, 'Cascadia Code', Menlo, monospace; font-size: 12px; }
+textarea.code { line-height: 1.45; }
+pre.code { white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0; background: var(--card2); border-radius: 8px; padding: 8px 10px; }
+pre.error.code { display: block; }
+code { font-family: ui-monospace, 'Cascadia Code', Menlo, monospace; font-size: .92em; background: var(--card2); border-radius: 4px; padding: 0 4px; }
+.problems { display: block; margin: 0; padding: 9px 12px 9px 28px; }
+.r .t.wrap > b, .r .t.wrap > span { white-space: normal; }
+.form p { margin: 0; }
+.r.step { align-items: flex-start; }
+details summary { cursor: pointer; color: var(--muted); font-size: 13px; margin: 4px 0; }
+.help h3 { margin: 14px 0 4px; font-size: 14px; }
+.events { display: flex; flex-wrap: wrap; gap: 6px; }
+.switch { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }

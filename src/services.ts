@@ -27,29 +27,22 @@ export type Service = {
   path: string;
   /** A root query field only this service answers: in the composed API means it runs. */
   field: string;
-  /** Whether this app has its pages yet (they are built phase by phase). */
-  pages: boolean;
 };
 
 export const SERVICES: Service[] = [
-  { id: 'matters', name: 'Matters', sign: '☑', path: '/matters', field: 'agenda', pages: true },
-  { id: 'activities', name: 'Activities', sign: '⚲', path: '/activities', field: 'activities', pages: true },
-  { id: 'wornways', name: 'Videos', sign: '▶', path: '/videos', field: 'videos', pages: false },
-  { id: 'media', name: 'Media', sign: '◫', path: '/media', field: 'mediaEntries', pages: true },
-  { id: 'inventory', name: 'Inventory', sign: '⬡', path: '/inventory', field: 'items', pages: true },
-  { id: 'bills', name: 'Bills', sign: '₣', path: '/bills', field: 'bills', pages: true },
-  { id: 'mail', name: 'Mail', sign: '✉', path: '/mail', field: 'mailStatus', pages: false },
-  { id: 'files', name: 'Files', sign: '▤', path: '/browse', field: 'folders', pages: true },
-  { id: 'shares', name: 'Shares', sign: '⇗', path: '/shares', field: 'shares', pages: false },
-  { id: 'notifications', name: 'Notifications', sign: '◔', path: '/notifications', field: 'notifications', pages: true },
-  { id: 'automations', name: 'Automations', sign: '↻', path: '/automations', field: 'automationRules', pages: false },
-  { id: 'connections', name: 'Connections', sign: '⚿', path: '/connections', field: 'connectionsStatus', pages: false },
-  { id: 'search', name: 'Search', sign: '⌕', path: '/search', field: 'search', pages: true },
+  { id: 'matters', name: 'Matters', sign: '☑', path: '/matters', field: 'agenda' },
+  { id: 'activities', name: 'Activities', sign: '⚲', path: '/activities', field: 'activities' },
+  { id: 'wornways', name: 'Videos', sign: '▶', path: '/videos', field: 'videos' },
+  { id: 'media', name: 'Media', sign: '◫', path: '/media', field: 'mediaEntries' },
+  { id: 'inventory', name: 'Inventory', sign: '⬡', path: '/inventory', field: 'items' },
+  { id: 'bills', name: 'Bills', sign: '₣', path: '/bills', field: 'bills' },
+  { id: 'mail', name: 'Mail', sign: '✉', path: '/mail', field: 'mailStatus' },
+  { id: 'files', name: 'Files', sign: '▤', path: '/browse', field: 'folders' },
+  { id: 'shares', name: 'Shares', sign: '⇗', path: '/shares', field: 'shares' },
+  { id: 'notifications', name: 'Notifications', sign: '◔', path: '/notifications', field: 'notifications' },
+  { id: 'automations', name: 'Automations', sign: '↻', path: '/automations', field: 'automationRules' },
+  { id: 'connections', name: 'Connections', sign: '⚿', path: '/connections', field: 'connectionsStatus' },
+  { id: 'search', name: 'Search', sign: '⌕', path: '/search', field: 'search' },
 ];
 
 export const service = (id: ServiceId): Service => SERVICES.find((s) => s.id === id)!;
-
-/** The service whose pages are at the address, if any. */
-export function serviceAt(path: string): Service | null {
-  return SERVICES.find((s) => path === s.path || path.startsWith(`${s.path}/`)) ?? null;
-}

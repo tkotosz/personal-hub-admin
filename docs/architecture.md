@@ -32,7 +32,9 @@ and search results point at them.
 A **widget** (`src/home/widget.ts`) is a definition in this app, not in a service: an id, its
 service, a title, a description, a shape (tile, list or visual), at most one option (a few fixed
 choices), a GraphQL query with its variables, how it draws the answer, and the address it leads
-to. The catalog (`src/home/catalog.ts`) lists them all.
+to. A widget that must read each row it listed (a message's subject) has a second step, `more`,
+which runs one more query with the first answer. The catalog (`src/home/catalog.ts`) lists them
+all.
 
 - **Loading.** Each widget on Home runs its own query (`WidgetCard.tsx`): a slow or failing
   service holds up only its own card, which then shows "could not load" with Retry. The last
@@ -52,13 +54,19 @@ to. The catalog (`src/home/catalog.ts`) lists them all.
 ## Pages
 
 One folder per service under `src/`: its pages and its API calls (`api.ts`, typed queries and
-mutations). Pages are built from the shared parts in `src/ui/`: rows, tiles, sheets (a panel
-from the bottom on the phone, centered on wide screens), the error note with Retry.
+mutations). Pages are built from the shared parts in `src/ui/`: rows, tiles, chips, facts, sheets
+(a panel from the bottom on the phone, centered on wide screens), the error note with Retry, the
+way back from an opened item. One item opens by a query parameter on the service's address
+(`/videos?video=<id>`), so links from notifications and search results open it directly.
+
+A provider's login page (connecting an outside account) answers at `/connections/callback`;
+`App.tsx` keeps that answer before anything else, since a login may send the tab away first, and
+the Connections page finishes the connect.
 
 ## Checks
 
-- Unit tests (Vitest): formatting, the layout operations, and the catalog: every widget's query,
-  with every option, runs against the schema snapshot with made-up answers and is drawn, so a
+- Unit tests (Vitest): formatting, the layout operations, and the catalog: every widget's query
+  (and its second step), with every option, runs against the schema snapshot with made-up answers and is drawn, so a
   field the API does not answer fails the test.
 - Browser tests (Playwright, `tests/browser/`) against the mock API: the app as the owner uses it
   at phone and wide widths, including failing and missing services.

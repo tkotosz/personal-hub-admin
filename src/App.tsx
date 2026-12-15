@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ErrorResponse, type User, type UserManager } from 'oidc-client-ts';
 import { createUserManager, isUsable, isUserKey, loadConfig } from './auth.ts';
+import { keepConnectionsCallback } from './connections/api.ts';
 import { keepThisDeviceCurrent } from './notifications/api.ts';
 import { adminRoute } from './search/api.ts';
 import { Shell } from './shell/Shell.tsx';
@@ -53,6 +54,8 @@ export function App() {
 
   useEffect(() => {
     (async () => {
+      // A provider's answer for a connection, kept before a login may send the tab to Dex.
+      keepConnectionsCallback();
       // a link in the contract's short form (from a notification or a search hit) opens its page's own address
       const route = adminRoute(location.pathname);
       if (route !== location.pathname && location.search === '') history.replaceState(null, '', route);

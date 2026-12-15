@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import type { PageProps } from '../shell/Shell.tsx';
-import { createShare, EXPIRY_CHOICES } from '../shares/api.ts';
+import { PublicLink } from '../shares/PublicLink.tsx';
 import { count, size, when } from '../ui/format.ts';
 import { ErrorNote, PageHead, Sheet } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
@@ -257,7 +257,6 @@ export function FilesPage({ token, search, navigate, onSessionExpired }: PagePro
             setNotice(message);
             void reload();
           }}
-          onError={setError}
           onSessionExpired={onSessionExpired}
         />
       )}
@@ -295,21 +294,18 @@ function FileSheet({
   token,
   onClose,
   onChanged,
-  onError,
   onSessionExpired,
 }: {
   file: HubFile;
   token: string;
   onClose: () => void;
   onChanged: (message: string) => void;
-  onError: (message: string) => void;
   onSessionExpired: () => void;
 }) {
   const { busy, error, run, succeeded } = useApi(onSessionExpired);
   const [preview, setPreview] = useState<string | null>(null);
   const [moving, setMoving] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [link, setLink] = useState<string | null>(null);
   const kind = previewKind(file.mediaType);
 
   useEffect(() => () => void (preview !== null && URL.revokeObjectURL(preview)), [preview]);
@@ -327,10 +323,6 @@ function FileSheet({
     a.download = file.name;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
-  };
-  const share = async (days: number | null) => {
-    const result = await run(() => createShare(token, file.id, days));
-    if (succeeded(result) && result?.share) setLink(result.share.url);
   };
 
   return (
@@ -358,23 +350,7 @@ function FileSheet({
           Delete
         </button>
       </div>
-      <h3>Public link</h3>
-      {link === null ? (
-        <div className="opts">
-          {EXPIRY_CHOICES.map((c) => (
-            <button key={c.label} className="btn" disabled={busy} onClick={() => void share(c.days)}>
-              {c.days === null ? 'A link that never ends' : `A link for ${c.label}`}
-            </button>
-          ))}
-        </div>
-      ) : (
-        <div className="opts">
-          <input readOnly value={link} aria-label="The public link" onFocus={(e) => e.target.select()} />
-          <button className="btn" onClick={() => void navigator.clipboard.writeText(link).catch(() => onError('Could not copy: select the link and copy it.'))}>
-            Copy link
-          </button>
-        </div>
-      )}
+      <PublicLink token={token} fileId={file.id} onSessionExpired={onSessionExpired} />
       {moving !== null && (
         <form
           className="form"

@@ -14,6 +14,9 @@ export type Shape = 'tile' | 'list' | 'visual';
 
 export type WidgetOption = { key: string; label: string };
 
+/** Runs one query against the admin API and gives its data. */
+export type Ask = (query: string, variables: Record<string, unknown>) => Promise<unknown>;
+
 export type Widget<T = unknown> = {
   /** `<service>.<name>`, kept in saved layouts: never rename one. */
   id: string;
@@ -27,6 +30,11 @@ export type Widget<T = unknown> = {
   /** One named GraphQL operation; none for a widget that only leads somewhere (Search). */
   query?: string;
   variables?: (option: string | null, now: Date) => Record<string, unknown>;
+  /**
+   * A second step after the query, for a widget that must read each row it listed (a message's
+   * subject): `ask` runs one more query against the admin API. Its answer is what `draw` gets.
+   */
+  more?: (data: T, ask: Ask) => Promise<T>;
   draw: (data: T, option: string | null, now: Date) => ReactNode;
   /** The page (and the part of it) the widget opens; the answer, when there is one, for a widget showing one thing. */
   link: (option: string | null, data: T | null) => string;
