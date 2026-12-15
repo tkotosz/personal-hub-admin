@@ -732,10 +732,18 @@ type Mutation {
   registerPushDevice(input: RegisterPushDeviceInput!): RegisterPushDevicePayload!
   unregisterPushDevice(id: ID!): UnregisterPushDevicePayload!
   """
-  Sends a test notification to one device, or to all when deviceId is null.
+  Sends a test notification to one device, or to all when deviceId is null; byEmail: to the email address instead.
   """
-  sendTestNotification(deviceId: ID): SendTestNotificationPayload!
+  sendTestNotification(deviceId: ID, byEmail: Boolean = false): SendTestNotificationPayload!
   updateNotificationSettings(input: NotificationSettingsInput!): UpdateNotificationSettingsPayload!
+  """
+  Sets (or clears) the address notifications are emailed to.
+  """
+  setNotificationEmail(input: NotificationEmailInput!): NotificationSettingsPayload!
+  """
+  Sets the channels for one sender's notifications from now on, or (null) back to what it asks.
+  """
+  setNotificationChannels(input: NotificationChannelsInput!): NotificationSettingsPayload!
   """
   Asks every service (or the listed ones) to send its documents again.
   """
@@ -2415,6 +2423,10 @@ type Notification {
   Why it was rejected, failed or expired.
   """
   reason: String
+  """
+  The channels it goes by: what its sender asked, or the owner's choice for the sender.
+  """
+  channels: NotificationChannels!
   deliveries: [NotificationDelivery!]!
 }
 
@@ -2428,8 +2440,9 @@ type NotificationConnection {
 One try to send a notification to one device.
 """
 type NotificationDelivery {
+  channel: NotificationChannel!
   """
-  Null once the device was removed.
+  The device of a push: null for an email, or once the device was removed.
   """
   device: PushDevice
   status: NotificationDeliveryStatus!
@@ -2447,6 +2460,32 @@ type NotificationSettings {
   An IANA time zone.
   """
   timeZone: String!
+  """
+  Where notifications are emailed (from the owner's Gmail to itself); null: no email.
+  """
+  emailAddress: String
+  """
+  Why email cannot be sent now (NOT_GRANTED, NOT_CONNECTED, FAILING, …: the Gmail connection on the Connections screen); null when it can.
+  """
+  emailProblem: String
+  """
+  The owner's channels per sender, overriding what the sender asks.
+  """
+  channelOverrides: [NotificationChannelOverride!]!
+  """
+  The senders that asked for notifications so far (the history's sources).
+  """
+  senders: [String!]!
+}
+
+type NotificationChannelOverride {
+  source: String!
+  channels: NotificationChannels!
+}
+
+type NotificationSettingsPayload {
+  notificationSettings: NotificationSettings
+  userErrors: [UserError!]!
 }
 
 type RegisterPushDevicePayload {
@@ -3060,6 +3099,25 @@ enum NotificationStatus {
   NO_DEVICE
   REJECTED
   DUPLICATE
+}
+
+"""
+How a notification reaches the owner: PUSH to the devices, EMAIL to the owner's address,
+PUSH_THEN_EMAIL (email when no device took the push, or there is none), BOTH at once.
+"""
+enum NotificationChannels {
+  PUSH
+  EMAIL
+  PUSH_THEN_EMAIL
+  BOTH
+}
+
+"""
+The way one delivery went.
+"""
+enum NotificationChannel {
+  PUSH
+  EMAIL
 }
 
 enum NotificationUrgency {
@@ -3763,6 +3821,24 @@ input ImportMediaExportInput {
   The uploaded file's path in the hub's files, in the media folder: media/imports/<name>.
   """
   path: String!
+}
+
+input NotificationEmailInput {
+  """
+  One address; null or empty: no email.
+  """
+  address: String
+}
+
+input NotificationChannelsInput {
+  """
+  The sender: an event's source (a service's name).
+  """
+  source: String!
+  """
+  null: as the sender asks.
+  """
+  channels: NotificationChannels
 }
 
 input RegisterPushDeviceInput {

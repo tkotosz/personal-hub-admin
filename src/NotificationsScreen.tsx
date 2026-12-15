@@ -2,18 +2,26 @@ import { useCallback, useEffect, useState } from 'react';
 import { useApi } from './useApi.ts';
 import {
   allowOnThisDevice,
+  CHANNELS_LABEL,
   defaultName,
+  deliveryText,
+  emailProblemText,
   listNotifications,
   loadNotifier,
   pushSupport,
   renameThisDevice,
+  sendTestEmail,
   sendTestNotification,
+  setNotificationChannels,
+  setNotificationEmail,
   STATUS_LABEL,
   thisDevice,
   turnOffOnThisDevice,
   unregisterPushDevice,
   updateNotificationSettings,
+  type EmailSettings,
   type Notification,
+  type NotificationChannels,
   type NotificationSettings,
   type Page,
   type PushDevice,
@@ -25,7 +33,8 @@ const when = (iso: string | null) => (iso === null ? '' : new Date(iso).toLocale
 
 /**
  * Notifications from the notifier: this device (allow, rename, turn off), every device (test,
- * remove), the quiet hours, and the history of what services sent, with each delivery.
+ * remove), email (the address, whether Gmail is connected, a test email, the channels per service),
+ * the quiet hours, and the history of what services sent, with each delivery.
  */
 export function NotificationsScreen({ token, onSessionExpired }: Props) {
   const { busy, error, setError, run, succeeded } = useApi(onSessionExpired);
@@ -38,6 +47,7 @@ export function NotificationsScreen({ token, onSessionExpired }: Props) {
   const [name, setName] = useState(() => thisDevice()?.name ?? defaultName());
   const [confirmingRemove, setConfirmingRemove] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [email, setEmail] = useState<EmailSettings | null>(null);
 
   const reload = useCallback(
     () =>
@@ -46,6 +56,7 @@ export function NotificationsScreen({ token, onSessionExpired }: Props) {
         setPublicKey(notifier.pushPublicKey);
         setDevices(notifier.pushDevices.nodes);
         setSettings(notifier.notificationSettings);
+        setEmail(notifier.notificationSettings);
         setHistory(notifications);
         setSupport(pushSupport());
         setCurrent(thisDevice());
@@ -201,6 +212,32 @@ export function NotificationsScreen({ token, onSessionExpired }: Props) {
         )}
       </section>
 
+      {email !== null && (
+        <Email
+          settings={email}
+          busy={busy}
+          onAddress={async (address) => {
+            const result = await run(() => setNotificationEmail(token, address));
+            if (succeeded(result) && result?.notificationSettings) {
+              setEmail(result.notificationSettings);
+              setNotice(address === null ? 'Email turned off.' : 'Email address saved.');
+            }
+          }}
+          onTest={async () => {
+            if (succeeded(await run(() => sendTestEmail(token)))) {
+              setNotice('Test email sent: it arrives in a moment, from and to your address.');
+            }
+          }}
+          onChannels={async (source, channels) => {
+            const result = await run(() => setNotificationChannels(token, source, channels));
+            if (succeeded(result) && result?.notificationSettings) {
+              setEmail(result.notificationSettings);
+              setNotice(`Channels for ${source} saved.`);
+            }
+          }}
+        />
+      )}
+
       {settings !== null && <QuietHours settings={settings} busy={busy} onSave={(next) => void saveSettings(next)} />}
 
       <section aria-label="History">
@@ -228,9 +265,7 @@ export function NotificationsScreen({ token, onSessionExpired }: Props) {
                   {notification.reason !== null && <span className="muted">{notification.reason}</span>}
                   {notification.deliveries.length > 0 && (
                     <span className="muted">
-                      {notification.deliveries
-                        .map((delivery) => `${delivery.device?.name ?? 'removed device'}: ${delivery.status.toLowerCase()}${delivery.error !== null ? ` (${delivery.error})` : ''}`)
-                        .join(' · ')}
+                      {notification.deliveries.map(deliveryText).join(' · ')}
                     </span>
                   )}
                 </div>
@@ -248,6 +283,80 @@ export function NotificationsScreen({ token, onSessionExpired }: Props) {
         )}
       </section>
     </main>
+  );
+}
+
+/**
+ * Email: the address notifications go to (from and to it, through your Gmail), whether Gmail is
+ * connected for the notifier, a test email, and how each service's notifications come.
+ */
+function Email({
+  settings,
+  busy,
+  onAddress,
+  onTest,
+  onChannels,
+}: {
+  settings: EmailSettings;
+  busy: boolean;
+  onAddress: (address: string | null) => Promise<void>;
+  onTest: () => Promise<void>;
+  onChannels: (source: string, channels: NotificationChannels | null) => Promise<void>;
+}) {
+  const [address, setAddress] = useState(settings.emailAddress ?? '');
+  const problem = emailProblemText(settings.emailProblem, settings.emailAddress);
+  const chosen = new Map(settings.channelOverrides.map((o) => [o.source, o.channels]));
+  const senders = [...new Set([...settings.senders, ...chosen.keys()])].filter((s) => s !== 'notifier').sort();
+
+  return (
+    <section className="card" aria-label="Email">
+      <h2>Email</h2>
+      <p className="muted">
+        Notifications can also come by email, from your Gmail to your address. A service asks how; by default, by
+        push, and by email when no device takes it.
+      </p>
+      {problem !== null ? <p className="warning">{problem}</p> : <p className="ok">Email goes out through Gmail.</p>}
+      <form
+        className="actions"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void onAddress(address.trim() === '' ? null : address.trim());
+        }}
+      >
+        <label>
+          Address <input type="email" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="you@example.org" />
+        </label>
+        <button disabled={busy} type="submit">Save</button>
+        {settings.emailAddress !== null && (
+          <button type="button" disabled={busy || problem !== null} onClick={() => void onTest()}>Send a test email</button>
+        )}
+      </form>
+      {senders.length > 0 && (
+        <>
+          <h3>By service</h3>
+          <ul className="list" aria-label="Channels by service">
+            {senders.map((source) => (
+              <li key={source}>
+                <div className="message">{source}</div>
+                <div className="actions">
+                  <select
+                    aria-label={`Channels for ${source}`}
+                    disabled={busy}
+                    value={chosen.get(source) ?? ''}
+                    onChange={(e) => void onChannels(source, e.target.value === '' ? null : (e.target.value as NotificationChannels))}
+                  >
+                    <option value="">As the service asks</option>
+                    {(Object.keys(CHANNELS_LABEL) as NotificationChannels[]).map((c) => (
+                      <option key={c} value={c}>{CHANNELS_LABEL[c]}</option>
+                    ))}
+                  </select>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
   );
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { base64url, keyBytes } from './notifications.ts';
+import { base64url, deliveryText, emailProblemText, keyBytes } from './notifications.ts';
 
 describe('the push keys', () => {
   it('reads a VAPID public key (base64url, no padding) as its bytes', () => {
@@ -16,5 +16,23 @@ describe('the push keys', () => {
 
   it('gives an empty text for a missing key', () => {
     expect(base64url(null)).toBe('');
+  });
+});
+
+describe('email', () => {
+  it('says what to do without an address or a Gmail connection', () => {
+    expect(emailProblemText(null, null)).toBe('No address: notifications are not emailed.');
+    expect(emailProblemText('NOT_GRANTED', 'owner@example.org')).toContain('Connections screen');
+    expect(emailProblemText(null, 'owner@example.org')).toBeNull();
+    expect(emailProblemText('SOMETHING', 'owner@example.org')).toBe('Email cannot go now: SOMETHING.');
+  });
+
+  it('shows an email delivery as email, a push by its device', () => {
+    const at = '2026-12-15T08:00:00.000Z';
+    expect(deliveryText({ channel: 'EMAIL', device: null, status: 'FAILED', at, error: 'Email unavailable: not_granted' })).toBe(
+      'email: failed (Email unavailable: not_granted)',
+    );
+    expect(deliveryText({ channel: 'PUSH', device: { id: 'd1', name: 'Phone' }, status: 'SENT', at, error: null })).toBe('Phone: sent');
+    expect(deliveryText({ channel: 'PUSH', device: null, status: 'GONE', at, error: null })).toBe('removed device: gone');
   });
 });
