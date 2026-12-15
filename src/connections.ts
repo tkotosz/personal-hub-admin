@@ -250,3 +250,12 @@ export const STATUS_LABEL: Record<CredentialStatus, string> = {
   CONNECTED: 'Connected',
   FAILING: 'Failing',
 };
+
+/**
+ * Whether the connection holds every scope the service needs (connections refuses a grant that
+ * lacks one): the scopes granted once connected, the ones asked for before.
+ */
+export function covers(credential: Pick<Credential, 'status' | 'scopes' | 'grantedScopes'>, needed: string[]): boolean {
+  const held = credential.status === 'NOT_CONNECTED' ? credential.scopes : credential.grantedScopes;
+  return needed.every((scope) => held.includes(scope));
+}
