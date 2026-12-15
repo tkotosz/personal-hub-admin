@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { definitionLines, readConnectAnswer, scopeText, shortScope } from './connections.ts';
+import { covers, definitionLines, readConnectAnswer, scopeText, shortScope } from './connections.ts';
 
 describe('a provider sending the browser back', () => {
   it('gives the state, the code and the scopes it granted', () => {
@@ -35,5 +35,21 @@ describe('a scope as Google Cloud shows it', () => {
       text: '.../auth/drive, read',
       title: 'https://www.googleapis.com/auth/drive read',
     });
+  });
+});
+
+describe('a connection a service can be granted', () => {
+  const read = 'https://www.googleapis.com/auth/gmail.readonly';
+  const send = 'https://www.googleapis.com/auth/gmail.send';
+
+  it('holds every scope the service needs', () => {
+    const gmailSend = { status: 'CONNECTED' as const, scopes: [send], grantedScopes: [send] };
+    expect(covers(gmailSend, [send])).toBe(true);
+    expect(covers(gmailSend, [read, send])).toBe(false);
+    expect(covers(gmailSend, [])).toBe(true);
+  });
+
+  it('counts the scopes asked for until it is connected', () => {
+    expect(covers({ status: 'NOT_CONNECTED' as const, scopes: [read, send], grantedScopes: [] }, [read])).toBe(true);
   });
 });

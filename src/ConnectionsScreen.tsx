@@ -4,6 +4,7 @@ import {
   completeCredentialConnect,
   confirmProviderDefinition,
   connectCredential,
+  covers,
   createCredential,
   definitionLines,
   deleteCredential,
@@ -165,7 +166,7 @@ export function ConnectionsScreen({ token, onSessionExpired }: Props) {
                   <GrantPicker
                     provider={provider}
                     service={need.service}
-                    credentials={credentials.filter((c) => c.provider === provider.key)}
+                    credentials={credentials.filter((c) => c.provider === provider.key && covers(c, need.scopes))}
                     granted={need.credentialId}
                     busy={busy}
                     onGrant={(id) => void act(() => grantCredential(token, id, need.service), `Granted to ${need.service}.`)}
@@ -212,6 +213,10 @@ export function ConnectionsScreen({ token, onSessionExpired }: Props) {
   );
 }
 
+/**
+ * The connections a service could be granted: offered at once when it has none; behind "Change"
+ * when it has one. Only connections with every scope it needs are listed.
+ */
 function GrantPicker(props: {
   provider: Provider;
   service: string;
@@ -222,7 +227,15 @@ function GrantPicker(props: {
 }) {
   const others = props.credentials.filter((c) => c.id !== props.granted);
   const [choice, setChoice] = useState('');
+  const [changing, setChanging] = useState(false);
   if (others.length === 0) return null;
+  if (props.granted !== null && !changing) {
+    return (
+      <div className="actions">
+        <button onClick={() => setChanging(true)}>Change</button>
+      </div>
+    );
+  }
   return (
     <div className="actions">
       <select aria-label={`Connection for ${props.service}`} value={choice} onChange={(event) => setChoice(event.target.value)}>
