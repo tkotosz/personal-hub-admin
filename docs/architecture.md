@@ -1,0 +1,74 @@
+# Architecture
+
+The admin app is the one client of the platform's private GraphQL API (gateway-admin). It is a
+static React app served by nginx on its own address; it talks only to that address: `/graphql`,
+the file route (`/files/…`, `/ids/…`) and `/config.json`.
+
+## Login
+
+OpenID Connect with PKCE through the platform's identity provider (`src/auth.ts`). `App.tsx`
+holds the gate: a silent login when a session exists, the login button otherwise, and the page
+the owner asked for once logged in. Every call carries the access token; an expired session
+sends the owner back through the login (`SessionExpired` from `src/api.ts`).
+
+## Which services run
+
+The composed API holds only the services that are running. At start the shell asks the API for
+its root query and mutation fields (introspection, `src/available.ts`) and keeps them as the
+available set. `src/services.ts` names, per service, the root field that shows it runs. Whatever
+belongs to a service that is not running is marked so (the Apps grid) or left out (Quick add,
+Edit Home's catalog); nothing asks a field the API does not have.
+
+## The shell
+
+`src/shell/Shell.tsx`: under 700 px wide a bottom tab bar (Home, Search, Quick add, Notifications,
+Apps), wider a rail on the left with the same five; a top bar with the app name and the account
+menu. Pages are chosen by address (`history.pushState`, no router library); each page gets the
+token, its path and query string, and `navigate`. Addresses are stable: links from notifications
+and search results point at them.
+
+## Home: widgets and layouts
+
+A **widget** (`src/home/widget.ts`) is a definition in this app, not in a service: an id, its
+service, a title, a description, a shape (tile, list or visual), at most one option (a few fixed
+choices), a GraphQL query with its variables, how it draws the answer, and the address it leads
+to. A widget that must read each row it listed (a message's subject) has a second step, `more`,
+which runs one more query with the first answer. The catalog (`src/home/catalog.ts`) lists them
+all.
+
+- **Loading.** Each widget on Home runs its own query (`WidgetCard.tsx`): a slow or failing
+  service holds up only its own card, which then shows "could not load" with Retry. The last
+  answer of each widget is kept on the device (`localStorage`) and drawn at once on the next
+  open, then refreshed. A widget whose service is not running says so.
+- **Layouts.** A layout is the ordered list of widgets with their options. There are two kinds,
+  `phone` and `wide`, chosen by the screen's width when Home opens; each has a default
+  (`layout.ts`). The layout operations (add, remove, move, change the option) are plain functions
+  on that list.
+- **Keeping them.** Layouts are saved in the hub through the `preferences` API
+  (`preferences(key)`, `savePreferences(key, document)`; keys `dashboard.phone`,
+  `dashboard.wide`), and kept on the device too, so Home draws at once. Without that API Home
+  uses the default layout and Edit Home says it cannot save. A saved layout is read leniently:
+  unknown widgets are dropped and unknown options replaced by the first.
+- **Edit Home** works on a draft of the layout; Save writes it, Cancel drops it.
+
+## Pages
+
+One folder per service under `src/`: its pages and its API calls (`api.ts`, typed queries and
+mutations). Pages are built from the shared parts in `src/ui/`: rows, tiles, chips, facts, sheets
+(a panel from the bottom on the phone, centered on wide screens), the error note with Retry, the
+way back from an opened item. One item opens by a query parameter on the service's address
+(`/videos?video=<id>`), so links from notifications and search results open it directly.
+
+A provider's login page (connecting an outside account) answers at `/connections/callback`;
+`App.tsx` keeps that answer before anything else, since a login may send the tab away first, and
+the Connections page finishes the connect.
+
+## Checks
+
+- Unit tests (Vitest): formatting, the layout operations, and the catalog: every widget's query
+  (and its second step), with every option, runs against the schema snapshot with made-up answers and is drawn, so a
+  field the API does not answer fails the test.
+- Browser tests (Playwright, `tests/browser/`) against the mock API: the app as the owner uses it
+  at phone and wide widths, including failing and missing services.
+- The mock API (`mock/mock-api.ts`) answers from the schema snapshot (`schema/admin.graphql`,
+  refreshed from the running platform), so the app is built and tested with no platform running.

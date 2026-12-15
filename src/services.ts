@@ -1,0 +1,48 @@
+/**
+ * The hub's services as this app shows them: a name, a sign and a color for widgets and the Apps
+ * grid, the address of their pages, and the root query field that tells whether the service is
+ * in the composed API (the platform runs it).
+ */
+export type ServiceId =
+  | 'matters'
+  | 'activities'
+  | 'wornways'
+  | 'media'
+  | 'inventory'
+  | 'bills'
+  | 'mail'
+  | 'files'
+  | 'shares'
+  | 'notifications'
+  | 'automations'
+  | 'connections'
+  | 'search';
+
+export type Service = {
+  id: ServiceId;
+  name: string;
+  /** One character, drawn in the service's color. */
+  sign: string;
+  /** Where its pages start. */
+  path: string;
+  /** A root query field only this service answers: in the composed API means it runs. */
+  field: string;
+};
+
+export const SERVICES: Service[] = [
+  { id: 'matters', name: 'Matters', sign: '☑', path: '/matters', field: 'agenda' },
+  { id: 'activities', name: 'Activities', sign: '⚲', path: '/activities', field: 'activities' },
+  { id: 'wornways', name: 'Videos', sign: '▶', path: '/videos', field: 'videos' },
+  { id: 'media', name: 'Media', sign: '◫', path: '/media', field: 'mediaEntries' },
+  { id: 'inventory', name: 'Inventory', sign: '⬡', path: '/inventory', field: 'items' },
+  { id: 'bills', name: 'Bills', sign: '₣', path: '/bills', field: 'bills' },
+  { id: 'mail', name: 'Mail', sign: '✉', path: '/mail', field: 'mailStatus' },
+  { id: 'files', name: 'Files', sign: '▤', path: '/browse', field: 'folders' },
+  { id: 'shares', name: 'Shares', sign: '⇗', path: '/shares', field: 'shares' },
+  { id: 'notifications', name: 'Notifications', sign: '◔', path: '/notifications', field: 'notifications' },
+  { id: 'automations', name: 'Automations', sign: '↻', path: '/automations', field: 'automationRules' },
+  { id: 'connections', name: 'Connections', sign: '⚿', path: '/connections', field: 'connectionsStatus' },
+  { id: 'search', name: 'Search', sign: '⌕', path: '/search', field: 'search' },
+];
+
+export const service = (id: ServiceId): Service => SERVICES.find((s) => s.id === id)!;

@@ -1,0 +1,223 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { graphql, SessionExpired } from '../api.ts';
+import { AvailableContext, loadAvailable, type Available } from '../available.ts';
+import { ActivitiesPage } from '../activities/ActivitiesPage.tsx';
+import { AutomationsPage } from '../automations/AutomationsPage.tsx';
+import { BillsPage } from '../bills/BillsPage.tsx';
+import { ConnectionsPage } from '../connections/ConnectionsPage.tsx';
+import { FilesPage } from '../files/FilesPage.tsx';
+import { Home } from '../home/Home.tsx';
+import { InventoryPage } from '../inventory/InventoryPage.tsx';
+import { MailPage } from '../mail/MailPage.tsx';
+import { MattersScreen } from '../matters/MattersScreen.tsx';
+import { MediaPage } from '../media/MediaPage.tsx';
+import { ShareScreen } from '../matters/ShareScreen.tsx';
+import { NotificationsPage } from '../notifications/NotificationsPage.tsx';
+import { SearchPage } from '../search/SearchPage.tsx';
+import { SharesPage } from '../shares/SharesPage.tsx';
+import { ErrorNote } from '../ui/parts.tsx';
+import { VideosPage } from '../videos/VideosPage.tsx';
+import { AppsPage } from './AppsPage.tsx';
+import { NotFound } from './NotFound.tsx';
+import { QuickAdd } from './QuickAdd.tsx';
+
+type Props = {
+  token: string;
+  profile: { email?: string; name?: string; preferred_username?: string };
+  onSignOut: () => void;
+  onSessionExpired: () => void;
+};
+
+/** What every page gets: the token, its address, and how to go elsewhere. */
+export type PageProps = {
+  token: string;
+  path: string;
+  search: URLSearchParams;
+  navigate: (to: string) => void;
+  onSessionExpired: () => void;
+};
+
+/** When the owner last opened Notifications: newer ones light the tab's dot. */
+const SEEN = 'notifications.seen';
+
+/**
+ * The shell: a top bar (the app's name, the account menu), the page of the address, and five
+ * places: Home, Search, + (Quick add), Notifications, Apps. Under 700 px wide they are a tab bar at
+ * the bottom; wider, a rail on the left (styles.css). Page addresses are stable, so links
+ * from notifications and search keep working.
+ */
+export function Shell({ token, profile, onSignOut, onSessionExpired }: Props) {
+  const [available, setAvailable] = useState<Available | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+  const [path, setPath] = useState(location.pathname);
+  const [search, setSearch] = useState(location.search);
+  const [adding, setAdding] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [unseen, setUnseen] = useState(false);
+
+  // The pages and widgets keep this one function, whatever App renders.
+  const expired = useRef(onSessionExpired);
+  expired.current = onSessionExpired;
+  const sessionExpired = useCallback(() => expired.current(), []);
+
+  const navigate = useCallback((to: string) => {
+    history.pushState(null, '', to);
+    setPath(location.pathname);
+    setSearch(location.search);
+    setMenu(false);
+    scrollTo(0, 0);
+  }, []);
+
+  useEffect(() => {
+    const onBack = () => {
+      setPath(location.pathname);
+      setSearch(location.search);
+    };
+    addEventListener('popstate', onBack);
+    return () => removeEventListener('popstate', onBack);
+  }, []);
+
+  const loadFields = useCallback(() => {
+    setFailure(null);
+    loadAvailable(token)
+      .then(setAvailable)
+      .catch((error: unknown) => {
+        if (error instanceof SessionExpired) sessionExpired();
+        else setFailure(error instanceof Error ? error.message : String(error));
+      });
+  }, [token, sessionExpired]);
+  useEffect(loadFields, [loadFields]);
+
+  // The Notifications dot: a notification newer than the last visit to Notifications.
+  const notifier = available?.queries.has('notifications') ?? false;
+  useEffect(() => {
+    if (path === '/notifications') {
+      localStorage.setItem(SEEN, new Date().toISOString());
+      setUnseen(false);
+      return;
+    }
+    if (!notifier) return;
+    const check = () =>
+      void graphql<{ notifications: { nodes: { requestedAt: string }[] } }>(token, 'query LatestNotification { notifications(first: 1) { nodes { requestedAt } } }')
+        .then(({ notifications }) => {
+          const latest = notifications.nodes[0]?.requestedAt;
+          setUnseen(latest !== undefined && latest > (localStorage.getItem(SEEN) ?? ''));
+        })
+        .catch(() => undefined);
+    check();
+    const onVisible = () => document.visibilityState === 'visible' && check();
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [path, notifier, token]);
+
+  if (available === null) {
+    return (
+      <main className="centered">
+        {failure === null ? <span className="muted">Loading…</span> : <ErrorNote message={`Could not reach the hub: ${failure}`} onRetry={loadFields} />}
+      </main>
+    );
+  }
+
+  const page: PageProps = { token, path, search: new URLSearchParams(search), navigate, onSessionExpired: sessionExpired };
+  const place = path === '/' ? 'home' : path === '/search' ? 'search' : path === '/notifications' ? 'notifications' : 'apps';
+  const name = profile.name ?? null;
+  const initials = (profile.name ?? profile.email ?? '?')
+    .split(/[\s@.]+/)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join('');
+
+  return (
+    <AvailableContext.Provider value={available}>
+      <div className={`shell${editing ? ' editing' : ''}`}>
+        <header className="top">
+          <a
+            className="brand"
+            href="/"
+            onClick={(e) => {
+              e.preventDefault();
+              navigate('/');
+            }}
+          >
+            <span className="logo">◆</span>
+            Personal Hub
+          </a>
+          <span className="spacer" />
+          <button className="avatar" onClick={() => setMenu((open) => !open)} aria-label="Account" aria-expanded={menu}>
+            {initials}
+          </button>
+          {menu && (
+            <div className="menu" role="menu">
+              <div className="muted">{profile.email}</div>
+              <button className="btn" role="menuitem" onClick={onSignOut}>
+                Log out
+              </button>
+            </div>
+          )}
+        </header>
+
+        <main className="content">
+          <Page page={page} name={name} onEditing={setEditing} />
+        </main>
+
+        <nav className="tabs" aria-label="Main">
+          <Tab label="Home" sign="⌂" to="/" on={place === 'home'} navigate={navigate} />
+          <Tab label="Search" sign="⌕" to="/search" on={place === 'search'} navigate={navigate} />
+          <button className="plus" onClick={() => setAdding(true)} aria-label="Quick add">
+            +
+          </button>
+          <Tab label="Notifications" sign="◔" to="/notifications" on={place === 'notifications'} navigate={navigate} dot={unseen} />
+          <Tab label="Apps" sign="▦" to="/apps" on={place === 'apps'} navigate={navigate} />
+        </nav>
+
+        {adding && <QuickAdd navigate={navigate} onClose={() => setAdding(false)} />}
+      </div>
+    </AvailableContext.Provider>
+  );
+}
+
+function Tab({ label, sign, to, on, navigate, dot = false }: { label: string; sign: string; to: string; on: boolean; navigate: (to: string) => void; dot?: boolean }) {
+  return (
+    <a
+      href={to}
+      className={on ? 'on' : undefined}
+      aria-current={on ? 'page' : undefined}
+      onClick={(e) => {
+        e.preventDefault();
+        navigate(to);
+      }}
+    >
+      <span className="i" aria-hidden="true">
+        {sign}
+      </span>
+      {label}
+      {dot && <span className="dot" aria-label="new" />}
+    </a>
+  );
+}
+
+/** The page of the address. */
+function Page({ page, name, onEditing }: { page: PageProps; name: string | null; onEditing: (editing: boolean) => void }) {
+  const { path } = page;
+  if (path === '/') return <Home token={page.token} name={name} navigate={page.navigate} onSessionExpired={page.onSessionExpired} onEditing={onEditing} />;
+  if (path === '/apps') return <AppsPage navigate={page.navigate} />;
+  if (path === '/search') return <SearchPage key={page.search.get('q') ?? ''} {...page} />;
+  if (path === '/notifications') return <NotificationsPage {...page} />;
+  if (path === '/activities') return <ActivitiesPage {...page} />;
+  if (path === '/browse') return <FilesPage {...page} />;
+  // A link with a filter (`?status=`, `?kind=`, `?order=`) starts the list afresh with it.
+  if (path === '/media') return <MediaPage key={['status', 'kind', 'order'].map((k) => page.search.get(k)).join('|')} {...page} />;
+  if (path === '/inventory') return <InventoryPage {...page} />;
+  if (path === '/bills') return <BillsPage key={page.search.get('status') ?? ''} {...page} />;
+  if (path === '/videos') return <VideosPage {...page} />;
+  if (path === '/mail') return <MailPage {...page} />;
+  if (path === '/shares') return <SharesPage {...page} />;
+  if (path === '/automations') return <AutomationsPage {...page} />;
+  if (path === '/connections') return <ConnectionsPage {...page} />;
+  if (path === '/matters' || path.startsWith('/matters/'))
+    return <MattersScreen token={page.token} path={path} startNew={page.search.has('new')} onSessionExpired={page.onSessionExpired} navigate={page.navigate} />;
+  if (path.startsWith('/share/'))
+    return <ShareScreen token={page.token} id={path.slice('/share/'.length)} onSessionExpired={page.onSessionExpired} navigate={page.navigate} />;
+  return <NotFound navigate={page.navigate} />;
+}

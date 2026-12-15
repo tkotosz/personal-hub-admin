@@ -1,16 +1,16 @@
-# personal-hub-admin's tasks. Everything runs in containers (Node from the pinned image; the
-# browser tests in Playwright's image). `make dev` puts this checkout's build into personal-hub's
-# running platform (../personal-hub, or PLATFORM_DIR).
+# personal-hub-admin's tasks. Everything runs in containers (Node from the pinned image; the browser
+# tests in Playwright's image). No platform needed: the browser tests run against the mock API.
 export HOST_UID := $(shell id -u)
 export HOST_GID := $(shell id -g)
 PLATFORM_DIR ?= ../personal-hub
+PLATFORM := docker compose --project-directory $(PLATFORM_DIR) -f $(PLATFORM_DIR)/compose.yaml
 IMAGE := tkotosz/personal-hub-admin
 # This repository's release: personal-hub's compose.yaml pins tkotosz/personal-hub-admin:<VERSION>
 # (a release: bump it, tag vVERSION, push; the image workflow publishes it).
-VERSION := 0.14.1
+VERSION := 1.0.0
+PORT := 5180
 NODE := docker run --rm -u $(HOST_UID):$(HOST_GID) -e npm_config_cache=/tmp/npm -v $(CURDIR):/app -w /app
 PLAYWRIGHT := mcr.microsoft.com/playwright:v1.65.2-noble
-PLATFORM := docker compose --project-directory $(PLATFORM_DIR) -f $(PLATFORM_DIR)/compose.yaml
 
 .PHONY: lint test test-browser check mock schema image dev dev-stop
 
@@ -25,8 +25,8 @@ test-browser: ## Browser tests: Chromium against the mock API (mock/mock-api.ts)
 
 check: lint test test-browser ## Everything above
 
-mock: ## The app on http://localhost:5173 against the mock API (no platform needed)
-	$(NODE) -p 127.0.0.1:5173:5173 node:26.15.0-alpine sh -c 'npm ci -s --no-audit --no-fund && npx vite --mode mock'
+mock: ## The app on http://localhost:$(PORT) against the mock API (no platform needed)
+	$(NODE) -p 127.0.0.1:$(PORT):$(PORT) node:26.15.0-alpine sh -c 'npm ci -s --no-audit --no-fund && npx vite --mode mock'
 
 schema: ## Refresh the snapshot of the composed admin API from a running personal-hub (PLATFORM_DIR)
 	cp $(PLATFORM_DIR)/var/supergraph/admin.schema.graphql schema/admin.graphql
@@ -34,9 +34,9 @@ schema: ## Refresh the snapshot of the composed admin API from a running persona
 image: ## Build the release image locally, as the image workflow publishes it ($(IMAGE):$(VERSION))
 	docker build -q -t $(IMAGE):$(VERSION) .
 
-dev: ## Run this checkout's build in personal-hub's running platform instead of the pinned image
+dev: ## Run this checkout's build in personal-hub's running platform, in place of its admin app
 	docker build -q -t $(IMAGE):dev .
 	$(PLATFORM) -f $(CURDIR)/compose.platform-dev.yaml up -d --wait admin
 
-dev-stop: ## Back to the pinned image in personal-hub's platform
+dev-stop: ## Back to the admin app personal-hub pins
 	$(PLATFORM) up -d --wait admin
