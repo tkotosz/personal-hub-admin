@@ -12,7 +12,7 @@ import { CATALOG, widgetById } from './catalog.ts';
 import { defaultLayout } from './layout.ts';
 import { rootFields } from './widget.ts';
 
-const typeDefs = ['admin', 'preferences'].map((name) => readFileSync(new URL(`../../schema/${name}.graphql`, import.meta.url), 'utf8'));
+const typeDefs = readFileSync(new URL('../../schema/admin.graphql', import.meta.url), 'utf8');
 const schema = addMocksToSchema({
   schema: makeExecutableSchema({ typeDefs }),
   mocks: { DateTime: () => new Date().toISOString(), String: () => 'Made-up', Int: () => 3, Float: () => 1234.5, JSON: () => ({}) },
