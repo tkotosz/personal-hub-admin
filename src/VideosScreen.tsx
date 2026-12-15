@@ -3,6 +3,7 @@ import { downloadFile, formatSize } from './files.ts';
 import { createShare, EXPIRY_CHOICES } from './shares.ts';
 import { useApi } from './useApi.ts';
 import {
+  canShareFile,
   cancelRender,
   deleteVideo,
   getLibrary,
@@ -14,8 +15,10 @@ import {
   PRESETS,
   renderVideo,
   restoreVideo,
+  shareVideo,
   SIZES,
   syncLibrary,
+  videoFile,
   videoLength,
   type Library,
   type Render,
@@ -38,8 +41,10 @@ const PHASE: Record<string, string> = {
 /**
  * Wornways videos: rendered on the server from the activities in the hub's files. A render is
  * queued and runs in the background (one at a time); the finished video plays here (fetched
- * through the file route with the login), can be downloaded, shared as a public link, deleted
- * and restored.
+ * through the file route with the login), can be shared through the device's share sheet (where
+ * it has one) or downloaded, shared as a public link, deleted and restored. An automatic video
+ * (made by an automation) is deleted once shared through the share sheet: it was made to be
+ * posted.
  */
 export function VideosScreen({ token, onSessionExpired }: Props) {
   const { busy, error, setError, run, succeeded } = useApi(onSessionExpired);
@@ -49,7 +54,8 @@ export function VideosScreen({ token, onSessionExpired }: Props) {
   const [totalCount, setTotalCount] = useState(0);
   const [deleted, setDeleted] = useState<Video[]>([]);
   const [form, setForm] = useState(EMPTY_FORM);
-  const [opened, setOpened] = useState<{ video: Video; url: string | null } | null>(null);
+  // the opened video: its file (for the share sheet) and an address for the player, once fetched
+  const [opened, setOpened] = useState<{ video: Video; file: File | null; url: string | null } | null>(null);
   const [sharing, setSharing] = useState<{ videoId: string; url: string | null } | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -105,10 +111,10 @@ export function VideosScreen({ token, onSessionExpired }: Props) {
 
   const play = async (video: Video) => {
     if (opened?.url) URL.revokeObjectURL(opened.url);
-    setOpened({ video, url: null });
+    setOpened({ video, file: null, url: null });
     history.replaceState(null, '', `/videos?video=${encodeURIComponent(video.id)}`);
-    const blob = await downloadFile(token, video.file.id);
-    setOpened({ video, url: URL.createObjectURL(blob) });
+    const file = videoFile(await downloadFile(token, video.file.id), video.title);
+    setOpened({ video, file, url: URL.createObjectURL(file) });
   };
 
   const close = () => {
@@ -160,6 +166,19 @@ export function VideosScreen({ token, onSessionExpired }: Props) {
     if (succeeded(await run(() => syncLibrary(token)))) setNotice('Sync started: new activities are in the library in a minute.');
   };
 
+  // The share sheet must open within the tap, so the file is the one fetched for the player.
+  const onShareFile = async (video: Video, file: File) => {
+    setNotice(null);
+    const outcome = await run(() => shareVideo(video, file, (data) => navigator.share(data), (id) => deleteVideo(token, id)));
+    if (outcome?.kind === 'shared') setNotice('Shared.');
+    if (outcome?.kind === 'shared-not-deleted') setError(`Shared, but not deleted: ${outcome.message}`);
+    if (outcome?.kind === 'shared-and-deleted') {
+      close();
+      await reload();
+      setNotice('Shared and deleted (restorable for 30 days under Recently deleted).');
+    }
+  };
+
   const onShare = async (video: Video, days: number | null) => {
     const result = await run(() => createShare(token, video.file.id, days));
     if (succeeded(result) && result?.share) setSharing({ videoId: video.id, url: result.share.url });
@@ -179,7 +198,7 @@ export function VideosScreen({ token, onSessionExpired }: Props) {
 
   const shareControls = (video: Video) =>
     sharing?.videoId !== video.id ? (
-      <button disabled={busy} onClick={() => setSharing({ videoId: video.id, url: null })}>Share</button>
+      <button disabled={busy} onClick={() => setSharing({ videoId: video.id, url: null })}>Public link</button>
     ) : sharing.url === null ? (
       <span className="share-choices" role="group" aria-label={`Share ${video.title} for`}>
         <span className="muted">Public link for</span>
@@ -298,7 +317,11 @@ export function VideosScreen({ token, onSessionExpired }: Props) {
             </span>
           </div>
           {opened.url === null ? <p className="muted">Loading the video…</p> : <video src={opened.url} controls />}
+          {opened.video.automatic && <p className="muted small">Made by an automation: deleted once shared (restorable for 30 days).</p>}
           <div className="actions">
+            {opened.file !== null && canShareFile(opened.file) && (
+              <button className="primary" disabled={busy} onClick={() => void onShareFile(opened.video, opened.file!)}>Share</button>
+            )}
             <button disabled={busy} onClick={() => void save(opened.video)}>Download</button>
             {shareControls(opened.video)}
             <button onClick={close}>Close</button>

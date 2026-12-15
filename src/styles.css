@@ -120,3 +120,22 @@ nav.actions { margin-bottom: 0.75rem; }
 .grants { display: inline-flex; flex-wrap: wrap; gap: 0.25rem; margin-left: 0.5rem; }
 .grants button.link { margin-left: 0.25rem; }
 details pre { white-space: pre-wrap; font-size: 0.8rem; margin: 0.25rem 0; }
+
+/* Automations: the rule editor (YAML), a run's and a step's state, the help box, JSON values */
+.code { font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace; font-size: 0.85rem; }
+textarea.code { width: 100%; tab-size: 2; }
+pre.code { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0.25rem 0; }
+.code-error { white-space: pre-wrap; margin: 0; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.8rem; }
+.problems { margin: 0; padding-left: 1.2rem; }
+.problems code { font-weight: 600; }
+.badge.run-succeeded, .badge.step-done { color: var(--ok); }
+.badge.run-running, .badge.run-waiting, .badge.step-waiting { color: var(--warn); }
+.badge.run-stopped, .badge.run-cancelled, .badge.step-skipped, .badge.step-stopped { color: var(--muted); }
+.badge.run-failed, .badge.run-timed_out, .badge.step-failed { color: var(--danger); }
+.badge.paused, .badge.destructive { color: var(--danger); }
+.help summary { cursor: pointer; font-weight: 600; }
+.help .list li { padding: 0.5rem 0.75rem; }
+.events { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; list-style: none; margin: 0; padding: 0; }
+.steps li { display: grid; justify-content: stretch; }
+.step-json { display: grid; gap: 0.2rem; }
+.step-json summary, .card > details summary { cursor: pointer; color: var(--muted); }

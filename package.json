@@ -14,7 +14,8 @@
   "dependencies": {
     "oidc-client-ts": "3.5.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "yaml": "2.9.1"
   },
   "devDependencies": {
     "@graphql-tools/mock": "10.1.5",

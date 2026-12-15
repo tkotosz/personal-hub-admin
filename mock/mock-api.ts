@@ -36,6 +36,18 @@ function mockSchema(): GraphQLSchema {
     // matter's page offers only Restore, so the screens (and the browser tests) would differ from
     // run to run.
     MatterStatus: () => 'OPEN',
+    // Any JSON value (automations: a rule's document, a run's trigger, a step's inputs and result):
+    // a small rule, so the rule editor shows real YAML and saving it sends it back.
+    JSON: () => ({
+      trigger: { event: 'activities.activity.imported' },
+      steps: [
+        { id: 'activity', call: 'activities_get', inputs: { id: '{{ trigger.data.id }}' } },
+        { id: 'ready', notify: { title: 'Made-up activity', text: '{{ steps.activity.activity.name }}', link: '/activities' } },
+      ],
+    }),
+    // A made-up run waits for an event: the run page then shows the most (what it waits for, when it goes on).
+    AutomationRunStatus: () => 'WAITING',
+    AutomationTriggerKind: () => 'EVENT',
   };
   for (const type of Object.values(schema.getTypeMap())) {
     if (isObjectType(type) && type.getFields().userErrors !== undefined) mocks[type.name] = () => ({ userErrors: [] });
@@ -74,15 +86,16 @@ const madeUpFile = (path: string) => ({
 
 /**
  * Made-up answers report no failures: a field named `error` or `…Error` (a sync's or a render's
- * last error) is null, and so is `deletedAt` (nothing made up is in a bin), so a screen shows its
- * normal state. GraphQL errors (the operation does not fit the API) stay.
+ * last error) is null, and so are `deletedAt` (nothing made up is in a bin) and `pausedReason`
+ * (no rule paused itself), so a screen shows its normal state. GraphQL errors (the operation does
+ * not fit the API) stay.
  */
 function withoutFailures<T>(value: T): T {
   if (Array.isArray(value)) return value.map(withoutFailures) as T;
   if (value === null || typeof value !== 'object') return value;
   return Object.fromEntries(
     Object.entries(value).map(([key, field]) =>
-      key !== 'errors' && (/(^e|E)rror$/.test(key) || key === 'deletedAt') && typeof field === 'string'
+      key !== 'errors' && (/(^e|E)rror$/.test(key) || key === 'deletedAt' || key === 'pausedReason') && typeof field === 'string'
         ? [key, null]
         : [key, withoutFailures(field)],
     ),
