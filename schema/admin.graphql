@@ -1,0 +1,3940 @@
+"""
+Point in time, UTC, ISO 8601.
+"""
+scalar DateTime
+
+"""
+Any JSON value: a rule's document, a step's inputs and result, an event's data.
+"""
+scalar JSON
+
+"""
+One of the owner's activities.
+"""
+type Activity {
+  id: ID!
+  """
+  Where it came from: GARMIN (the sync) or STRAVA_EXPORT (an activity Garmin did not have).
+  """
+  source: ActivitySource!
+  """
+  Garmin Connect's id, for an activity from Garmin.
+  """
+  garminId: String
+  """
+  Garmin's activity type key: cycling, running, walking, hiking, …
+  """
+  sport: String!
+  startedAt: DateTime!
+  """
+  Elapsed time, seconds.
+  """
+  durationSeconds: Int!
+  """
+  Meters.
+  """
+  distanceMeters: Float!
+  """
+  Meters climbed, when recorded.
+  """
+  elevationGainMeters: Float
+  """
+  Set in Garmin Connect, the admin app or through Claude: the latest change wins, and it is kept the same on Strava and Ride with GPS.
+  """
+  name: String!
+  description: String!
+  """
+  The original file in the hub's files (shared folder activities/); null for a manual entry.
+  """
+  filePath: String
+  """
+  The original file as a file of the hub's files (the gateways fill in its fields); null for a manual entry, or while the files are kept on a local folder.
+  """
+  file: File
+  """
+  The recorded points, read from the original file; at most maxPoints, evenly spread. Null when there is no file.
+  """
+  track(maxPoints: Int = 2000): Track
+  """
+  Name and description changes still to be sent to Strava or Ride with GPS.
+  """
+  pendingTitlePushes: [PendingTitlePush!]!
+  """
+  The activity on Garmin Connect, Strava and Ride with GPS, where the hub knows its id there.
+  """
+  links: ActivityLinks!
+}
+
+"""
+Addresses of an activity elsewhere; null where the hub does not know it there (yet: a Strava or Ride with GPS id is learnt from the owner's Strava export and when a name is sent).
+"""
+type ActivityLinks {
+  garmin: String
+  strava: String
+  ridewithgps: String
+}
+
+"""
+A file of the files service; the gateways fill in its fields from there.
+"""
+type File {
+  id: ID!
+  """
+  `<folder>/<rest>`.
+  """
+  path: String!
+  """
+  The first segment of the path: the service's own folder or a shared one.
+  """
+  folder: String!
+  """
+  The last segment of the path.
+  """
+  name: String!
+  """
+  In bytes.
+  """
+  size: Float!
+  mediaType: String!
+  sha256: String!
+  createdAt: DateTime!
+  """
+  When the content was last replaced, or the file moved.
+  """
+  updatedAt: DateTime!
+  """
+  Soft delete: set when deleted; the file is purged 30 days later.
+  """
+  deletedAt: DateTime
+  """
+  False for a deleted file that was moved out of the hub's Google Drive folder or deleted for good in Drive by hand: it cannot be restored through the hub.
+  """
+  restorable: Boolean!
+}
+
+"""
+A place where the names and descriptions are kept the same as the hub's.
+"""
+type TitleTarget {
+  """
+  strava or ridewithgps.
+  """
+  name: String!
+  """
+  Whether activities gets a token for it (connected and granted on the Connections screen); changes owed while it does not wait and go out once it does.
+  """
+  connected: Boolean!
+}
+
+type Track {
+  points: [TrackPoint!]!
+}
+
+type TrackPoint {
+  time: DateTime!
+  latitude: Float
+  longitude: Float
+  """
+  Meters above sea level.
+  """
+  elevationMeters: Float
+  """
+  Beats per minute.
+  """
+  heartRate: Int
+  """
+  Watts.
+  """
+  power: Int
+  """
+  Revolutions or steps per minute.
+  """
+  cadence: Int
+}
+
+type PendingTitlePush {
+  """
+  strava or ridewithgps.
+  """
+  target: String!
+  attempts: Int!
+  nextAttemptAt: DateTime
+  lastError: String
+}
+
+type ActivityConnection {
+  nodes: [Activity!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type PageInfo {
+  hasNextPage: Boolean!
+  endCursor: String
+}
+
+type UserError {
+  path: [String!]
+  code: String!
+  message: String!
+}
+
+"""
+Totals of one group: key is a year (2026), a month (2026-11), an ISO week (2026-W47), a sport, or all.
+"""
+type ActivityTotals {
+  key: String!
+  count: Int!
+  distanceMeters: Float!
+  durationSeconds: Int!
+  elevationGainMeters: Float!
+}
+
+"""
+The Garmin connection: the Personal API key (entered on the Connections screen) and the last sync.
+"""
+type GarminStatus {
+  keySet: Boolean!
+  """
+  When the key expires, as entered with it: renew it in Garmin Connect before then.
+  """
+  keyExpiresAt: DateTime
+  lastSyncAt: DateTime
+  lastSyncAdded: Int
+  lastSyncRenamed: Int
+  """
+  Why the last sync stopped; null when it ran through.
+  """
+  lastSyncError: String
+}
+
+type Query {
+  """
+  Newest first. from is inclusive, to exclusive.
+  """
+  activities(first: Int = 20, after: String, from: DateTime, to: DateTime, sport: String): ActivityConnection!
+  activity(id: ID!): Activity
+  """
+  Count, distance, time and climbing by year, month, week, sport or all.
+  """
+  activityTotals(groupBy: TotalsGroup!, from: DateTime, to: DateTime, sport: String): [ActivityTotals!]!
+  garminStatus: GarminStatus!
+  titleTargets: [TitleTarget!]!
+  """
+  The rules, by name.
+  """
+  automationRules(first: Int, after: String): AutomationRuleConnection!
+  automationRule(id: ID!): AutomationRule
+  """
+  The runs, newest first: of one rule or every rule's, in one state or any.
+  """
+  automationRuns(ruleId: ID, status: AutomationRunStatus, first: Int, after: String): AutomationRunConnection!
+  automationRun(id: ID!): AutomationRun
+  automationCatalog: AutomationCatalog!
+  """
+  The properties by name; archived ones only when asked.
+  """
+  properties(archivedToo: Boolean = false): [Property!]!
+  property(id: ID!): Property
+  """
+  Bills, the latest usage period first.
+  """
+  bills(filter: BillFilter, first: Int, after: String): BillConnection!
+  bill(id: ID!): Bill
+  """
+  Statements, the latest month first.
+  """
+  statements(filter: StatementFilter, first: Int, after: String): StatementConnection!
+  statement(id: ID!): Statement
+  """
+  What the PARSED bills whose usage period starts in the months from..to (YYYY-MM, both included) add up to, grouped; never converted between currencies. RENT is left out: here it is what a tenant owes the owner.
+  """
+  costs(from: String!, to: String!, groupBy: CostGrouping = MONTH): Costs!
+  """
+  The recurring bills running in a month (YYYY-MM; the current one by default) and what they come to per month; RENT (a tenant's) left out.
+  """
+  recurringCosts(month: String): RecurringCosts!
+  """
+  The customer, contract and payer numbers learned from the owner's own bills: later bills with no place of use carrying one are kept personal.
+  """
+  personalIdentifiers: [PersonalIdentifier!]!
+  """
+  Where every provider, need and connection stands.
+  """
+  connectionsStatus: ConnectionsStatus!
+  """
+  Newest first. Deleted files are left out. `prefix` limits to paths starting with it.
+  """
+  files(folder: String, prefix: String, first: Int = 20, after: String): FileConnection!
+  file(id: ID!): File
+  fileByPath(path: String!): File
+  """
+  Folders, with files or empty, by name.
+  """
+  folders: [Folder!]!
+  """
+  A directory with its directories and files, for browsing; null when it does not exist (or is not readable). `path` is a folder or a directory below one.
+  """
+  directory(path: String!): Directory
+  """
+  Soft-deleted files, most recently created first; restorable for 30 days, then purged.
+  """
+  deletedFiles(first: Int = 20, after: String): FileConnection!
+  drive: DriveStatus!
+  """
+  Newest first. Deleted greetings are left out.
+  """
+  greetings(first: Int = 20, after: String): GreetingConnection!
+  greeting(id: ID!): Greeting
+  """
+  Soft-deleted greetings, most recently deleted first; restorable for 30 days, then purged.
+  """
+  deletedGreetings(first: Int = 20, after: String): GreetingConnection!
+  """
+  An item (a deleted one too, to restore it).
+  """
+  item(id: ID!): Item
+  """
+  Items the filter takes (in use by default), the latest arrived first.
+  """
+  items(filter: ItemFilter, first: Int = 20, after: String): ItemConnection!
+  """
+  The deleted items (restorable for 30 days), the latest deleted first.
+  """
+  deletedItems(first: Int = 20, after: String): ItemConnection!
+  purchase(id: ID!): Purchase
+  """
+  Purchases, the latest ordered first.
+  """
+  purchases(filter: PurchaseFilter, first: Int = 20, after: String): PurchaseConnection!
+  """
+  The owner's categories, by name.
+  """
+  itemCategories: [ItemCategory!]!
+  """
+  The locations of the items in use, the most used first.
+  """
+  itemLocations: [ItemLocation!]!
+  """
+  Items in use whose warranty runs out or whose return window closes from today to within the days (0 to 3660), the soonest first.
+  """
+  warrantiesEnding(withinDays: Int = 60): [ItemDeadline!]!
+  """
+  Item prices less refunds, by category or by year, per currency; from and to (YYYY-MM-DD) take the items of those days.
+  """
+  itemSpending(groupBy: ItemSpendingGroupBy!, from: String, to: String): [ItemSpendingGroup!]!
+  mailStatus: MailStatus!
+  """
+  A message by its Gmail id; null when there is none.
+  """
+  mailMessage(messageId: String!): MailMessage
+  matter(id: ID!): Matter
+  """
+  The matters at a time from one day to another (both included, at most 366 days), day by day. One-off events that are over only with withPast.
+  """
+  agenda(from: String!, to: String!, withPast: Boolean = false): [MatterOccurrence!]!
+  """
+  The open matters with a deadline, the soonest first.
+  """
+  radar: [Matter!]!
+  """
+  The open matters without a time, recently touched first.
+  """
+  shelf(first: Int = 20, after: String): MatterConnection!
+  """
+  The open matters, recently touched first (to pick one, as when sharing).
+  """
+  recentMatters(first: Int = 10): [Matter!]!
+  """
+  Matters whose title, tags, items or outcome hold every word and that have the tag (case and accents ignored), open and closed, recently touched first. Give words, a tag or both.
+  """
+  findMatters(query: String, tag: String, first: Int = 20, after: String): MatterConnection!
+  """
+  Every tag in use on matters (not deleted), the most used first.
+  """
+  matterTags: [MatterTag!]!
+  """
+  The closed matters and the one-off events that are over, newest first.
+  """
+  closedMatters(first: Int = 20, after: String): MatterConnection!
+  """
+  The deleted matters (restorable for 30 days), the latest deleted first.
+  """
+  deletedMatters(first: Int = 20, after: String): MatterConnection!
+  """
+  Entries in the order asked (newest added first by default); filtered by kinds, statuses, the least rating out of 10 (then only rated ones) and words.
+  """
+  mediaEntries(
+    first: Int = 20
+    after: String
+    order: MediaEntryOrder = ADDED
+    kinds: [MediaKind!]
+    statuses: [MediaStatus!]
+    minOutOfTen: Float
+    """
+    Only entries with every word in their titles or creators (case and accents ignored).
+    """
+    text: String
+    """
+    Only the entries in the bin.
+    """
+    deleted: Boolean = false
+  ): MediaEntryConnection!
+  """
+  An entry by its id, also when it is in the bin.
+  """
+  mediaEntry(id: ID!): MediaEntry
+  """
+  The whole history the filters keep, as plain text, one line per entry (kind | titles | year | status | rating | progress | note), by kind and title: what to read before recommending.
+  """
+  mediaHistory(kinds: [MediaKind!], statuses: [MediaStatus!], minOutOfTen: Float): String!
+  """
+  The VAPID public key (uncompressed P-256 point, base64url) for PushManager.subscribe.
+  """
+  pushPublicKey: String!
+  """
+  Newest first.
+  """
+  pushDevices(first: Int = 20, after: String): PushDeviceConnection!
+  """
+  Newest first; only one status when given.
+  """
+  notifications(first: Int = 20, after: String, status: NotificationStatus): NotificationConnection!
+  notification(id: ID!): Notification
+  notificationSettings: NotificationSettings!
+  """
+  Things matching the words, best first; typos and word beginnings match. Blank words find nothing.
+  """
+  search(
+    query: String!
+    """
+    Only these services' documents.
+    """
+    services: [String!]
+    """
+    Only these types (of any service).
+    """
+    types: [String!]
+    """
+    RELEVANCE (default) or DATE (newest first).
+    """
+    order: SearchOrder = RELEVANCE
+    """
+    At most 50.
+    """
+    first: Int = 20
+    after: String
+  ): SearchHitConnection!
+  """
+  What is in the index, by service, and the last reindex.
+  """
+  searchStatus: SearchStatus!
+  """
+  Newest first. The owner sees every link; a service sees the links it made.
+  """
+  shares(first: Int = 20, after: String, fileId: ID, activeOnly: Boolean = false): ShareConnection!
+  share(id: ID!): Share
+  """
+  Newest first; deleted ones are left out.
+  """
+  videos(first: Int = 20, after: String): VideoConnection!
+  """
+  Soft-deleted videos, most recently deleted first; restorable for 30 days.
+  """
+  deletedVideos(first: Int = 20, after: String): VideoConnection!
+  video(id: ID!): Video
+  """
+  Newest first.
+  """
+  renders(first: Int = 20, after: String): RenderJobConnection!
+  render(id: ID!): RenderJob
+  library: Library!
+  """
+  The render settings the CLI takes.
+  """
+  renderSettings: [RenderSettingDefinition!]!
+}
+
+type Mutation {
+  """
+  Names (and describes) an activity; the change goes to Strava and Ride with GPS too.
+  """
+  renameActivity(input: RenameActivityInput!): ActivityPayload!
+  """
+  Starts a sync with Garmin now (it also runs every hour); the result shows in garminStatus.
+  """
+  syncActivities: JobPayload!
+  """
+  Starts importing a Strava export ZIP the owner uploaded to the hub's files (its path there): names for the activities the hub has, the ones it lacks from their FIT, GPX or TCX files.
+  """
+  importStravaExport(path: String!): JobPayload!
+  """
+  Starts importing a Garmin account export ZIP the owner uploaded to the hub's files (its path there): the activities the hub does not have yet, with their FIT files; ones it has from Garmin are left alone, ones it has from a Strava export are linked to their Garmin id.
+  """
+  importGarminExport(path: String!): JobPayload!
+  """
+  A new rule, on. Its document is checked against the catalog: each problem is a userError at its place.
+  """
+  createAutomationRule(input: CreateAutomationRuleInput!): AutomationRulePayload!
+  """
+  A rule's name and document replaced (checked as on create); on or off as it was.
+  """
+  updateAutomationRule(input: UpdateAutomationRuleInput!): AutomationRulePayload!
+  """
+  On: it starts on its trigger again (a pause cleared).
+  """
+  enableAutomationRule(id: ID!): AutomationRulePayload!
+  """
+  Off: it no longer starts on its trigger; its unfinished runs are cancelled.
+  """
+  disableAutomationRule(id: ID!): AutomationRulePayload!
+  """
+  Deleted for good; its unfinished runs are cancelled, its runs kept for their 30 days.
+  """
+  deleteAutomationRule(id: ID!): AutomationRulePayload!
+  """
+  Runs a rule now (on or off), with inputs; the run goes on in the background.
+  """
+  runAutomationRule(input: RunAutomationRuleInput!): AutomationRunPayload!
+  createProperty(input: CreatePropertyInput!): PropertyPayload!
+  updateProperty(id: ID!, input: UpdatePropertyInput!): PropertyPayload!
+  archiveProperty(id: ID!): PropertyPayload!
+  """
+  Makes a property forget a place-of-use identifier it learned by mistake (one that became ambiguous).
+  """
+  forgetIdentifier(input: ForgetIdentifierInput!): PropertyPayload!
+  """
+  Forgets a number learned from a bill kept personal by mistake (spaces and case ignored).
+  """
+  forgetPersonalIdentifier(value: String!): PersonalIdentifiersPayload!
+  """
+  Imports the files waiting in the drop folder (bills/import/ in files) now.
+  """
+  importBills: ImportBillsPayload!
+  """
+  Gives a bill its property (the property learns its place-of-use identifiers) or keeps it as the owner's own (their side learns its customer, contract and payer numbers); the document moves, the bill is read.
+  """
+  assignBill(input: AssignBillInput!): BillPayload!
+  correctBill(id: ID!, input: CorrectBillInput!): BillPayload!
+  """
+  Reads one bill again with the current parsers, or (no id) every UNREADABLE and UNASSIGNED one.
+  """
+  reparseBills(id: ID): ReparseBillsPayload!
+  addManualBill(input: AddManualBillInput!): BillPayload!
+  deleteBill(id: ID!): BillPayload!
+  """
+  Marks bills as passed on outside the hub (all or none): no statement takes them, and they no longer wait to be passed on.
+  """
+  markBillsHandledOutside(input: MarkBillsHandledOutsideInput!): MarkBillsHandledOutsidePayload!
+  """
+  Takes the mark off a bill marked by mistake.
+  """
+  unmarkBillHandledOutside(id: ID!): BillPayload!
+  defineRecurringBill(input: DefineRecurringBillInput!): RecurringBillPayload!
+  changeRecurringAmount(input: ChangeRecurringAmountInput!): RecurringBillPayload!
+  endRecurringBill(input: EndRecurringBillInput!): RecurringBillPayload!
+  createStatement(input: CreateStatementInput!): StatementPayload!
+  updateStatement(id: ID!, input: UpdateStatementInput!): StatementPayload!
+  deleteStatement(id: ID!): StatementPayload!
+  markStatementSent(id: ID!, input: MarkStatementSentInput!): MarkStatementSentPayload!
+  markStatementPaid(id: ID!): StatementPayload!
+  voidStatement(id: ID!): StatementPayload!
+  """
+  Puts a ZIP of the statement's documents in files and makes a share link to it (30 days).
+  """
+  shareStatement(id: ID!): StatementPayload!
+  """
+  Confirms the definition the files offer now: it is used from now on.
+  """
+  confirmProviderDefinition(input: ConfirmProviderDefinitionInput!): ConnectionProviderPayload!
+  """
+  Makes a named connection at a provider, not connected yet (with its client, for oauth2); the first one confirms the provider's definition.
+  """
+  createCredential(input: CreateCredentialInput!): CredentialPayload!
+  """
+  Replaces an oauth2 connection's client (a rotated secret, another app); connect it again to use it.
+  """
+  setCredentialClient(input: SetCredentialClientInput!): CredentialPayload!
+  """
+  Starts an oauth2 connect: the address to send the browser to (or, with client credentials, connects now).
+  """
+  connectCredential(id: ID!): ConnectCredentialPayload!
+  """
+  Finishes a connect with what the provider sent the browser back with (the admin app's callback page).
+  """
+  completeCredentialConnect(input: CompleteCredentialConnectInput!): CredentialPayload!
+  """
+  Enters a fields connection's values.
+  """
+  setCredentialFields(input: SetCredentialFieldsInput!): CredentialPayload!
+  """
+  Grants a connection to a service (replacing its grant of another connection of the provider).
+  """
+  grantCredential(input: GrantCredentialInput!): CredentialPayload!
+  """
+  Ends a service's grant of a connection.
+  """
+  revokeCredentialGrant(input: RevokeCredentialGrantInput!): CredentialPayload!
+  """
+  Forgets a connection's tokens or values; nothing is revoked at the provider. Its grants stay.
+  """
+  disconnectCredential(id: ID!): CredentialPayload!
+  """
+  Deletes a connection with its secrets and grants; nothing is revoked at the provider.
+  """
+  deleteCredential(id: ID!): DeleteCredentialPayload!
+  """
+  Soft delete (restorable for 30 days).
+  """
+  deleteFile(id: ID!): FilePayload!
+  """
+  Moves (or renames) a file to `to`, a path in any folder the caller may write; it keeps its id. An existing file at `to` is a CONFLICT, unless `overwrite` soft-deletes it first (restorable).
+  """
+  moveFile(id: ID!, to: String!, overwrite: Boolean = false): FilePayload!
+  """
+  Owner only: a one-use upload URL for one file into `inbox/`, valid for 15 minutes. `name` is the file name (no `/`); `mediaType` is used when the upload sends no Content-Type.
+  """
+  createUploadUrl(name: String!, mediaType: String): UploadUrlPayload!
+  """
+  Undo a delete, when no other file took the path meanwhile (refused, LEFT_STORAGE, for a file moved out of the hub's Drive folder or deleted for good in Drive by hand).
+  """
+  restoreFile(id: ID!): FilePayload!
+  """
+  Creates a directory (and the ones above it): an empty folder, in Google Drive too. Existing already is fine (the directory is returned).
+  """
+  createDirectory(path: String!): DirectoryPayload!
+  """
+  Soft-deletes every file in a directory (restorable one by one) and forgets the directory. Refused (FOLDER_HAS_FOREIGN_FILES) in the rare case Drive will not let the hub trash its folder (a file in it someone else owns).
+  """
+  deleteDirectory(path: String!): DeleteDirectoryPayload!
+  """
+  Owner only: scans the hub's Drive folder now for what was changed there by hand (the worker does it every hour): new files registered, moved ones moved, trashed or removed ones deleted, ones taken out of Drive's trash restored. Nothing for the local stand-in.
+  """
+  scanDrive: ScanDrivePayload!
+  createGreeting(input: CreateGreetingInput!): GreetingPayload!
+  updateGreeting(input: UpdateGreetingInput!): GreetingPayload!
+  """
+  Copies the greeting to the public read model (again, if it was already published).
+  """
+  publishGreeting(id: ID!): GreetingPayload!
+  """
+  Soft delete; also removes the public copy.
+  """
+  deleteGreeting(id: ID!): GreetingPayload!
+  """
+  Undo a delete (within 30 days). The greeting comes back as a draft.
+  """
+  restoreGreeting(id: ID!): GreetingPayload!
+  """
+  A purchase with its items in one go, each linked to the matters given.
+  """
+  createPurchase(input: CreatePurchaseInput!): PurchasePayload!
+  updatePurchase(id: ID!, input: UpdatePurchaseInput!): PurchasePayload!
+  addPurchaseFile(input: AddPurchaseFileInput!): PurchaseFilePayload!
+  """
+  Takes a file's record off its purchase (the file stays in the files service).
+  """
+  removePurchaseFile(id: ID!): PurchasePayload!
+  """
+  Removes a purchase for good; its items stay, without it.
+  """
+  deletePurchase(id: ID!): PurchasePayload!
+  createItem(input: CreateItemInput!): ItemPayload!
+  updateItem(id: ID!, input: UpdateItemInput!): ItemPayload!
+  markItemGone(input: MarkItemGoneInput!): ItemPayload!
+  markItemInUse(id: ID!): ItemPayload!
+  addItemNote(input: AddItemNoteInput!): ItemEntryPayload!
+  addItemLink(input: AddItemLinkInput!): ItemEntryPayload!
+  addItemFile(input: AddItemFileInput!): ItemEntryPayload!
+  removeItemEntry(id: ID!): RemoveItemEntryPayload!
+  linkItemMatter(input: ItemMatterInput!): ItemPayload!
+  unlinkItemMatter(input: ItemMatterInput!): ItemPayload!
+  createItemCategory(input: CreateItemCategoryInput!): ItemCategoryPayload!
+  renameItemCategory(id: ID!, input: RenameItemCategoryInput!): ItemCategoryPayload!
+  """
+  Deletes an empty category.
+  """
+  deleteItemCategory(id: ID!): ItemCategoryPayload!
+  """
+  Deletes an item (a mistake; gone is not deleted): restorable for 30 days, then purged.
+  """
+  deleteItem(id: ID!): ItemPayload!
+  restoreItem(id: ID!): ItemPayload!
+  """
+  Writes an attachment of a message to the hub's files. Saving it again gives the same file.
+  """
+  saveMailAttachment(input: SaveMailAttachmentInput!): SaveMailAttachmentPayload!
+  """
+  Sends mail from the owner's Gmail. It cannot be taken back.
+  """
+  sendMail(input: SendMailInput!): SendMailPayload!
+  """
+  Starts or renews the watch now, then reads the history once.
+  """
+  renewMailWatch: RenewMailWatchPayload!
+  createMatter(input: CreateMatterInput!): MatterPayload!
+  updateMatter(id: ID!, input: UpdateMatterInput!): MatterPayload!
+  addMatterNote(input: AddMatterNoteInput!): MatterItemPayload!
+  addMatterLink(input: AddMatterLinkInput!): MatterItemPayload!
+  addMatterFile(input: AddMatterFileInput!): MatterItemPayload!
+  removeMatterItem(id: ID!): RemoveMatterItemPayload!
+  """
+  Closes a matter with an outcome line; the open matters it blocked are told.
+  """
+  closeMatter(id: ID!, outcome: String): MatterPayload!
+  reopenMatter(id: ID!): MatterPayload!
+  linkMatters(input: LinkMattersInput!): MatterPayload!
+  unlinkMatters(input: LinkMattersInput!): MatterPayload!
+  """
+  No reminders before the day (YYYY-MM-DD); null: remind again.
+  """
+  snoozeMatter(id: ID!, until: String): MatterPayload!
+  """
+  Deletes a matter: restorable for 30 days, then purged.
+  """
+  deleteMatter(id: ID!): MatterPayload!
+  restoreMatter(id: ID!): MatterPayload!
+  """
+  Adds an entry by hand.
+  """
+  createMediaEntry(input: CreateMediaEntryInput!): MediaEntryPayload!
+  """
+  Changes the fields given.
+  """
+  updateMediaEntry(input: UpdateMediaEntryInput!): MediaEntryPayload!
+  """
+  Moves an entry to the bin (restorable for 30 days).
+  """
+  deleteMediaEntry(id: ID!): MediaEntryPayload!
+  """
+  Brings an entry back from the bin.
+  """
+  restoreMediaEntry(id: ID!): MediaEntryPayload!
+  """
+  Imports a MyAnimeList list export (anime or manga, .xml or .xml.gz); adds only what the hub lacks.
+  """
+  importMyAnimeListExport(input: ImportMediaExportInput!): ImportMediaExportPayload!
+  """
+  Imports a Goodreads library export (CSV); adds only what the hub lacks.
+  """
+  importGoodreadsExport(input: ImportMediaExportInput!): ImportMediaExportPayload!
+  """
+  Imports an IMDb ratings export (CSV); adds only what the hub lacks.
+  """
+  importImdbRatings(input: ImportMediaExportInput!): ImportMediaExportPayload!
+  """
+  Imports the Steam profile's Games page saved as a single file (MHTML); adds only what the hub lacks.
+  """
+  importSteamGamesPage(input: ImportMediaExportInput!): ImportMediaExportPayload!
+  """
+  Registers this device, or updates it when the endpoint is already registered.
+  """
+  registerPushDevice(input: RegisterPushDeviceInput!): RegisterPushDevicePayload!
+  unregisterPushDevice(id: ID!): UnregisterPushDevicePayload!
+  """
+  Sends a test notification to one device, or to all when deviceId is null; byEmail: to the email address instead.
+  """
+  sendTestNotification(deviceId: ID, byEmail: Boolean = false): SendTestNotificationPayload!
+  updateNotificationSettings(input: NotificationSettingsInput!): UpdateNotificationSettingsPayload!
+  """
+  Sets (or clears) the address notifications are emailed to.
+  """
+  setNotificationEmail(input: NotificationEmailInput!): NotificationSettingsPayload!
+  """
+  Sets the channels for one sender's notifications from now on, or (null) back to what it asks.
+  """
+  setNotificationChannels(input: NotificationChannelsInput!): NotificationSettingsPayload!
+  """
+  Asks every service (or the listed ones) to send its documents again.
+  """
+  reindexSearch(services: [String!]): ReindexSearchPayload!
+  """
+  A new public link to a file the caller may read.
+  """
+  createShare(input: CreateShareInput!): SharePayload!
+  """
+  The link stops working at once. The owner revokes any link; a service only its own.
+  """
+  revokeShare(id: ID!): SharePayload!
+  """
+  Queues a render; it runs when the ones before it are done. Poll render(id) for progress.
+  """
+  renderVideo(input: RenderVideoInput!): RenderJobPayload!
+  """
+  A queued render no longer wanted (a running one finishes).
+  """
+  cancelRender(id: ID!): RenderJobPayload!
+  """
+  Soft delete, the file with it (restorable for 30 days).
+  """
+  deleteVideo(id: ID!): VideoPayload!
+  """
+  Undo a delete (within 30 days).
+  """
+  restoreVideo(id: ID!): VideoPayload!
+  """
+  Imports what is new in the shared activities/ folder now (it also runs every hour).
+  """
+  syncLibrary: LibraryPayload!
+}
+
+type ActivityPayload {
+  activity: Activity
+  userErrors: [UserError!]!
+}
+
+type JobPayload {
+  started: Boolean!
+  userErrors: [UserError!]!
+}
+
+"""
+A rule of the owner's: "when this happens, do that". Its document has a `trigger` (an event type,
+a schedule, or by hand only) and `steps` (call, check, wait, delay, notify); see the automations
+service's README for the document's shape.
+"""
+type AutomationRule {
+  id: ID!
+  name: String!
+  """
+  The trigger and the steps, as written (JSON; the admin app shows and edits it as YAML).
+  """
+  document: JSON!
+  """
+  What starts it: EVENT, SCHEDULE or MANUAL (by hand only).
+  """
+  triggerKind: AutomationTriggerKind!
+  """
+  The event type it starts on (trigger.event), for an EVENT rule.
+  """
+  triggerEvent: String
+  """
+  On: it starts on its trigger. Off: only by hand.
+  """
+  enabled: Boolean!
+  """
+  Why it turned itself off (it started too often within an hour); null when not paused.
+  """
+  pausedReason: String
+  """
+  Whether a run that fails for good notifies the owner.
+  """
+  notifyOnFailure: Boolean!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  """
+  Its runs, newest first.
+  """
+  runs(first: Int, after: String): AutomationRunConnection!
+}
+
+type AutomationRuleConnection {
+  nodes: [AutomationRule!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+"""
+One start of a rule: what started it, where it is, what each step did. Runs are kept 30 days after
+they end.
+"""
+type AutomationRun {
+  id: ID!
+  ruleId: ID!
+  """
+  The rule's name when the run started.
+  """
+  ruleName: String!
+  """
+  The rule, null once deleted.
+  """
+  rule: AutomationRule
+  """
+  What started it: `kind` (event, schedule, manual) and its values (an event's type, id, subject, data; a run by hand's inputs).
+  """
+  trigger: JSON!
+  status: AutomationRunStatus!
+  """
+  Every step started so far, in order.
+  """
+  steps: [AutomationRunStep!]!
+  """
+  The events it waits for ({ event, match }), while WAITING for one.
+  """
+  waitingFor: JSON!
+  """
+  When its wait ends: a delay over, a retry due, a wait timed out.
+  """
+  resumeAt: DateTime
+  startedAt: DateTime!
+  finishedAt: DateTime
+  """
+  Why it failed, was cancelled or timed out.
+  """
+  error: String
+}
+
+type AutomationRunStep {
+  """
+  The step's id in the rule (`steps.<id>` in references).
+  """
+  stepId: String!
+  """
+  call, check, wait, delay or notify.
+  """
+  kind: String!
+  status: AutomationStepStatus!
+  """
+  What it was given, its references resolved (a call's inputs, a notification, a wait's events).
+  """
+  inputs: JSON
+  """
+  What it gave: a call's data, the event a wait saw, a check's answer.
+  """
+  result: JSON
+  error: String
+  """
+  How many times it was tried (calls are tried again after 1, 5 and 25 minutes).
+  """
+  attempts: Int!
+  startedAt: DateTime!
+  finishedAt: DateTime
+}
+
+type AutomationRunConnection {
+  nodes: [AutomationRun!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+"""
+What rules can use: the services' tool operations (call steps) and the event types they publish.
+"""
+type AutomationCatalog {
+  tools: [AutomationTool!]!
+  """
+  The services' published event types, as their labels list them (`wornways.video.rendered`, `activities.activity.*`).
+  """
+  events: [String!]!
+}
+
+type AutomationTool {
+  """
+  The name a call step uses (wornways_render).
+  """
+  name: String!
+  service: String!
+  description: String!
+  inputs: [AutomationToolInput!]!
+  """
+  A mutation (it changes something).
+  """
+  writes: Boolean!
+  """
+  It deletes or cannot be taken back: a call step needs allowDestructive: true.
+  """
+  destructive: Boolean!
+}
+
+type AutomationToolInput {
+  name: String!
+  """
+  Its GraphQL type (ID!, [String!], Int).
+  """
+  type: String!
+  required: Boolean!
+}
+
+type AutomationRulePayload {
+  rule: AutomationRule
+  userErrors: [UserError!]!
+}
+
+type AutomationRunPayload {
+  run: AutomationRun
+  userErrors: [UserError!]!
+}
+
+"""
+A property of the owner's (a home, a flat): its bills are filed under it, its statements say what
+was charged on to a tenant. Bills find their property by its place-of-use identifiers (learned from
+its bills) or by its address, never by the billing address or an account number.
+"""
+type Property {
+  id: ID!
+  name: String!
+  address: PropertyAddress!
+  """
+  An archived property keeps its bills and statements and gets no new bills by matching.
+  """
+  archived: Boolean!
+  archivedAt: DateTime
+  createdAt: DateTime!
+  """
+  The place-of-use identifiers learned from its bills.
+  """
+  identifiers: [PropertyIdentifier!]!
+  recurringBills: [RecurringBill!]!
+}
+
+type PropertyAddress {
+  postcode: String!
+  city: String!
+  street: String!
+  number: String!
+  """
+  For a flat: floor and door, as written ("2/5", "2. em. 5.").
+  """
+  floorDoor: String
+  """
+  The whole address in one line.
+  """
+  text: String!
+}
+
+type PropertyIdentifier {
+  value: String!
+  kind: BillNumberKind!
+  """
+  Known for another property too: no longer used to match bills.
+  """
+  ambiguous: Boolean!
+}
+
+"""
+A bill: one document from a provider, a bill entered by hand, or a month of a recurring bill.
+Days are YYYY-MM-DD; amounts are whole units of its currency.
+"""
+type Bill {
+  id: ID!
+  origin: BillOrigin!
+  state: BillState!
+  """
+  Why it is not parsed.
+  """
+  reason: String
+  propertyId: ID
+  propertyName: String
+  """
+  The owner's own (no property): never in a statement.
+  """
+  personal: Boolean!
+  provider: String
+  type: BillType
+  """
+  The bill's own number.
+  """
+  number: String
+  issuedOn: String
+  """
+  The usage period, first and last day included. Statements go by it.
+  """
+  periodFrom: String
+  periodTo: String
+  dueOn: String
+  kind: BillKind
+  """
+  The bill's gross value.
+  """
+  total: Int
+  """
+  What is to be paid: lower than the total when an earlier credit was used up.
+  """
+  amountToPay: Int
+  """
+  The account's balance when the bill was issued, when the bill prints it.
+  """
+  balance: Int
+  currency: String!
+  """
+  A manual or recurring bill's label.
+  """
+  label: String
+  """
+  The numbers found on it, with their kinds.
+  """
+  numbers: [BillNumber!]!
+  """
+  The place-of-use address printed on it.
+  """
+  placeAddress: String
+  """
+  Its PDF (or a manual bill's photo) in files; the admin app opens /ids/<fileId>.
+  """
+  document: BillDocument
+  """
+  The parser that read it, with its version.
+  """
+  parser: String
+  """
+  The fields corrected by hand (a later reading keeps them).
+  """
+  corrected: [String!]!
+  recurringBillId: ID
+  recurringMonth: String
+  """
+  The active statement it is in.
+  """
+  statement: BillStatementRef
+  """
+  Passed on (or settled) outside the hub, before it kept statements: no statement takes it.
+  """
+  handledOutside: BillHandledOutside
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+
+type BillHandledOutside {
+  note: String!
+  at: DateTime!
+}
+
+type BillNumber {
+  kind: BillNumberKind!
+  value: String!
+}
+
+type BillDocument {
+  fileId: String!
+  path: String!
+  name: String!
+  sha256: String!
+  mediaType: String
+}
+
+type BillStatementRef {
+  id: ID!
+  month: String!
+  status: StatementStatus!
+}
+
+type BillConnection {
+  nodes: [Bill!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+"""
+A fixed charge made into a bill on schedule: of a property (common cost, rent, a mortgage
+installment) or the owner's own (no property: a premium, a subscription). Monthly, quarterly or
+yearly from its first month.
+"""
+type RecurringBill {
+  id: ID!
+  """
+  Null for the owner's own.
+  """
+  propertyId: ID
+  personal: Boolean!
+  frequency: RecurringFrequency!
+  label: String!
+  type: BillType!
+  """
+  The amounts over time, each from a month on.
+  """
+  amounts: [RecurringAmount!]!
+  """
+  The first month (YYYY-MM) it makes a bill for.
+  """
+  firstMonth: String!
+  """
+  The last one, or null while it goes on.
+  """
+  lastMonth: String
+  currency: String!
+  createdAt: DateTime!
+}
+
+type RecurringAmount {
+  fromMonth: String!
+  amount: Int!
+}
+
+"""
+What was charged on to a tenant for one month: DRAFT until sent; SENT, then PAID, or VOID (its bills free again).
+"""
+type Statement {
+  id: ID!
+  propertyId: ID!
+  propertyName: String
+  """
+  The month it is for (YYYY-MM).
+  """
+  month: String!
+  status: StatementStatus!
+  bills: [StatementBill!]!
+  """
+  One-off lines (a repair shared with the tenant).
+  """
+  lines: [StatementLine!]!
+  """
+  The charged amounts added up by type, in the order the bills come.
+  """
+  subtotals: [StatementSubtotal!]!
+  """
+  The total the service computes: the charged amounts and the lines. Null when it cannot be added up.
+  """
+  total: Int
+  currency: String!
+  """
+  The message as it was sent.
+  """
+  message: String
+  createdAt: DateTime!
+  sentAt: DateTime
+  paidAt: DateTime
+  voidedAt: DateTime
+  """
+  The link to the ZIP of its bills' documents.
+  """
+  share: StatementShare
+}
+
+type StatementBill {
+  bill: Bill!
+  charge: BillCharge!
+  """
+  The amount charged (null when the bill does not have it).
+  """
+  amount: Int
+}
+
+type StatementLine {
+  label: String!
+  amount: Int!
+}
+
+type StatementSubtotal {
+  type: BillType!
+  amount: Int!
+}
+
+type StatementShare {
+  url: String!
+  fileId: String!
+  path: String!
+  expiresAt: DateTime
+}
+
+type StatementConnection {
+  nodes: [Statement!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type CostAmount {
+  currency: String!
+  amount: Int!
+}
+
+type CostGroup {
+  """
+  2026-11, PHONE, a property's id or `personal`, a provider (lowercase).
+  """
+  key: String!
+  label: String!
+  totals: [CostAmount!]!
+}
+
+type Costs {
+  from: String!
+  to: String!
+  groupBy: CostGrouping!
+  groups: [CostGroup!]!
+  totals: [CostAmount!]!
+  """
+  Bills starting in those months that are not PARSED (unreadable): not counted, to be corrected.
+  """
+  notCounted: Int!
+  """
+  Bills waiting for their place (UNASSIGNED), whatever their months: not counted until placed.
+  """
+  unassigned: Int!
+}
+
+type RecurringCost {
+  recurringBill: RecurringBill!
+  """
+  Its property's name; null for the owner's own.
+  """
+  propertyName: String
+  """
+  Its amount in that month.
+  """
+  amount: Int!
+  """
+  That amount spread per month (a yearly one's twelfth, rounded).
+  """
+  perMonth: Int!
+}
+
+type RecurringCosts {
+  month: String!
+  costs: [RecurringCost!]!
+  """
+  What they come to per month, per currency.
+  """
+  perMonth: [CostAmount!]!
+}
+
+type PersonalIdentifier {
+  value: String!
+  kind: BillNumberKind!
+}
+
+type PersonalIdentifiersPayload {
+  identifiers: [PersonalIdentifier!]!
+  userErrors: [UserError!]!
+}
+
+type PropertyPayload {
+  property: Property
+  userErrors: [UserError!]!
+}
+
+type ImportBillsPayload {
+  """
+  The bills recorded by this run.
+  """
+  bills: [Bill!]!
+  """
+  Files removed from the drop folder as duplicates of a bill kept already.
+  """
+  duplicates: [String!]!
+  """
+  Files left in the drop folder this time, with the reason ("<path>: <reason>"); the next run tries again.
+  """
+  failed: [String!]!
+  userErrors: [UserError!]!
+}
+
+type BillPayload {
+  bill: Bill
+  userErrors: [UserError!]!
+}
+
+type MarkBillsHandledOutsidePayload {
+  bills: [Bill!]!
+  userErrors: [UserError!]!
+}
+
+type ReparseBillsPayload {
+  bills: [Bill!]!
+  userErrors: [UserError!]!
+}
+
+type RecurringBillPayload {
+  recurringBill: RecurringBill
+  """
+  The bills it made now (its months up to the current one).
+  """
+  bills: [Bill!]!
+  """
+  The bills removed (made for months after its new end).
+  """
+  removedBillIds: [ID!]!
+  userErrors: [UserError!]!
+}
+
+type StatementPayload {
+  statement: Statement
+  userErrors: [UserError!]!
+}
+
+type MarkStatementSentPayload {
+  statement: Statement
+  """
+  Why its documents could not be shared (shareStatement tries again).
+  """
+  shareProblem: String
+  userErrors: [UserError!]!
+}
+
+"""
+Where the platform's outside credentials stand (personal-hub contract/connections.md). No secret
+is ever in it: not a client secret, not a token, not a field value marked secret.
+"""
+type ConnectionsStatus {
+  """
+  Every provider a service defines or needs, or connections has stored, by key.
+  """
+  providers: [ConnectionProvider!]!
+  """
+  Every connection, oldest first. (A connection is a Credential here: a type name ending in Connection is a paged list.)
+  """
+  credentials: [Credential!]!
+  """
+  What went wrong collecting the services' connections.yaml files.
+  """
+  problems: [String!]!
+}
+
+"""
+An outside service as connections knows it.
+"""
+type ConnectionProvider {
+  """
+  Its key, the outside-service id (strava, google-drive).
+  """
+  key: String!
+  name: String
+  kind: ProviderKind
+  grant: ProviderGrant
+  state: ProviderState!
+  """
+  Why the offered definition is no use, when it is not.
+  """
+  problem: String
+  """
+  The definition in use (the confirmed one, else the one offered), as JSON text.
+  """
+  definition: String
+  """
+  The definition the files offer now, when it differs from the confirmed one, as JSON text.
+  """
+  offeredDefinition: String
+  """
+  The services whose connections.yaml defines it.
+  """
+  definedBy: [String!]!
+  """
+  The values a fields connection of it takes.
+  """
+  fields: [ProviderField!]!
+  """
+  Whether a fields connection of it has an expiry date the owner enters.
+  """
+  expires: Boolean!
+  """
+  What each service needs of it, and the connection granted for that.
+  """
+  needs: [CredentialNeed!]!
+}
+
+type ProviderField {
+  name: String!
+  label: String!
+  secret: Boolean!
+}
+
+type CredentialNeed {
+  service: String!
+  """
+  The scopes the service cannot work without.
+  """
+  scopes: [String!]!
+  """
+  The connection granted to the service; null when none is.
+  """
+  credentialId: ID
+}
+
+"""
+A connection: a named credential of the owner's at a provider, with its own client (oauth2).
+"""
+type Credential {
+  id: ID!
+  provider: String!
+  name: String!
+  kind: ProviderKind!
+  """
+  The id of its client, the app at the provider (oauth2); the secret is never shown.
+  """
+  clientId: String
+  status: CredentialStatus!
+  """
+  The scopes asked for when connecting (oauth2).
+  """
+  scopes: [String!]!
+  """
+  The scopes the provider granted (oauth2); empty until connected.
+  """
+  grantedScopes: [String!]!
+  """
+  The account the provider named, when it does.
+  """
+  account: String
+  """
+  The values of a fields connection; a secret one's value is never shown.
+  """
+  fields: [CredentialField!]!
+  """
+  A known expiry (the owner entered it): reminders 14 and 2 days before.
+  """
+  expiresAt: DateTime
+  connectedAt: DateTime
+  lastUsedAt: DateTime
+  """
+  The provider's reason, when it refused the connection.
+  """
+  lastError: String
+  createdAt: DateTime!
+  """
+  The services it is granted to.
+  """
+  grants: [CredentialGrant!]!
+}
+
+type CredentialField {
+  name: String!
+  """
+  The value, for a field not marked secret; null for a secret one.
+  """
+  value: String
+  secret: Boolean!
+  """
+  Whether it has a value.
+  """
+  set: Boolean!
+}
+
+type CredentialGrant {
+  service: String!
+  """
+  Scopes the service needs that the connection lacks (a provider may grant less than asked).
+  """
+  missingScopes: [String!]!
+  """
+  Scopes the connection has that the service does not need.
+  """
+  extraScopes: [String!]!
+}
+
+type ConnectionProviderPayload {
+  provider: ConnectionProvider
+  userErrors: [UserError!]!
+}
+
+type CredentialPayload {
+  credential: Credential
+  userErrors: [UserError!]!
+}
+
+type ConnectCredentialPayload {
+  credential: Credential
+  """
+  Where to send the browser next (the provider's login page); null when connected already (client credentials).
+  """
+  authorizeUrl: String
+  userErrors: [UserError!]!
+}
+
+type DeleteCredentialPayload {
+  deletedId: ID
+  userErrors: [UserError!]!
+}
+
+type FileConnection {
+  nodes: [File!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+"""
+A folder: a service's own folder or a shared one, with files or empty.
+"""
+type Folder {
+  name: String!
+  fileCount: Int!
+  """
+  In bytes.
+  """
+  size: Float!
+}
+
+"""
+A directory: a folder (`photos`) or a directory below one (`photos/2026`), with files or empty.
+"""
+type Directory {
+  """
+  `<folder>` or `<folder>/<rest>`.
+  """
+  path: String!
+  """
+  The last segment of the path.
+  """
+  name: String!
+  """
+  The first segment of the path.
+  """
+  folder: String!
+  """
+  The directories directly in it, empty ones too, by name.
+  """
+  directories: [Directory!]!
+  """
+  The files directly in it, by name (not deleted).
+  """
+  files(first: Int = 20, after: String): FileConnection!
+}
+
+"""
+The connection to the owner's Google Drive (only when the service stores in Drive): connected on the admin app's Connections screen (personal-hub's connections service keeps the token).
+"""
+type DriveStatus {
+  """
+  Where the files service keeps the bytes: `google-drive` or `local-disk`.
+  """
+  storage: String!
+  """
+  Whether files gets a Drive token from connections now.
+  """
+  connected: Boolean!
+  """
+  The Google account's email address.
+  """
+  account: String
+  connectedAt: DateTime
+  """
+  The last error talking to Google, if the latest call failed.
+  """
+  lastError: String
+  """
+  When the hub's Drive folder was last scanned for changes made by hand (every hour, or scanDrive).
+  """
+  lastScanAt: DateTime
+  """
+  What the last scan changed.
+  """
+  lastScan: DriveScan
+}
+
+"""
+What a scan of the hub's Drive folder changed.
+"""
+type DriveScan {
+  added: Int!
+  moved: Int!
+  removed: Int!
+  restored: Int!
+  skipped: Int!
+}
+
+type FilePayload {
+  file: File
+  userErrors: [UserError!]!
+}
+
+"""
+A one-use upload URL into the owner's `inbox/` folder: the bytes go there with an HTTP PUT, not GraphQL.
+"""
+type UploadUrl {
+  """
+  PUT the file's bytes here once, before expiresAt. No other credential is needed; a second PUT is refused.
+  """
+  url: String!
+  """
+  Where the file will be: `inbox/<name>`, or `inbox/<name> (2).<ext>` and so on when that name is taken.
+  """
+  path: String!
+  expiresAt: DateTime!
+}
+
+type UploadUrlPayload {
+  upload: UploadUrl
+  userErrors: [UserError!]!
+}
+
+type DirectoryPayload {
+  directory: Directory
+  userErrors: [UserError!]!
+}
+
+type DeleteDirectoryPayload {
+  """
+  The directory deleted, or null when it was refused.
+  """
+  path: String
+  userErrors: [UserError!]!
+}
+
+type ScanDrivePayload {
+  """
+  Files found in the hub's Drive folder that the hub did not know (added there by hand), now registered.
+  """
+  added: [File!]!
+  """
+  Files moved or renamed in Drive by hand, moved here too.
+  """
+  moved: Int!
+  """
+  Files trashed, deleted or moved out of the hub's folder in Drive by hand, deleted here.
+  """
+  removed: Int!
+  """
+  Deleted files taken out of Drive's trash by hand, restored here.
+  """
+  restored: Int!
+  """
+  Left out: Google Docs files (no file to keep), files directly in the root folder, names that are not valid paths, paths another file holds.
+  """
+  skipped: Int!
+  userErrors: [UserError!]!
+}
+
+"""
+A greeting as the admin sees it: drafts, published and deleted ones.
+"""
+type Greeting {
+  id: ID!
+  message: String!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  """
+  When the public copy was last written; null while it is a draft.
+  """
+  publishedAt: DateTime
+  """
+  Soft delete: set when deleted.
+  """
+  deletedAt: DateTime
+}
+
+type GreetingConnection {
+  nodes: [Greeting!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type GreetingPayload {
+  greeting: Greeting
+  userErrors: [UserError!]!
+}
+
+"""
+Something the owner has or had (sports gear, appliances, electronics, tools): what it is, when
+and where it was bought, what it cost, until when the warranty runs, where it is, and its
+papers. Days are YYYY-MM-DD in the owner's time zone.
+"""
+type Item {
+  id: ID!
+  """
+  What the owner calls it: Frame bag, Dishwasher.
+  """
+  name: String!
+  brand: String
+  model: String
+  """
+  One line: size, color, capacity.
+  """
+  details: String
+  serialNumber: String
+  """
+  How many (3 pairs of socks); the price is what all of them cost.
+  """
+  quantity: Int!
+  category: ItemCategory
+  """
+  Where it is: home, garage, the bikepacking box.
+  """
+  location: String
+  acquired: ItemAcquired!
+  """
+  The day it arrived: YYYY-MM-DD, or only YYYY-MM or YYYY.
+  """
+  acquiredOn: String
+  """
+  Its line on the order; shipping stays on the purchase's total.
+  """
+  price: InventoryMoney
+  warrantyUntil: String
+  warrantyNote: String
+  """
+  The last day it can be sent back.
+  """
+  returnBy: String
+  status: ItemStatus!
+  """
+  The day it went (for a status other than IN_USE).
+  """
+  goneOn: String
+  """
+  The refund of a return, or what a sale brought.
+  """
+  goneAmount: InventoryMoney
+  purchase: Purchase
+  """
+  Its first photo.
+  """
+  picture: InventoryFile
+  """
+  Its notes, links and files, newest first.
+  """
+  entries: [ItemEntry!]!
+  """
+  Its purchase's files (the invoice), shared by the purchase's items.
+  """
+  purchaseFiles: [InventoryFile!]!
+  """
+  The matters it is linked to (a matter deleted in matters has no matter).
+  """
+  matterLinks: [ItemMatterLink!]!
+  """
+  When its next warranty or return reminder goes out.
+  """
+  nextReminderAt: DateTime
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  deletedAt: DateTime
+}
+
+"""
+A matter of the matters service, with the items linked to it. Named inventoryItems: matters'
+own Matter.items is its timeline.
+"""
+type Matter {
+  id: ID!
+  """
+  The items (not deleted) linked to the matter, by name.
+  """
+  inventoryItems: [Item!]!
+  title: String!
+  time: MatterTime!
+  """
+  OPEN, CLOSED, PAST (a one-off event whose time is over) or DELETED.
+  """
+  status: MatterStatus!
+  """
+  The line it was closed with.
+  """
+  outcome: String
+  """
+  Words it is found by again ("contract", "car"), as typed; matched ignoring case and accents.
+  """
+  tags: [String!]!
+  createdAt: DateTime!
+  """
+  When it last changed or got an item.
+  """
+  touchedAt: DateTime!
+  closedAt: DateTime
+  deletedAt: DateTime
+  """
+  No reminders before this day.
+  """
+  snoozedUntil: String
+  """
+  Its reminder steps (its own, or its kind's defaults).
+  """
+  reminders: [MatterReminderStep!]!
+  remindersAreDefault: Boolean!
+  nextReminderAt: DateTime
+  """
+  The next occurrence (today or ahead) of a recurring matter; else its day.
+  """
+  nextOccurrence: String
+  """
+  Its items, newest first (a recurring matter's: of every occurrence).
+  """
+  items: [MatterItem!]!
+  itemCount: Int!
+  """
+  For a recurring matter: the latest three past occurrences and the next three, in order.
+  """
+  occurrences: [MatterOccurrence!]!
+  links: [MatterLink!]!
+  """
+  The open matters that block it.
+  """
+  waitsFor: [Matter!]!
+}
+
+type ItemMatterLink {
+  matterId: ID!
+  matter: Matter
+}
+
+"""
+One order: a shop, a day, often several items, shipping on top.
+"""
+type Purchase {
+  id: ID!
+  shop: String!
+  """
+  Who sold it, when not the shop itself (a marketplace partner): a warranty claim goes to them.
+  """
+  seller: String
+  orderNumber: String
+  orderedOn: String!
+  """
+  What was paid in all, shipping and fees included.
+  """
+  total: InventoryMoney
+  """
+  The order in the shop's account.
+  """
+  orderLink: String
+  """
+  Its papers (the invoice), oldest first.
+  """
+  files: [InventoryFile!]!
+  """
+  Its items (not deleted; in use and gone).
+  """
+  items: [Item!]!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+
+"""
+An amount: a decimal with two places (412300.00) and an ISO 4217 currency. Never converted.
+"""
+type InventoryMoney {
+  amount: String!
+  currency: String!
+}
+
+type ItemCategory {
+  id: ID!
+  name: String!
+  """
+  Items in it, not deleted (in use and gone).
+  """
+  itemCount: Int!
+  inUseCount: Int!
+}
+
+type ItemLocation {
+  name: String!
+  """
+  Items in use there.
+  """
+  itemCount: Int!
+}
+
+"""
+A file kept by the files service (open it at /ids/<fileId>), and what it is to the item or purchase.
+"""
+type InventoryFile {
+  """
+  The record's id here (to remove it).
+  """
+  id: ID!
+  fileId: ID!
+  path: String!
+  name: String!
+  mediaType: String
+  size: Int
+  role: ItemFileRole!
+  createdAt: DateTime!
+}
+
+type ItemEntry {
+  id: ID!
+  kind: ItemEntryKind!
+  createdAt: DateTime!
+  """
+  A note's text.
+  """
+  text: String
+  """
+  A link's address and title.
+  """
+  url: String
+  title: String
+  """
+  A file's.
+  """
+  file: InventoryFile
+}
+
+"""
+An item in use whose warranty runs out or whose return window closes soon.
+"""
+type ItemDeadline {
+  kind: ItemDeadlineKind!
+  date: String!
+  daysLeft: Int!
+  item: Item!
+}
+
+"""
+What one category's or one year's items cost, one total per currency (never converted).
+"""
+type ItemSpendingGroup {
+  """
+  Null: items without a category (grouped by category).
+  """
+  category: ItemCategory
+  """
+  Null: items without a day (grouped by year).
+  """
+  year: Int
+  totals: [InventoryMoney!]!
+  itemCount: Int!
+}
+
+type ItemConnection {
+  nodes: [Item!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type PurchaseConnection {
+  nodes: [Purchase!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type ItemPayload {
+  item: Item
+  userErrors: [UserError!]!
+}
+
+type PurchasePayload {
+  purchase: Purchase
+  userErrors: [UserError!]!
+}
+
+type ItemEntryPayload {
+  entry: ItemEntry
+  item: Item
+  userErrors: [UserError!]!
+}
+
+type RemoveItemEntryPayload {
+  removedEntryId: ID
+  item: Item
+  userErrors: [UserError!]!
+}
+
+type PurchaseFilePayload {
+  file: InventoryFile
+  purchase: Purchase
+  userErrors: [UserError!]!
+}
+
+type ItemCategoryPayload {
+  category: ItemCategory
+  userErrors: [UserError!]!
+}
+
+"""
+The owner's Gmail as mail sees it: whether Gmail announces new mail to the hub (the watch), how
+far the mailbox's history was read, what went wrong last, and the messages announced last.
+"""
+type MailStatus {
+  """
+  Why the last watch or read failed: NOT_GRANTED, NOT_CONNECTED, CLIENT_MISSING, FAILING (reconnect Gmail on the Connections screen), MISSING_SCOPE, NOT_CONFIGURED (no push on this server), UNAVAILABLE (Gmail did not answer). Null when the last one worked.
+  """
+  problem: String
+  problemAt: DateTime
+  """
+  When the watch was last started or renewed (daily).
+  """
+  watchedAt: DateTime
+  """
+  When Gmail stops announcing unless the watch is renewed.
+  """
+  watchExpiresAt: DateTime
+  """
+  When Gmail last announced a change.
+  """
+  lastNotificationAt: DateTime
+  """
+  When the history was last read.
+  """
+  lastReadAt: DateTime
+  """
+  How many times Gmail no longer had the history and the mail since the last read was listed instead.
+  """
+  gaps: Int!
+  lastGapAt: DateTime
+  """
+  The messages announced last (mail.message.received), newest first.
+  """
+  recentMessages(first: Int = 10): [MailAnnouncement!]!
+}
+
+"""
+A message announced: its Gmail id and when; read it with mailMessage.
+"""
+type MailAnnouncement {
+  """
+  Gmail's message id.
+  """
+  messageId: String!
+  receivedAt: DateTime!
+  announcedAt: DateTime!
+  """
+  The message in Gmail on the web.
+  """
+  gmailUrl: String!
+}
+
+"""
+A message of the owner's Gmail, read from Gmail now (mail keeps no copy).
+"""
+type MailMessage {
+  """
+  Gmail's message id.
+  """
+  messageId: String!
+  threadId: String!
+  from: MailAddress
+  to: [MailAddress!]!
+  subject: String!
+  receivedAt: DateTime!
+  """
+  Label names (system labels as Gmail names them: INBOX, IMPORTANT, CATEGORY_UPDATES, …).
+  """
+  labels: [String!]!
+  attachments: [MailAttachment!]!
+  """
+  The plain-text body (an HTML-only message made plain text).
+  """
+  text: String!
+  gmailUrl: String!
+}
+
+type MailAddress {
+  address: String!
+  name: String
+}
+
+type MailAttachment {
+  name: String!
+  mimeType: String!
+  """
+  In bytes.
+  """
+  size: Int!
+}
+
+type SaveMailAttachmentPayload {
+  """
+  The file's id in the hub's files.
+  """
+  fileId: ID
+  """
+  Where it was written: mail/attachments/<yyyy-mm>/<message id>/<name>.
+  """
+  path: String
+  userErrors: [UserError!]!
+}
+
+type SendMailPayload {
+  """
+  The sent message's Gmail id (in Sent).
+  """
+  messageId: String
+  userErrors: [UserError!]!
+}
+
+type RenewMailWatchPayload {
+  status: MailStatus!
+  userErrors: [UserError!]!
+}
+
+type MatterTime {
+  kind: MatterTimeKind!
+  """
+  The day (YYYY-MM-DD): the first one of a recurring matter, or the deadline.
+  """
+  date: String
+  """
+  HH:MM, or null for a whole day.
+  """
+  time: String
+  durationMinutes: Int
+  recurrence: MatterRecurrence
+  """
+  For a yearly matter that counts: the first year (a birth year, a wedding year).
+  """
+  firstYear: Int
+  countStyle: MatterCountStyle
+}
+
+type MatterTag {
+  name: String!
+  """
+  How many matters (not deleted) have it.
+  """
+  count: Int!
+}
+
+type MatterRecurrence {
+  frequency: MatterFrequency!
+  interval: Int!
+  weekdays: [MatterWeekday!]!
+  until: String
+  count: Int
+  """
+  In words: every 6 months, every week on tue and thu.
+  """
+  text: String!
+}
+
+"""
+When a reminder goes out: before (ISO 8601 duration) the day at a local time, or before the start.
+"""
+type MatterReminderStep {
+  before: String!
+  at: String
+}
+
+"""
+A matter on one day: an agenda entry, or an occurrence of a recurring matter with its own items.
+"""
+type MatterOccurrence {
+  matter: Matter!
+  date: String!
+  """
+  Years since the first year: turns 35, the 10th anniversary.
+  """
+  years: Int
+  items: [MatterItem!]!
+}
+
+type MatterItem {
+  id: ID!
+  kind: MatterItemKind!
+  """
+  The occurrence (day) of a recurring matter it belongs to.
+  """
+  occurrence: String
+  createdAt: DateTime!
+  """
+  A note's text.
+  """
+  text: String
+  """
+  A link's address and title.
+  """
+  url: String
+  title: String
+  """
+  A file's id in the files service (download through /ids/<fileId>), path, name, media type, size.
+  """
+  fileId: ID
+  path: String
+  name: String
+  mediaType: String
+  size: Int
+}
+
+type MatterLink {
+  kind: MatterLinkKind!
+  matter: Matter!
+}
+
+type MatterConnection {
+  nodes: [Matter!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type MatterPayload {
+  matter: Matter
+  userErrors: [UserError!]!
+}
+
+type MatterItemPayload {
+  item: MatterItem
+  matter: Matter
+  userErrors: [UserError!]!
+}
+
+type RemoveMatterItemPayload {
+  removedItemId: ID
+  matter: Matter
+  userErrors: [UserError!]!
+}
+
+"""
+An entry's titles: any may be missing, not all.
+"""
+type MediaTitles {
+  hungarian: String
+  english: String
+  """
+  In the original language (romanized for Japanese titles from MyAnimeList).
+  """
+  original: String
+}
+
+"""
+A page about the entry elsewhere.
+"""
+type MediaLink {
+  """
+  A short id: imdb, myanimelist, goodreads, steam, or any other.
+  """
+  site: String!
+  url: String!
+}
+
+"""
+The owner's rating, on the scale it was given on.
+"""
+type MediaRating {
+  score: Int!
+  """
+  5 (Goodreads stars) or 10.
+  """
+  scale: Int!
+  """
+  The score out of 10, for comparing across scales.
+  """
+  outOfTen: Float!
+}
+
+"""
+Something the owner watched, read or played, or wants to.
+"""
+type MediaEntry {
+  id: ID!
+  kind: MediaKind!
+  """
+  The title shown: Hungarian, else English, else the original.
+  """
+  title: String!
+  titles: MediaTitles!
+  """
+  The source's own type, as written there (TV Mini Series, OVA, Paperback).
+  """
+  format: String
+  year: Int
+  """
+  Directors, authors, studios, developers, in order.
+  """
+  creators: [String!]!
+  links: [MediaLink!]!
+  status: MediaStatus!
+  rating: MediaRating
+  """
+  One line.
+  """
+  note: String
+  """
+  How far: 12/24 episodes, 45 chapters, 778.7 hours played.
+  """
+  progress: String
+  """
+  YYYY, YYYY-MM or YYYY-MM-DD.
+  """
+  startedOn: String
+  """
+  YYYY, YYYY-MM or YYYY-MM-DD.
+  """
+  finishedOn: String
+  """
+  The day the owner rated it at its source (IMDb).
+  """
+  ratedOn: String
+  """
+  How many times finished (re-watches, re-reads); 0 when not finished.
+  """
+  times: Int!
+  """
+  Where it was imported from (imdb:tt9000001, myanimelist-anime:90001, goodreads:70001, steam:700001).
+  """
+  sourceIds: [String!]!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  """
+  Set while it is in the bin (restorable for 30 days).
+  """
+  deletedAt: DateTime
+}
+
+type MediaEntryConnection {
+  nodes: [MediaEntry!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type MediaEntryPayload {
+  entry: MediaEntry
+  userErrors: [UserError!]!
+}
+
+"""
+What an import did.
+"""
+type MediaImport {
+  """
+  myanimelist, goodreads, imdb or steam.
+  """
+  source: String!
+  """
+  Entries read from the export.
+  """
+  read: Int!
+  added: Int!
+  """
+  Already in the hub (by their source ids; deleted ones too): left as they are.
+  """
+  alreadyThere: Int!
+  """
+  Left out: their fields were not an entry's (problems lists the first ones).
+  """
+  skipped: Int!
+  problems: [String!]!
+}
+
+type ImportMediaExportPayload {
+  import: MediaImport
+  userErrors: [UserError!]!
+}
+
+"""
+An installed admin app that allowed notifications. Its push subscription stays in the notifier.
+"""
+type PushDevice {
+  id: ID!
+  """
+  What the owner calls the device, for example 'Phone'.
+  """
+  name: String!
+  registeredAt: DateTime!
+  lastSentAt: DateTime
+  lastFailedAt: DateTime
+}
+
+type PushDeviceConnection {
+  nodes: [PushDevice!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+"""
+A notification a service asked for (a <service>.notification.requested event), and what became of it.
+"""
+type Notification {
+  id: ID!
+  """
+  The service that asked (the event's source).
+  """
+  source: String!
+  dedupeKey: String!
+  title: String!
+  text: String
+  """
+  A path in the admin app.
+  """
+  link: String
+  urgency: NotificationUrgency!
+  status: NotificationStatus!
+  requestedAt: DateTime!
+  sentAt: DateTime
+  expiresAt: DateTime!
+  """
+  Why it was rejected, failed or expired.
+  """
+  reason: String
+  """
+  The channels it goes by: what its sender asked, or the owner's choice for the sender.
+  """
+  channels: NotificationChannels!
+  deliveries: [NotificationDelivery!]!
+}
+
+type NotificationConnection {
+  nodes: [Notification!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+"""
+One try to send a notification to one device.
+"""
+type NotificationDelivery {
+  channel: NotificationChannel!
+  """
+  The device of a push: null for an email, or once the device was removed.
+  """
+  device: PushDevice
+  status: NotificationDeliveryStatus!
+  at: DateTime!
+  error: String
+}
+
+type NotificationSettings {
+  """
+  HH:MM, or null when quiet hours are off.
+  """
+  quietHoursStart: String
+  quietHoursEnd: String
+  """
+  An IANA time zone.
+  """
+  timeZone: String!
+  """
+  Where notifications are emailed (from the owner's Gmail to itself); null: no email.
+  """
+  emailAddress: String
+  """
+  Why email cannot be sent now (NOT_GRANTED, NOT_CONNECTED, FAILING, …: the Gmail connection on the Connections screen); null when it can.
+  """
+  emailProblem: String
+  """
+  The owner's channels per sender, overriding what the sender asks.
+  """
+  channelOverrides: [NotificationChannelOverride!]!
+  """
+  The senders that asked for notifications so far (the history's sources).
+  """
+  senders: [String!]!
+}
+
+type NotificationChannelOverride {
+  source: String!
+  channels: NotificationChannels!
+}
+
+type NotificationSettingsPayload {
+  notificationSettings: NotificationSettings
+  userErrors: [UserError!]!
+}
+
+type RegisterPushDevicePayload {
+  pushDevice: PushDevice
+  userErrors: [UserError!]!
+}
+
+type UnregisterPushDevicePayload {
+  """
+  The device removed.
+  """
+  pushDevice: PushDevice
+  userErrors: [UserError!]!
+}
+
+type SendTestNotificationPayload {
+  notification: Notification
+  userErrors: [UserError!]!
+}
+
+type UpdateNotificationSettingsPayload {
+  notificationSettings: NotificationSettings
+  userErrors: [UserError!]!
+}
+
+type SearchHitConnection {
+  nodes: [SearchHit!]!
+  pageInfo: PageInfo!
+  """
+  May be an estimate past 1000.
+  """
+  totalCount: Int!
+}
+
+"""
+A thing found: (service, type, documentId) names it, link opens it in the admin app.
+"""
+type SearchHit {
+  service: String!
+  type: String!
+  documentId: String!
+  title: String!
+  """
+  The title in parts, the matching ones marked.
+  """
+  titleParts: [TextPart!]!
+  """
+  A short piece of the text around the matches, in parts; empty when only the title matched.
+  """
+  snippet: [TextPart!]!
+  link: String!
+  date: DateTime
+}
+
+"""
+A piece of text; match is true for the words that matched the query.
+"""
+type TextPart {
+  text: String!
+  match: Boolean!
+}
+
+type SearchStatus {
+  documentCount: Int!
+  services: [SearchServiceStatus!]!
+  """
+  The last reindex asked for, if any.
+  """
+  lastReindex: SearchReindex
+}
+
+type SearchServiceStatus {
+  service: String!
+  documentCount: Int!
+  lastUpdatedAt: DateTime
+}
+
+type SearchReindex {
+  reindexId: ID!
+  requestedAt: DateTime!
+  """
+  The services asked; null: every service.
+  """
+  services: [String!]
+  """
+  Services that have answered with searchReindex.completed.
+  """
+  completed: [String!]!
+}
+
+type ReindexSearchPayload {
+  reindex: SearchReindex
+  userErrors: [UserError!]!
+}
+
+"""
+A public link to one file: anyone with the link can download the file until it expires or is revoked.
+"""
+type Share {
+  id: ID!
+  """
+  The public address: https://share.<domain>/<token>.
+  """
+  url: String!
+  file: File!
+  """
+  The file's name when the link was made (the download's name).
+  """
+  fileName: String!
+  """
+  Who made the link: `owner`, or a service's name.
+  """
+  createdBy: String!
+  createdAt: DateTime!
+  """
+  Null: the link does not expire.
+  """
+  expiresAt: DateTime
+  revokedAt: DateTime
+  """
+  Downloads through the link (requests from the start of the file).
+  """
+  views: Int!
+  lastViewedAt: DateTime
+  """
+  Not revoked and not expired: the link works.
+  """
+  active: Boolean!
+}
+
+type ShareConnection {
+  nodes: [Share!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type SharePayload {
+  share: Share
+  userErrors: [UserError!]!
+}
+
+"""
+A replay video of the owner's activities, rendered on the server with the Wornways CLI.
+"""
+type Video {
+  id: ID!
+  title: String!
+  """
+  The preset it was made with (recap, all-at-once, multiday-trip, highlight), or null.
+  """
+  preset: String
+  """
+  The render settings it was made with, as the CLI's flag names and values.
+  """
+  settings: [RenderSetting!]!
+  width: Int!
+  height: Int!
+  durationSeconds: Float!
+  """
+  How many activities it shows.
+  """
+  activityCount: Int!
+  sizeBytes: Float!
+  """
+  In the hub's files, the service's own folder.
+  """
+  filePath: String!
+  """
+  The video file (the gateways fill in its fields from the files service).
+  """
+  file: File!
+  """
+  A public link made with the video (render with share: true), or null. More links: shares.
+  """
+  shareUrl: String
+  """
+  Made by an automation (renderVideo with automatic: true), not by hand: the admin app deletes it after it is shared.
+  """
+  automatic: Boolean!
+  createdAt: DateTime!
+  """
+  Soft delete: set when deleted; restorable for 30 days, then purged.
+  """
+  deletedAt: DateTime
+  """
+  The render that made it.
+  """
+  render: RenderJob!
+}
+
+type RenderSetting {
+  name: String!
+  value: String!
+}
+
+"""
+A render: queued, then running (one at a time), then done with a video, or failed.
+"""
+type RenderJob {
+  id: ID!
+  state: RenderJobState!
+  title: String!
+  """
+  While running: LIBRARY (syncing the activities), MAP (map tiles), RENDERING, ENCODING.
+  """
+  phase: String
+  """
+  0 to 1, while rendering.
+  """
+  progress: Float!
+  """
+  Renders queued before this one, while it is queued.
+  """
+  queuePosition: Int
+  """
+  Why it failed.
+  """
+  error: String
+  """
+  The CLI flags it runs with.
+  """
+  flags: [String!]!
+  share: Boolean!
+  """
+  Made by an automation (renderVideo with automatic: true), not by hand: the admin app deletes it after it is shared.
+  """
+  automatic: Boolean!
+  video: Video
+  createdAt: DateTime!
+  startedAt: DateTime
+  finishedAt: DateTime
+}
+
+"""
+The CLI's activity library: the shared activities/ folder of the hub's files, imported.
+"""
+type Library {
+  activityCount: Int!
+  lastSyncAt: DateTime
+  lastSyncError: String
+}
+
+"""
+A render setting the CLI takes (its settings table), for a form or for Claude.
+"""
+type RenderSettingDefinition {
+  """
+  The CLI flag's name (without --).
+  """
+  name: String!
+  group: String!
+  help: String!
+  """
+  switch, number, choice, text, list, day, position or size.
+  """
+  type: String!
+  choices: [String!]!
+  """
+  The default, or what decides it when the video does (e.g. 'the first activity').
+  """
+  defaultValue: String
+}
+
+type VideoConnection {
+  nodes: [Video!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type RenderJobConnection {
+  nodes: [RenderJob!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type RenderJobPayload {
+  render: RenderJob
+  userErrors: [UserError!]!
+}
+
+type VideoPayload {
+  video: Video
+  userErrors: [UserError!]!
+}
+
+type LibraryPayload {
+  library: Library!
+  userErrors: [UserError!]!
+}
+
+enum ActivitySource {
+  GARMIN
+  STRAVA_EXPORT
+}
+
+enum TotalsGroup {
+  YEAR
+  MONTH
+  WEEK
+  SPORT
+  ALL
+}
+
+enum AutomationTriggerKind {
+  EVENT
+  SCHEDULE
+  MANUAL
+}
+
+enum AutomationRunStatus {
+  RUNNING
+  WAITING
+  SUCCEEDED
+  STOPPED
+  FAILED
+  CANCELLED
+  TIMED_OUT
+}
+
+enum AutomationStepStatus {
+  DONE
+  SKIPPED
+  WAITING
+  STOPPED
+  FAILED
+}
+
+"""
+What a number on a bill is. Only PLACE_OF_USE and METER (meter or POD number) identify a property.
+"""
+enum BillNumberKind {
+  PLACE_OF_USE
+  METER
+  CONTRACT_ACCOUNT
+  CUSTOMER
+  PAYER
+}
+
+"""
+What a bill is for. INSURANCE covers every premium (home, car, life); its label tells them apart.
+"""
+enum BillType {
+  ELECTRICITY
+  GAS
+  WATER
+  HEATING
+  COMMON_COST
+  RENT
+  MORTGAGE
+  PHONE
+  INTERNET
+  INSURANCE
+  SUBSCRIPTION
+  OTHER
+}
+
+"""
+How often a recurring bill makes a bill: each one covers 1, 3 or 12 months from its month.
+"""
+enum RecurringFrequency {
+  MONTHLY
+  QUARTERLY
+  YEARLY
+}
+
+"""
+How costs are added up: per month (the month a bill's usage period starts), bill type, property (the owner's own as one group, key `personal`) or provider.
+"""
+enum CostGrouping {
+  MONTH
+  TYPE
+  PROPERTY
+  PROVIDER
+}
+
+"""
+A regular bill, one of several partial bills, or a settlement squaring up a longer period.
+"""
+enum BillKind {
+  REGULAR
+  PARTIAL
+  SETTLEMENT
+}
+
+"""
+UNASSIGNED: no place found for it (no property, not the owner's own). UNREADABLE: its place is known, its fields are not read. PARSED: complete.
+"""
+enum BillState {
+  UNASSIGNED
+  UNREADABLE
+  PARSED
+}
+
+"""
+How a bill came in: a document imported from the drop folder, entered by hand, or made by a recurring bill.
+"""
+enum BillOrigin {
+  IMPORTED
+  MANUAL
+  RECURRING
+}
+
+"""
+Which amount of a bill a statement charges: the amount to pay, or the total (for an account shared between properties).
+"""
+enum BillCharge {
+  AMOUNT_TO_PAY
+  TOTAL
+}
+
+enum StatementStatus {
+  DRAFT
+  SENT
+  PAID
+  VOID
+}
+
+enum ProviderKind {
+  OAUTH2
+  FIELDS
+}
+
+enum ProviderGrant {
+  AUTHORIZATION_CODE
+  CLIENT_CREDENTIALS
+}
+
+"""
+Where a provider stands, the first that applies: INVALID (no definition connections can use),
+UNCONFIRMED (none confirmed yet: the first connection made confirms it), DEFINITION_CHANGED
+(the files offer another definition than the confirmed one, which stays in use until confirmed),
+READY.
+"""
+enum ProviderState {
+  INVALID
+  UNCONFIRMED
+  DEFINITION_CHANGED
+  READY
+}
+
+enum CredentialStatus {
+  NOT_CONNECTED
+  CONNECTED
+  FAILING
+}
+
+enum ItemAcquired {
+  BOUGHT
+  GIFT
+  OTHER
+}
+
+enum ItemStatus {
+  IN_USE
+  RETURNED
+  SOLD
+  GIVEN_AWAY
+  THROWN_OUT
+  LOST
+  BROKEN
+}
+
+enum ItemStatusFilter {
+  IN_USE
+  GONE
+  ANY
+}
+
+enum ItemEntryKind {
+  NOTE
+  LINK
+  FILE
+}
+
+enum ItemFileRole {
+  RECEIPT
+  WARRANTY
+  MANUAL
+  PHOTO
+  OTHER
+}
+
+enum ItemDeadlineKind {
+  WARRANTY
+  RETURN
+}
+
+enum ItemSpendingGroupBy {
+  CATEGORY
+  YEAR
+}
+
+enum MatterStatus {
+  OPEN
+  CLOSED
+  PAST
+  DELETED
+}
+
+enum MatterTimeKind {
+  AT
+  DEADLINE
+  NONE
+}
+
+enum MatterCountStyle {
+  AGE
+  ANNIVERSARY
+}
+
+enum MatterFrequency {
+  DAILY
+  WEEKLY
+  MONTHLY
+  YEARLY
+}
+
+enum MatterWeekday {
+  MO
+  TU
+  WE
+  TH
+  FR
+  SA
+  SU
+}
+
+enum MatterItemKind {
+  NOTE
+  LINK
+  FILE
+}
+
+"""
+How a matter is linked, from its own side.
+"""
+enum MatterLinkKind {
+  BLOCKS
+  BLOCKED_BY
+  BEFORE
+  AFTER
+  PART_OF
+  CONTAINS
+  RELATED
+}
+
+"""
+A link to make, from the first matter's side.
+"""
+enum MatterLinkInputKind {
+  BLOCKS
+  BEFORE
+  PART_OF
+  RELATED
+}
+
+"""
+What an entry is.
+"""
+enum MediaKind {
+  MOVIE
+  SERIES
+  ANIME
+  MANGA
+  BOOK
+  GAME
+}
+
+"""
+Where the owner is with an entry.
+"""
+enum MediaStatus {
+  FINISHED
+  IN_PROGRESS
+  PAUSED
+  DROPPED
+  """
+  Wants to watch, read or play it (a game owned and never played is here too).
+  """
+  WANT_TO
+}
+
+"""
+How a list of entries is ordered; entries ranked the same go newest added first (for TITLE, oldest first).
+"""
+enum MediaEntryOrder {
+  """
+  Newest added first.
+  """
+  ADDED
+  """
+  By the title shown, A to Z, whatever its case and accents.
+  """
+  TITLE
+  """
+  Highest rating out of 10 first; unrated ones last.
+  """
+  RATING
+  """
+  Latest finished first (the day rated when there is no finish day); the ones with neither last.
+  """
+  FINISHED
+}
+
+enum NotificationStatus {
+  QUEUED
+  HELD
+  SENT
+  FAILED
+  EXPIRED
+  NO_DEVICE
+  REJECTED
+  DUPLICATE
+}
+
+"""
+How a notification reaches the owner: PUSH to the devices, EMAIL to the owner's address,
+PUSH_THEN_EMAIL (email when no device took the push, or there is none), BOTH at once.
+"""
+enum NotificationChannels {
+  PUSH
+  EMAIL
+  PUSH_THEN_EMAIL
+  BOTH
+}
+
+"""
+The way one delivery went.
+"""
+enum NotificationChannel {
+  PUSH
+  EMAIL
+}
+
+enum NotificationUrgency {
+  LOW
+  NORMAL
+  HIGH
+}
+
+enum NotificationDeliveryStatus {
+  SENT
+  FAILED
+  GONE
+}
+
+enum SearchOrder {
+  """
+  Best match first.
+  """
+  RELEVANCE
+  """
+  Newest date first.
+  """
+  DATE
+}
+
+enum RenderJobState {
+  QUEUED
+  RUNNING
+  DONE
+  FAILED
+  CANCELLED
+}
+
+input RenameActivityInput {
+  id: ID!
+  name: String!
+  """
+  Left out: the description stays as it is.
+  """
+  description: String
+}
+
+input CreateAutomationRuleInput {
+  name: String!
+  document: JSON!
+  """
+  Default true.
+  """
+  notifyOnFailure: Boolean
+}
+
+input UpdateAutomationRuleInput {
+  id: ID!
+  name: String!
+  document: JSON!
+  """
+  Kept as it was when left out.
+  """
+  notifyOnFailure: Boolean
+}
+
+input RunAutomationRuleInput {
+  id: ID!
+  """
+  The run's inputs (`trigger.inputs`; for an event rule also `trigger.data`, so it can be tried with made-up data).
+  """
+  inputs: JSON
+}
+
+"""
+Which bills: each filter given narrows the list. periodFrom/periodTo (YYYY-MM-DD): the usage
+period overlaps them. inStatement: in an active statement (true), or waiting to be passed on
+(false: in none, not handled outside the hub, not the owner's own). personal: the owner's own
+(true), or not.
+"""
+input BillFilter {
+  propertyId: ID
+  state: BillState
+  type: BillType
+  provider: String
+  periodFrom: String
+  periodTo: String
+  inStatement: Boolean
+  personal: Boolean
+}
+
+input StatementFilter {
+  propertyId: ID
+  status: StatementStatus
+}
+
+input PropertyAddressInput {
+  postcode: String!
+  city: String!
+  street: String!
+  number: String!
+  floorDoor: String
+}
+
+input CreatePropertyInput {
+  name: String!
+  address: PropertyAddressInput!
+}
+
+input UpdatePropertyInput {
+  name: String
+  address: PropertyAddressInput
+}
+
+input ForgetIdentifierInput {
+  propertyId: ID!
+  """
+  The identifier as the property knows it (spaces and case ignored).
+  """
+  value: String!
+}
+
+"""
+A property (propertyId), or the owner's own (personal: true): exactly one.
+"""
+input AssignBillInput {
+  billId: ID!
+  propertyId: ID
+  personal: Boolean = false
+}
+
+"""
+The fields to correct; each one given replaces the bill's and is marked corrected.
+"""
+input CorrectBillInput {
+  provider: String
+  type: BillType
+  number: String
+  issuedOn: String
+  periodFrom: String
+  periodTo: String
+  dueOn: String
+  kind: BillKind
+  total: Int
+  amountToPay: Int
+  balance: Int
+  currency: String
+}
+
+"""
+A property (propertyId), or the owner's own (personal: true): exactly one.
+"""
+input AddManualBillInput {
+  propertyId: ID
+  personal: Boolean = false
+  type: BillType!
+  periodFrom: String!
+  periodTo: String!
+  amount: Int!
+  label: String
+  """
+  A photo as its document: a file in the bills folder of files, outside bills/import/.
+  """
+  documentFileId: String
+  currency: String = "HUF"
+}
+
+"""
+A property (propertyId), or the owner's own (personal: true): exactly one. firstMonth also sets the months it falls in.
+"""
+input DefineRecurringBillInput {
+  propertyId: ID
+  personal: Boolean = false
+  label: String!
+  type: BillType!
+  amount: Int!
+  firstMonth: String!
+  lastMonth: String
+  currency: String = "HUF"
+  frequency: RecurringFrequency = MONTHLY
+}
+
+input ChangeRecurringAmountInput {
+  recurringBillId: ID!
+  fromMonth: String!
+  amount: Int!
+}
+
+input EndRecurringBillInput {
+  recurringBillId: ID!
+  lastMonth: String!
+}
+
+input MarkBillsHandledOutsideInput {
+  billIds: [ID!]!
+  """
+  Why: how they were passed on or settled ("passed on before the hub, in the saved messages").
+  """
+  note: String!
+}
+
+input StatementBillInput {
+  billId: ID!
+  """
+  AMOUNT_TO_PAY by default.
+  """
+  charge: BillCharge
+}
+
+input StatementLineInput {
+  label: String!
+  amount: Int!
+}
+
+input CreateStatementInput {
+  propertyId: ID!
+  month: String!
+  bills: [StatementBillInput!]!
+  lines: [StatementLineInput!]
+  message: String
+}
+
+"""
+What a draft changes to; a field left out is kept, an empty message removes it.
+"""
+input UpdateStatementInput {
+  bills: [StatementBillInput!]
+  lines: [StatementLineInput!]
+  message: String
+}
+
+input MarkStatementSentInput {
+  """
+  The total the owner approved: refused when it is not the one the service computes.
+  """
+  approvedTotal: Int!
+  """
+  The message as it was sent (the draft's when left out).
+  """
+  message: String
+}
+
+input SetCredentialClientInput {
+  id: ID!
+  clientId: String!
+  clientSecret: String!
+}
+
+input ConfirmProviderDefinitionInput {
+  provider: String!
+}
+
+input CreateCredentialInput {
+  provider: String!
+  """
+  The owner's name for it, 1 to 80 characters.
+  """
+  name: String!
+  """
+  The scopes to ask for (oauth2).
+  """
+  scopes: [String!] = []
+  """
+  Its client, the app registered at the provider (oauth2): 1 to 500 characters each.
+  """
+  clientId: String
+  clientSecret: String
+}
+
+input CompleteCredentialConnectInput {
+  """
+  What the provider sent the browser back with.
+  """
+  state: String!
+  code: String!
+  scope: String
+}
+
+input CredentialFieldInput {
+  name: String!
+  value: String!
+}
+
+input SetCredentialFieldsInput {
+  id: ID!
+  values: [CredentialFieldInput!]!
+  """
+  Required when the provider has an expiry.
+  """
+  expiresAt: DateTime
+}
+
+input GrantCredentialInput {
+  id: ID!
+  service: String!
+}
+
+input RevokeCredentialGrantInput {
+  id: ID!
+  service: String!
+}
+
+input CreateGreetingInput {
+  message: String!
+}
+
+input UpdateGreetingInput {
+  id: ID!
+  message: String!
+}
+
+"""
+An amount: 24.99 or 412300 (spaces and a decimal comma allowed, at most two decimals); the owner's currency (HUF) unless given.
+"""
+input InventoryMoneyInput {
+  amount: String!
+  currency: String
+}
+
+input ItemFilter {
+  categoryId: ID
+  """
+  IN_USE by default.
+  """
+  status: ItemStatusFilter = IN_USE
+  """
+  Case and accents ignored.
+  """
+  location: String
+  """
+  Every word, in the name, brand, model, details, serial number, purchase, category, location, notes, link titles, file names; case and accents ignored.
+  """
+  query: String
+}
+
+input PurchaseFilter {
+  shop: String
+  """
+  Every word, in the shop, seller, order number and items' names.
+  """
+  query: String
+}
+
+input CreateItemInput {
+  """
+  1 to 200 characters.
+  """
+  name: String!
+  brand: String
+  model: String
+  details: String
+  serialNumber: String
+  """
+  1 by default.
+  """
+  quantity: Int
+  """
+  A category's name: the one of that name (case and accents ignored), or a new one.
+  """
+  category: String
+  location: String
+  """
+  BOUGHT by default.
+  """
+  acquired: ItemAcquired
+  """
+  YYYY-MM-DD, YYYY-MM or YYYY; by default the purchase's day.
+  """
+  acquiredOn: String
+  price: InventoryMoneyInput
+  """
+  YYYY-MM-DD; or warrantyMonths from acquiredOn.
+  """
+  warrantyUntil: String
+  warrantyMonths: Int
+  warrantyNote: String
+  returnBy: String
+  purchaseId: ID
+  """
+  Matters (ids in matters) to link it to.
+  """
+  matterIds: [ID!]
+}
+
+"""
+An item of a new purchase: as CreateItemInput, the purchase given by it.
+"""
+input PurchaseItemInput {
+  name: String!
+  brand: String
+  model: String
+  details: String
+  serialNumber: String
+  quantity: Int
+  category: String
+  location: String
+  acquired: ItemAcquired
+  acquiredOn: String
+  price: InventoryMoneyInput
+  warrantyUntil: String
+  warrantyMonths: Int
+  warrantyNote: String
+  returnBy: String
+}
+
+"""
+The fields to change; those left out stay, those given null are cleared.
+"""
+input UpdateItemInput {
+  name: String
+  brand: String
+  model: String
+  details: String
+  serialNumber: String
+  quantity: Int
+  category: String
+  location: String
+  acquired: ItemAcquired
+  acquiredOn: String
+  price: InventoryMoneyInput
+  warrantyUntil: String
+  warrantyMonths: Int
+  warrantyNote: String
+  returnBy: String
+  purchaseId: ID
+}
+
+input CreatePurchaseInput {
+  shop: String!
+  seller: String
+  orderNumber: String
+  """
+  YYYY-MM-DD.
+  """
+  orderedOn: String!
+  total: InventoryMoneyInput
+  """
+  An http or https address.
+  """
+  orderLink: String
+  """
+  Its items, at most 100.
+  """
+  items: [PurchaseItemInput!]
+  """
+  Matters (ids in matters) to link every item to.
+  """
+  matterIds: [ID!]
+}
+
+"""
+The fields to change; those left out stay, those given null are cleared.
+"""
+input UpdatePurchaseInput {
+  shop: String
+  seller: String
+  orderNumber: String
+  orderedOn: String
+  total: InventoryMoneyInput
+  orderLink: String
+}
+
+"""
+A file already in the files service (an upload's answer gives the rest), recorded where it is.
+"""
+input AddPurchaseFileInput {
+  purchaseId: ID!
+  fileId: ID!
+  path: String!
+  name: String!
+  mediaType: String
+  size: Int
+  role: ItemFileRole = RECEIPT
+}
+
+input AddItemFileInput {
+  itemId: ID!
+  fileId: ID!
+  path: String!
+  name: String!
+  mediaType: String
+  size: Int
+  role: ItemFileRole = OTHER
+}
+
+input AddItemNoteInput {
+  itemId: ID!
+  text: String!
+}
+
+input AddItemLinkInput {
+  itemId: ID!
+  url: String!
+  title: String
+}
+
+input MarkItemGoneInput {
+  itemId: ID!
+  """
+  Anything but IN_USE.
+  """
+  status: ItemStatus!
+  """
+  YYYY-MM-DD; today by default.
+  """
+  on: String
+  """
+  The refund of a return, or what a sale brought.
+  """
+  amount: InventoryMoneyInput
+}
+
+input ItemMatterInput {
+  itemId: ID!
+  matterId: ID!
+}
+
+input CreateItemCategoryInput {
+  name: String!
+}
+
+input RenameItemCategoryInput {
+  name: String!
+}
+
+input SaveMailAttachmentInput {
+  messageId: String!
+  """
+  The attachment's file name, as the message lists it.
+  """
+  name: String!
+}
+
+input SendMailInput {
+  """
+  1 to 20 addresses.
+  """
+  to: [String!]!
+  """
+  1 to 250 characters, one line.
+  """
+  subject: String!
+  """
+  Plain text, at most 100,000 characters.
+  """
+  text: String!
+  """
+  Paths of files in the hub's files to attach (mail reads its own folder, mail/); at most 10, 18 MB in all.
+  """
+  attachments: [String!] = []
+}
+
+input MatterTimeInput {
+  kind: MatterTimeKind!
+  date: String
+  time: String
+  durationMinutes: Int
+  recurrence: MatterRecurrenceInput
+  firstYear: Int
+  countStyle: MatterCountStyle
+}
+
+input MatterRecurrenceInput {
+  frequency: MatterFrequency!
+  interval: Int = 1
+  weekdays: [MatterWeekday!]
+  until: String
+  count: Int
+}
+
+input MatterReminderStepInput {
+  before: String!
+  at: String
+}
+
+input CreateMatterInput {
+  """
+  1 to 200 characters.
+  """
+  title: String!
+  time: MatterTimeInput!
+  """
+  At most 20, each 1 to 40 characters; the same tag twice is kept once. A tag in use on other matters keeps their spelling.
+  """
+  tags: [String!]
+}
+
+input UpdateMatterInput {
+  title: String
+  time: MatterTimeInput
+  """
+  Its own reminder steps (an empty list: none).
+  """
+  reminders: [MatterReminderStepInput!]
+  """
+  Back to its kind's default reminders.
+  """
+  defaultReminders: Boolean
+  """
+  Replaces its tags (an empty list: none); as in CreateMatterInput.
+  """
+  tags: [String!]
+}
+
+input AddMatterNoteInput {
+  matterId: ID!
+  text: String!
+  """
+  For a recurring matter: the occurrence (YYYY-MM-DD) it belongs to; none: the matter itself.
+  """
+  occurrence: String
+}
+
+input AddMatterLinkInput {
+  matterId: ID!
+  url: String!
+  title: String
+  """
+  As in AddMatterNoteInput.
+  """
+  occurrence: String
+}
+
+"""
+A file already uploaded to the files service at matters/<matterId>/<name> (the answer of the upload gives the rest).
+"""
+input AddMatterFileInput {
+  matterId: ID!
+  fileId: ID!
+  path: String!
+  name: String!
+  mediaType: String
+  size: Int
+  """
+  As in AddMatterNoteInput.
+  """
+  occurrence: String
+}
+
+input LinkMattersInput {
+  fromId: ID!
+  kind: MatterLinkInputKind!
+  toId: ID!
+}
+
+input MediaLinkInput {
+  site: String!
+  url: String!
+}
+
+input MediaRatingInput {
+  score: Int!
+  """
+  5 or 10 (default).
+  """
+  scale: Int = 10
+}
+
+input CreateMediaEntryInput {
+  kind: MediaKind!
+  hungarianTitle: String
+  englishTitle: String
+  originalTitle: String
+  format: String
+  year: Int
+  creators: [String!]
+  links: [MediaLinkInput!]
+  status: MediaStatus!
+  rating: MediaRatingInput
+  note: String
+  progress: String
+  startedOn: String
+  finishedOn: String
+  ratedOn: String
+  """
+  Defaults to 1 when finished, else 0.
+  """
+  times: Int
+}
+
+"""
+Only the fields given change; a field given as null is cleared.
+"""
+input UpdateMediaEntryInput {
+  id: ID!
+  kind: MediaKind
+  hungarianTitle: String
+  englishTitle: String
+  originalTitle: String
+  format: String
+  year: Int
+  creators: [String!]
+  links: [MediaLinkInput!]
+  status: MediaStatus
+  rating: MediaRatingInput
+  note: String
+  progress: String
+  startedOn: String
+  finishedOn: String
+  ratedOn: String
+  times: Int
+}
+
+input ImportMediaExportInput {
+  """
+  The uploaded file's path in the hub's files, in the media folder: media/imports/<name>.
+  """
+  path: String!
+}
+
+input NotificationEmailInput {
+  """
+  One address; null or empty: no email.
+  """
+  address: String
+}
+
+input NotificationChannelsInput {
+  """
+  The sender: an event's source (a service's name).
+  """
+  source: String!
+  """
+  null: as the sender asks.
+  """
+  channels: NotificationChannels
+}
+
+input RegisterPushDeviceInput {
+  """
+  The push service's endpoint from the browser's push subscription.
+  """
+  endpoint: String!
+  p256dh: String!
+  auth: String!
+  """
+  What the owner calls the device, for example 'Phone' (1 to 60 characters).
+  """
+  name: String!
+}
+
+input NotificationSettingsInput {
+  """
+  HH:MM, or null (with quietHoursEnd) to turn quiet hours off.
+  """
+  quietHoursStart: String
+  quietHoursEnd: String
+  """
+  An IANA time zone, for example Europe/Budapest.
+  """
+  timeZone: String!
+}
+
+input CreateShareInput {
+  fileId: ID!
+  """
+  Days until the link stops working, 1 to 3650; null: never.
+  """
+  expiresInDays: Int = 30
+}
+
+input RenderSettingInput {
+  """
+  A CLI flag's name without -- (see renderSettings).
+  """
+  name: String!
+  """
+  Its value; a switch takes true or false.
+  """
+  value: String!
+}
+
+"""
+What to render. Leave out what the preset or the CLI's defaults should decide.
+"""
+input RenderVideoInput {
+  """
+  Shown in the list; made from the preset and the period when left out.
+  """
+  title: String
+  """
+  recap, all-at-once, multiday-trip or highlight (one activity, 15 s, the camera following).
+  """
+  preset: String
+  """
+  First day, month or year: 2026-11-05, 2026-11 or 2026.
+  """
+  from: String
+  """
+  Last day, month or year.
+  """
+  to: String
+  """
+  Sports, e.g. cycling, running (as the activities have them).
+  """
+  sports: [String!]
+  """
+  Only these of the hub's activities (the activities service's ids).
+  """
+  activityIds: [ID!]
+  """
+  Length of the video, 5 to 60 seconds.
+  """
+  durationSeconds: Int
+  """
+  story (1080x1920), square, landscape, or WxH.
+  """
+  size: String
+  """
+  zoom, fixed, follow or home.
+  """
+  camera: String
+  """
+  Any other setting of the CLI (renderSettings lists them).
+  """
+  settings: [RenderSettingInput!]
+  """
+  Also make a public link (30 days) when the video is done.
+  """
+  share: Boolean = false
+  """
+  Asked for by an automation, not by hand: the admin app deletes the video after it is shared.
+  """
+  automatic: Boolean = false
+}

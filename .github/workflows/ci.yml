@@ -1,0 +1,28 @@
+# Checks on every pull request and push to main: the same make targets as locally (TypeScript,
+# unit tests, browser tests against the mock API: no platform needed).
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: TypeScript, unit and browser tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: make lint
+      - run: make test
+      - run: make test-browser

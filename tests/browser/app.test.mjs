@@ -1,0 +1,273 @@
+// Browser tests against the mock API (npm run mock): the app logs in through the mock identity
+// provider, Home draws its widgets, Edit Home changes and saves the layout, and every page loads
+// its data. Every GraphQL operation runs against the snapshot of the composed admin API, so a
+// query the real API would refuse fails here.
+//
+// Each test gets its own `mock-session` cookie, so what one test saves does not reach another.
+// Two more cookies shape the mock: `mock-fail=<operation>,…` makes those operations fail, and
+// `mock-missing=<field>,…` leaves those root fields out, as if their service were not running.
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { test } from 'node:test';
+import { chromium } from 'playwright-core';
+
+const APP = process.env.APP_URL ?? 'http://localhost:5180';
+const PHONE = { width: 390, height: 844 };
+const WIDE = { width: 1440, height: 900 };
+
+// The default layouts, as src/home/layout.ts gives them (widget ids in order).
+const PHONE_DEFAULT = [
+  'matters.due',
+  'activities.totals',
+  'matters.open',
+  'activities.latest',
+  'matters.radar',
+  'files.inbox',
+  'notifications.failed',
+  'notifications.latest',
+  'activities.recent',
+];
+const WIDE_DEFAULT = [
+  'matters.due',
+  'activities.latest',
+  'activities.totals',
+  'activities.totals',
+  'matters.open',
+  'files.inbox',
+  'matters.radar',
+  'activities.weeks',
+  'notifications.latest',
+  'files.recent',
+  'activities.sync',
+  'notifications.failed',
+];
+
+/** Waits for the mock server (started next to the tests) to answer. */
+async function serverUp() {
+  for (let tries = 0; tries < 120; tries++) {
+    try {
+      if ((await fetch(`${APP}/config.json`)).ok) return;
+    } catch {}
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  throw new Error(`${APP} did not answer`);
+}
+
+let browser;
+async function theBrowser(t) {
+  await serverUp();
+  browser ??= await chromium.launch();
+  t.after(async () => {
+    await browser?.close();
+    browser = undefined;
+  });
+  return browser;
+}
+
+/**
+ * Opens the app logged in, in a new browser context with the given cookies. Fails the test on
+ * any error in the browser console, except the made-up failures a test asks for.
+ */
+async function openApp(t, { viewport = PHONE, session = randomUUID(), fail = [], missing = [], path = '/' } = {}) {
+  const context = await (await theBrowser(t)).newContext({ viewport, hasTouch: viewport === PHONE });
+  const cookies = [{ name: 'mock-session', value: session }];
+  if (fail.length > 0) cookies.push({ name: 'mock-fail', value: fail.join(',') });
+  if (missing.length > 0) cookies.push({ name: 'mock-missing', value: missing.join(',') });
+  await context.addCookies(cookies.map((c) => ({ ...c, url: APP })));
+  const page = await context.newPage();
+  const problems = [];
+  page.on('console', (message) => {
+    if (message.type() === 'error' && !/made-up failure|status of 4\d\d/.test(message.text())) problems.push(message.text());
+  });
+  page.on('pageerror', (error) => problems.push(error.message));
+  t.after(async () => {
+    await context.close();
+    assert.deepEqual(problems, [], 'no errors in the browser console');
+  });
+  await page.goto(APP + path);
+  await page.getByRole('button', { name: 'Account' }).waitFor();
+  await page.waitForLoadState('networkidle');
+  return page;
+}
+
+/** The widget ids on Home, in order. */
+const homeWidgets = (page) => page.locator('.home [data-widget]').evaluateAll((all) => all.map((w) => w.dataset.widget));
+/** The widget ids in Edit Home's layout, in order. */
+const editWidgets = (page) => page.locator('.egrid [data-widget]').evaluateAll((all) => all.map((w) => w.dataset.widget));
+
+async function noScreenError(page, where) {
+  const failures = page.locator('.error[role="alert"]');
+  assert.equal(await failures.count(), 0, `${where}: ${await failures.allTextContents()}`);
+}
+
+test('Home shows the default phone layout, every widget drawn', async (t) => {
+  const page = await openApp(t);
+  assert.deepEqual(await homeWidgets(page), PHONE_DEFAULT);
+  await page.locator('.home [aria-busy="true"]').first().waitFor({ state: 'detached' });
+  assert.equal(await page.getByText(/Could not load|Not available/).count(), 0);
+  assert.ok(await page.getByRole('navigation', { name: 'Main' }).isVisible(), 'the tab bar');
+});
+
+test('Home shows the default wide layout on a wide screen', async (t) => {
+  const page = await openApp(t, { viewport: WIDE });
+  assert.deepEqual(await homeWidgets(page), WIDE_DEFAULT);
+});
+
+test('Edit Home: add, remove, drag, change an option, save; the hub keeps it', async (t) => {
+  const session = randomUUID();
+  const page = await openApp(t, { session });
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  assert.deepEqual(await editWidgets(page), PHONE_DEFAULT);
+
+  // Remove Radar.
+  await page.getByRole('button', { name: 'Remove Radar' }).click();
+  // Add Recently closed: it goes to the end.
+  await page.getByRole('button', { name: 'Add Recently closed' }).click();
+  // Change Due from Today to Next 7 days.
+  await page.locator('.egrid [data-widget="matters.due"]').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Next 7 days' }).click();
+  assert.equal(await page.getByRole('button', { name: 'Remove Due (Next 7 days)' }).count(), 1);
+  // Drag Latest activity (fourth) above Due (first).
+  const handle = await page.getByRole('button', { name: 'Drag Latest activity' }).boundingBox();
+  const first = await page.locator('.egrid [data-widget="matters.due"]').boundingBox();
+  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(first.x + first.width / 2, first.y + 10, { steps: 12 });
+  await page.mouse.up();
+
+  const expected = [
+    'activities.latest',
+    'matters.due',
+    'activities.totals',
+    'matters.open',
+    'files.inbox',
+    'notifications.failed',
+    'notifications.latest',
+    'activities.recent',
+    'matters.closed',
+  ];
+  assert.deepEqual(await editWidgets(page), expected);
+
+  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByText('Home saved').waitFor();
+  assert.deepEqual(await homeWidgets(page), expected);
+  assert.match(await page.locator('.home [data-widget="matters.due"] .title').innerText(), /Next 7 days/);
+
+  // Another device (a fresh browser context, nothing cached) of the same owner gets it from the hub.
+  const other = await openApp(t, { session });
+  await other.locator('.home [data-widget="matters.closed"]').waitFor();
+  assert.deepEqual(await homeWidgets(other), expected);
+});
+
+test('Edit Home: cancel leaves Home as it was', async (t) => {
+  const page = await openApp(t);
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByRole('button', { name: 'Remove Radar' }).click();
+  await page.getByRole('button', { name: 'Add Shelf' }).click();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  assert.deepEqual(await homeWidgets(page), PHONE_DEFAULT);
+  // Reset brings the default back after changes.
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByRole('button', { name: 'Remove Radar' }).click();
+  await page.getByRole('button', { name: 'Reset to the default layout' }).click();
+  assert.deepEqual(await editWidgets(page), PHONE_DEFAULT);
+});
+
+test('a widget leads to its page', async (t) => {
+  const page = await openApp(t);
+  await page.locator('.home [data-widget="files.inbox"]').click();
+  await page.waitForURL(/\/browse\?path=inbox$/);
+  await page.getByRole('heading', { name: 'inbox' }).waitFor();
+
+  await page.getByRole('link', { name: 'Home' }).click();
+  await page.locator('.home [data-widget="activities.latest"]').click();
+  await page.waitForURL(/\/activities\?activity=/);
+  await page.getByRole('link', { name: 'Garmin Connect' }).waitFor();
+
+  await page.getByRole('link', { name: 'Home' }).click();
+  await page.locator('.home [data-widget="matters.open"]').click();
+  await page.waitForURL(/\/matters$/);
+  await noScreenError(page, 'matters');
+});
+
+test('a failing widget shows Retry while the others still draw', async (t) => {
+  const page = await openApp(t, { fail: ['FilesInbox'] });
+  const inbox = page.locator('.home [data-widget="files.inbox"]');
+  await inbox.getByText('Could not load').waitFor();
+  // Retry tries again without leaving Home.
+  const retried = page.waitForResponse((response) => response.request().postData()?.includes('FilesInbox') ?? false);
+  await inbox.getByRole('button', { name: 'Retry' }).click();
+  await retried;
+  await page.locator('.home [aria-busy="true"]').first().waitFor({ state: 'detached' });
+  await inbox.getByText('Could not load').waitFor();
+  assert.equal(new URL(page.url()).pathname, '/');
+  assert.equal(await page.getByText('Could not load').count(), 1, 'only the failing widget');
+  assert.ok((await page.locator('.home [data-widget="matters.open"]').innerText()).includes('with a deadline'));
+});
+
+test('a service that is not running: its widgets say so, Apps marks it, Edit Home does not offer it', async (t) => {
+  const page = await openApp(t, { missing: ['activities', 'activity', 'activityTotals', 'garminStatus', 'track'] });
+  await page.locator('.home [data-widget="activities.totals"]').getByText('Not available: Activities is not running.').waitFor();
+  assert.ok((await page.locator('.home [data-widget="matters.open"]').innerText()).includes('with a deadline'));
+  await page.getByRole('link', { name: 'Apps' }).click();
+  await page.getByText('not running').first().waitFor();
+  // Edit Home does not offer its widgets.
+  await page.getByRole('link', { name: 'Home' }).click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  assert.equal(await page.getByRole('button', { name: 'Add Streak' }).count(), 0);
+});
+
+test('without the preferences app Home shows the default and Edit cannot save', async (t) => {
+  const page = await openApp(t, { missing: ['preferences', 'savePreferences'] });
+  assert.deepEqual(await homeWidgets(page), PHONE_DEFAULT);
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByText(/Home cannot be saved/).waitFor();
+  assert.ok(await page.getByRole('button', { name: 'Save' }).isDisabled());
+});
+
+test('Quick add: a new matter and an upload to the inbox', async (t) => {
+  const page = await openApp(t);
+  await page.getByRole('button', { name: 'Quick add' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /^Matter/ }).click();
+  await page.waitForURL(/\/matters\?new$/);
+  await page.getByRole('button', { name: 'Start the matter' }).waitFor();
+  await page.goto(APP);
+
+  await page.getByRole('button', { name: 'Quick add' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /^Upload a file/ }).click();
+  await page.waitForURL(/\/browse\?path=inbox&upload$/);
+  await page.getByRole('heading', { name: 'inbox' }).waitFor();
+});
+
+test('a link to one file opens it', async (t) => {
+  const page = await openApp(t, { path: '/browse?path=inbox&file=f1' });
+  await page.getByRole('dialog').getByRole('button', { name: 'Download' }).waitFor();
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+  await page.waitForURL(/\/browse\?path=inbox$/);
+});
+
+const PAGES = [
+  '/apps',
+  '/search',
+  '/search?q=test',
+  '/notifications',
+  '/activities',
+  '/activities?from=2026-12-01',
+  '/browse',
+  '/browse?path=inbox',
+  '/matters',
+  '/matters/closed',
+  '/matters/search',
+];
+
+test('every page loads its data from the API without an error', async (t) => {
+  for (const viewport of [PHONE, WIDE]) {
+    const page = await openApp(t, { viewport });
+    for (const path of PAGES) {
+      await page.goto(APP + path);
+      await page.getByRole('button', { name: 'Account' }).waitFor();
+      await page.waitForLoadState('networkidle');
+      await noScreenError(page, `${path} at ${viewport.width}px`);
+    }
+  }
+});

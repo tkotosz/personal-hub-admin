@@ -1,0 +1,64 @@
+# AGENTS.md
+
+personal-hub-app is personal-hub's new admin app: a widget dashboard (Home) and every service's
+pages, a React app (Vite, TypeScript) served by nginx. A local git repository with no remote and
+no deploy yet: it is built against a mock API and replaces `personal-hub-admin` once it has every
+page. personal-hub's architecture and contract are the source of truth for the API, the login and
+the file route. How the app is put together: `docs/architecture.md`.
+
+## Commands
+
+Everything runs in containers (Node from the pinned image; the browser tests in Playwright's).
+
+- `make lint` — TypeScript (strict, no emit), including the mock and the Vite configuration.
+- `make test` — unit tests (Vitest, `src/**/*.test.{ts,tsx}`); among them every widget's query
+  run against the schema snapshot (`src/home/catalog.test.tsx`).
+- `make test-browser` — Chromium against the mock API (`tests/browser/`): Home, Edit Home, the
+  widgets' links, failing and missing services, Quick add, every page. No platform needed.
+- `make check` — all three.
+- `make mock` — the app on http://localhost:5180 against the mock API, for working on pages.
+  Without Docker: `npm ci && npm run mock`.
+- `make schema` — refreshes `schema/admin.graphql`, the snapshot of the composed admin API, from
+  a running personal-hub (`PLATFORM_DIR`, default `../personal-hub`). Refresh it when a service's
+  API changes, in the same change as the widgets and pages that use it.
+- `make image` — builds the image locally.
+
+## The mock API
+
+`mock/mock-api.ts`, a Vite plugin active with `--mode mock`: the app runs unchanged against it.
+
+- `/config.json` and `/mock-oidc/…`: an OpenID Connect stand-in that logs in at once as the owner.
+- `/graphql`: every operation runs against `schema/admin.graphql` plus
+  `schema/preferences.graphql` (the planned `preferences` API, not in production yet) with
+  made-up answers. An operation the real API would refuse is refused here too.
+  `savePreferences` keeps what it is given in memory, per `mock-session` cookie.
+- Cookies for the browser tests: `mock-session=<id>` (a session of its own), `mock-fail=<operation>,…`
+  (those operations answer an error: a failing service), `mock-missing=<field>,…` (those root
+  fields are left out of the schema the app inspects: a service that is not running).
+- `/files/…`, `/ids/…`: uploads accepted, downloads answer a made-up file.
+
+## Layout
+
+- `src/App.tsx`: the login gate; `src/shell/`: the tab bar and rail, the routes, Quick add, Apps.
+- `src/services.ts`: the services this app knows (name, sign, address, the root field
+  that tells whether it runs). `src/available.ts`: which root fields the composed API has.
+- `src/home/`: Home, Edit Home, the layout operations (`layout.ts`) and where layouts are kept
+  (`layoutStore.ts`); `widgets/<service>.tsx`, one file of widget definitions per service;
+  `catalog.ts`, every widget.
+- `src/<service>/`: a service's pages and its API calls (`api.ts`).
+- `src/ui/`: shared parts (rows, tiles, sheets, the track line) and formatting.
+- `public/`, `nginx/`: as in the current admin app (manifest, service worker, security headers).
+
+## Rules that are easy to break
+
+- A widget is a definition in `src/home/widgets/`; it is added to `catalog.ts` and its query is
+  checked by the catalog test. A widget id never changes once a layout may have saved it
+  (unknown ids are dropped from saved layouts).
+- Page addresses keep the current admin app's (`/matters`, `/activities?activity=<id>`,
+  `/browse?path=…`): notification and search links point at them.
+- A page or widget never fails the whole screen: a widget shows "could not load" with Retry,
+  a page its own error with Retry.
+- `useEffect` callbacks never return a value: `() => { scrollTo(0, 0); }`, not
+  `() => scrollTo(0, 0)` (browsers' scroll methods return a Promise, which React takes for a
+  clean-up and crashes on).
+- Pin exact package and image versions. No real personal data in tests or mocks.

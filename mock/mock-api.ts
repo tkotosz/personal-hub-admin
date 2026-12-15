@@ -1,0 +1,224 @@
+// The mock API for `npm run mock` (vite --mode mock) and the browser tests: the app runs as it
+// does on the platform, unchanged, against stand-ins served by the dev server itself.
+//
+// - /config.json names this server as the identity provider; /mock-oidc/… answers the
+//   OpenID Connect flow the app uses (discovery, authorize, token, logout) and logs in at once,
+//   as the owner, without a screen.
+// - /graphql runs every operation against the committed snapshot of the composed admin API
+//   (schema/admin.graphql, written by personal-hub's bin/compose-schema; refresh it with
+//   `make schema`), with made-up answers. An operation the real API would refuse (a field that
+//   does not exist, a wrong variable type) is refused here too, so the pages and widgets are
+//   checked against the real types. The planned `preferences` API (schema/preferences.graphql)
+//   is added until the preferences app is in the composition; what is saved is kept in memory,
+//   per `mock-session` cookie (the browser tests give each test its own).
+// - Two cookies for the browser tests: `mock-fail=<operation>,…` answers those operations with an
+//   error (a failing service); `mock-missing=<field>,…` leaves those root fields out of the
+//   composition (a service that is not running).
+// - /files/… and /ids/… answer the file route's uploads and downloads with a made-up file.
+import { readFileSync } from 'node:fs';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { addMocksToSchema } from '@graphql-tools/mock';
+import { makeExecutableSchema } from '@graphql-tools/schema';
+import { graphql, isObjectType, type GraphQLSchema } from 'graphql';
+import type { Plugin } from 'vite';
+
+const OWNER = 'owner@example.com';
+const NOW = () => new Date().toISOString();
+
+/** The snapshot with made-up answers; every mutation succeeds (no user errors). */
+function mockSchema(): GraphQLSchema {
+  const typeDefs = ['admin', 'preferences'].map((name) => readFileSync(new URL(`../schema/${name}.graphql`, import.meta.url), 'utf8'));
+  const schema = makeExecutableSchema({ typeDefs });
+  let n = 0;
+  let track = 0;
+  const mocks: Record<string, () => unknown> = {
+    DateTime: NOW,
+    ID: () => crypto.randomUUID(),
+    // Distinct, so lists keyed by a name (folders, settings) stay unique.
+    String: () => `Made-up text ${++n}`,
+    Int: () => 3,
+    Float: () => 1234.5,
+    // A made-up matter is an open one: enum values are otherwise picked at random, and a deleted
+    // matter's page offers only Restore, so the screens (and the browser tests) would differ from
+    // run to run.
+    MatterStatus: () => 'OPEN',
+    // A made-up media entry is one in progress, so the screen's status buttons (Dropped, …) can be
+    // pressed; picked at random, a DROPPED entry's Dropped button is disabled.
+    MediaStatus: () => 'IN_PROGRESS',
+    // Any JSON value (automations: a rule's document, a run's trigger, a step's inputs and result):
+    // a small rule, so the rule editor shows real YAML and saving it sends it back.
+    JSON: () => ({
+      trigger: { event: 'activities.activity.imported' },
+      steps: [
+        { id: 'activity', call: 'activities_get', inputs: { id: '{{ trigger.data.id }}' } },
+        { id: 'ready', notify: { title: 'Made-up activity', text: '{{ steps.activity.activity.name }}', link: '/activities' } },
+      ],
+    }),
+    // A made-up run waits for an event: the run page then shows the most (what it waits for, when it goes on).
+    AutomationRunStatus: () => 'WAITING',
+    AutomationTriggerKind: () => 'EVENT',
+    // A made-up track: a wobbly loop of 60 points, so the activity widgets and pages draw a line.
+    Track: () => ({ points: Array.from({ length: 60 }, () => ({})) }),
+    TrackPoint: () => {
+      const step = (track = (track + 1) % 60);
+      const angle = (step / 60) * 2 * Math.PI;
+      const wobble = 1 + 0.25 * Math.sin(angle * 5);
+      return { time: NOW(), latitude: 47.5 + 0.03 * wobble * Math.sin(angle), longitude: 19.04 + 0.05 * wobble * Math.cos(angle), elevationMeters: 120 };
+    },
+  };
+  for (const type of Object.values(schema.getTypeMap())) {
+    if (isObjectType(type) && type.getFields().userErrors !== undefined) mocks[type.name] = () => ({ userErrors: [] });
+  }
+  return addMocksToSchema({
+    schema,
+    mocks,
+    preserveResolvers: false,
+    resolvers: () => ({
+      Query: {
+        preferences: (_: unknown, { key }: { key: string }, { session }: Context) => saved.get(`${session}:${key}`) ?? null,
+      },
+      Mutation: {
+        savePreferences: (_: unknown, { key, document }: { key: string; document: unknown }, { session }: Context) => {
+          const preferences = { key, document, updatedAt: NOW() };
+          saved.set(`${session}:${key}`, preferences);
+          return { preferences, userErrors: [] };
+        },
+      },
+    }),
+  });
+}
+
+type Context = { session: string };
+/** What was saved through `savePreferences`, by session and key. */
+const saved = new Map<string, { key: string; document: unknown; updatedAt: string }>();
+
+/** A cookie's comma-separated values. */
+function cookieList(request: IncomingMessage, name: string): string[] {
+  const cookie = (request.headers.cookie ?? '').split(/;\s*/).find((c) => c.startsWith(`${name}=`));
+  return cookie === undefined ? [] : decodeURIComponent(cookie.slice(name.length + 1)).split(',').filter((v) => v !== '');
+}
+
+/** The introspection answer without the root fields the test left out. */
+function withoutFields(result: { data?: unknown }, missing: string[]): typeof result {
+  const schema = (result.data as { __schema?: { queryType: { fields: { name: string }[] }; mutationType?: { fields: { name: string }[] } } } | undefined)?.__schema;
+  if (schema === undefined || missing.length === 0) return result;
+  schema.queryType.fields = schema.queryType.fields.filter((f) => !missing.includes(f.name));
+  if (schema.mutationType) schema.mutationType.fields = schema.mutationType.fields.filter((f) => !missing.includes(f.name));
+  return result;
+}
+
+const base64url = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
+
+/** An unsigned token with the owner's claims (the app does not check signatures; the gateway would). */
+function idToken(issuer: string): string {
+  const now = Math.floor(Date.now() / 1000);
+  const claims = { iss: issuer, aud: 'admin', sub: 'mock-owner', email: OWNER, email_verified: true, iat: now, exp: now + 3600 };
+  return `${base64url({ alg: 'none', typ: 'JWT' })}.${base64url(claims)}.`;
+}
+
+async function body(request: IncomingMessage): Promise<string> {
+  let text = '';
+  for await (const chunk of request) text += chunk;
+  return text;
+}
+
+function json(response: ServerResponse, value: unknown, status = 200): void {
+  response.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(value));
+}
+
+const madeUpFile = (path: string) => ({
+  id: crypto.randomUUID(),
+  path,
+  size: 21,
+  mediaType: 'text/plain',
+  sha256: '0'.repeat(64),
+  createdAt: NOW(),
+  updatedAt: NOW(),
+});
+
+/**
+ * Made-up answers report no failures: a field named `error` or `…Error` (a sync's or a render's
+ * last error) is null, and so are `deletedAt` (nothing made up is in a bin) and `pausedReason`
+ * (no rule paused itself), so a screen shows its normal state. GraphQL errors (the operation does
+ * not fit the API) stay.
+ */
+function withoutFailures<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(withoutFailures) as T;
+  if (value === null || typeof value !== 'object') return value;
+  return Object.fromEntries(
+    Object.entries(value).map(([key, field]) =>
+      key !== 'errors' && (/(^e|E)rror$/.test(key) || key === 'deletedAt' || key === 'pausedReason') && typeof field === 'string'
+        ? [key, null]
+        : [key, withoutFailures(field)],
+    ),
+  ) as T;
+}
+
+export function mockApi(): Plugin {
+  const schema = mockSchema();
+  return {
+    name: 'personal-hub-mock-api',
+    configureServer(server) {
+      server.middlewares.use(async (request, response, next) => {
+        const origin = `http://${request.headers.host}`;
+        const issuer = `${origin}/mock-oidc`;
+        const url = new URL(request.url ?? '/', origin);
+        switch (url.pathname) {
+          case '/config.json':
+            return json(response, { authority: issuer, clientId: 'admin' });
+          case '/mock-oidc/.well-known/openid-configuration':
+            return json(response, {
+              issuer,
+              authorization_endpoint: `${issuer}/auth`,
+              token_endpoint: `${issuer}/token`,
+              end_session_endpoint: `${issuer}/logout`,
+              jwks_uri: `${issuer}/keys`,
+              response_types_supported: ['code'],
+              code_challenge_methods_supported: ['S256'],
+            });
+          case '/mock-oidc/auth': {
+            // Logged in at once, also for a silent login (prompt=none).
+            const back = new URL(url.searchParams.get('redirect_uri') ?? `${origin}/callback`);
+            back.searchParams.set('code', 'mock-code');
+            back.searchParams.set('state', url.searchParams.get('state') ?? '');
+            response.writeHead(302, { location: back.toString() }).end();
+            return;
+          }
+          case '/mock-oidc/token':
+            await body(request);
+            return json(response, {
+              access_token: 'mock-access-token',
+              id_token: idToken(issuer),
+              refresh_token: 'mock-refresh-token',
+              token_type: 'Bearer',
+              expires_in: 3600,
+              scope: 'openid email profile offline_access',
+            });
+          case '/mock-oidc/logout': {
+            const back = url.searchParams.get('post_logout_redirect_uri') ?? `${origin}/`;
+            response.writeHead(302, { location: back }).end();
+            return;
+          }
+          case '/graphql': {
+            const { query, variables } = JSON.parse(await body(request)) as { query: string; variables?: Record<string, unknown> };
+            const operation = /^\s*(?:query|mutation)\s+(\w+)/.exec(query)?.[1] ?? '';
+            if (cookieList(request, 'mock-fail').includes(operation)) return json(response, { errors: [{ message: `${operation}: made-up failure` }] });
+            const missing = cookieList(request, 'mock-missing');
+            const contextValue: Context = { session: cookieList(request, 'mock-session')[0] ?? 'default' };
+            const result = await graphql({ schema, source: query, variableValues: variables, contextValue });
+            return json(response, withoutFields(withoutFailures(result), missing));
+          }
+        }
+        if (url.pathname.startsWith('/files/') && request.method === 'PUT') {
+          await body(request);
+          return json(response, madeUpFile(decodeURIComponent(url.pathname.slice('/files/'.length))), 201);
+        }
+        if (url.pathname.startsWith('/files/') || url.pathname.startsWith('/ids/')) {
+          response.writeHead(200, { 'content-type': 'text/plain' }).end('A made-up file body.\n');
+          return;
+        }
+        next();
+      });
+    },
+  };
+}

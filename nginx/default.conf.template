@@ -1,0 +1,51 @@
+# admin: serves the built app's files, nothing else. The proxy routes /graphql on this
+# address straight to gateway-admin. ${...} values come from the environment at start.
+server {
+    listen 8080;
+    root /usr/share/nginx/html;
+
+    location = /config.json {
+        include /etc/nginx/conf.d/security-headers.inc;
+        add_header Cache-Control "no-store" always;
+        default_type application/json;
+        return 200 '{"authority":"https://${AUTH_HOST}/dex","clientId":"admin"}';
+    }
+
+    # The privacy policy Google's consent screen links to: public, no login.
+    location = /privacy {
+        include /etc/nginx/conf.d/security-headers.inc;
+        add_header Cache-Control "no-cache" always;
+        default_type text/html;
+        try_files /privacy.html =404;
+    }
+
+    # The service worker (push notifications) and the web app manifest: never cached, so a new
+    # version is picked up at once; the worker's scope is the whole app.
+    location = /sw.js {
+        include /etc/nginx/conf.d/security-headers.inc;
+        add_header Cache-Control "no-cache" always;
+        default_type application/javascript;
+    }
+
+    location = /manifest.webmanifest {
+        include /etc/nginx/conf.d/security-headers.inc;
+        add_header Cache-Control "no-cache" always;
+        default_type application/manifest+json;
+    }
+
+    location /icons/ {
+        include /etc/nginx/conf.d/security-headers.inc;
+        add_header Cache-Control "public, max-age=86400" always;
+    }
+
+    location /assets/ {
+        include /etc/nginx/conf.d/security-headers.inc;
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+    }
+
+    location / {
+        include /etc/nginx/conf.d/security-headers.inc;
+        add_header Cache-Control "no-cache" always;
+        try_files $uri /index.html;
+    }
+}
