@@ -36,6 +36,9 @@ function mockSchema(): GraphQLSchema {
     // matter's page offers only Restore, so the screens (and the browser tests) would differ from
     // run to run.
     MatterStatus: () => 'OPEN',
+    // A made-up media entry is one in progress, so the screen's status buttons (Dropped, …) can be
+    // pressed; picked at random, a DROPPED entry's Dropped button is disabled.
+    MediaStatus: () => 'IN_PROGRESS',
     // Any JSON value (automations: a rule's document, a run's trigger, a step's inputs and result):
     // a small rule, so the rule editor shows real YAML and saving it sends it back.
     JSON: () => ({
