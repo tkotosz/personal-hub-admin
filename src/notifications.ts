@@ -12,6 +12,7 @@ export type PushDevice = {
 export type NotificationStatus = 'QUEUED' | 'HELD' | 'SENT' | 'FAILED' | 'EXPIRED' | 'NO_DEVICE' | 'REJECTED' | 'DUPLICATE';
 
 export type Delivery = {
+  channel: 'PUSH' | 'EMAIL';
   device: { id: string; name: string } | null;
   status: 'SENT' | 'FAILED' | 'GONE';
   at: string;
@@ -30,6 +31,7 @@ export type Notification = {
   requestedAt: string;
   sentAt: string | null;
   reason: string | null;
+  channels: NotificationChannels;
   deliveries: Delivery[];
 };
 
@@ -41,21 +43,104 @@ export type Page<T> = {
 
 export type NotificationSettings = { quietHoursStart: string | null; quietHoursEnd: string | null; timeZone: string };
 
+/** How a notification reaches the owner (personal-hub contract/notifications.md, "Channels"). */
+export type NotificationChannels = 'PUSH' | 'EMAIL' | 'PUSH_THEN_EMAIL' | 'BOTH';
+
+/** The email settings: the address, why email can't go now (null: it can), the choices per sender. */
+export type EmailSettings = {
+  emailAddress: string | null;
+  emailProblem: string | null;
+  channelOverrides: { source: string; channels: NotificationChannels }[];
+  senders: string[];
+};
+
 const DEVICE = 'id name registeredAt lastSentAt lastFailedAt';
-const NOTIFICATION = 'id source title text link urgency status requestedAt sentAt reason deliveries { device { id name } status at error }';
+const NOTIFICATION =
+  'id source title text link urgency status requestedAt sentAt reason channels deliveries { channel device { id name } status at error }';
 const SETTINGS = 'quietHoursStart quietHoursEnd timeZone';
+const EMAIL_SETTINGS = 'emailAddress emailProblem channelOverrides { source channels } senders';
 const ERRORS = 'userErrors { path code message }';
 
 /** What the screen shows at once: the public key, the devices, the settings. */
 export async function loadNotifier(token: string): Promise<{
   pushPublicKey: string;
   pushDevices: Page<PushDevice>;
-  notificationSettings: NotificationSettings;
+  notificationSettings: NotificationSettings & EmailSettings;
 }> {
   return graphql(
     token,
-    `query Notifier { pushPublicKey pushDevices(first: 100) { nodes { ${DEVICE} } pageInfo { hasNextPage endCursor } totalCount } notificationSettings { ${SETTINGS} } }`,
+    `query Notifier { pushPublicKey pushDevices(first: 100) { nodes { ${DEVICE} } pageInfo { hasNextPage endCursor } totalCount } notificationSettings { ${SETTINGS} ${EMAIL_SETTINGS} } }`,
   );
+}
+
+type EmailPayload = { notificationSettings: EmailSettings | null; userErrors: UserError[] };
+
+/** Sets (or, with null, clears) the address notifications are emailed to. */
+export async function setNotificationEmail(token: string, address: string | null): Promise<EmailPayload> {
+  const data = await graphql<{ setNotificationEmail: EmailPayload }>(
+    token,
+    `mutation SetNotificationEmail($input: NotificationEmailInput!) { setNotificationEmail(input: $input) { notificationSettings { ${EMAIL_SETTINGS} } ${ERRORS} } }`,
+    { input: { address } },
+  );
+  return data.setNotificationEmail;
+}
+
+/** The channels for one sender from now on; null: as the sender asks. */
+export async function setNotificationChannels(
+  token: string,
+  source: string,
+  channels: NotificationChannels | null,
+): Promise<EmailPayload> {
+  const data = await graphql<{ setNotificationChannels: EmailPayload }>(
+    token,
+    `mutation SetNotificationChannels($input: NotificationChannelsInput!) { setNotificationChannels(input: $input) { notificationSettings { ${EMAIL_SETTINGS} } ${ERRORS} } }`,
+    { input: { source, channels } },
+  );
+  return data.setNotificationChannels;
+}
+
+/** A test notification to the email address. */
+export async function sendTestEmail(token: string): Promise<TestPayload> {
+  const data = await graphql<{ sendTestNotification: TestPayload }>(
+    token,
+    `mutation SendTestEmail { sendTestNotification(byEmail: true) { notification { id } ${ERRORS} } }`,
+  );
+  return data.sendTestNotification;
+}
+
+/** The words for each choice of channels. */
+export const CHANNELS_LABEL: Record<NotificationChannels, string> = {
+  PUSH: 'Push only',
+  EMAIL: 'Email only',
+  PUSH_THEN_EMAIL: 'Push, then email if no device takes it',
+  BOTH: 'Push and email',
+};
+
+/** What the email problem means for the owner; null when email can go. */
+export function emailProblemText(problem: string | null, address: string | null): string | null {
+  if (address === null) return 'No address: notifications are not emailed.';
+  switch (problem) {
+    case null:
+      return null;
+    case 'NOT_GRANTED':
+    case 'NOT_CONNECTED':
+    case 'CLIENT_MISSING':
+      return 'No Gmail connection: connect "Gmail for notifications" (gmail.send) on the Connections screen and grant it to the notifier.';
+    case 'FAILING':
+      return 'The Gmail connection fails: connect it again on the Connections screen.';
+    case 'MISSING_SCOPE':
+      return 'The Gmail connection lacks gmail.send: connect it again with that scope.';
+    case 'UNAVAILABLE':
+      return 'The connections service did not answer; try again in a moment.';
+    default:
+      return `Email cannot go now: ${problem}.`;
+  }
+}
+
+/** One delivery as the history shows it: by email, or to which device. */
+export function deliveryText(delivery: Delivery): string {
+  const to = delivery.channel === 'EMAIL' ? 'email' : (delivery.device?.name ?? 'removed device');
+  return `${to}: ${delivery.status.toLowerCase()}${delivery.error !== null ? ` (${delivery.error})` : ''}`;
 }
 
 /** Newest first. */

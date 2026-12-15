@@ -210,6 +210,15 @@ test('notifications: the app is installable, and quiet hours and a test notifica
   await page.waitForLoadState('networkidle');
   const said = await here.textContent();
   assert.match(said ?? '', /Allow notifications on this device|can't get push notifications|blocked for this site/, said ?? '');
+  const email = page.getByRole('region', { name: 'Email' });
+  await email.getByLabel('Address').fill('owner@example.org');
+  await email.getByRole('button', { name: 'Save' }).click();
+  await page.getByText('Email address saved.').waitFor();
+  const channels = email.getByRole('list', { name: 'Channels by service' }).getByRole('combobox').first();
+  if (await channels.count()) {
+    await channels.selectOption('EMAIL');
+    await page.getByText(/Channels for .* saved\./).waitFor();
+  }
   const quiet = page.getByRole('region', { name: 'Quiet hours' });
   await quiet.getByRole('button', { name: 'Save' }).click();
   await page.getByText('Quiet hours saved.').waitFor();
