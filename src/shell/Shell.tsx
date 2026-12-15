@@ -2,9 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { graphql, SessionExpired } from '../api.ts';
 import { AvailableContext, loadAvailable, type Available } from '../available.ts';
 import { ActivitiesPage } from '../activities/ActivitiesPage.tsx';
+import { BillsPage } from '../bills/BillsPage.tsx';
 import { FilesPage } from '../files/FilesPage.tsx';
 import { Home } from '../home/Home.tsx';
+import { InventoryPage } from '../inventory/InventoryPage.tsx';
 import { MattersScreen } from '../matters/MattersScreen.tsx';
+import { MediaPage } from '../media/MediaPage.tsx';
 import { ShareScreen } from '../matters/ShareScreen.tsx';
 import { NotificationsPage } from '../notifications/NotificationsPage.tsx';
 import { SearchPage } from '../search/SearchPage.tsx';
@@ -199,6 +202,10 @@ function Page({ page, name, onEditing }: { page: PageProps; name: string | null;
   if (path === '/notifications') return <NotificationsPage {...page} />;
   if (path === '/activities') return <ActivitiesPage {...page} />;
   if (path === '/browse') return <FilesPage {...page} />;
+  // A link with a filter (`?status=`, `?kind=`, `?order=`) starts the list afresh with it.
+  if (path === '/media') return <MediaPage key={['status', 'kind', 'order'].map((k) => page.search.get(k)).join('|')} {...page} />;
+  if (path === '/inventory') return <InventoryPage {...page} />;
+  if (path === '/bills') return <BillsPage key={page.search.get('status') ?? ''} {...page} />;
   if (path === '/matters' || path.startsWith('/matters/'))
     return <MattersScreen token={page.token} path={path} startNew={page.search.has('new')} onSessionExpired={page.onSessionExpired} navigate={page.navigate} />;
   if (path.startsWith('/share/'))

@@ -171,3 +171,19 @@ h2 { font-size: 17px; } h3 { font-size: 12px; text-transform: uppercase; letter-
   .sheet { align-items: center; }
   .sheet .panel { border-radius: 18px; border: 1px solid var(--line); }
 }
+
+/* choices as chips: filters by kind or status, a page's tabs */
+.chips { display: flex; gap: 6px; overflow-x: auto; margin: 0 0 10px; padding-bottom: 2px; scrollbar-width: none; }
+.chips button { flex: none; border: 1px solid var(--line); background: var(--card); color: var(--muted); border-radius: 999px; padding: 5px 12px; font-size: 13px; }
+.chips button.on { background: var(--text); color: #111; border-color: var(--text); font-weight: 600; }
+.form .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.form .check { display: flex; flex-direction: row; align-items: center; gap: 8px; color: var(--text); }
+.form .check input { width: auto; }
+.sum { display: flex; justify-content: space-between; font-weight: 600; padding: 8px 0 2px; border-top: 1px solid var(--line); margin-top: 4px; }
+.cover { width: 38px; height: 52px; border-radius: 6px; flex: none; display: grid; place-items: end start; padding: 3px 4px; font-size: 9px; font-weight: 700; color: #111; text-transform: uppercase; overflow: hidden; }
+.covers { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+.covers .cv { flex: none; width: 82px; }
+.covers .cv .cover { width: 82px; height: 112px; font-size: 10px; place-items: end start; padding: 6px; line-height: 1.15; text-transform: none; font-weight: 650; }
+.covers .cv span { display: block; font-size: 11px; color: var(--muted); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kind-MOVIE { background: #f59e0b; } .kind-SERIES { background: #fb7185; } .kind-ANIME { background: #a78bfa; }
+.kind-MANGA { background: #f472b6; } .kind-BOOK { background: #34d399; } .kind-GAME { background: #60a5fa; }

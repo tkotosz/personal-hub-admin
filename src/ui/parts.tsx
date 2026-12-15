@@ -134,3 +134,32 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
     </div>
   );
 }
+
+/** One of a few choices, as a row of chips (a filter by kind, a page's tabs). */
+export function Chips<T extends string | number | null>({ label, value, choices, onChange }: { label: string; value: T; choices: { value: T; label: string }[]; onChange: (value: T) => void }) {
+  return (
+    <div className="chips" role="group" aria-label={label}>
+      {choices.map((c) => (
+        <button key={String(c.value)} type="button" className={c.value === value ? 'on' : ''} aria-pressed={c.value === value} onClick={() => onChange(c.value)}>
+          {c.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Label and value pairs: an opened item's details. Pairs without a value are left out. */
+export function Facts({ facts }: { facts: [string, ReactNode][] }) {
+  const shown = facts.filter(([, value]) => value !== null && value !== undefined && value !== '');
+  if (shown.length === 0) return null;
+  return (
+    <dl className="facts">
+      {shown.map(([label, value]) => (
+        <div key={label} style={{ display: 'contents' }}>
+          <dt>{label}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}

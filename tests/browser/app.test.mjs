@@ -239,6 +239,41 @@ test('Quick add: a new matter and an upload to the inbox', async (t) => {
   await page.getByRole('heading', { name: 'inbox' }).waitFor();
 });
 
+test('Quick add: a media entry, an inventory item and a bill by hand are saved', async (t) => {
+  const page = await openApp(t);
+  const quickAdd = async (name) => {
+    await page.getByRole('button', { name: 'Quick add' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: new RegExp(`^${name}`) }).click();
+  };
+
+  await quickAdd('Media entry');
+  await page.waitForURL(/\/media\?new$/);
+  await page.getByLabel('Original title').fill('A made-up film');
+  await page.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click();
+  await page.getByRole('status').filter({ hasText: /^Added / }).waitFor();
+
+  await quickAdd('Inventory item');
+  await page.waitForURL(/\/inventory\?new$/);
+  await page.getByLabel('Name').fill('A made-up kettle');
+  await page.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click();
+  await page.waitForURL(/\/inventory\?item=/);
+  await page.getByRole('button', { name: 'No longer have it' }).waitFor();
+
+  await quickAdd('Bill by hand');
+  await page.waitForURL(/\/bills\?new$/);
+  await page.getByLabel('Amount').fill('12000');
+  await page.getByRole('button', { name: 'Add the bill' }).click();
+  await page.waitForURL(/\/bills\?tab=bills&bill=/);
+  await page.getByRole('dialog').getByText('To pay').waitFor();
+});
+
+test('bills: a draft statement is marked sent', async (t) => {
+  const page = await openApp(t, { path: '/bills?statement=s1' });
+  await page.getByRole('button', { name: 'Mark sent' }).click();
+  await page.locator('.confirm').getByRole('button', { name: 'Mark sent' }).click();
+  await page.getByText('Marked sent.').waitFor();
+});
+
 test('a link to one file opens it', async (t) => {
   const page = await openApp(t, { path: '/browse?path=inbox&file=f1' });
   await page.getByRole('dialog').getByRole('button', { name: 'Download' }).waitFor();
@@ -258,6 +293,23 @@ const PAGES = [
   '/matters',
   '/matters/closed',
   '/matters/search',
+  '/media',
+  '/media?status=IN_PROGRESS',
+  '/media?entry=m1',
+  '/inventory',
+  '/inventory?tab=purchases',
+  '/inventory?tab=deadlines',
+  '/inventory?tab=spending',
+  '/inventory?item=i1',
+  '/inventory?purchase=p1',
+  '/bills',
+  '/bills?status=DRAFT',
+  '/bills?statement=s1',
+  '/bills?tab=bills',
+  '/bills?tab=bills&bill=b1',
+  '/bills?tab=costs',
+  '/bills?tab=recurring',
+  '/bills?tab=properties',
 ];
 
 test('every page loads its data from the API without an error', async (t) => {

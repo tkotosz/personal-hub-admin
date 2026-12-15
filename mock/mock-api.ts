@@ -57,6 +57,8 @@ function mockSchema(): GraphQLSchema {
     // A made-up run waits for an event: the run page then shows the most (what it waits for, when it goes on).
     AutomationRunStatus: () => 'WAITING',
     AutomationTriggerKind: () => 'EVENT',
+    // Made-up statements are drafts, so the statement page offers its main action (mark sent).
+    StatementStatus: () => 'DRAFT',
     // A made-up track: a wobbly loop of 60 points, so the activity widgets and pages draw a line.
     Track: () => ({ points: Array.from({ length: 60 }, () => ({})) }),
     TrackPoint: () => {
