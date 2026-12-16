@@ -2522,13 +2522,17 @@ type UnregisterPushDevicePayload {
 }
 
 type DeleteNotificationPayload {
-  """The id of the notification deleted."""
+  """
+  The id of the notification deleted.
+  """
   deletedId: ID
   userErrors: [UserError!]!
 }
 
 type ClearNotificationHistoryPayload {
-  """How many notifications were deleted."""
+  """
+  How many notifications were deleted.
+  """
   removed: Int!
   userErrors: [UserError!]!
 }
