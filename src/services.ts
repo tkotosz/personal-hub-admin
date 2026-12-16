@@ -1,3 +1,6 @@
+import type { ReactNode } from 'react';
+import { bell } from './ui/bell.tsx';
+
 /**
  * The hub's services as this app shows them: a name, a sign and a color for widgets and the Apps
  * grid, the address of their pages, and the root query field that tells whether the service is
@@ -22,8 +25,8 @@ export type ServiceId =
 export type Service = {
   id: ServiceId;
   name: string;
-  /** One character, drawn in the service's color. */
-  sign: string;
+  /** One character (or a drawn sign, such as Notifications' bell), in the service's color. */
+  sign: ReactNode;
   /** Where its pages start. */
   path: string;
   /** A root query field only this service answers: in the composed API means it runs. */
@@ -40,7 +43,7 @@ export const SERVICES: Service[] = [
   { id: 'mail', name: 'Mail', sign: '✉', path: '/mail', field: 'mailStatus' },
   { id: 'files', name: 'Files', sign: '▤', path: '/browse', field: 'folders' },
   { id: 'shares', name: 'Shares', sign: '⇗', path: '/shares', field: 'shares' },
-  { id: 'notifications', name: 'Notifications', sign: '◔', path: '/notifications', field: 'notifications' },
+  { id: 'notifications', name: 'Notifications', sign: bell, path: '/notifications', field: 'notifications' },
   { id: 'automations', name: 'Automations', sign: '↻', path: '/automations', field: 'automationRules' },
   { id: 'connections', name: 'Connections', sign: '⚿', path: '/connections', field: 'connectionsStatus' },
   { id: 'sync', name: 'Sources', sign: '⇣', path: '/sources', field: 'syncSources' },
