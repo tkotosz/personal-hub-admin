@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { graphql } from '../api.ts';
 import type { PageProps } from '../shell/Shell.tsx';
 import { count, hoursMinutes, km, sportName, when } from '../ui/format.ts';
-import { ErrorNote, PageHead, Rows, Sheet, TrackLine } from '../ui/parts.tsx';
+import { ErrorNote, PageHead, Rows, Sheet } from '../ui/parts.tsx';
+import { TrackMap } from './TrackMap.tsx';
 import { useApi } from '../useApi.ts';
 import {
   getActivity,
@@ -296,7 +297,7 @@ function OpenedActivity({ id, token, navigate, onSessionExpired, onRenamed }: { 
       {notice !== null && <p className="ok" role="status">{notice}</p>}
       <ErrorNote message={error} />
       <div className="card">
-        <TrackLine points={points?.points ?? []} height={220} />
+        <TrackMap points={points?.points ?? []} height={300} />
         <div className="stats">
           <div>
             <b>{km(activity.distanceMeters)}</b>

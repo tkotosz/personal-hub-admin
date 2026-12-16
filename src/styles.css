@@ -132,6 +132,10 @@ div.w { cursor: pointer; }
 .bars-l { display: flex; gap: 6px; margin-top: 4px; font-size: 10px; color: var(--muted); }
 .bars-l span { flex: 1; text-align: center; }
 .map { display: block; border-radius: 10px; background: linear-gradient(160deg, #1f2a2a, #122030 70%, #0f2742); margin: 6px 0 8px; }
+.track-map { border-radius: 10px; overflow: hidden; margin: 6px 0 8px; background: #0f1115; }
+.track-marker { display: block; width: 14px; height: 14px; border-radius: 50%; border: 3px solid var(--activities); box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.45); }
+.track-marker.start { background: #fff; }
+.track-marker.finish { background: var(--activities); border-color: #fff; }
 .empty-map { height: 80px; display: grid; place-items: center; font-size: 12px; }
 .stats { display: flex; gap: 16px; flex-wrap: wrap; }
 .stats div b { display: block; font-size: 15px; }
