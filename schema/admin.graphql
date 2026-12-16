@@ -4229,6 +4229,10 @@ enum SyncSourceKind {
   The owner's public MyAnimeList anime and manga lists (coded; needs the MyAnimeList connection): its fetches give items, one per change of an entry.
   """
   MYANIMELIST
+  """
+  The owner's Steam games (coded; needs the Steam connection): its fetches give items, one per game played since.
+  """
+  STEAM
 }
 
 """
