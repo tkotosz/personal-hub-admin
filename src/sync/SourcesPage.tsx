@@ -10,6 +10,7 @@ import {
   fetchSource,
   field,
   host,
+  loadExports,
   loadItems,
   loadSource,
   loadSources,
@@ -17,6 +18,7 @@ import {
   updateSource,
   type ItemLink,
   type SourceChanges,
+  type SyncExport,
   type SyncItem,
   type SyncSource,
 } from './api.ts';
@@ -73,7 +75,8 @@ function Sources({ token, search, navigate, onSessionExpired }: PageProps) {
                 <div className="t">
                   <b>{source.name}</b>
                   <span>
-                    {host(source.feedUrl)} · every {every(source.fetchEverySeconds)} · {source.itemCount} items
+                    {source.kind === 'IMDB' ? 'IMDb ratings and watchlist' : host(source.feedUrl)} · every {every(source.fetchEverySeconds)}
+                    {source.kind === 'FEED' && ` · ${source.itemCount} items`}
                   </span>
                 </div>
                 <div className="end">
@@ -98,6 +101,7 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
   const { busy, error, run, succeeded } = useApi(onSessionExpired);
   const [source, setSource] = useState<SyncSource | null | undefined>(undefined);
   const [items, setItems] = useState<SyncItem[]>([]);
+  const [exports, setExports] = useState<SyncExport[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const [changing, setChanging] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -107,7 +111,8 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
       run(async () => {
         const loaded = await loadSource(token, id);
         setSource(loaded);
-        setItems(loaded === null ? [] : await loadItems(token, loaded.name));
+        setItems(loaded === null || loaded.kind !== 'FEED' ? [] : await loadItems(token, loaded.name));
+        setExports(loaded === null || loaded.kind === 'FEED' ? [] : await loadExports(token, loaded.name));
       }),
     [run, token, id],
   );
@@ -130,7 +135,9 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
     const result = await run(() => fetchSource(token, source.id));
     if (!succeeded(result) || result === undefined) return;
     setNotice(
-      result.problem !== null
+      result.queued
+        ? 'Asked: the fetch runs within a minute. IMDb prepares an export for a few minutes, so come back later.'
+        : result.problem !== null
         ? `The fetch failed: ${result.problem.message}`
         : result.newItems.length === 0
           ? 'Fetched: nothing new.'
@@ -149,11 +156,33 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
   const facts: [string, ReactNode][] = [
     ['Status', <Pill tone={state.tone}>{state.text}</Pill>],
     ['Feed', source.feedUrl === null ? null : <a href={source.feedUrl} target="_blank" rel="noreferrer">{source.feedUrl}</a>],
+    [
+      'Needs',
+      source.connection === null ? null : (
+        <a
+          href="/connections"
+          onClick={(e) => {
+            e.preventDefault();
+            navigate('/connections');
+          }}
+        >
+          the {source.connection} connection, granted to sync
+        </a>
+      ),
+    ],
     ['Item pages', source.feedUrl === null ? null : source.itemLink === 'GUID' ? "from each item's guid" : "from each item's link"],
     ['Fetched every', every(source.fetchEverySeconds)],
-    ['Keeps', `the newest ${source.keep} items, and those the feed still lists`],
-    ['Items kept', `${source.itemCount}${source.newestItemAt === null ? '' : `, newest ${when(source.newestItemAt)}`}`],
-    ['Announces', source.announcing ? 'each new item (sync.item.received)' : 'not yet: the next fetch that works only fills the store'],
+    ['Keeps', source.kind === 'FEED' ? `the newest ${source.keep} items, and those the feed still lists` : `the last ${source.keep} exports`],
+    ['Items kept', source.kind !== 'FEED' ? null : `${source.itemCount}${source.newestItemAt === null ? '' : `, newest ${when(source.newestItemAt)}`}`],
+    [
+      'Announces',
+      source.announcing
+        ? source.kind === 'FEED'
+          ? 'each new item (sync.item.received)'
+          : 'each new export (sync.export.received)'
+        : 'not yet: the next fetch that works only fills the store',
+    ],
+    ['Fetch asked', source.fetchAsked ? 'yes: it runs within a minute' : null],
     ['Last fetch', at(source.status.lastFetchAt) ?? 'never'],
     ['Last success', at(source.status.lastSuccessAt)],
     ['Failing since', source.status.failingSince === null ? null : <span className="bad">{at(source.status.failingSince)}</span>],
@@ -189,9 +218,11 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
           <button className="btn" onClick={() => setChanging(true)}>
             Change settings
           </button>
-          <button className="btn danger" onClick={() => setConfirming(true)}>
-            Delete
-          </button>
+          {source.kind === 'FEED' && (
+            <button className="btn danger" onClick={() => setConfirming(true)}>
+              Delete
+            </button>
+          )}
         </div>
       </div>
       {confirming && (
@@ -205,8 +236,27 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
           </button>
         </div>
       )}
-      <h2>Latest items</h2>
-      <div className="card list" aria-label="Items">
+      {source.kind !== 'FEED' && (
+        <>
+          <h2>Latest exports</h2>
+          <div className="card list" aria-label="Exports">
+            {exports.length === 0 && <p className="muted empty">No export yet: the first fetch that works exports everything once.</p>}
+            {exports.map((e) => (
+              <div key={e.id} className="r">
+                <div className="t">
+                  <b>{e.export}</b>
+                  <span>
+                    {e.rows} rows · {e.path}
+                  </span>
+                </div>
+                <div className="end muted">{when(e.receivedAt)}</div>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+      {source.kind === 'FEED' && <h2>Latest items</h2>}
+      {source.kind === 'FEED' && <div className="card list" aria-label="Items">
         {items.length === 0 && <p className="muted empty">Nothing kept yet: the first fetch fills the store.</p>}
         {items.map((item) => {
           const by = field(item, 'author');
@@ -229,7 +279,7 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
             </a>
           );
         })}
-      </div>
+      </div>}
       {changing && (
         <Sheet title={`${source.name}: settings`} onClose={() => setChanging(false)}>
           <SettingsForm

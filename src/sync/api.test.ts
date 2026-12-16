@@ -11,6 +11,8 @@ const source = (changes: Partial<SyncSource> = {}, status: Partial<SyncSource['s
   feedUrl: 'https://telex.hu/rss',
   itemLink: 'LINK',
   announcing: true,
+  connection: null,
+  fetchAsked: false,
   createdAt: '2026-12-16T08:00:00.000Z',
   itemCount: 50,
   newestItemAt: null,
