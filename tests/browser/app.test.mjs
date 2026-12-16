@@ -209,6 +209,34 @@ test("a list widget's row opens its item; its header and the space around the ro
   await page.waitForURL(/\/matters$/);
 });
 
+// The map's tiles come from OpenFreeMap; the tests never reach it.
+const TILES = 'https://tiles.openfreemap.org/**';
+const EMPTY_STYLE = JSON.stringify({ version: 8, sources: {}, layers: [{ id: 'ground', type: 'background', paint: { 'background-color': '#111' } }] });
+
+async function openActivity(page) {
+  await page.getByRole('link', { name: 'Home' }).click();
+  await page.locator('.home [data-widget="activities.latest"]').click();
+  await page.waitForURL(/\/activities\?activity=/);
+}
+
+test('an opened activity shows its track on a map, with start and finish', async (t) => {
+  const page = await openApp(t);
+  await page.context().route(TILES, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: EMPTY_STYLE }));
+  await openActivity(page);
+  const map = page.getByRole('region', { name: 'Map of the track' });
+  await map.locator('canvas.maplibregl-canvas').waitFor();
+  await map.locator('.track-marker.start').waitFor();
+  await map.locator('.track-marker.finish').waitFor();
+});
+
+test("without the map's tiles an opened activity shows the plain track line", async (t) => {
+  const page = await openApp(t);
+  await page.context().route(TILES, (route) => route.fulfill({ status: 404 }));
+  await openActivity(page);
+  await page.getByRole('img', { name: 'The track' }).waitFor();
+  assert.equal(await page.getByRole('region', { name: 'Map of the track' }).count(), 0);
+});
+
 test('a failing widget shows Retry while the others still draw', async (t) => {
   const page = await openApp(t, { fail: ['FilesInbox'] });
   const inbox = page.locator('.home [data-widget="files.inbox"]');

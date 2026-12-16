@@ -41,6 +41,15 @@ server {
     location /assets/ {
         include /etc/nginx/conf.d/security-headers.inc;
         add_header Cache-Control "public, max-age=31536000, immutable" always;
+
+        # nginx's types have no .mjs, and a browser refuses a worker that isn't JavaScript
+        # (the map's worker is one).
+        location ~ \.mjs$ {
+            include /etc/nginx/conf.d/security-headers.inc;
+            add_header Cache-Control "public, max-age=31536000, immutable" always;
+            types { }
+            default_type text/javascript;
+        }
     }
 
     location / {
