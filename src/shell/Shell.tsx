@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { graphql, SessionExpired } from '../api.ts';
 import { AvailableContext, loadAvailable, type Available } from '../available.ts';
 import { ActivitiesPage } from '../activities/ActivitiesPage.tsx';
@@ -13,6 +13,7 @@ import { MailPage } from '../mail/MailPage.tsx';
 import { MattersScreen } from '../matters/MattersScreen.tsx';
 import { MediaPage } from '../media/MediaPage.tsx';
 import { ShareScreen } from '../matters/ShareScreen.tsx';
+import { bell } from '../ui/bell.tsx';
 import { NotificationsPage } from '../notifications/NotificationsPage.tsx';
 import { SearchPage } from '../search/SearchPage.tsx';
 import { SharesPage } from '../shares/SharesPage.tsx';
@@ -168,7 +169,7 @@ export function Shell({ token, profile, onSignOut, onSessionExpired }: Props) {
           <button className="plus" onClick={() => setAdding(true)} aria-label="Quick add">
             +
           </button>
-          <Tab label="Notifications" sign="◔" to="/notifications" on={place === 'notifications'} navigate={navigate} dot={unseen} />
+          <Tab label="Notifications" sign={bell} to="/notifications" on={place === 'notifications'} navigate={navigate} dot={unseen} />
           <Tab label="Apps" sign="▦" to="/apps" on={place === 'apps'} navigate={navigate} />
         </nav>
 
@@ -178,7 +179,7 @@ export function Shell({ token, profile, onSignOut, onSessionExpired }: Props) {
   );
 }
 
-function Tab({ label, sign, to, on, navigate, dot = false }: { label: string; sign: string; to: string; on: boolean; navigate: (to: string) => void; dot?: boolean }) {
+function Tab({ label, sign, to, on, navigate, dot = false }: { label: string; sign: ReactNode; to: string; on: boolean; navigate: (to: string) => void; dot?: boolean }) {
   return (
     <a
       href={to}
