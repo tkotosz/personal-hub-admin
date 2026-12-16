@@ -5,6 +5,7 @@ import { ActivitiesPage } from '../activities/ActivitiesPage.tsx';
 import { AutomationsPage } from '../automations/AutomationsPage.tsx';
 import { BillsPage } from '../bills/BillsPage.tsx';
 import { ConnectionsPage } from '../connections/ConnectionsPage.tsx';
+import { SourcesPage } from '../sync/SourcesPage.tsx';
 import { FilesPage } from '../files/FilesPage.tsx';
 import { Home } from '../home/Home.tsx';
 import { InventoryPage } from '../inventory/InventoryPage.tsx';
@@ -215,6 +216,7 @@ function Page({ page, name, onEditing }: { page: PageProps; name: string | null;
   if (path === '/shares') return <SharesPage {...page} />;
   if (path === '/automations') return <AutomationsPage {...page} />;
   if (path === '/connections') return <ConnectionsPage {...page} />;
+  if (path === '/sources') return <SourcesPage {...page} />;
   if (path === '/matters' || path.startsWith('/matters/'))
     return <MattersScreen token={page.token} path={path} startNew={page.search.has('new')} onSessionExpired={page.onSessionExpired} navigate={page.navigate} />;
   if (path.startsWith('/share/'))

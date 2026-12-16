@@ -16,6 +16,7 @@ export type ServiceId =
   | 'notifications'
   | 'automations'
   | 'connections'
+  | 'sync'
   | 'search';
 
 export type Service = {
@@ -42,6 +43,7 @@ export const SERVICES: Service[] = [
   { id: 'notifications', name: 'Notifications', sign: '◔', path: '/notifications', field: 'notifications' },
   { id: 'automations', name: 'Automations', sign: '↻', path: '/automations', field: 'automationRules' },
   { id: 'connections', name: 'Connections', sign: '⚿', path: '/connections', field: 'connectionsStatus' },
+  { id: 'sync', name: 'Sources', sign: '⇣', path: '/sources', field: 'syncSources' },
   { id: 'search', name: 'Search', sign: '⌕', path: '/search', field: 'search' },
 ];
 
