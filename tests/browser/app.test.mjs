@@ -389,3 +389,35 @@ test('every page loads its data from the API without an error', async (t) => {
     }
   }
 });
+
+test('notifications: one that has gone is deleted from its sheet, then the history is cleared', async (t) => {
+  const page = await openApp(t, { path: '/notifications' });
+  const rows = page.locator('.card.list > button.r');
+  await rows.first().waitFor();
+  const before = await rows.count();
+  let deleted = false;
+  for (let i = 0; i < before && !deleted; i++) {
+    await rows.nth(i).click();
+    const sheet = page.getByRole('dialog');
+    const remove = sheet.getByRole('button', { name: 'Delete', exact: true });
+    if ((await remove.count()) === 0) {
+      // still waiting to go: not offered
+      await sheet.getByText('it can be deleted once it has gone').waitFor();
+      await page.keyboard.press('Escape');
+      continue;
+    }
+    await remove.click();
+    const asked = page.waitForResponse((response) => response.request().postData()?.includes('DeleteNotification') ?? false);
+    await sheet.getByRole('button', { name: 'Really delete' }).click();
+    await asked;
+    await sheet.waitFor({ state: 'detached' });
+    assert.equal(await rows.count(), before - 1);
+    deleted = true;
+  }
+  assert.ok(deleted, 'a notification that has gone was deleted');
+
+  await page.getByRole('button', { name: 'Clear history' }).click();
+  await page.getByRole('button', { name: 'Delete them' }).click();
+  await page.getByRole('status').getByText(/^Deleted \d+ notifications?\.$/).waitFor();
+  await noScreenError(page, 'notifications');
+});

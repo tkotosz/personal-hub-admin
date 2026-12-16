@@ -153,6 +153,32 @@ export async function listNotifications(token: string, after: string | null): Pr
   return data.notifications;
 }
 
+type DeletePayload = { deletedId: string | null; userErrors: UserError[] };
+
+/** Deletes one notification that has gone, for good (one still waiting is refused). */
+export async function deleteNotification(token: string, id: string): Promise<DeletePayload> {
+  const data = await graphql<{ deleteNotification: DeletePayload }>(
+    token,
+    `mutation DeleteNotification($id: ID!) { deleteNotification(id: $id) { deletedId ${ERRORS} } }`,
+    { id },
+  );
+  return data.deleteNotification;
+}
+
+type ClearPayload = { removed: number; userErrors: UserError[] };
+
+/** Deletes every notification that has gone, for good; the waiting ones stay. */
+export async function clearNotificationHistory(token: string): Promise<ClearPayload> {
+  const data = await graphql<{ clearNotificationHistory: ClearPayload }>(
+    token,
+    `mutation ClearNotificationHistory { clearNotificationHistory { removed ${ERRORS} } }`,
+  );
+  return data.clearNotificationHistory;
+}
+
+/** Still to go (queued, or held by quiet hours): not deleted. */
+export const isWaiting = (status: NotificationStatus): boolean => status === 'QUEUED' || status === 'HELD';
+
 type DevicePayload = { pushDevice: PushDevice | null; userErrors: UserError[] };
 
 export async function registerPushDevice(

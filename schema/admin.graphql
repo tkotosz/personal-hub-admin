@@ -753,6 +753,14 @@ type Mutation {
   """
   setNotificationChannels(input: NotificationChannelsInput!): NotificationSettingsPayload!
   """
+  Deletes one notification from the history, for good. One still waiting to go is refused (NOT_FINISHED).
+  """
+  deleteNotification(id: ID!): DeleteNotificationPayload!
+  """
+  Deletes every notification that ended, for good; the ones still waiting to go stay.
+  """
+  clearNotificationHistory: ClearNotificationHistoryPayload!
+  """
   Keeps the document under the key, replacing what was there.
   """
   savePreferences(key: String!, document: JSON!): SavePreferencesPayload!
@@ -2510,6 +2518,18 @@ type UnregisterPushDevicePayload {
   The device removed.
   """
   pushDevice: PushDevice
+  userErrors: [UserError!]!
+}
+
+type DeleteNotificationPayload {
+  """The id of the notification deleted."""
+  deletedId: ID
+  userErrors: [UserError!]!
+}
+
+type ClearNotificationHistoryPayload {
+  """How many notifications were deleted."""
+  removed: Int!
   userErrors: [UserError!]!
 }
 
