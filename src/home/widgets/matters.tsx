@@ -26,6 +26,7 @@ export const mattersWidgets = [
         empty={option === 'week' ? 'Nothing in the next 7 days' : 'Nothing due today'}
         rows={agenda.slice(0, 5).map((e) => ({
           key: `${e.matter.id}-${e.date}`,
+          to: `/matters/${e.matter.id}`,
           title: e.matter.title,
           sub: e.matter.time.kind === 'DEADLINE' ? 'Deadline' : e.matter.time.time === null ? 'All day' : 'At a time',
           end: option === 'week' ? `${weekday(e.date)}${e.matter.time.time === null ? '' : ` ${e.matter.time.time}`}` : (e.matter.time.time ?? 'today'),
@@ -46,7 +47,7 @@ export const mattersWidgets = [
         empty="No deadlines"
         rows={radar.slice(0, 4).map((m) => {
           const c = m.time.date === null ? null : countdown(m.time.date, today(now));
-          return { key: m.id, title: m.title, sub: c?.text ?? 'No day', end: c === null ? undefined : <Pill tone={HEAT[c.heat]}>{c.heat === 'hot' ? 'soon' : c.heat === 'warm' ? 'this week' : 'later'}</Pill> };
+          return { key: m.id, to: `/matters/${m.id}`, title: m.title, sub: c?.text ?? 'No day', end: c === null ? undefined : <Pill tone={HEAT[c.heat]}>{c.heat === 'hot' ? 'soon' : c.heat === 'warm' ? 'this week' : 'later'}</Pill> };
         })}
       />
     ),
@@ -77,7 +78,7 @@ export const mattersWidgets = [
     draw: ({ closedMatters }, _option, now) => (
       <Rows
         empty="Nothing closed yet"
-        rows={closedMatters.nodes.map((m) => ({ key: m.id, title: m.title, sub: m.outcome ?? 'Over', end: when(m.closedAt ?? m.touchedAt, now) }))}
+        rows={closedMatters.nodes.map((m) => ({ key: m.id, to: `/matters/${m.id}`, title: m.title, sub: m.outcome ?? 'Over', end: when(m.closedAt ?? m.touchedAt, now) }))}
       />
     ),
     link: () => '/matters/closed',
@@ -92,7 +93,7 @@ export const mattersWidgets = [
     draw: ({ shelf }) => (
       <Rows
         empty="The shelf is empty"
-        rows={shelf.nodes.map((m) => ({ key: m.id, title: m.title, sub: `${m.itemCount} ${m.itemCount === 1 ? 'thing' : 'things'}` }))}
+        rows={shelf.nodes.map((m) => ({ key: m.id, to: `/matters/${m.id}`, title: m.title, sub: `${m.itemCount} ${m.itemCount === 1 ? 'thing' : 'things'}` }))}
       />
     ),
     link: () => '/matters',

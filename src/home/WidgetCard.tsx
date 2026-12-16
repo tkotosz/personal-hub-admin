@@ -1,4 +1,4 @@
-import { Component, useEffect, useState, type ReactNode } from 'react';
+import { Component, useEffect, useState, type MouseEvent, type ReactNode } from 'react';
 import { graphql, SessionExpired } from '../api.ts';
 import { useAvailable, type Available } from '../available.ts';
 import { service } from '../services.ts';
@@ -78,37 +78,51 @@ export function WidgetCard({ widget, option, token, refresh, now, navigate, onSe
   const label = optionLabel(widget, option);
   const title = label === null ? widget.title : `${widget.title} · ${label}`;
   const href = widget.link(option, answer?.data ?? null);
-  const full = widget.shape !== 'tile';
+  const tile = widget.shape === 'tile';
 
-  return (
-    <a
-      className={`w ${widget.shape}${full ? ' full' : ''}`}
-      href={href}
-      data-widget={widget.id}
-      aria-busy={state === 'loading'}
-      onClick={(e) => {
-        e.preventDefault();
-        if (available) navigate(href);
-      }}
-    >
-      <div className="wh">
-        <ServiceIcon id={widget.service} />
-        <span className="title">{title}</span>
-        <span className="go">›</span>
-      </div>
-      {!available ? (
-        <p className="muted empty">Not available: {service(widget.service).name} is not running.</p>
-      ) : answer !== null ? (
-        <>
-          <Boundary>{widget.draw(answer.data, option, now)}</Boundary>
-          {state === 'failed' && <Failed text="Could not refresh" onRetry={() => setRetry((n) => n + 1)} />}
-        </>
-      ) : state === 'failed' ? (
-        <Failed text="Could not load" onRetry={() => setRetry((n) => n + 1)} />
-      ) : (
-        <div className="placeholder" aria-label="Loading" />
-      )}
+  /**
+   * A tile is one link to the page. A list or visual card is a block: its header is the link to
+   * the page, a row may link to its own item (Row.to), and a tap anywhere else goes to the page.
+   * The app follows each of those links itself; with Ctrl, Cmd or Shift the browser opens it.
+   */
+  const follow = (e: MouseEvent<HTMLElement>) => {
+    const link = (e.target as Element).closest('a');
+    if (link !== null && (e.ctrlKey || e.metaKey || e.shiftKey)) return;
+    e.preventDefault();
+    if (available) navigate(link?.getAttribute('href') ?? href);
+  };
+  const head = (
+    <>
+      <ServiceIcon id={widget.service} />
+      <span className="title">{title}</span>
+      <span className="go">›</span>
+    </>
+  );
+  const body = !available ? (
+    <p className="muted empty">Not available: {service(widget.service).name} is not running.</p>
+  ) : answer !== null ? (
+    <>
+      <Boundary>{widget.draw(answer.data, option, now)}</Boundary>
+      {state === 'failed' && <Failed text="Could not refresh" onRetry={() => setRetry((n) => n + 1)} />}
+    </>
+  ) : state === 'failed' ? (
+    <Failed text="Could not load" onRetry={() => setRetry((n) => n + 1)} />
+  ) : (
+    <div className="placeholder" aria-label="Loading" />
+  );
+
+  return tile ? (
+    <a className="w tile" href={href} data-widget={widget.id} aria-busy={state === 'loading'} onClick={follow}>
+      <div className="wh">{head}</div>
+      {body}
     </a>
+  ) : (
+    <div className={`w ${widget.shape} full`} data-widget={widget.id} aria-busy={state === 'loading'} onClick={follow}>
+      <a className="wh" href={href}>
+        {head}
+      </a>
+      {body}
+    </div>
   );
 }
 

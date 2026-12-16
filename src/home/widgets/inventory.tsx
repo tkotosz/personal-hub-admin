@@ -16,6 +16,7 @@ export const inventoryWidgets = [
         empty="Nothing ends within 60 days"
         rows={warrantiesEnding.slice(0, 4).map((d) => ({
           key: `${d.kind}:${d.item.id}`,
+          to: `/inventory?item=${d.item.id}`,
           title: d.item.name,
           sub: `${d.kind === 'WARRANTY' ? 'warranty ends' : 'return by'} ${d.date}`,
           end: <Pill tone={d.daysLeft <= 14 ? 'bad' : d.daysLeft <= 45 ? 'warn' : 'plain'}>{d.daysLeft === 0 ? 'today' : `${d.daysLeft} days`}</Pill>,
@@ -32,7 +33,7 @@ export const inventoryWidgets = [
     shape: 'list',
     query: 'query InventoryRecentPurchases { purchases(first: 4) { nodes { id shop orderedOn total { amount currency } items { name } } } }',
     draw: ({ purchases }) => (
-      <Rows empty="No purchases yet" rows={purchases.nodes.map((p) => ({ key: p.id, title: p.shop, sub: p.items.map((i) => i.name).join(', '), end: `${money(p.total)} · ${p.orderedOn}` }))} />
+      <Rows empty="No purchases yet" rows={purchases.nodes.map((p) => ({ key: p.id, to: `/inventory?purchase=${p.id}`, title: p.shop, sub: p.items.map((i) => i.name).join(', '), end: `${money(p.total)} · ${p.orderedOn}` }))} />
     ),
     link: () => '/inventory?tab=purchases',
   }),

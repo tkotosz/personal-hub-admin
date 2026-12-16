@@ -43,7 +43,7 @@ export const mediaWidgets = [
     shape: 'list',
     query: `query MediaFinished { mediaEntries(statuses: [FINISHED], order: FINISHED, first: 4) { nodes { ${ENTRY} } } }`,
     draw: ({ mediaEntries }) => (
-      <Rows empty="Nothing finished yet" rows={mediaEntries.nodes.map((e) => ({ key: e.id, title: e.title, sub: `${KIND_LABEL[e.kind]} · ${dateText(e)}`, end: ratingText(e.rating) }))} />
+      <Rows empty="Nothing finished yet" rows={mediaEntries.nodes.map((e) => ({ key: e.id, to: `/media?entry=${e.id}`, title: e.title, sub: `${KIND_LABEL[e.kind]} · ${dateText(e)}`, end: ratingText(e.rating) }))} />
     ),
     link: () => '/media?status=FINISHED',
   }),
@@ -57,7 +57,7 @@ export const mediaWidgets = [
     draw: ({ mediaEntries }) => (
       <Rows
         empty="Nothing rated 8 or more"
-        rows={mediaEntries.nodes.map((e) => ({ key: e.id, title: e.title, sub: `${KIND_LABEL[e.kind]}${e.finishedOn === null ? '' : ` · ${e.finishedOn}`}`, end: ratingText(e.rating) }))}
+        rows={mediaEntries.nodes.map((e) => ({ key: e.id, to: `/media?entry=${e.id}`, title: e.title, sub: `${KIND_LABEL[e.kind]}${e.finishedOn === null ? '' : ` · ${e.finishedOn}`}`, end: ratingText(e.rating) }))}
       />
     ),
     link: () => '/media?order=RATING',

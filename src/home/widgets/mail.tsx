@@ -29,6 +29,7 @@ export const mailWidgets = [
         empty="No mail announced yet"
         rows={mailStatus.recentMessages.map((m) => ({
           key: m.messageId,
+          to: m.message === null || m.message === undefined ? undefined : `/mail?message=${m.messageId}`,
           title: m.message === null || m.message === undefined ? 'No longer in Gmail' : person(m.message.from),
           sub: m.message?.subject ?? '',
           end: when(m.receivedAt, now),

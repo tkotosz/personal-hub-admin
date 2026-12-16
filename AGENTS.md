@@ -57,6 +57,8 @@ Everything runs in containers (Node from the pinned image; the browser tests in 
 - A widget is a definition in `src/home/widgets/`; it is added to `catalog.ts` and its query is
   checked by the catalog test. A widget id never changes once a layout may have saved it
   (unknown ids are dropped from saved layouts).
+- A list widget's row gives `to`, its item's address, whenever the item has a page or a view of
+  its own; the card follows it (a list or visual card is not one link, a tile is).
 - Page addresses are stable (`/matters`, `/activities?activity=<id>`,
   `/browse?path=…`): notification and search links point at them.
 - A page or widget never fails the whole screen: a widget shows "could not load" with Retry,

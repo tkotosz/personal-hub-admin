@@ -32,6 +32,7 @@ export const connectionsWidgets = [
             const bad = c.status !== 'CONNECTED' || c.lastError !== null;
             return {
               key: c.id,
+              to: `/connections?connection=${c.id}`,
               title: c.name,
               sub: c.lastError ?? (c.expiresAt !== null ? `expires ${shortDate(c.expiresAt)}` : (c.account ?? STATUS_LABEL[c.status])),
               end: <Pill tone={bad ? 'bad' : expiring ? 'warn' : 'ok'}>{bad ? STATUS_LABEL[c.status].toLowerCase() : expiring ? 'expires soon' : 'ok'}</Pill>,
