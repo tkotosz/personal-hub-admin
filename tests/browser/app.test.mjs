@@ -374,6 +374,9 @@ const PAGES = [
   '/connections',
   '/connections?connection=c1',
   '/connections?new',
+  '/sources',
+  '/sources?new',
+  '/sources?source=s1',
   '/notifications?settings',
   '/nowhere',
 ];

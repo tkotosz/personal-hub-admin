@@ -7,6 +7,7 @@
   --matters: #a78bfa; --activities: #fb923c; --wornways: #f97362; --media: #f472b6;
   --inventory: #34d399; --bills: #facc15; --mail: #60a5fa; --files: #38bdf8; --shares: #fdba74;
   --notifications: #c084fc; --automations: #2dd4bf; --connections: #94a3b8; --search: #e5e7eb;
+  --sync: #a3e635;
   --tabbar-height: 66px;
   color-scheme: dark;
 }
@@ -104,7 +105,7 @@ h2 { font-size: 17px; } h3 { font-size: 12px; text-transform: uppercase; letter-
 .svc-media { --svc: var(--media); } .svc-inventory { --svc: var(--inventory); } .svc-bills { --svc: var(--bills); }
 .svc-mail { --svc: var(--mail); } .svc-files { --svc: var(--files); } .svc-shares { --svc: var(--shares); }
 .svc-notifications { --svc: var(--notifications); } .svc-automations { --svc: var(--automations); }
-.svc-connections { --svc: var(--connections); } .svc-search { --svc: var(--search); }
+.svc-connections { --svc: var(--connections); } .svc-search { --svc: var(--search); } .svc-sync { --svc: var(--sync); }
 .ic[class*='svc-'] { background: color-mix(in srgb, var(--svc) 18%, transparent); color: var(--svc); }
 .bar[class*='svc-'] { background: var(--svc); }
 
