@@ -75,7 +75,7 @@ function Sources({ token, search, navigate, onSessionExpired }: PageProps) {
                 <div className="t">
                   <b>{source.name}</b>
                   <span>
-                    {source.kind === 'IMDB' ? 'IMDb ratings and watchlist' : source.kind === 'MYANIMELIST' ? 'MyAnimeList anime and manga' : host(source.feedUrl)} · every {every(source.fetchEverySeconds)}
+                    {source.kind === 'IMDB' ? 'IMDb ratings and watchlist' : source.kind === 'MYANIMELIST' ? 'MyAnimeList anime and manga' : source.kind === 'STEAM' ? 'Steam games' : host(source.feedUrl)} · every {every(source.fetchEverySeconds)}
                     {!source.givesExports && ` · ${source.itemCount} items`}
                   </span>
                 </div>
