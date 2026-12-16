@@ -471,6 +471,10 @@ type Query {
   """
   syncItems(first: Int = 20, after: String, source: String, since: DateTime): SyncItemConnection!
   syncItem(id: ID!): SyncItem
+  """
+  Exports kept, newest first; one source's when named.
+  """
+  syncExports(first: Int = 20, after: String, source: String): SyncExportConnection!
 }
 
 type Mutation {
@@ -819,7 +823,7 @@ type Mutation {
   """
   deleteSyncFeed(id: ID!): SyncSourcePayload!
   """
-  Fetches a source now, whether it is on or not.
+  Fetches a source now, whether it is on or not; an export source's fetch is asked for instead (queued), made within a minute.
   """
   fetchSyncSource(id: ID!): FetchSyncSourcePayload!
 }
@@ -4066,6 +4070,45 @@ type SyncSource {
   When the newest item kept was first seen; null with none.
   """
   newestItemAt: DateTime
+  """
+  The connection it needs on the Connections screen (a provider: imdb); null when none.
+  """
+  connection: String
+  """
+  A fetch asked for, made at the schedule's next look (within a minute).
+  """
+  fetchAsked: Boolean!
+}
+
+"""
+An export kept from an export source (a CSV in the hub's files, sync/<source>/exports/; a rule usually moves it on).
+"""
+type SyncExport {
+  id: ID!
+  """
+  The source's name.
+  """
+  source: String!
+  """
+  Which export: ratings, watchlist.
+  """
+  export: String!
+  fileId: String!
+  """
+  Its path in files when it was written.
+  """
+  path: String!
+  """
+  Its rows below the header.
+  """
+  rows: Int!
+  receivedAt: DateTime!
+}
+
+type SyncExportConnection {
+  nodes: [SyncExport!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
 }
 
 """
@@ -4148,9 +4191,17 @@ type FetchSyncSourcePayload {
   """
   newItems: [SyncItem!]!
   """
-  Whether they were announced (sync.item.received): not on the source's first fetch.
+  The exports an export source made in this fetch.
+  """
+  newExports: [SyncExport!]!
+  """
+  Whether they were announced (sync.item.received, sync.export.received): not on the source's first fetch.
   """
   announced: Boolean!
+  """
+  An export source is not fetched while the request waits (an export takes minutes): its fetch is asked for, made within a minute.
+  """
+  queued: Boolean!
   """
   Why the fetch failed; null when it worked.
   """
@@ -4163,9 +4214,13 @@ What reads a source.
 """
 enum SyncSourceKind {
   """
-  Any RSS or Atom feed, added as data.
+  Any RSS or Atom feed, added as data: its fetches give items.
   """
   FEED
+  """
+  The owner's IMDb ratings and watchlist (coded; needs the IMDb connection): its fetches give exports.
+  """
+  IMDB
 }
 
 """

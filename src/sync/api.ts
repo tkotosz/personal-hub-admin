@@ -10,7 +10,7 @@ export type SyncProblem = { at: string; message: string; whatToDo: string };
 export type SyncSource = {
   id: string;
   name: string;
-  kind: 'FEED';
+  kind: 'FEED' | 'IMDB';
   enabled: boolean;
   fetchEverySeconds: number;
   keep: number;
@@ -20,6 +20,10 @@ export type SyncSource = {
   createdAt: string;
   itemCount: number;
   newestItemAt: string | null;
+  /** The connection it needs on the Connections screen (imdb); null when none. */
+  connection: string | null;
+  /** A fetch asked for, made by the schedule within a minute. */
+  fetchAsked: boolean;
   status: { lastFetchAt: string | null; lastSuccessAt: string | null; failingSince: string | null; lastProblem: SyncProblem | null };
 };
 
@@ -34,13 +38,17 @@ export type SyncItem = {
   fields: { name: string; values: string[] }[];
 };
 
+/** An export kept from an export source (a CSV in the hub's files; a rule usually moves it on). */
+export type SyncExport = { id: string; source: string; export: string; fileId: string; path: string; rows: number; receivedAt: string };
+
 /** The settings a source can change; left out, a setting stays. */
 export type SourceChanges = { enabled?: boolean; fetchEverySeconds?: number; keep?: number; feedUrl?: string; itemLink?: ItemLink };
 
 const SOURCE =
-  'id name kind enabled fetchEverySeconds keep feedUrl itemLink announcing createdAt itemCount newestItemAt ' +
+  'id name kind enabled fetchEverySeconds keep feedUrl itemLink announcing createdAt itemCount newestItemAt connection fetchAsked ' +
   'status { lastFetchAt lastSuccessAt failingSince lastProblem { at message whatToDo } }';
 const ITEM = 'id source title url publishedAt firstSeenAt fields { name values }';
+const EXPORT = 'id source export fileId path rows receivedAt';
 const ERRORS = 'userErrors { path code message }';
 
 type SourcePayload = { source: SyncSource | null; userErrors: UserError[] };
@@ -65,6 +73,17 @@ export async function loadItems(token: string, source: string): Promise<SyncItem
   ).syncItems.nodes;
 }
 
+/** A source's latest exports, newest first. */
+export async function loadExports(token: string, source: string): Promise<SyncExport[]> {
+  return (
+    await graphql<{ syncExports: { nodes: SyncExport[] } }>(
+      token,
+      `query SyncExports($source: String!) { syncExports(source: $source, first: 30) { nodes { ${EXPORT} } } }`,
+      { source },
+    )
+  ).syncExports.nodes;
+}
+
 export async function addFeed(token: string, input: { name: string; url: string; itemLink: ItemLink; fetchEverySeconds: number; keep: number }): Promise<SourcePayload> {
   return (
     await graphql<{ addSyncFeed: SourcePayload }>(token, `mutation AddSyncFeed($input: AddSyncFeedInput!) { addSyncFeed(input: $input) { source { ${SOURCE} } ${ERRORS} } }`, { input })
@@ -87,14 +106,23 @@ export async function deleteFeed(token: string, id: string): Promise<SourcePaylo
     .deleteSyncFeed;
 }
 
-export type Fetched = { source: SyncSource | null; newItems: { id: string }[]; announced: boolean; problem: SyncProblem | null; userErrors: UserError[] };
+export type Fetched = {
+  source: SyncSource | null;
+  newItems: { id: string }[];
+  newExports: { id: string }[];
+  announced: boolean;
+  /** An export source's fetch was asked for, made within a minute, not while the request waited. */
+  queued: boolean;
+  problem: SyncProblem | null;
+  userErrors: UserError[];
+};
 
 /** Fetches a source now, on or off. */
 export async function fetchSource(token: string, id: string): Promise<Fetched> {
   return (
     await graphql<{ fetchSyncSource: Fetched }>(
       token,
-      `mutation FetchSyncSource($id: ID!) { fetchSyncSource(id: $id) { source { ${SOURCE} } newItems { id } announced problem { at message whatToDo } ${ERRORS} } }`,
+      `mutation FetchSyncSource($id: ID!) { fetchSyncSource(id: $id) { source { ${SOURCE} } newItems { id } newExports { id } announced queued problem { at message whatToDo } ${ERRORS} } }`,
       { id },
     )
   ).fetchSyncSource;
@@ -104,6 +132,7 @@ export async function fetchSource(token: string, id: string): Promise<Fetched> {
 export function sourceState(source: SyncSource): { tone: 'ok' | 'warn' | 'bad' | 'plain'; text: string } {
   if (!source.enabled) return { tone: 'plain', text: 'off' };
   if (source.status.failingSince !== null) return { tone: 'bad', text: 'failing' };
+  if (source.fetchAsked) return { tone: 'warn', text: 'fetch asked' };
   if (source.status.lastFetchAt === null) return { tone: 'warn', text: 'not fetched yet' };
   return { tone: 'ok', text: 'following' };
 }
