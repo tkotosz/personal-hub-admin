@@ -173,8 +173,9 @@ export function Facts({ facts }: { facts: [string, ReactNode][] }) {
   if (shown.length === 0) return null;
   return (
     <dl className="facts">
-      {shown.map(([label, value]) => (
-        <div key={label} style={{ display: 'contents' }}>
+      {shown.map(([label, value], i) => (
+        // by place: a list of facts may name the same thing twice (two subtotals of one type)
+        <div key={`${i}:${label}`} style={{ display: 'contents' }}>
           <dt>{label}</dt>
           <dd>{value}</dd>
         </div>
