@@ -10,7 +10,7 @@ export type SyncProblem = { at: string; message: string; whatToDo: string };
 export type SyncSource = {
   id: string;
   name: string;
-  kind: 'FEED' | 'IMDB';
+  kind: 'FEED' | 'IMDB' | 'MYANIMELIST';
   enabled: boolean;
   fetchEverySeconds: number;
   keep: number;
@@ -22,6 +22,8 @@ export type SyncSource = {
   newestItemAt: string | null;
   /** The connection it needs on the Connections screen (imdb); null when none. */
   connection: string | null;
+  /** Its fetches give exports (files) rather than items. */
+  givesExports: boolean;
   /** A fetch asked for, made by the schedule within a minute. */
   fetchAsked: boolean;
   status: { lastFetchAt: string | null; lastSuccessAt: string | null; failingSince: string | null; lastProblem: SyncProblem | null };
@@ -45,7 +47,7 @@ export type SyncExport = { id: string; source: string; export: string; fileId: s
 export type SourceChanges = { enabled?: boolean; fetchEverySeconds?: number; keep?: number; feedUrl?: string; itemLink?: ItemLink };
 
 const SOURCE =
-  'id name kind enabled fetchEverySeconds keep feedUrl itemLink announcing createdAt itemCount newestItemAt connection fetchAsked ' +
+  'id name kind enabled fetchEverySeconds keep feedUrl itemLink announcing createdAt itemCount newestItemAt connection givesExports fetchAsked ' +
   'status { lastFetchAt lastSuccessAt failingSince lastProblem { at message whatToDo } }';
 const ITEM = 'id source title url publishedAt firstSeenAt fields { name values }';
 const EXPORT = 'id source export fileId path rows receivedAt';

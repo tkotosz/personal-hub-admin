@@ -75,8 +75,8 @@ function Sources({ token, search, navigate, onSessionExpired }: PageProps) {
                 <div className="t">
                   <b>{source.name}</b>
                   <span>
-                    {source.kind === 'IMDB' ? 'IMDb ratings and watchlist' : host(source.feedUrl)} · every {every(source.fetchEverySeconds)}
-                    {source.kind === 'FEED' && ` · ${source.itemCount} items`}
+                    {source.kind === 'IMDB' ? 'IMDb ratings and watchlist' : source.kind === 'MYANIMELIST' ? 'MyAnimeList anime and manga' : host(source.feedUrl)} · every {every(source.fetchEverySeconds)}
+                    {!source.givesExports && ` · ${source.itemCount} items`}
                   </span>
                 </div>
                 <div className="end">
@@ -111,8 +111,8 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
       run(async () => {
         const loaded = await loadSource(token, id);
         setSource(loaded);
-        setItems(loaded === null || loaded.kind !== 'FEED' ? [] : await loadItems(token, loaded.name));
-        setExports(loaded === null || loaded.kind === 'FEED' ? [] : await loadExports(token, loaded.name));
+        setItems(loaded === null || loaded.givesExports ? [] : await loadItems(token, loaded.name));
+        setExports(loaded === null || !loaded.givesExports ? [] : await loadExports(token, loaded.name));
       }),
     [run, token, id],
   );
@@ -172,12 +172,19 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
     ],
     ['Item pages', source.feedUrl === null ? null : source.itemLink === 'GUID' ? "from each item's guid" : "from each item's link"],
     ['Fetched every', every(source.fetchEverySeconds)],
-    ['Keeps', source.kind === 'FEED' ? `the newest ${source.keep} items, and those the feed still lists` : `the last ${source.keep} exports`],
-    ['Items kept', source.kind !== 'FEED' ? null : `${source.itemCount}${source.newestItemAt === null ? '' : `, newest ${when(source.newestItemAt)}`}`],
+    [
+      'Keeps',
+      source.givesExports
+        ? `the last ${source.keep} exports`
+        : source.kind === 'FEED'
+          ? `the newest ${source.keep} items, and those the feed still lists`
+          : `the newest ${source.keep} versions of its entries`,
+    ],
+    ['Items kept', source.givesExports ? null : `${source.itemCount}${source.newestItemAt === null ? '' : `, newest ${when(source.newestItemAt)}`}`],
     [
       'Announces',
       source.announcing
-        ? source.kind === 'FEED'
+        ? !source.givesExports
           ? 'each new item (sync.item.received)'
           : 'each new export (sync.export.received)'
         : 'not yet: the next fetch that works only fills the store',
@@ -236,7 +243,7 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
           </button>
         </div>
       )}
-      {source.kind !== 'FEED' && (
+      {source.givesExports && (
         <>
           <h2>Latest exports</h2>
           <div className="card list" aria-label="Exports">
@@ -255,8 +262,8 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
           </div>
         </>
       )}
-      {source.kind === 'FEED' && <h2>Latest items</h2>}
-      {source.kind === 'FEED' && <div className="card list" aria-label="Items">
+      {!source.givesExports && <h2>Latest items</h2>}
+      {!source.givesExports && <div className="card list" aria-label="Items">
         {items.length === 0 && <p className="muted empty">Nothing kept yet: the first fetch fills the store.</p>}
         {items.map((item) => {
           const by = field(item, 'author');
