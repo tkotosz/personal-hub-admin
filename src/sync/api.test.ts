@@ -9,6 +9,7 @@ const source = (changes: Partial<SyncSource> = {}, status: Partial<SyncSource['s
   fetchEverySeconds: 1800,
   keep: 200,
   feedUrl: 'https://telex.hu/rss',
+  itemLink: 'LINK',
   announcing: true,
   createdAt: '2026-12-16T08:00:00.000Z',
   itemCount: 50,

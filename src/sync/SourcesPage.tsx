@@ -15,6 +15,7 @@ import {
   loadSources,
   sourceState,
   updateSource,
+  type ItemLink,
   type SourceChanges,
   type SyncItem,
   type SyncSource,
@@ -41,7 +42,7 @@ function Sources({ token, search, navigate, onSessionExpired }: PageProps) {
   const reload = useCallback(() => run(async () => setSources(await loadSources(token))), [run, token]);
   useEffect(() => void reload(), [reload]);
 
-  const add = async (input: { name: string; url: string; fetchEverySeconds: number; keep: number }) => {
+  const add = async (input: { name: string; url: string; itemLink: ItemLink; fetchEverySeconds: number; keep: number }) => {
     const result = await run(() => addFeed(token, input));
     if (succeeded(result) && result?.source) navigate(`/sources?source=${encodeURIComponent(result.source.id)}`);
   };
@@ -148,6 +149,7 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
   const facts: [string, ReactNode][] = [
     ['Status', <Pill tone={state.tone}>{state.text}</Pill>],
     ['Feed', source.feedUrl === null ? null : <a href={source.feedUrl} target="_blank" rel="noreferrer">{source.feedUrl}</a>],
+    ['Item pages', source.feedUrl === null ? null : source.itemLink === 'GUID' ? "from each item's guid" : "from each item's link"],
     ['Fetched every', every(source.fetchEverySeconds)],
     ['Keeps', `the newest ${source.keep} items, and those the feed still lists`],
     ['Items kept', `${source.itemCount}${source.newestItemAt === null ? '' : `, newest ${when(source.newestItemAt)}`}`],
@@ -242,13 +244,36 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
   );
 }
 
-function FeedForm({ busy, error, onSave }: { busy: boolean; error: string | null; onSave: (input: { name: string; url: string; fetchEverySeconds: number; keep: number }) => Promise<unknown> }) {
+const LINK_CHOICES: { value: ItemLink; label: string }[] = [
+  { value: 'LINK', label: "the item's link (most feeds)" },
+  { value: 'GUID', label: "the item's guid (a torrent site, whose link is the .torrent file)" },
+];
+
+function ItemLinkField({ value }: { value: ItemLink }) {
+  return (
+    <label>
+      Item pages come from
+      <select name="itemLink" defaultValue={value}>
+        {LINK_CHOICES.map((c) => (
+          <option key={c.value} value={c.value}>
+            {c.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+const itemLinkOf = (form: FormData): ItemLink => (form.get('itemLink') === 'GUID' ? 'GUID' : 'LINK');
+
+function FeedForm({ busy, error, onSave }: { busy: boolean; error: string | null; onSave: (input: { name: string; url: string; itemLink: ItemLink; fetchEverySeconds: number; keep: number }) => Promise<unknown> }) {
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
     void onSave({
       name: String(form.get('name') ?? '').trim(),
       url: String(form.get('url') ?? '').trim(),
+      itemLink: itemLinkOf(form),
       fetchEverySeconds: Number(form.get('minutes') ?? 30) * 60,
       keep: Number(form.get('keep') ?? 200),
     });
@@ -264,6 +289,7 @@ function FeedForm({ busy, error, onSave }: { busy: boolean; error: string | null
         Feed URL (RSS or Atom)
         <input name="url" type="url" autoComplete="off" required placeholder="https://telex.hu/rss" />
       </label>
+      <ItemLinkField value="LINK" />
       <label>
         Fetched every (minutes)
         <input name="minutes" type="number" min={5} max={10080} defaultValue={30} required />
@@ -289,6 +315,7 @@ function SettingsForm({ source, busy, error, onSave }: { source: SyncSource; bus
       fetchEverySeconds: Number(form.get('minutes')) * 60,
       keep: Number(form.get('keep')),
       ...(source.feedUrl !== null && url !== source.feedUrl ? { feedUrl: url } : {}),
+      ...(source.feedUrl !== null && itemLinkOf(form) !== source.itemLink ? { itemLink: itemLinkOf(form) } : {}),
     });
   };
   return (
@@ -300,6 +327,7 @@ function SettingsForm({ source, busy, error, onSave }: { source: SyncSource; bus
           <input name="url" type="url" autoComplete="off" defaultValue={source.feedUrl} required />
         </label>
       )}
+      {source.feedUrl !== null && <ItemLinkField value={source.itemLink} />}
       <label>
         Fetched every (minutes)
         <input name="minutes" type="number" min={5} max={10080} defaultValue={Math.round(source.fetchEverySeconds / 60)} required />

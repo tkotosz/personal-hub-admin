@@ -4049,6 +4049,10 @@ type SyncSource {
   """
   feedUrl: String
   """
+  A feed's: which field of its items is their page (url).
+  """
+  itemLink: SyncItemLink!
+  """
   Whether new items are announced: false until a fetch works after the source was added or its URL changed.
   """
   announcing: Boolean!
@@ -4164,6 +4168,20 @@ enum SyncSourceKind {
   FEED
 }
 
+"""
+Which field of a feed's items is their page.
+"""
+enum SyncItemLink {
+  """
+  The item's link (most feeds).
+  """
+  LINK
+  """
+  Its guid (an Atom entry's id) when that is a web address, else its link: for a torrent site, whose link is the .torrent file.
+  """
+  GUID
+}
+
 input AddSyncFeedInput {
   """
   Lowercase letters and digits, starting with a letter, at most 30 characters; unique.
@@ -4173,6 +4191,10 @@ input AddSyncFeedInput {
   The feed's http or https URL.
   """
   url: String!
+  """
+  Which field of its items is their page.
+  """
+  itemLink: SyncItemLink = LINK
   """
   Seconds between fetches: 300 to 604800.
   """
@@ -4195,4 +4217,8 @@ input UpdateSyncSourceInput {
   A feed's new URL: the next fetch that works only fills the store, it announces nothing.
   """
   feedUrl: String
+  """
+  Which field of a feed's items is their page, from the next fetch on (items kept keep theirs).
+  """
+  itemLink: SyncItemLink
 }

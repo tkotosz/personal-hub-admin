@@ -1,5 +1,8 @@
 import { graphql, type UserError } from '../api.ts';
 
+/** Which field of a feed's items is their page: their link, or their guid (a torrent site's, whose link is the .torrent file). */
+export type ItemLink = 'LINK' | 'GUID';
+
 /** A problem of a source's last fetch that failed: when, what, and what to do about it. */
 export type SyncProblem = { at: string; message: string; whatToDo: string };
 
@@ -12,6 +15,7 @@ export type SyncSource = {
   fetchEverySeconds: number;
   keep: number;
   feedUrl: string | null;
+  itemLink: ItemLink;
   announcing: boolean;
   createdAt: string;
   itemCount: number;
@@ -31,10 +35,10 @@ export type SyncItem = {
 };
 
 /** The settings a source can change; left out, a setting stays. */
-export type SourceChanges = { enabled?: boolean; fetchEverySeconds?: number; keep?: number; feedUrl?: string };
+export type SourceChanges = { enabled?: boolean; fetchEverySeconds?: number; keep?: number; feedUrl?: string; itemLink?: ItemLink };
 
 const SOURCE =
-  'id name kind enabled fetchEverySeconds keep feedUrl announcing createdAt itemCount newestItemAt ' +
+  'id name kind enabled fetchEverySeconds keep feedUrl itemLink announcing createdAt itemCount newestItemAt ' +
   'status { lastFetchAt lastSuccessAt failingSince lastProblem { at message whatToDo } }';
 const ITEM = 'id source title url publishedAt firstSeenAt fields { name values }';
 const ERRORS = 'userErrors { path code message }';
@@ -61,7 +65,7 @@ export async function loadItems(token: string, source: string): Promise<SyncItem
   ).syncItems.nodes;
 }
 
-export async function addFeed(token: string, input: { name: string; url: string; fetchEverySeconds: number; keep: number }): Promise<SourcePayload> {
+export async function addFeed(token: string, input: { name: string; url: string; itemLink: ItemLink; fetchEverySeconds: number; keep: number }): Promise<SourcePayload> {
   return (
     await graphql<{ addSyncFeed: SourcePayload }>(token, `mutation AddSyncFeed($input: AddSyncFeedInput!) { addSyncFeed(input: $input) { source { ${SOURCE} } ${ERRORS} } }`, { input })
   ).addSyncFeed;
