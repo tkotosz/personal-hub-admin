@@ -190,6 +190,25 @@ test('a widget leads to its page', async (t) => {
   await noScreenError(page, 'matters');
 });
 
+test("a list widget's row opens its item; its header and the space around the rows open the page", async (t) => {
+  const page = await openApp(t);
+  const radar = page.locator('.home [data-widget="matters.radar"]');
+  const row = radar.locator('.rows a.r').first();
+  const href = await row.getAttribute('href');
+  assert.match(href, /^\/matters\/[^/]+$/);
+  await row.click();
+  await page.waitForURL((url) => url.pathname === href);
+  await noScreenError(page, 'matters');
+
+  await page.getByRole('link', { name: 'Home' }).click();
+  await radar.getByRole('link', { name: /Radar/ }).click();
+  await page.waitForURL(/\/matters$/);
+
+  await page.getByRole('link', { name: 'Home' }).click();
+  await radar.click({ position: { x: 4, y: 4 } });
+  await page.waitForURL(/\/matters$/);
+});
+
 test('a failing widget shows Retry while the others still draw', async (t) => {
   const page = await openApp(t, { fail: ['FilesInbox'] });
   const inbox = page.locator('.home [data-widget="files.inbox"]');

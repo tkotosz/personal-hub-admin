@@ -16,7 +16,7 @@ export const filesWidgets = [
     draw: ({ files }, _option, now) => (
       <Rows
         empty="No files yet"
-        rows={files.nodes.map((f) => ({ key: f.id, title: f.name, sub: f.path.slice(0, Math.max(0, f.path.lastIndexOf('/'))), end: `${size(f.size)} · ${when(f.updatedAt, now)}` }))}
+        rows={files.nodes.map((f) => ({ key: f.id, to: `/browse?file=${f.id}`, title: f.name, sub: f.path.slice(0, Math.max(0, f.path.lastIndexOf('/'))), end: `${size(f.size)} · ${when(f.updatedAt, now)}` }))}
       />
     ),
     link: () => '/browse',

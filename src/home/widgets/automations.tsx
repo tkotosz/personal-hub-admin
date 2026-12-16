@@ -29,6 +29,7 @@ export const automationsWidgets = [
         empty="No runs yet"
         rows={automationRuns.nodes.map((r) => ({
           key: r.id,
+          to: `/automations?run=${r.id}`,
           title: r.ruleName,
           sub: <Pill tone={TONE[r.status]}>{STATUS_TEXT[r.status]}</Pill>,
           end: when(r.startedAt, now),

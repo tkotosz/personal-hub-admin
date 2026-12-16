@@ -10,22 +10,34 @@ export function ServiceIcon({ id }: { id: ServiceId }) {
   );
 }
 
-export type Row = { key: string; title: ReactNode; sub?: ReactNode; end?: ReactNode };
+/** `to`: the admin path of the row's own item; a widget card follows it (WidgetCard). */
+export type Row = { key: string; title: ReactNode; sub?: ReactNode; end?: ReactNode; to?: string };
 
 /** A list widget's rows (or a page's): a title, a line under it, something at the end. */
 export function Rows({ rows, empty }: { rows: Row[]; empty: string }) {
   if (rows.length === 0) return <p className="muted empty">{empty}</p>;
   return (
     <div className="rows">
-      {rows.map((r) => (
-        <div className="r" key={r.key}>
-          <div className="t">
-            <b>{r.title}</b>
-            {r.sub !== undefined && <span>{r.sub}</span>}
+      {rows.map((r) => {
+        const content = (
+          <>
+            <div className="t">
+              <b>{r.title}</b>
+              {r.sub !== undefined && <span>{r.sub}</span>}
+            </div>
+            {r.end !== undefined && <div className="end">{r.end}</div>}
+          </>
+        );
+        return r.to === undefined ? (
+          <div className="r" key={r.key}>
+            {content}
           </div>
-          {r.end !== undefined && <div className="end">{r.end}</div>}
-        </div>
-      ))}
+        ) : (
+          <a className="r link" key={r.key} href={r.to}>
+            {content}
+          </a>
+        );
+      })}
     </div>
   );
 }

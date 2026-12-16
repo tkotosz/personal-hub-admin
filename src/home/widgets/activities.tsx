@@ -147,7 +147,7 @@ export const activitiesWidgets = [
     draw: ({ activities }, _option, now) => (
       <Rows
         empty="No activities yet"
-        rows={activities.nodes.map((a) => ({ key: a.id, title: a.name, sub: `${sportName(a.sport)} · ${km(a.distanceMeters)}`, end: when(a.startedAt, now) }))}
+        rows={activities.nodes.map((a) => ({ key: a.id, to: `/activities?activity=${a.id}`, title: a.name, sub: `${sportName(a.sport)} · ${km(a.distanceMeters)}`, end: when(a.startedAt, now) }))}
       />
     ),
     link: () => '/activities',

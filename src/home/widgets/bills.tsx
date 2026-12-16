@@ -23,7 +23,7 @@ export const billsWidgets = [
     shape: 'list',
     query: `query BillsToSend { statements(filter: { status: DRAFT }, first: 4) { ${STATEMENTS} } }`,
     draw: ({ statements }) => (
-      <Rows empty="Nothing to send" rows={statements.nodes.map((s) => ({ key: s.id, title: s.propertyName ?? 'A property', sub: s.month, end: amount(s.total, s.currency) }))} />
+      <Rows empty="Nothing to send" rows={statements.nodes.map((s) => ({ key: s.id, to: `/bills?statement=${s.id}`, title: s.propertyName ?? 'A property', sub: s.month, end: amount(s.total, s.currency) }))} />
     ),
     link: () => '/bills?status=DRAFT',
   }),
@@ -39,6 +39,7 @@ export const billsWidgets = [
         empty="Everything is paid"
         rows={statements.nodes.map((s) => ({
           key: s.id,
+          to: `/bills?statement=${s.id}`,
           title: s.propertyName ?? 'A property',
           sub: `${s.month}${s.sentAt === null ? '' : ` · sent ${new Date(s.sentAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`}`,
           end: amount(s.total, s.currency),

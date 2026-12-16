@@ -114,6 +114,7 @@ h2 { font-size: 17px; } h3 { font-size: 12px; text-transform: uppercase; letter-
 .grid.wide { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .w { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px; position: relative; min-width: 0; display: block; }
 .w:hover { border-color: #34363d; }
+div.w { cursor: pointer; }
 .w.full { grid-column: span 2; }
 .w .wh { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-weight: 600; font-size: 13px; }
 .w .wh .title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
