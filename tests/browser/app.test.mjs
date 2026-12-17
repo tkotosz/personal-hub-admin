@@ -447,3 +447,49 @@ test('nCore creates a one-time movie rule with the words in order', async (t) =>
   assert.equal(document.steps[1].notify.once, true);
   await page.waitForURL(/\/automations\?rule=/);
 });
+
+for (const viewport of [PHONE, WIDE]) {
+  test('IMDb discovery and independent decisions at ' + viewport.width, async t => {
+    const page = await openApp(t, { viewport, path: '/sources?source=discovery' });
+    const button = name => page.getByRole('button', { name, exact: true });
+    const mutation = name => page.waitForRequest(req => req.url().endsWith('/graphql') && req.postData()?.includes('mutation ' + name));
+    await button('Add discovery alert').click();
+    const sent = mutation('CreateAutomationRule');
+    await button('Save discovery alert').click();
+    const rule = (await sent).postDataJSON().variables.input.document;
+    assert.equal(rule.steps[0].check[1].contains, 'Sci-Fi');
+    assert.equal(rule.steps[1].notify.oncePer, '{{ trigger.data.fields.imdbId.0 }}');
+    await page.waitForURL(/\/automations\?rule=/);
+    await page.goto(APP + '/notifications');
+    await page.locator('.card.list > button.r').first().click();
+    await button('Open').click();
+    await page.waitForURL(/discovery=tt123/);
+    await button('Alert me on nCore').click();
+    await page.getByText('Paper.Kites.2026.UHD', { exact: true }).waitFor();
+    const alert = mutation('CreateAutomationRule');
+    await button('Create alert').click();
+    const release = (await alert).postDataJSON().variables.input.document;
+    assert.equal(release.steps[1].notify.once, true);
+    assert.equal(release.ruleKey, 'release_tt123');
+    await page.waitForURL(/\/automations\?rule=/);
+    await page.goto(APP + '/sources?discovery=tt123');
+    const plan = mutation('CreateMediaEntry');
+    await button('Add to planning').click();
+    assert.equal((await plan).postDataJSON().variables.input.status, 'WANT_TO');
+    await page.waitForURL(/\/media\?entry=/);
+  });
+}
+
+test('IMDb stays accessible with unavailable actions or a missing discovery', async t => {
+  const page = await openApp(t, { path: '/sources?discovery=tt123', missing: ['createMediaEntry', 'createAutomationRule'] });
+  const external = page.getByRole('link', { name: 'View on IMDb' });
+  assert.equal(await external.getAttribute('target'), '_blank');
+  assert.equal(await external.getAttribute('href'), 'https://www.imdb.com/title/tt123/');
+  await page.getByText('Media is unavailable for planning').waitFor();
+  await page.goto(APP + '/sources?discovery=tt0');
+  await page.getByText('This discovery is unavailable.').waitFor();
+  assert.equal(await external.getAttribute('href'), 'https://www.imdb.com/title/tt0/');
+  await page.goto(APP + '/sources?discovery=tt1%2F..');
+  await page.getByText('This discovery is unavailable.').waitFor();
+  assert.equal(await external.count(), 0);
+});

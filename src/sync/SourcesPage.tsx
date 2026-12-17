@@ -1,3 +1,5 @@
+import { Discovery, DiscoveryAlert, credit } from './Discovery.tsx';
+import { movieRule, orderedWords } from './alerts.ts';
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import type { PageProps } from '../shell/Shell.tsx';
 import { createRule } from '../automations/api.ts';
@@ -34,6 +36,8 @@ const at = (iso: string | null) => (iso === null ? null : new Date(iso).toLocale
  * keeps, its URL), fetching it now, deleting it, and its latest items.
  */
 export function SourcesPage(props: PageProps) {
+  const discovery = props.search.get('discovery');
+  if (discovery !== null) return <Discovery key={discovery} {...props} id={discovery} />;
   const item = props.search.get('item');
   if (item !== null) return <ItemView key={item} {...props} id={item} />;
   const opened = props.search.get('source');
@@ -70,6 +74,7 @@ const sourceLabels = {
   MYANIMELIST: 'MyAnimeList anime and manga',
   STEAM: 'Steam games',
   NCORE: 'nCore movies and series',
+  IMDBDISCOVERY: 'IMDb Discovery',
 };
 
 function Sources({ token, search, navigate, onSessionExpired }: PageProps) {
@@ -157,6 +162,13 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
   useEffect(() => void reload(), [reload]);
 
   const back = <Back to="/sources" label="Sources" navigate={navigate} />;
+  useEffect(() => {
+    if (source?.kind !== 'IMDBDISCOVERY' || busy || error) return;
+    if (!source.fetchAsked && (!source.enabled || source.status.lastFetchAt !== null)) return;
+    const timer = window.setTimeout(() => void reload(), 10000);
+    return () => window.clearTimeout(timer);
+  }, [source, busy, error, reload]);
+
   if (source === undefined) return <>{back}{error === null ? <p className="muted">Loading…</p> : <ErrorNote message={error} onRetry={() => void reload()} />}</>;
   if (source === null) return <>{back}<p className="muted">No source with this id: it may have been deleted.</p></>;
 
@@ -174,7 +186,8 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
     if (!succeeded(result) || result === undefined) return;
     setNotice(
       result.queued
-        ? 'Asked: the fetch runs within a minute. IMDb prepares an export for a few minutes, so come back later.'
+        ? source.kind === 'IMDBDISCOVERY' ? 'Scan queued. The first successful scan quietly sets the baseline.'
+        : 'Asked: the fetch runs within a minute. IMDb prepares an export for a few minutes, so come back later.'
         : result.problem !== null
         ? `The fetch failed: ${result.problem.message}`
         : result.newItems.length === 0
@@ -259,6 +272,18 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
       )}
       <div className="card">
         <Facts facts={facts} />
+        {source.kind === 'IMDBDISCOVERY' && <>
+          <p>Movies first seen by the Hub in IMDb’s daily dataset. Older movies can appear too.</p>
+          <p>{source.discoveryStats
+            ? (source.discoveryStats.scans === 1 ? 'Baseline ready' : 'Comparison ' + (source.discoveryStats.scans - 1)) +
+              ' · ' + source.discoveryStats.movies.toLocaleString() + ' movies · ' + source.discoveryStats.changes +
+              ' changes · ' + source.discoveryStats.seconds + ' s'
+            : source.enabled || source.fetchAsked ? 'Waiting for the baseline scan to finish. No alerts during setup.' : 'Switch on to build a silent baseline.'}</p>
+          {credit}
+          {available.mutations.has('createAutomationRule')
+            ? <button className="btn primary" disabled={!source.enabled} onClick={() => setAlertOpen(true)}>Add discovery alert</button>
+            : <p>Alerts need <a href="/automations">Automations</a>.</p>}
+        </>}
         <div className="opts">
           <button className="btn" onClick={() => setChanging(true)}>
             Change settings
@@ -317,6 +342,10 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
               <div className="end muted">{when(item.firstSeenAt)}</div>
             </>
           );
+          if (source.kind === 'IMDBDISCOVERY') {
+            const to = '/sources?discovery=' + encodeURIComponent(field(item, 'imdbId') ?? '');
+            return <a key={item.id} className="r link" href={to} onClick={e => { e.preventDefault(); navigate(to); }}>{content}</a>;
+          }
           return item.url === null ? (
             <div key={item.id} className="r">
               {content}
@@ -328,7 +357,12 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
           );
         })}
       </div>}
-      {alertOpen && (
+      {alertOpen && source.kind === 'IMDBDISCOVERY' && (
+        <Sheet title="Add discovery alert" onClose={() => setAlertOpen(false)}>
+          <DiscoveryAlert {...{ token, navigate, onSessionExpired }} />
+        </Sheet>
+      )}
+      {alertOpen && source.kind === 'NCORE' && (
         <Sheet title="Add movie alert" onClose={() => setAlertOpen(false)}>
           <MovieAlert token={token} onSessionExpired={onSessionExpired} enabled={source.enabled}
             onSaved={(id) => navigate('/automations?rule=' + encodeURIComponent(id))} />
@@ -355,26 +389,7 @@ function MovieAlert({ token, onSessionExpired, enabled, onSaved }: Pick<PageProp
   const save = async (e: FormEvent) => {
     e.preventDefault();
     if (!words.length) return;
-    const result = await run(() => createRule(token, {
-      name: 'nCore · ' + text.trim(),
-      notifyOnFailure: true,
-      document: {
-        trigger: { event: 'sync.item.received' },
-        steps: [
-          { check: [
-            { value: '{{ trigger.data.source }}', equals: 'ncore' },
-            { value: '{{ trigger.data.fields.category.0 }}', matches: 'Film*' },
-            { value: '{{ trigger.data.title }}', matches: '*' + words.join('*') + '*' },
-          ] },
-          { notify: {
-            once: true,
-            title: 'Movie available on nCore',
-            text: '{{ trigger.data.title }}',
-            link: '/sources?item={{ trigger.data.id }}',
-          } },
-        ],
-      },
-    }));
+    const result = await run(() => createRule(token, movieRule(text.trim(), orderedWords(words))));
     if (succeeded(result) && result?.rule) onSaved(result.rule.id);
   };
   return (

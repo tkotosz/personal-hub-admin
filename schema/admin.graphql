@@ -823,7 +823,7 @@ type Mutation {
   """
   deleteSyncFeed(id: ID!): SyncSourcePayload!
   """
-  Fetches a source now, whether it is on or not; an export source's fetch is asked for instead (queued), made within a minute.
+  Fetches a source now, whether it is on or not; IMDb exports and discovery scans are queued.
   """
   fetchSyncSource(id: ID!): FetchSyncSourcePayload!
 }
@@ -4082,6 +4082,7 @@ type SyncSource {
   A fetch asked for, made at the schedule's next look (within a minute).
   """
   fetchAsked: Boolean!
+  discoveryStats: SyncDiscoveryStats
 }
 
 """
@@ -4203,7 +4204,7 @@ type FetchSyncSourcePayload {
   """
   announced: Boolean!
   """
-  An export source is not fetched while the request waits (an export takes minutes): its fetch is asked for, made within a minute.
+  IMDb exports and discovery scans run in the background.
   """
   queued: Boolean!
   """
@@ -4237,6 +4238,7 @@ enum SyncSourceKind {
   Movie and series releases from nCore. Requires the ncore connection.
   """
   NCORE
+  IMDBDISCOVERY
 }
 
 """
@@ -4292,4 +4294,11 @@ input UpdateSyncSourceInput {
   Which field of a feed's items is their page, from the next fetch on (items kept keep theirs).
   """
   itemLink: SyncItemLink
+}
+
+type SyncDiscoveryStats {
+  movies: Int!
+  changes: Int!
+  seconds: Int!
+  scans: Int!
 }

@@ -40,6 +40,7 @@ function mockSchema(): GraphQLSchema {
     // A made-up matter is an open one: enum values are otherwise picked at random, and a deleted
     // matter's page offers only Restore, so the screens (and the browser tests) would differ from
     // run to run.
+    Notification: () => ({ status: 'SENT', link: '/sources?discovery=tt123', title: 'New Sci-Fi movie · Paper Kites (2026)' }),
     MatterStatus: () => 'OPEN',
     // A made-up media entry is one in progress, so the screen's status buttons (Dropped, …) can be
     // pressed; picked at random, a DROPPED entry's Dropped button is disabled.
@@ -79,13 +80,23 @@ function mockSchema(): GraphQLSchema {
     preserveResolvers: false,
     resolvers: () => ({
       Query: {
+        syncSources: () => ({ nodes: [{ id: 's1', name: 'ncore', kind: 'NCORE', enabled: true },
+          { id: 'discovery', name: 'imdbdiscovery', kind: 'IMDBDISCOVERY', enabled: true }] }),
+        syncItems: () => ({ nodes: [{ id: 'release1', source: 'ncore', title: 'Paper.Kites.2026.UHD',
+          firstSeenAt: NOW(), fields: [{ name: 'category', values: ['Film (HUN HD)'] }] }] }),
+        automationRules: () => ({ nodes: [], pageInfo: { hasNextPage: false, endCursor: null }, totalCount: 0 }),
         syncSource: (_: unknown, { id }: { id: string }) => ({
-          id, kind: 'NCORE', name: 'ncore', enabled: true, connection: 'ncore', givesExports: false,
+          id, kind: id === 'discovery' ? 'IMDBDISCOVERY' : 'NCORE', name: id === 'discovery' ? 'imdbdiscovery' : 'ncore',
+          enabled: true, connection: id === 'discovery' ? null : 'ncore', givesExports: false,
           fetchEverySeconds: 900, keep: 200, itemLink: 'LINK', feedUrl: null, announcing: true, fetchAsked: false,
           createdAt: NOW(), itemCount: 2, newestItemAt: NOW(),
           status: { lastFetchAt: NOW(), lastSuccessAt: NOW(), failingSince: null, lastProblem: null },
         }),
-        syncItem: (_: unknown, { id }: { id: string }) => id === 'expired' ? null : ({
+        syncItem: (_: unknown, { id }: { id: string }) => id === 'expired' || id === 'tt0' ? null : id === 'tt123' ? ({
+          id, source: 'imdbdiscovery', title: 'Paper Kites', firstSeenAt: NOW(), publishedAt: null,
+          fields: [{ name: 'year', values: ['2026'] }, { name: 'originalTitle', values: ['Paper Kites'] },
+            { name: 'genres', values: ['Sci-Fi', 'Drama'] }, { name: 'imdbId', values: [id] }],
+        }) : ({
           id, source: 'ncore', title: 'Paper.Kites.2026.1080p', url: 'https://ncore.pro/torrents.php?action=details&id=42',
           publishedAt: NOW(), firstSeenAt: NOW(), fields: [{ name: 'category', values: ['Film (HUN HD)'] }],
         }),
