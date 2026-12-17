@@ -10,7 +10,7 @@ export type SyncProblem = { at: string; message: string; whatToDo: string };
 export type SyncSource = {
   id: string;
   name: string;
-  kind: 'FEED' | 'IMDB' | 'MYANIMELIST' | 'STEAM';
+  kind: 'FEED' | 'IMDB' | 'MYANIMELIST' | 'STEAM' | 'NCORE';
   enabled: boolean;
   fetchEverySeconds: number;
   keep: number;
@@ -62,6 +62,11 @@ export async function loadSources(token: string): Promise<SyncSource[]> {
 /** A source by its id; null when it is not followed (any more). */
 export async function loadSource(token: string, id: string): Promise<SyncSource | null> {
   return (await graphql<{ syncSource: SyncSource | null }>(token, `query SyncSource($id: ID!) { syncSource(id: $id) { ${SOURCE} } }`, { id })).syncSource;
+}
+
+export async function loadItem(token: string, id: string): Promise<SyncItem | null> {
+  const query = `query SyncItem($id: ID!) { syncItem(id: $id) { ${ITEM} } }`;
+  return (await graphql<{ syncItem: SyncItem | null }>(token, query, { id })).syncItem;
 }
 
 /** A source's latest items, newest first. */
