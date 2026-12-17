@@ -29,6 +29,8 @@ export type Widget<T = unknown> = {
   options?: WidgetOption[];
   /** One named GraphQL operation; none for a widget that only leads somewhere (Search). */
   query?: string;
+  /** Set false for answers that should only live in memory. */
+  persist?: boolean;
   variables?: (option: string | null, now: Date) => Record<string, unknown>;
   /**
    * A second step after the query, for a widget that must read each row it listed (a message's

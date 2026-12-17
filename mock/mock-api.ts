@@ -21,8 +21,36 @@ import { makeExecutableSchema } from '@graphql-tools/schema';
 import { graphql, isObjectType, type GraphQLSchema } from 'graphql';
 import type { Plugin } from 'vite';
 
+import { releaseWindow } from '../src/sync/releases.ts';
+
 const OWNER = 'owner@example.com';
 const NOW = () => new Date().toISOString();
+const tmdb = () => ({
+  id: 'tmdb', kind: 'TMDB', name: 'tmdb', enabled: true, connection: 'tmdb', givesExports: false,
+  fetchEverySeconds: 86400, keep: 1, itemLink: 'LINK', feedUrl: null, announcing: false, fetchAsked: false,
+  createdAt: NOW(), itemCount: 0, newestItemAt: null,
+  status: { lastFetchAt: NOW(), lastSuccessAt: NOW(), failingSince: null, lastProblem: null },
+});
+
+function openings(_: unknown, { region, first, after, from, through }: {
+  region: string; first: number; after?: string; from?: string; through?: string;
+}) {
+  const { today, start } = releaseWindow(new Date());
+  const rows = ['River Song', 'The Day Train', 'Wind Rose', 'Blue Sky', 'Last Call', 'Late Light', 'Field Notes']
+    .map((title, i) => ({
+      title: region === 'HU' ? title : title + ' US', originalTitle: title, tmdbId: String(20 + i),
+      day: new Date(Date.parse(today) + (i === 6 ? 16 : i) * 86400000).toISOString().slice(0, 10),
+      genres: [i % 2 ? 'Comedy' : 'Drama'], limited: i === 1, imdbId: i === 1 ? null : 'tt' + (900 + i),
+    }));
+  if (today !== start) rows.unshift({ ...rows[0], title: 'Early Birds', tmdbId: '19', day: start });
+  const films = rows.filter(f => (!from || f.day >= from) && (!through || f.day <= through));
+  const offset = Number(after ?? 0);
+  const end = offset + Math.min(first, 5);
+  return { nodes: films.slice(offset, end), totalCount: films.length, missingIds: films.filter(f => !f.imdbId).length,
+    pageInfo: { hasNextPage: end < films.length, endCursor: String(end) }, source: tmdb(),
+    refreshedAt: new Date(Date.parse(today)).toISOString(), stale: false, failed: false };
+}
+
 function discoveries() {
   const year = new Date().getFullYear();
   return [
@@ -102,14 +130,17 @@ function mockSchema(): GraphQLSchema {
     preserveResolvers: false,
     resolvers: () => ({
       Query: {
-        syncSources: () => ({ nodes: [{ id: 's1', name: 'ncore', kind: 'NCORE', enabled: true },
+        connectionsStatus: () => ({ credentials: [{ provider: 'tmdb', status: 'CONNECTED', grants: [{ service: 'sync' }] }] }),
+        syncReleases: openings,
+        syncSources: () => ({ nodes: [tmdb(), { id: 's1', name: 'ncore', kind: 'NCORE', enabled: true },
           { id: 'discovery', name: 'imdbdiscovery', kind: 'IMDBDISCOVERY', enabled: true }] }),
         syncItems: (_: unknown, { source }: { source: string }) => source === 'imdbdiscovery'
           ? { nodes: discoveries(), pageInfo: { hasNextPage: false, endCursor: null } }
+          : source === 'tmdb' ? { nodes: [], totalCount: 0, pageInfo: { hasNextPage: false, endCursor: null } }
           : ({ nodes: [{ id: 'release1', source: 'ncore', title: 'Paper.Kites.2026.UHD',
           firstSeenAt: NOW(), fields: [{ name: 'category', values: ['Film (HUN HD)'] }] }] }),
         automationRules: () => ({ nodes: [], pageInfo: { hasNextPage: false, endCursor: null }, totalCount: 0 }),
-        syncSource: (_: unknown, { id }: { id: string }) => ({
+        syncSource: (_: unknown, { id }: { id: string }) => id === 'tmdb' ? tmdb() : ({
           id, kind: id === 'discovery' ? 'IMDBDISCOVERY' : 'NCORE', name: id === 'discovery' ? 'imdbdiscovery' : 'ncore',
           enabled: true, connection: id === 'discovery' ? null : 'ncore', givesExports: false,
           fetchEverySeconds: 900, keep: 200, itemLink: 'LINK', feedUrl: null, announcing: true, fetchAsked: false,

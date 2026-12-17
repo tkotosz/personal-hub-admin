@@ -528,3 +528,45 @@ for (const viewport of [PHONE, WIDE]) {
     assert.equal(await page.getByLabel('Genre', { exact: true }).inputValue(), 'Sci-Fi');
   });
 }
+
+for (const viewport of [PHONE, WIDE]) {
+  test('Regional cinema calendars at ' + viewport.width, async t => {
+    const page = await openApp(t, { viewport });
+    page.setDefaultTimeout(5000);
+    await page.getByRole('button', { name: 'Edit', exact: true }).click();
+    const add = page.getByRole('button', { name: 'Add Upcoming releases' });
+    await add.click();
+    await add.click();
+    await page.getByRole('button', { name: 'Save' }).click();
+    const cards = page.locator('.home [data-widget="sync.upcomingReleases"]');
+    const hu = cards.first();
+    await hu.getByText('River Song', { exact: true }).waitFor();
+    assert.equal(await hu.locator('.r').count(), 5);
+    assert.deepEqual(await hu.locator('.r b').allTextContents(), ['River Song', 'The Day Train', 'Wind Rose', 'Blue Sky', 'Last Call']);
+    const link = hu.getByRole('link', { name: 'View River Song on IMDb' });
+    assert.equal(await link.getAttribute('href'), 'https://www.imdb.com/title/tt900/');
+    await page.context().route('https://www.imdb.com/**', route => route.fulfill({ body: 'IMDb' }));
+    const popup = page.waitForEvent('popup');
+    await link.click();
+    await (await popup).close();
+    assert.equal(new URL(page.url()).pathname, '/');
+    assert.equal(await hu.getByRole('link', { name: 'View The Day Train on TMDB' }).getAttribute('href'), 'https://www.themoviedb.org/movie/21');
+    await cards.last().locator('.wh').click();
+    await page.getByText('Field Notes US', { exact: true }).waitFor();
+    assert.equal(await page.getByLabel('Cinema country').inputValue(), 'US');
+    await page.getByLabel('Cinema country').selectOption('HU');
+    await page.getByText('Late Light', { exact: true }).waitFor();
+    await page.getByLabel('Genre', { exact: true }).selectOption('Drama');
+    await page.getByLabel('Search releases').fill('train');
+    await page.getByText('No films match these filters.').waitFor();
+    await page.getByLabel('Search releases').fill('river');
+    await page.reload();
+    await page.getByText('River Song', { exact: true }).waitFor();
+    assert.equal(await page.getByLabel('Genre', { exact: true }).inputValue(), 'Drama');
+    assert.equal(await page.getByLabel('Search releases').inputValue(), 'river');
+    await page.getByText('This product uses the TMDB API but is not endorsed or certified by TMDB.').waitFor();
+    await page.goto(APP + '/sources?source=tmdb');
+    await page.getByText('HU calendar').click();
+    await page.getByText('River Song', { exact: true }).waitFor();
+  });
+}
