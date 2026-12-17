@@ -66,10 +66,11 @@ const RUN = 'id ruleId ruleName status startedAt finishedAt resumeAt error';
 const PAGE = 'pageInfo { hasNextPage endCursor } totalCount';
 const ERRORS = 'userErrors { path code message }';
 
-export async function listRules(token: string): Promise<Page<RuleSummary>> {
+export async function listRules(token: string, after: string | null = null): Promise<Page<RuleSummary>> {
   const data = await graphql<{ automationRules: Page<RuleSummary> }>(
     token,
-    `query AutomationRules { automationRules(first: 100) { nodes { ${RULE} } ${PAGE} } }`,
+    `query AutomationRules($after: String) { automationRules(first: 100, after: $after) { nodes { ${RULE} } ${PAGE} } }`,
+    { after },
   );
   return data.automationRules;
 }
