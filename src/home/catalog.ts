@@ -11,6 +11,7 @@ import { mediaWidgets } from './widgets/media.tsx';
 import { notificationsWidgets } from './widgets/notifications.tsx';
 import { searchWidgets } from './widgets/search.tsx';
 import { sharesWidgets } from './widgets/shares.tsx';
+import { syncWidgets } from './widgets/sync.tsx';
 import { videosWidgets } from './widgets/videos.tsx';
 import type { Widget } from './widget.ts';
 
@@ -20,6 +21,7 @@ export const CATALOG: Widget[] = [
   ...activitiesWidgets,
   ...videosWidgets,
   ...mediaWidgets,
+  ...syncWidgets,
   ...inventoryWidgets,
   ...billsWidgets,
   ...mailWidgets,

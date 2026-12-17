@@ -1,3 +1,4 @@
+import { MoviesPage } from './MoviesPage.tsx';
 import { Discovery, DiscoveryAlert, credit } from './Discovery.tsx';
 import { movieRule, orderedWords } from './alerts.ts';
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
@@ -38,6 +39,7 @@ const at = (iso: string | null) => (iso === null ? null : new Date(iso).toLocale
 export function SourcesPage(props: PageProps) {
   const discovery = props.search.get('discovery');
   if (discovery !== null) return <Discovery key={discovery} {...props} id={discovery} />;
+  if (props.search.has('movies')) return <MoviesPage {...props} />;
   const item = props.search.get('item');
   if (item !== null) return <ItemView key={item} {...props} id={item} />;
   const opened = props.search.get('source');
@@ -273,6 +275,7 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
       <div className="card">
         <Facts facts={facts} />
         {source.kind === 'IMDBDISCOVERY' && <>
+          <button className="btn" onClick={() => navigate('/sources?movies=1')}>Browse movie discoveries</button>
           <p>Movies first seen by the Hub in IMDb’s daily dataset. Older movies can appear too.</p>
           <p>{source.discoveryStats
             ? (source.discoveryStats.scans === 1 ? 'Baseline ready' : 'Comparison ' + (source.discoveryStats.scans - 1)) +

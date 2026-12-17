@@ -35,11 +35,13 @@ export function DiscoveryAlert({ token, navigate, onSessionExpired }: Props) {
   </form>;
 }
 
-export function Discovery({ token, navigate, onSessionExpired, id }: Props & { id: string }) {
+export function Discovery({ token, navigate, onSessionExpired, id, search }: PageProps & { id: string }) {
   const [movie, setMovie] = useState<SyncItem | null>();
   const available = useAvailable();
   const api = useApi(onSessionExpired);
   const planning = useApi(onSessionExpired);
+  const back = new URLSearchParams(search);
+  back.delete('discovery');
   const valid = /^tt[0-9]+$/.test(id);
   const url = 'https://www.imdb.com/title/' + id + '/';
   const reload = useCallback(() => api.run(async () => setMovie(valid ? await loadItem(token, id) : null)), [api.run, valid, token, id]);
@@ -55,7 +57,7 @@ export function Discovery({ token, navigate, onSessionExpired, id }: Props & { i
     if (planning.succeeded(result) && result?.entry) navigate('/media?entry=' + result.entry.id);
   }
   return <>
-    <Back to="/sources" label="Sources" navigate={navigate} />
+    {search.has('movies') ? <Back to={'/sources?' + back} label="Movie discoveries" navigate={navigate} /> : <Back to="/sources" label="Sources" navigate={navigate} />}
     <PageHead title={movie?.title ?? 'IMDb Discovery'} sub={year ?? 'First seen by the Hub'} />
     <ErrorNote message={api.error} onRetry={() => void reload()} />
     {movie === null && <p>This discovery is unavailable.</p>}
