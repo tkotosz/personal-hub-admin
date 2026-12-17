@@ -493,3 +493,38 @@ test('IMDb stays accessible with unavailable actions or a missing discovery', as
   await page.getByText('This discovery is unavailable.').waitFor();
   assert.equal(await external.count(), 0);
 });
+
+for (const viewport of [PHONE, WIDE]) {
+  test('Movie discoveries widget and filters at ' + viewport.width, async t => {
+    const page = await openApp(t, { viewport });
+    page.setDefaultTimeout(5000);
+    await page.getByRole('button', { name: 'Edit', exact: true }).click();
+    await page.getByRole('button', { name: /Add Movie discoveries/ }).click();
+    await page.getByRole('button', { name: 'Save' }).click();
+    const card = page.locator('.home [data-widget="sync.movies"]');
+    await card.getByText('Paper Kites').waitFor();
+    assert.equal(await card.locator('.r').count(), 5);
+    assert.equal(await card.getByText('The Glass Observatory').count(), 0);
+    const imdb = card.getByRole('link', { name: 'View Paper Kites on IMDb' });
+    assert.equal(await imdb.getAttribute('href'), 'https://www.imdb.com/title/tt123/');
+    assert.equal(await imdb.getAttribute('target'), '_blank');
+    await card.locator('.wh').click();
+    await page.getByText('Midnight Trains').waitFor();
+    assert.equal(await page.getByText('The Winter Ferry').count(), 0);
+    await page.getByLabel('Include unknown release years').check();
+    await page.getByText('The Glass Observatory').waitFor();
+    await page.getByLabel('Genre', { exact: true }).selectOption('Sci-Fi');
+    await page.getByLabel('Release year', { exact: true }).selectOption(String(new Date().getFullYear()));
+    assert.equal(await page.locator('.rows .r').count(), 1);
+    await page.getByLabel('Search discoveries').fill('other');
+    await page.getByText('No recent discoveries match these filters.').waitFor();
+    await page.getByLabel('Search discoveries').fill('kites');
+    await page.getByText('Paper Kites', { exact: true }).click();
+    await page.getByText('Add to planning').waitFor();
+    await page.getByText('Alert me on nCore').waitFor();
+    await page.locator('a.back').click();
+    await page.getByText('Paper Kites', { exact: true }).waitFor();
+    assert.equal(await page.getByLabel('Search discoveries').inputValue(), 'kites');
+    assert.equal(await page.getByLabel('Genre', { exact: true }).inputValue(), 'Sci-Fi');
+  });
+}

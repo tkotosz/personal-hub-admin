@@ -167,7 +167,7 @@ export function host(url: string | null): string {
 }
 
 /** A field's values joined, or null when the item has none of it. */
-export function field(item: SyncItem, name: string): string | null {
+export function field(item: Pick<SyncItem, 'fields'>, name: string): string | null {
   const values = item.fields.find((f) => f.name === name)?.values ?? [];
   return values.length === 0 ? null : values.join(', ');
 }

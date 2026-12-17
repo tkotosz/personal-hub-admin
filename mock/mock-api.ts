@@ -23,6 +23,28 @@ import type { Plugin } from 'vite';
 
 const OWNER = 'owner@example.com';
 const NOW = () => new Date().toISOString();
+function discoveries() {
+  const year = new Date().getFullYear();
+  return [
+    ['Paper Kites', year, 'Sci-Fi', 'Drama'],
+    ['South of Dawn', year + 1, 'Adventure'],
+    ['The Glass Observatory', null, 'Mystery'],
+    ['The Winter Ferry', year - 2, 'Comedy'],
+    ['After the Tide', year, 'Drama'],
+    ['A Quiet Orbit', year + 2, 'Sci-Fi'],
+    ['Rooftop Season', year, 'Comedy'],
+    ['Midnight Trains', year, 'Thriller'],
+  ].map(([title, date, ...genres], i) => {
+    const id = 'tt' + (123 + i);
+    return {
+      id, source: 'imdbdiscovery', title, firstSeenAt: new Date(Date.now() - i * 3600000).toISOString(),
+      publishedAt: null, url: 'https://www.imdb.com/title/' + id + '/',
+      fields: [{ name: 'imdbId', values: [id] }, { name: 'genres', values: genres },
+        { name: 'originalTitle', values: [title] }, { name: 'year', values: date ? [String(date)] : [] }],
+    };
+  });
+}
+
 
 /** The snapshot with made-up answers; every mutation succeeds (no user errors). */
 function mockSchema(): GraphQLSchema {
@@ -82,7 +104,9 @@ function mockSchema(): GraphQLSchema {
       Query: {
         syncSources: () => ({ nodes: [{ id: 's1', name: 'ncore', kind: 'NCORE', enabled: true },
           { id: 'discovery', name: 'imdbdiscovery', kind: 'IMDBDISCOVERY', enabled: true }] }),
-        syncItems: () => ({ nodes: [{ id: 'release1', source: 'ncore', title: 'Paper.Kites.2026.UHD',
+        syncItems: (_: unknown, { source }: { source: string }) => source === 'imdbdiscovery'
+          ? { nodes: discoveries(), pageInfo: { hasNextPage: false, endCursor: null } }
+          : ({ nodes: [{ id: 'release1', source: 'ncore', title: 'Paper.Kites.2026.UHD',
           firstSeenAt: NOW(), fields: [{ name: 'category', values: ['Film (HUN HD)'] }] }] }),
         automationRules: () => ({ nodes: [], pageInfo: { hasNextPage: false, endCursor: null }, totalCount: 0 }),
         syncSource: (_: unknown, { id }: { id: string }) => ({
@@ -92,11 +116,8 @@ function mockSchema(): GraphQLSchema {
           createdAt: NOW(), itemCount: 2, newestItemAt: NOW(),
           status: { lastFetchAt: NOW(), lastSuccessAt: NOW(), failingSince: null, lastProblem: null },
         }),
-        syncItem: (_: unknown, { id }: { id: string }) => id === 'expired' || id === 'tt0' ? null : id === 'tt123' ? ({
-          id, source: 'imdbdiscovery', title: 'Paper Kites', firstSeenAt: NOW(), publishedAt: null,
-          fields: [{ name: 'year', values: ['2026'] }, { name: 'originalTitle', values: ['Paper Kites'] },
-            { name: 'genres', values: ['Sci-Fi', 'Drama'] }, { name: 'imdbId', values: [id] }],
-        }) : ({
+        syncItem: (_: unknown, { id }: { id: string }) => id === 'expired' || id === 'tt0' ? null : id.startsWith('tt')
+          ? discoveries().find(movie => movie.id === id) ?? null : ({
           id, source: 'ncore', title: 'Paper.Kites.2026.1080p', url: 'https://ncore.pro/torrents.php?action=details&id=42',
           publishedAt: NOW(), firstSeenAt: NOW(), fields: [{ name: 'category', values: ['Film (HUN HD)'] }],
         }),
