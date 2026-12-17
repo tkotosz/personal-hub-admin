@@ -10,7 +10,7 @@ export type SyncProblem = { at: string; message: string; whatToDo: string };
 export type SyncSource = {
   id: string;
   name: string;
-  kind: 'FEED' | 'IMDB' | 'MYANIMELIST' | 'STEAM' | 'NCORE' | 'IMDBDISCOVERY';
+  kind: 'FEED' | 'IMDB' | 'MYANIMELIST' | 'STEAM' | 'NCORE' | 'IMDBDISCOVERY' | 'TMDB';
   discoveryStats?: { movies: number; changes: number; seconds: number; scans: number } | null;
   enabled: boolean;
   fetchEverySeconds: number;

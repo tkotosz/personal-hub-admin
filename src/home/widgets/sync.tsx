@@ -1,3 +1,5 @@
+import { OpeningRows, ReleaseNotice } from '../../sync/ReleasesPage.tsx';
+import { country, releasesQuery, releaseWindow, type Releases } from '../../sync/releases.ts';
 import { MovieRows } from '../../sync/MovieRows.tsx';
 import { movies, moviesQuery, recentMovies, upcoming, type Discoveries } from '../../sync/movies.ts';
 import { defineWidget } from '../widget.ts';
@@ -19,5 +21,29 @@ export const syncWidgets = [
       return <MovieRows list={list.slice(0, 5)} now={now} query={filters(option)} />;
     },
     link: option => '/sources?' + filters(option),
+  }),
+  defineWidget<Releases>({
+    id: 'sync.upcomingReleases',
+    service: 'sync',
+    title: 'Upcoming releases',
+    description: 'Five cinema openings through next Sunday',
+    shape: 'list',
+    options: [{ key: 'HU', label: 'HU cinema' }, { key: 'US', label: 'US cinema' }],
+    query: releasesQuery,
+    persist: false,
+    variables: (option, now) => {
+      const { today, through } = releaseWindow(now);
+      return { region: country(option), from: today, through, first: 5 };
+    },
+    draw: (data, _option, now) => {
+      const { today, through } = releaseWindow(now);
+      const films = data.syncReleases.nodes.filter(f => f.day >= today && f.day <= through).slice(0, 5);
+      return <>
+        <ReleaseNotice data={data} />
+        {films.length ? <OpeningRows films={films} dated /> : data.syncReleases.refreshedAt &&
+          <p className="muted empty">No cinema openings through next Sunday.</p>}
+      </>;
+    },
+    link: option => '/sources?releases=' + country(option),
   }),
 ];

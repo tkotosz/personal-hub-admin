@@ -26,6 +26,7 @@ type Kept = { data: unknown; at: number };
 const cacheKey = (widget: Widget, option: string | null) => `widget:${widget.id}:${option ?? ''}`;
 
 function kept(widget: Widget, option: string | null): Kept | null {
+  if (widget.persist === false) return null;
   try {
     return JSON.parse(localStorage.getItem(cacheKey(widget, option)) ?? 'null') as Kept | null;
   } catch {
@@ -59,6 +60,7 @@ export function WidgetCard({ widget, option, token, refresh, now, navigate, onSe
         const fresh = { data, at: Date.now() };
         setAnswer(fresh);
         setState('ready');
+        if (widget.persist === false) return;
         try {
           localStorage.setItem(cacheKey(widget, option), JSON.stringify(fresh));
         } catch {

@@ -1,3 +1,4 @@
+import { ReleasesPage, ReleaseStats } from './ReleasesPage.tsx';
 import { MoviesPage } from './MoviesPage.tsx';
 import { Discovery, DiscoveryAlert, credit } from './Discovery.tsx';
 import { movieRule, orderedWords } from './alerts.ts';
@@ -37,6 +38,7 @@ const at = (iso: string | null) => (iso === null ? null : new Date(iso).toLocale
  * keeps, its URL), fetching it now, deleting it, and its latest items.
  */
 export function SourcesPage(props: PageProps) {
+  if (props.search.has('releases')) return <ReleasesPage {...props} />;
   const discovery = props.search.get('discovery');
   if (discovery !== null) return <Discovery key={discovery} {...props} id={discovery} />;
   if (props.search.has('movies')) return <MoviesPage {...props} />;
@@ -74,6 +76,7 @@ function ItemView({ token, id, navigate, onSessionExpired }: PageProps & { id: s
 const sourceLabels = {
   IMDB: 'IMDb ratings and watchlist',
   MYANIMELIST: 'MyAnimeList anime and manga',
+  TMDB: 'TMDB cinema openings',
   STEAM: 'Steam games',
   NCORE: 'nCore movies and series',
   IMDBDISCOVERY: 'IMDb Discovery',
@@ -119,7 +122,7 @@ function Sources({ token, search, navigate, onSessionExpired }: PageProps) {
                   <b>{source.name}</b>
                   <span>
                     {source.kind === 'FEED' ? host(source.feedUrl) : sourceLabels[source.kind]} · every {every(source.fetchEverySeconds)}
-                    {!source.givesExports && ` · ${source.itemCount} items`}
+                    {source.kind !== 'TMDB' && !source.givesExports && ` · ${source.itemCount} items`}
                   </span>
                 </div>
                 <div className="end">
@@ -156,7 +159,7 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
       run(async () => {
         const loaded = await loadSource(token, id);
         setSource(loaded);
-        setItems(loaded === null || loaded.givesExports ? [] : await loadItems(token, loaded.name));
+        setItems(loaded === null || loaded.kind === 'TMDB' || loaded.givesExports ? [] : await loadItems(token, loaded.name));
         setExports(loaded === null || !loaded.givesExports ? [] : await loadExports(token, loaded.name));
       }),
     [run, token, id],
@@ -165,7 +168,7 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
 
   const back = <Back to="/sources" label="Sources" navigate={navigate} />;
   useEffect(() => {
-    if (source?.kind !== 'IMDBDISCOVERY' || busy || error) return;
+    if ((source?.kind !== 'IMDBDISCOVERY' && source?.kind !== 'TMDB') || busy || error) return;
     if (!source.fetchAsked && (!source.enabled || source.status.lastFetchAt !== null)) return;
     const timer = window.setTimeout(() => void reload(), 10000);
     return () => window.clearTimeout(timer);
@@ -188,7 +191,8 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
     if (!succeeded(result) || result === undefined) return;
     setNotice(
       result.queued
-        ? source.kind === 'IMDBDISCOVERY' ? 'Scan queued. The first successful scan quietly sets the baseline.'
+        ? source.kind === 'TMDB' ? 'Calendar refresh queued.'
+        : source.kind === 'IMDBDISCOVERY' ? 'Scan queued. The first successful scan quietly sets the baseline.'
         : 'Asked: the fetch runs within a minute. IMDb prepares an export for a few minutes, so come back later.'
         : result.problem !== null
         ? `The fetch failed: ${result.problem.message}`
@@ -227,16 +231,16 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
     ['Fetched every', every(source.fetchEverySeconds)],
     [
       'Keeps',
-      source.givesExports
+      source.kind === 'TMDB' ? '30 days from Monday · HU and US cinema' : source.givesExports
         ? `the last ${source.keep} exports`
         : source.kind === 'FEED' || source.kind === 'NCORE'
           ? `the newest ${source.keep} items, and those the feed still lists`
           : `the newest ${source.keep} versions of its entries`,
     ],
-    ['Items kept', source.givesExports ? null : `${source.itemCount}${source.newestItemAt === null ? '' : `, newest ${when(source.newestItemAt)}`}`],
+    ['Items kept', source.kind === 'TMDB' || source.givesExports ? null : `${source.itemCount}${source.newestItemAt === null ? '' : `, newest ${when(source.newestItemAt)}`}`],
     [
       'Announces',
-      source.announcing
+      source.kind === 'TMDB' ? 'No item announcements' : source.announcing
         ? !source.givesExports
           ? 'each new item (sync.item.received)'
           : 'each new export (sync.export.received)'
@@ -274,6 +278,7 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
       )}
       <div className="card">
         <Facts facts={facts} />
+        {source.kind === 'TMDB' && <ReleaseStats key={source.status.lastFetchAt} token={token} navigate={navigate} onSessionExpired={onSessionExpired} />}
         {source.kind === 'IMDBDISCOVERY' && <>
           <button className="btn" onClick={() => navigate('/sources?movies=1')}>Browse movie discoveries</button>
           <p>Movies first seen by the Hub in IMDb’s daily dataset. Older movies can appear too.</p>
@@ -288,9 +293,9 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
             : <p>Alerts need <a href="/automations">Automations</a>.</p>}
         </>}
         <div className="opts">
-          <button className="btn" onClick={() => setChanging(true)}>
+          {source.kind !== 'TMDB' && <button className="btn" onClick={() => setChanging(true)}>
             Change settings
-          </button>
+          </button>}
           {source.kind === 'NCORE' && available.mutations.has('createAutomationRule') && (
             <button className="btn" onClick={() => setAlertOpen(true)}>Add movie alert</button>
           )}
@@ -331,8 +336,8 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
           </div>
         </>
       )}
-      {!source.givesExports && <h2>Latest items</h2>}
-      {!source.givesExports && <div className="card list" aria-label="Items">
+      {source.kind !== 'TMDB' && !source.givesExports && <h2>Latest items</h2>}
+      {source.kind !== 'TMDB' && !source.givesExports && <div className="card list" aria-label="Items">
         {items.length === 0 && <p className="muted empty">Nothing kept yet: the first fetch fills the store.</p>}
         {items.map((item) => {
           const by = field(item, 'author');
