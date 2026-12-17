@@ -424,3 +424,26 @@ test('notifications: one that has gone is deleted from its sheet, then the histo
   await page.getByRole('status').getByText(/^Deleted \d+ notifications?\.$/).waitFor();
   await noScreenError(page, 'notifications');
 });
+
+test('an alert opens the exact release and handles an expired item', async (t) => {
+  const page = await openApp(t, { path: '/sources?item=i2', viewport: PHONE });
+  await page.getByText('Paper.Kites.2026.1080p').waitFor();
+  await page.getByText('Film (HUN HD)').waitFor();
+  const link = page.getByRole('link', { name: 'Open on ncore.pro' });
+  assert.equal(await link.getAttribute('href'), 'https://ncore.pro/torrents.php?action=details&id=42');
+  await page.goto(APP + '/sources?item=expired');
+  await page.getByText('This item is no longer in Sources.').waitFor();
+});
+
+test('nCore creates a one-time movie rule with the words in order', async (t) => {
+  const page = await openApp(t, { path: '/sources?source=s1', viewport: PHONE });
+  await page.getByRole('button', { name: 'Add movie alert' }).click();
+  await page.getByLabel('Movie title and optional release details').fill('Paper Kites 2026 1080p');
+  const sent = page.waitForRequest((req) => req.url().endsWith('/graphql') && req.postData()?.includes('mutation CreateAutomationRule'));
+  await page.getByRole('button', { name: 'Create alert' }).click();
+  const { document } = (await sent).postDataJSON().variables.input;
+  assert.equal(document.trigger.event, 'sync.item.received');
+  assert.equal(document.steps[0].check[2].matches, '*Paper*Kites*2026*1080p*');
+  assert.equal(document.steps[1].notify.once, true);
+  await page.waitForURL(/\/automations\?rule=/);
+});

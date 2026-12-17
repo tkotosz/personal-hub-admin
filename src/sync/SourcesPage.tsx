@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import type { PageProps } from '../shell/Shell.tsx';
+import { createRule } from '../automations/api.ts';
+import { useAvailable } from '../available.ts';
 import { when } from '../ui/format.ts';
 import { Back, ErrorNote, Facts, PageHead, Pill, Sheet } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
@@ -11,6 +13,7 @@ import {
   field,
   host,
   loadExports,
+  loadItem,
   loadItems,
   loadSource,
   loadSources,
@@ -31,10 +34,43 @@ const at = (iso: string | null) => (iso === null ? null : new Date(iso).toLocale
  * keeps, its URL), fetching it now, deleting it, and its latest items.
  */
 export function SourcesPage(props: PageProps) {
+  const item = props.search.get('item');
+  if (item !== null) return <ItemView key={item} {...props} id={item} />;
   const opened = props.search.get('source');
   if (opened !== null) return <SourceView key={opened} {...props} id={opened} />;
   return <Sources {...props} />;
 }
+
+// A notification may be opened after the release has left the first page of the feed.
+function ItemView({ token, id, navigate, onSessionExpired }: PageProps & { id: string }) {
+  const { run, error } = useApi(onSessionExpired);
+  const [item, setItem] = useState<SyncItem | null>();
+  const reload = useCallback(() => run(async () => setItem(await loadItem(token, id))), [run, token, id]);
+  useEffect(() => void reload(), [reload]);
+  const back = <Back to="/sources" label="Sources" navigate={navigate} />;
+  if (error !== null) return <>{back}<ErrorNote message={error} onRetry={() => void reload()} /></>;
+  if (item === undefined) return <>{back}<p className="muted">Loading…</p></>;
+  if (item === null) return <>{back}<p className="muted">This item is no longer in Sources.</p></>;
+  return (
+    <>
+      {back}
+      <PageHead title={item.title || '(no title)'} sub={item.source} />
+      <Facts facts={[
+        ['Category', field(item, 'category')],
+        ['Published', at(item.publishedAt)],
+        ['First seen', at(item.firstSeenAt)],
+        ['Details', item.url && <a href={item.url} target="_blank" rel="noreferrer">Open on {host(item.url)}</a>],
+      ]} />
+    </>
+  );
+}
+
+const sourceLabels = {
+  IMDB: 'IMDb ratings and watchlist',
+  MYANIMELIST: 'MyAnimeList anime and manga',
+  STEAM: 'Steam games',
+  NCORE: 'nCore movies and series',
+};
 
 function Sources({ token, search, navigate, onSessionExpired }: PageProps) {
   const { busy, error, run, succeeded } = useApi(onSessionExpired);
@@ -75,7 +111,7 @@ function Sources({ token, search, navigate, onSessionExpired }: PageProps) {
                 <div className="t">
                   <b>{source.name}</b>
                   <span>
-                    {source.kind === 'IMDB' ? 'IMDb ratings and watchlist' : source.kind === 'MYANIMELIST' ? 'MyAnimeList anime and manga' : source.kind === 'STEAM' ? 'Steam games' : host(source.feedUrl)} · every {every(source.fetchEverySeconds)}
+                    {source.kind === 'FEED' ? host(source.feedUrl) : sourceLabels[source.kind]} · every {every(source.fetchEverySeconds)}
                     {!source.givesExports && ` · ${source.itemCount} items`}
                   </span>
                 </div>
@@ -104,6 +140,8 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
   const [exports, setExports] = useState<SyncExport[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const [changing, setChanging] = useState(false);
+  const [alertOpen, setAlertOpen] = useState(false);
+  const available = useAvailable();
   const [confirming, setConfirming] = useState(false);
 
   const reload = useCallback(
@@ -176,7 +214,7 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
       'Keeps',
       source.givesExports
         ? `the last ${source.keep} exports`
-        : source.kind === 'FEED'
+        : source.kind === 'FEED' || source.kind === 'NCORE'
           ? `the newest ${source.keep} items, and those the feed still lists`
           : `the newest ${source.keep} versions of its entries`,
     ],
@@ -201,7 +239,7 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
   return (
     <>
       {back}
-      <PageHead title={source.name} sub={host(source.feedUrl)}>
+      <PageHead title={source.name} sub={source.kind === 'FEED' ? host(source.feedUrl) : sourceLabels[source.kind]}>
         <button className="btn primary" disabled={busy} onClick={() => void fetchNow()}>
           Fetch now
         </button>
@@ -225,6 +263,9 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
           <button className="btn" onClick={() => setChanging(true)}>
             Change settings
           </button>
+          {source.kind === 'NCORE' && available.mutations.has('createAutomationRule') && (
+            <button className="btn" onClick={() => setAlertOpen(true)}>Add movie alert</button>
+          )}
           {source.kind === 'FEED' && (
             <button className="btn danger" onClick={() => setConfirming(true)}>
               Delete
@@ -287,6 +328,12 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
           );
         })}
       </div>}
+      {alertOpen && (
+        <Sheet title="Add movie alert" onClose={() => setAlertOpen(false)}>
+          <MovieAlert token={token} onSessionExpired={onSessionExpired} enabled={source.enabled}
+            onSaved={(id) => navigate('/automations?rule=' + encodeURIComponent(id))} />
+        </Sheet>
+      )}
       {changing && (
         <Sheet title={`${source.name}: settings`} onClose={() => setChanging(false)}>
           <SettingsForm
@@ -298,6 +345,49 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
         </Sheet>
       )}
     </>
+  );
+}
+
+function MovieAlert({ token, onSessionExpired, enabled, onSaved }: Pick<PageProps, 'token' | 'onSessionExpired'> & { enabled: boolean; onSaved: (id: string) => void }) {
+  const { busy, error, run, succeeded } = useApi(onSessionExpired);
+  const [text, setText] = useState('');
+  const words = text.trim().split(/[\s.*]+/).filter(Boolean);
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!words.length) return;
+    const result = await run(() => createRule(token, {
+      name: 'nCore · ' + text.trim(),
+      notifyOnFailure: true,
+      document: {
+        trigger: { event: 'sync.item.received' },
+        steps: [
+          { check: [
+            { value: '{{ trigger.data.source }}', equals: 'ncore' },
+            { value: '{{ trigger.data.fields.category.0 }}', matches: 'Film*' },
+            { value: '{{ trigger.data.title }}', matches: '*' + words.join('*') + '*' },
+          ] },
+          { notify: {
+            once: true,
+            title: 'Movie available on nCore',
+            text: '{{ trigger.data.title }}',
+            link: '/sources?item={{ trigger.data.id }}',
+          } },
+        ],
+      },
+    }));
+    if (succeeded(result) && result?.rule) onSaved(result.rule.id);
+  };
+  return (
+    <form className="form" onSubmit={(e) => void save(e)}>
+      <ErrorNote message={error} />
+      <label>
+        Movie title and optional release details
+        <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Paper Kites 2026 1080p" required maxLength={92} pattern="[^\{\}]+" />
+      </label>
+      <p className="muted">Matches these words in order, ignoring case. The first new match sends a notification and turns the rule off.</p>
+      {!enabled && <p>Switch on nCore in Sources to start checking for releases.</p>}
+      <button className="btn primary" disabled={busy || !words.length}>Create alert</button>
+    </form>
   );
 }
 
@@ -342,6 +432,7 @@ function FeedForm({ busy, error, onSave }: { busy: boolean; error: string | null
         Name (lowercase letters and digits, starting with a letter; rules pick its items by it)
         <input name="name" autoComplete="off" pattern="[a-z][a-z0-9]{0,29}" maxLength={30} required placeholder="telex" />
       </label>
+      <p className="muted">For nCore, enter your passkey in Connections and enable the built-in source.</p>
       <label>
         Feed URL (RSS or Atom)
         <input name="url" type="url" autoComplete="off" required placeholder="https://telex.hu/rss" />

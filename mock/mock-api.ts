@@ -79,6 +79,16 @@ function mockSchema(): GraphQLSchema {
     preserveResolvers: false,
     resolvers: () => ({
       Query: {
+        syncSource: (_: unknown, { id }: { id: string }) => ({
+          id, kind: 'NCORE', name: 'ncore', enabled: true, connection: 'ncore', givesExports: false,
+          fetchEverySeconds: 900, keep: 200, itemLink: 'LINK', feedUrl: null, announcing: true, fetchAsked: false,
+          createdAt: NOW(), itemCount: 2, newestItemAt: NOW(),
+          status: { lastFetchAt: NOW(), lastSuccessAt: NOW(), failingSince: null, lastProblem: null },
+        }),
+        syncItem: (_: unknown, { id }: { id: string }) => id === 'expired' ? null : ({
+          id, source: 'ncore', title: 'Paper.Kites.2026.1080p', url: 'https://ncore.pro/torrents.php?action=details&id=42',
+          publishedAt: NOW(), firstSeenAt: NOW(), fields: [{ name: 'category', values: ['Film (HUN HD)'] }],
+        }),
         preferences: (_: unknown, { key }: { key: string }, { session }: Context) => saved.get(`${session}:${key}`) ?? null,
       },
       Mutation: {
