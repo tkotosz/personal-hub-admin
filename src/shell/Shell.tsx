@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { graphql, SessionExpired } from '../api.ts';
 import { AvailableContext, loadAvailable, type Available } from '../available.ts';
 import { ActivitiesPage } from '../activities/ActivitiesPage.tsx';
@@ -22,6 +22,8 @@ import { VideosPage } from '../videos/VideosPage.tsx';
 import { AppsPage } from './AppsPage.tsx';
 import { NotFound } from './NotFound.tsx';
 import { QuickAdd } from './QuickAdd.tsx';
+
+const MorningPage = lazy(() => import('../morning/MorningPage.tsx'));
 
 type Props = {
   token: string;
@@ -217,6 +219,7 @@ function Page({ page, name, onEditing }: { page: PageProps; name: string | null;
   if (path === '/shares') return <SharesPage {...page} />;
   if (path === '/automations') return <AutomationsPage {...page} />;
   if (path === '/connections') return <ConnectionsPage {...page} />;
+  if (path === '/morning') return <Suspense fallback={<p>Loading Daybreak…</p>}><MorningPage {...page} /></Suspense>;
   if (path === '/sources') return <SourcesPage {...page} />;
   if (path === '/matters' || path.startsWith('/matters/'))
     return <MattersScreen token={page.token} path={path} startNew={page.search.has('new')} onSessionExpired={page.onSessionExpired} navigate={page.navigate} />;

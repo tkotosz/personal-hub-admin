@@ -21,6 +21,7 @@ import { makeExecutableSchema } from '@graphql-tools/schema';
 import { graphql, isObjectType, type GraphQLSchema } from 'graphql';
 import type { Plugin } from 'vite';
 
+import { cutoff, editionDay } from '../src/morning/edition.ts';
 import { releaseWindow } from '../src/sync/releases.ts';
 
 const OWNER = 'owner@example.com';
@@ -39,14 +40,35 @@ const youtube = () => ({
   youtubeStatus: { identity: 'demo', name: 'Example viewer', count: 2, refreshedAt: NOW(), incomplete: 0, interval: 7200, channels },
 });
 
-function uploads(_: unknown, { first, after, channel }: { first: number; after?: string; channel?: string }) {
+const articleFeeds = ['City Journal', 'Science Weekly', 'The Workshop'];
+function morningItems(source: string, since: string) {
+  const headlines = [
+    ['A new night train will link Budapest and the Adriatic', 'The seasonal service will leave Keleti after sunset and reach the coast by breakfast, with room for bikes on every train.', 'Travel'],
+    ['A tiny telescope maps the dark side of the Moon', 'A new instrument is picking up the faint reflections that reveal what lies inside permanently shadowed craters.', 'Space'],
+    ['Inside the studio bringing letterpress back to life', 'A small team has restored three printing presses and opened a workshop for designers to try them out.', 'Design'],
+    ['The Danube’s old warehouses find a new purpose', 'Studios, a riverside walk and a new market are opening in the former industrial district.', 'City'],
+    ['How starlings find their place in a moving flock', 'A three-year field study used high-speed cameras to track how birds make tiny adjustments in flight.', 'Nature'],
+    ['A pocket synthesizer you can build in an afternoon', 'The open design pairs a simple sequencer with a handful of knobs and a recycled speaker.', 'Music'],
+  ];
+  const day = editionDay(new Date(Date.parse(since) + 36 * 3600000));
+  const rows = headlines.flatMap(([title, summary, category], i) => {
+    if (source !== articleFeeds[i % articleFeeds.length]) return [];
+    const timestamp = new Date(cutoff(day) - (i+1)*3600000).toISOString();
+    return [{ id: day + '-article-' + (i+1), source, sourceItemId: String(i), title, firstSeenAt: timestamp, publishedAt: timestamp,
+      url: 'https://example.com/article/' + i, fields: [{name:'summary',values:[summary]}, {name:'category',values:[category]}] }];
+  });
+  return { nodes: rows, pageInfo: { hasNextPage: false, endCursor: null } };
+}
+
+function uploads(_: unknown, { first, after, channel, since }: { since?: string; first: number; after?: string; channel?: string }) {
   const offset = Number(after ?? 0);
   const rows = Array.from({ length: 24 }, (_, i) => ({
-    id: 'video-' + i, sourceItemId: 'example' + String(i).padStart(4, '0'),
+    id: (since ?? '') + 'video-' + i, source: 'youtube',
+    firstSeenAt: since ? new Date(Date.parse(since)+ (21-i)*3600000).toISOString() : NOW(), sourceItemId: 'example' + String(i).padStart(4, '0'),
     title: ['Along the river', 'A quick sketch'][i] ?? 'Field notes ' + (i + 1),
-    publishedAt: new Date(Date.now() - (i + 1) * 600000).toISOString(),
-    fields: [{ name: 'channel', values: [channels[i % 2].name] }],
-  })).filter((_, i) => !channel || channels[i % 2].id === channel);
+    publishedAt: new Date(since ? Date.parse(since)+(21-i)*3600000 : Date.now() - (i + 1) * 600000).toISOString(),
+    fields: [{ name: 'channel', values: [channels[i % 2].name] }, {name:'channelId', values:[channels[i%2].id]}],
+  })).filter((_, i) => (!since || i < 4) && (!channel || channels[i % 2].id === channel));
   return { nodes: rows.slice(offset, offset + first), totalCount: rows.length,
     pageInfo: { hasNextPage: offset + first < rows.length, endCursor: String(offset + first) } };
 }
@@ -171,9 +193,11 @@ function mockSchema(): GraphQLSchema {
         syncReleases: openings,
         syncExports: () => ({ nodes: [{ id: 'library', source: 'goodreads', export: 'library', fileId: 'csv',
           path: 'sync/goodreads/exports/example-library.csv', rows: 4, receivedAt: NOW() }] }),
-        syncSources: () => ({ nodes: [tmdb(), goodreads(), youtube(), { id: 's1', name: 'ncore', kind: 'NCORE', enabled: true },
-          { id: 'discovery', name: 'imdbdiscovery', kind: 'IMDBDISCOVERY', enabled: true }] }),
-        syncItems: (_: unknown, { source }: { source: string }) => source === 'imdbdiscovery'
+        syncSources: () => ({ pageInfo: {hasNextPage:false, endCursor:null}, nodes: [tmdb(), goodreads(), youtube(),
+          ...articleFeeds.map(name => ({...tmdb(), id: name, name, kind:'FEED', feedUrl:'https://example.com/feed', connection:null})), { id: 's1', name: 'ncore', kind: 'NCORE', enabled: true },
+          { ...tmdb(), id: 'discovery', name: 'imdbdiscovery', kind: 'IMDBDISCOVERY', enabled: true }] }),
+        syncItems: (_: unknown, { source, since }: { source: string; since?: string }) => since && articleFeeds.includes(source)
+          ? morningItems(source, since) : source === 'imdbdiscovery'
           ? { nodes: discoveries(), pageInfo: { hasNextPage: false, endCursor: null } }
           : source === 'tmdb' ? { nodes: [], totalCount: 0, pageInfo: { hasNextPage: false, endCursor: null } }
           : ({ nodes: [{ id: 'release1', source: 'ncore', title: 'Paper.Kites.2026.UHD',

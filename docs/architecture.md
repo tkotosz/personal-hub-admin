@@ -75,3 +75,23 @@ the Connections page finishes the connect.
   at phone and wide widths, including failing and missing services.
 - The mock API (`mock/mock-api.ts`) answers from the schema snapshot (`schema/admin.graphql`,
   refreshed from the running platform), so the app is built and tested with no platform running.
+
+## Daybreak
+
+Home prepares a morning pile on the first visit and at 08:00 Europe/Budapest while
+open. Opening `/morning` directly also builds it. A sleeping tab catches up when it
+becomes visible. Sync's workers already collect the items while the browser is closed.
+There is no new scheduled server job, notification, or permanent copy of the feed.
+
+The seven date choices use half-open intervals between consecutive local 08:00 cutoffs.
+The reader uses first sighting to include late arrivals and shows publication times.
+Eligible sources are enabled LINK feeds, connected YouTube subscriptions (the dedicated
+non-baseline query), IMDb discoveries, and Hungarian cinema openings on the edition date.
+The reader rotates publishers and channels and mixes up to 18 cards, at most three films.
+One failing source leaves the others readable. Refresh rebuilds from what Sync still
+retains, so previous editions can thin out as items expire.
+
+Deck Kit supplies gestures, arrow keys, the reducer and undo. On this device
+`daybreak.v1` stores decisions by date and item ID, pruned to the last seven editions
+on write. Titles, URLs and subscription data stay in memory. The illustrated covers are
+local SVGs. Only following an external link contacts the publisher.
