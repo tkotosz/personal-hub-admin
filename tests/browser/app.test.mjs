@@ -638,3 +638,63 @@ test('Matters by tag keeps separate choices and ranks open matters across pages'
     await page.waitForURL('**/matters/paint');
   }
 });
+
+test('Daybreak mixes sources, saves a swipe, resumes, and keeps mornings separate', async t => {
+  const page = await openApp(t);
+  await page.getByRole('button', { name: /Daybreak/ }).click();
+  const top = page.locator('.db-story');
+  await top.getByText('City Journal').waitFor();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  const rect = await top.boundingBox();
+  await page.mouse.move(rect.x + 70, rect.y + 110);
+  await page.mouse.down();
+  await page.mouse.move(rect.x + 270, rect.y + 110, {steps: 12});
+  await page.mouse.up();
+  await top.getByText('YouTube', { exact:true }).waitFor();
+  assert.equal(await top.getByRole('link').getAttribute('href'), 'https://www.youtube.com/watch?v=example0000');
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await top.getByText('City Journal').waitFor();
+  await page.keyboard.press('ArrowRight');
+  await top.getByText('YouTube', {exact:true}).waitFor();
+  await page.getByRole('button', {name:'Pass', exact:true}).click();
+  await top.getByText('Science Weekly').waitFor();
+  await page.reload();
+  await top.getByText('Science Weekly').waitFor();
+  await page.getByRole('button', {name:'Saved 1'}).click();
+  await page.getByRole('dialog').getByText(/night train/).waitFor();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', {name:'Previous morning'}).click();
+  await top.getByText('City Journal').waitFor();
+  await page.getByRole('button', {name:'Next morning'}).click();
+  await top.getByText('Science Weekly').waitFor();
+  await page.keyboard.press('ArrowUp');
+  await page.getByRole('dialog').getByText(/tiny telescope/).waitFor();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('ArrowLeft');
+  await top.getByText('Cinema', {exact:true}).waitFor();
+  assert.doesNotMatch(await page.evaluate(() => localStorage.getItem('daybreak.v1')), /youtube|night train|example0000/i);
+});
+
+test('Daybreak keeps the news when video loading fails', async t => {
+  const page = await openApp(t, {path:'/morning', viewport:WIDE, fail:['MorningVideos']});
+  await page.getByText(/YouTube unavailable/).waitFor();
+  await page.locator('.db-story').getByText('City Journal').waitFor();
+  await page.context().clearCookies({name:'mock-fail'});
+  await page.getByRole('button',{name:'Retry'}).click();
+  await page.locator('.db-next').getByText(/Along the river/).waitFor();
+});
+
+test('Daybreak rolls over at 08:00 in Budapest on a short phone', async (t) => {
+  const page = await openApp(t, { path: '/apps', viewport: { width: 375, height: 667 } });
+  await page.clock.install({ time: new Date('2026-03-29T05:59:49.000Z') });
+  await page.getByRole('link', { name: 'Home', exact: true }).click();
+  await page.getByRole('button', { name: /Daybreak/ }).click();
+  await page.locator('.db-story').waitFor();
+  assert.equal(await page.locator('.db-date time').getAttribute('datetime'), '2026-03-28');
+  await page.clock.fastForward(14000);
+  await page.locator('.db-date time[datetime="2026-03-29"]').waitFor();
+  await page.locator('.db-story').waitFor();
+  const controls = await page.locator('.db-controls').boundingBox();
+  const tabs = await page.locator('.tabs').boundingBox();
+  assert.ok(controls.y + controls.height <= tabs.y);
+});
