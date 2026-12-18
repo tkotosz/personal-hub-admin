@@ -475,6 +475,10 @@ type Query {
   The sources, oldest first.
   """
   syncSources(first: Int = 20, after: String): SyncSourceConnection!
+  """
+  Seven days of uploads by publication time. With since, non-baseline items first seen since that instant within retention.
+  """
+  syncYouTubeUploads(first: Int = 20, after: String, channel: ID, since: DateTime): SyncItemConnection!
   syncSource(id: ID!): SyncSource
   """
   Items kept, newest first (by when they were first seen); one source's when named, those first seen at or after since when given.
@@ -751,6 +755,10 @@ type Mutation {
   """
   importGoodreadsExport(input: ImportMediaExportInput!): ImportMediaExportPayload!
   """
+  Follow Goodreads by Book Id. Preserve owner edits, missing and binned books.
+  """
+  followGoodreadsExport(input: ImportMediaExportInput!): ImportMediaExportPayload!
+  """
   Imports an IMDb ratings export (CSV); adds only what the hub lacks.
   """
   importImdbRatings(input: ImportMediaExportInput!): ImportMediaExportPayload!
@@ -833,7 +841,7 @@ type Mutation {
   """
   deleteSyncFeed(id: ID!): SyncSourcePayload!
   """
-  Fetches a source now, whether it is on or not; IMDb exports, discovery scans and TMDB refreshes are queued.
+  Fetches a source now, whether it is on or not; Goodreads and IMDb exports, discovery scans, YouTube checks and TMDB refreshes are queued.
   """
   fetchSyncSource(id: ID!): FetchSyncSourcePayload!
 }
@@ -4093,6 +4101,22 @@ type SyncSource {
   """
   fetchAsked: Boolean!
   discoveryStats: SyncDiscoveryStats
+  youtubeStatus: SyncYouTubeStatus
+}
+
+type SyncYouTubeStatus {
+  identity: ID
+  name: String
+  count: Int!
+  refreshedAt: DateTime
+  incomplete: Int!
+  interval: Int!
+  channels: [SyncYouTubeChannel!]!
+}
+
+type SyncYouTubeChannel {
+  id: ID!
+  name: String!
 }
 
 """
@@ -4214,7 +4238,7 @@ type FetchSyncSourcePayload {
   """
   announced: Boolean!
   """
-  IMDb exports, discovery scans and TMDB refreshes run in the background.
+  Goodreads and IMDb exports, discovery scans, YouTube checks and TMDB refreshes run in the background.
   """
   queued: Boolean!
   """
@@ -4237,6 +4261,10 @@ enum SyncSourceKind {
   """
   IMDB
   """
+  Goodreads library CSV, monthly or on demand.
+  """
+  GOODREADS
+  """
   The owner's public MyAnimeList anime and manga lists (coded; needs the MyAnimeList connection): its fetches give items, one per change of an entry.
   """
   MYANIMELIST
@@ -4250,6 +4278,7 @@ enum SyncSourceKind {
   NCORE
   TMDB
   IMDBDISCOVERY
+  YOUTUBE
 }
 
 """

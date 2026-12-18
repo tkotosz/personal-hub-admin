@@ -32,6 +32,30 @@ const tmdb = () => ({
   status: { lastFetchAt: NOW(), lastSuccessAt: NOW(), failingSince: null, lastProblem: null },
 });
 
+const channels = [{ id: 'a', name: 'Field Studio' }, { id: 'b', name: 'Trail Journal' }];
+const youtube = () => ({
+  ...tmdb(), id: '01a28000-0000-7000-8000-000000000008', name: 'youtube', kind: 'YOUTUBE', connection: 'youtube',
+  announcing: true, fetchEverySeconds: 7200, itemCount: 24,
+  youtubeStatus: { identity: 'demo', name: 'Example viewer', count: 2, refreshedAt: NOW(), incomplete: 0, interval: 7200, channels },
+});
+
+function uploads(_: unknown, { first, after, channel }: { first: number; after?: string; channel?: string }) {
+  const offset = Number(after ?? 0);
+  const rows = Array.from({ length: 24 }, (_, i) => ({
+    id: 'video-' + i, sourceItemId: 'example' + String(i).padStart(4, '0'),
+    title: ['Along the river', 'A quick sketch'][i] ?? 'Field notes ' + (i + 1),
+    publishedAt: new Date(Date.now() - (i + 1) * 600000).toISOString(),
+    fields: [{ name: 'channel', values: [channels[i % 2].name] }],
+  })).filter((_, i) => !channel || channels[i % 2].id === channel);
+  return { nodes: rows.slice(offset, offset + first), totalCount: rows.length,
+    pageInfo: { hasNextPage: offset + first < rows.length, endCursor: String(offset + first) } };
+}
+
+const goodreads = () => ({
+  ...tmdb(), id: 'goodreads', name: 'goodreads', kind: 'GOODREADS', connection: 'goodreads',
+  givesExports: true, enabled: false, announcing: true, keep: 30,
+});
+
 function openings(_: unknown, { region, first, after, from, through }: {
   region: string; first: number; after?: string; from?: string; through?: string;
 }) {
@@ -130,9 +154,12 @@ function mockSchema(): GraphQLSchema {
     preserveResolvers: false,
     resolvers: () => ({
       Query: {
-        connectionsStatus: () => ({ credentials: [{ provider: 'tmdb', status: 'CONNECTED', grants: [{ service: 'sync' }] }] }),
+        connectionsStatus: () => ({ credentials: [{ provider: 'youtube', status: 'CONNECTED', grants: [{ service: 'sync' }] }, { provider: 'tmdb', status: 'CONNECTED', grants: [{ service: 'sync' }] }] }),
+        syncYouTubeUploads: uploads,
         syncReleases: openings,
-        syncSources: () => ({ nodes: [tmdb(), { id: 's1', name: 'ncore', kind: 'NCORE', enabled: true },
+        syncExports: () => ({ nodes: [{ id: 'library', source: 'goodreads', export: 'library', fileId: 'csv',
+          path: 'sync/goodreads/exports/example-library.csv', rows: 4, receivedAt: NOW() }] }),
+        syncSources: () => ({ nodes: [tmdb(), goodreads(), youtube(), { id: 's1', name: 'ncore', kind: 'NCORE', enabled: true },
           { id: 'discovery', name: 'imdbdiscovery', kind: 'IMDBDISCOVERY', enabled: true }] }),
         syncItems: (_: unknown, { source }: { source: string }) => source === 'imdbdiscovery'
           ? { nodes: discoveries(), pageInfo: { hasNextPage: false, endCursor: null } }
@@ -140,7 +167,7 @@ function mockSchema(): GraphQLSchema {
           : ({ nodes: [{ id: 'release1', source: 'ncore', title: 'Paper.Kites.2026.UHD',
           firstSeenAt: NOW(), fields: [{ name: 'category', values: ['Film (HUN HD)'] }] }] }),
         automationRules: () => ({ nodes: [], pageInfo: { hasNextPage: false, endCursor: null }, totalCount: 0 }),
-        syncSource: (_: unknown, { id }: { id: string }) => id === 'tmdb' ? tmdb() : ({
+        syncSource: (_: unknown, { id }: { id: string }) => id === youtube().id ? youtube() : id === 'tmdb' ? tmdb() : id === 'goodreads' ? goodreads() : ({
           id, kind: id === 'discovery' ? 'IMDBDISCOVERY' : 'NCORE', name: id === 'discovery' ? 'imdbdiscovery' : 'ncore',
           enabled: true, connection: id === 'discovery' ? null : 'ncore', givesExports: false,
           fetchEverySeconds: 900, keep: 200, itemLink: 'LINK', feedUrl: null, announcing: true, fetchAsked: false,
@@ -155,6 +182,10 @@ function mockSchema(): GraphQLSchema {
         preferences: (_: unknown, { key }: { key: string }, { session }: Context) => saved.get(`${session}:${key}`) ?? null,
       },
       Mutation: {
+        fetchSyncSource: (_: unknown, { id }: { id: string }) => id === 'goodreads' || id === youtube().id ? {
+          source: { ...(id === 'goodreads' ? goodreads() : youtube()), fetchAsked: true }, newItems: [], newExports: [], queued: true,
+          announced: false, problem: null, userErrors: [],
+        } : null,
         savePreferences: (_: unknown, { key, document }: { key: string; document: unknown }, { session }: Context) => {
           const preferences = { key, document, updatedAt: NOW() };
           saved.set(`${session}:${key}`, preferences);
