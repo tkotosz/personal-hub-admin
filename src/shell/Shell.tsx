@@ -66,7 +66,12 @@ export function Shell({ token, profile, onSignOut, onSessionExpired }: Props) {
   const sessionExpired = useCallback(() => expired.current(), []);
 
   const navigate = useCallback((to: string) => {
-    history.pushState(null, '', to);
+    if (to === '/' && location.pathname === '/morning') {
+      if (history.state?.fromHome) return history.back();
+      history.replaceState(null, '', to);
+    } else {
+      history.pushState(to === '/morning' && location.pathname === '/' ? { fromHome: true } : null, '', to);
+    }
     setPath(location.pathname);
     setSearch(location.search);
     setMenu(false);
@@ -124,6 +129,13 @@ export function Shell({ token, profile, onSignOut, onSessionExpired }: Props) {
   }
 
   const page: PageProps = { token, path, search: new URLSearchParams(search), navigate, onSessionExpired: sessionExpired };
+  if (path === '/morning') {
+    return (
+      <AvailableContext.Provider value={available}>
+        <Suspense fallback={<p>Loading Daybreak…</p>}><MorningPage {...page} /></Suspense>
+      </AvailableContext.Provider>
+    );
+  }
   const place = path === '/' ? 'home' : path === '/search' ? 'search' : path === '/notifications' ? 'notifications' : 'apps';
   const name = profile.name ?? null;
   const initials = (profile.name ?? profile.email ?? '?')
@@ -219,7 +231,6 @@ function Page({ page, name, onEditing }: { page: PageProps; name: string | null;
   if (path === '/shares') return <SharesPage {...page} />;
   if (path === '/automations') return <AutomationsPage {...page} />;
   if (path === '/connections') return <ConnectionsPage {...page} />;
-  if (path === '/morning') return <Suspense fallback={<p>Loading Daybreak…</p>}><MorningPage {...page} /></Suspense>;
   if (path === '/sources') return <SourcesPage {...page} />;
   if (path === '/matters' || path.startsWith('/matters/'))
     return <MattersScreen token={page.token} path={path} startNew={page.search.has('new')} onSessionExpired={page.onSessionExpired} navigate={page.navigate} />;

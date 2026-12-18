@@ -85,7 +85,7 @@ async function openApp(t, { viewport = PHONE, session = randomUUID(), fail = [],
     assert.deepEqual(problems, [], 'no errors in the browser console');
   });
   await page.goto(APP + path);
-  await page.getByRole('button', { name: 'Account' }).waitFor();
+  await page.getByRole('button', { name: path === '/morning' ? 'Close Daybreak' : 'Account' }).waitFor();
   await page.waitForLoadState('networkidle');
   return page;
 }
@@ -662,7 +662,16 @@ test('Daybreak mixes sources, saves a swipe, resumes, and keeps mornings separat
   await top.getByText('Science Weekly').waitFor();
   await page.getByRole('button', {name:'Saved 1'}).click();
   await page.getByRole('dialog').getByText(/night train/).waitFor();
+  await page.getByRole('button', {name:'Mark as read'}).click();
+  await page.getByText('Swipe right to save a story here.').waitFor();
+  await page.reload();
+  await top.getByText('Science Weekly').waitFor();
+  await page.getByRole('button', {name:'Saved 0'}).waitFor();
+  await page.getByRole('button', {name:/Edition [0-9]/}).click();
+  await page.getByRole('dialog').getByText(/City Journal · Read/).waitFor();
+  await page.getByRole('button', {name:'Save again'}).click();
   await page.keyboard.press('Escape');
+  await page.getByRole('button', {name:'Saved 1'}).waitFor();
   await page.getByRole('button', {name:'Previous morning'}).click();
   await top.getByText('City Journal').waitFor();
   await page.getByRole('button', {name:'Next morning'}).click();
@@ -695,6 +704,30 @@ test('Daybreak rolls over at 08:00 in Budapest on a short phone', async (t) => {
   await page.locator('.db-date time[datetime="2026-03-29"]').waitFor();
   await page.locator('.db-story').waitFor();
   const controls = await page.locator('.db-controls').boundingBox();
-  const tabs = await page.locator('.tabs').boundingBox();
-  assert.ok(controls.y + controls.height <= tabs.y);
+  assert.equal(await page.locator('.tabs, .top').count(), 0);
+  assert.ok(controls.y + controls.height <= 667);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight));
+  await page.getByRole('button', {name:'Close Daybreak'}).click();
+  await page.getByRole('button', {name:/Daybreak/}).waitFor();
+  await page.locator('.tabs').waitFor();
+});
+
+test('Daybreak article links tolerate finger movement without starting a swipe', async t => {
+  const page = await openApp(t, {path:'/morning'});
+  const link = page.locator('.db-story').getByRole('link', {name:'Read article'});
+  await link.evaluate(a => {
+    a.addEventListener('click', event => {
+      event.preventDefault();
+      a.dataset.clicks = String(Number(a.dataset.clicks || 0) + 1);
+    });
+  });
+  await link.tap();
+  const {x, y} = await link.boundingBox();
+  await page.mouse.move(x + 25, y + 15);
+  await page.mouse.down();
+  await page.mouse.move(x + 33, y + 16, {steps: 5});
+  await page.mouse.up();
+  assert.equal(await link.getAttribute('data-clicks'), '2');
+  await page.getByRole('button', {name:'Close Daybreak'}).click();
+  await page.waitForURL(APP + '/');
 });

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Sunrise, ChevronRight } from 'lucide-react';
+import { Sunrise } from 'lucide-react';
 import { prepare, preparedIds, useLatest } from './daily.ts';
 import { progress } from './progress.ts';
 import './link.css';
@@ -29,10 +29,9 @@ export function MorningLink({ token, navigate }: { token: string; navigate(to: s
   const remaining = known.day === day && known.ids ? known.ids.filter((id) => !seen[id]).length : null;
   return (
     <button className="db-home" onClick={() => navigate('/morning')}>
-      <Sunrise />
+      <Sunrise size={38} />
       <b>Daybreak</b>
       <span>{remaining === null ? 'Morning edition' : remaining ? remaining + ' to flip' : 'Caught up'} · 08:00</span>
-      <ChevronRight size={18} />
     </button>
   );
 }

@@ -1,40 +1,32 @@
 .db-home {
-  --dawn: #ffb36b;
-  --paper: #fff3dc;
-  --ink: #30251e;
-  --dim: #acabb2;
-}
-.db-home {
-  width: 100%;
-  display: flex;
+  display: grid;
+  grid-template-columns: auto auto;
   align-items: center;
-  gap: 12px;
-  padding: 14px 18px;
-  border: 1px solid #55382a;
-  border-radius: 17px;
-  margin: 4px 0 16px;
-  background: radial-gradient(ellipse at 82% 240%, #9f4b29, transparent 58%), linear-gradient(112deg, #30211e, #221b20);
-  color: var(--dawn);
+  column-gap: 13px;
+  margin: 6px auto 20px;
+  text-align: left;
+}
+.db-home svg {
+  grid-row: span 2;
+  padding: 6px;
+  width: 44px;
+  height: 48px;
+  color: #ffb36b;
+  background: linear-gradient(#30211e, #693921);
+  border: 1px solid #995a38;
+  border-radius: 11px;
+  box-shadow:
+    0 4px 0 -1px #c19874,
+    0 8px 0 -2px #624638;
 }
 .db-home b {
   font:
     bold 22px Georgia,
     serif;
   letter-spacing: -0.8px;
-  color: var(--paper);
+  color: #fff3dc;
 }
 .db-home span {
   color: #e4c8b3;
   font-size: 12px;
-  margin-left: auto;
-}
-
-@media (max-width: 365px) {
-  .db-home {
-    gap: 6px;
-    padding: 12px;
-  }
-  .db-home span {
-    font-size: 11px;
-  }
 }

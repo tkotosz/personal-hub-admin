@@ -1,6 +1,6 @@
 import { shift } from './edition.ts';
 
-export type Choice = 'pass' | 'save';
+export type Choice = 'pass' | 'save' | 'read';
 export type Progress = Record<string, Choice>;
 const key = 'daybreak.v1';
 
@@ -11,7 +11,7 @@ function read(): Record<string, Progress> {
 }
 export function progress(day: string): Progress {
   try {
-    return Object.fromEntries(Object.entries(read()[day] ?? {}).filter(([, value]) => value === 'save' || value === 'pass'));
+    return Object.fromEntries(Object.entries(read()[day] ?? {}).filter(([, value]) => value === 'save' || value === 'pass' || value === 'read'));
   } catch {
     return {};
   }
