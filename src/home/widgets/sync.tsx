@@ -1,3 +1,4 @@
+import { uploadsQuery, UploadRows, type Uploads } from '../../sync/UploadsPage.tsx';
 import { OpeningRows, ReleaseNotice } from '../../sync/ReleasesPage.tsx';
 import { country, releasesQuery, releaseWindow, type Releases } from '../../sync/releases.ts';
 import { MovieRows } from '../../sync/MovieRows.tsx';
@@ -7,6 +8,17 @@ import { defineWidget } from '../widget.ts';
 const filters = (option: string | null) => option === 'unknown' ? 'movies=1&unknown=1' : 'movies=1';
 
 export const syncWidgets = [
+  defineWidget<Uploads>({
+    id: 'sync.youtube',
+    service: 'sync',
+    title: 'YouTube',
+    description: 'Five latest videos and Shorts from your subscriptions',
+    shape: 'list',
+    persist: false,
+    query: uploadsQuery,
+    draw: (data, _option, now) => <UploadRows data={data} now={now} />,
+    link: () => '/sources?youtube=1',
+  }),
   defineWidget<Discoveries>({
     id: 'sync.movies',
     service: 'sync',

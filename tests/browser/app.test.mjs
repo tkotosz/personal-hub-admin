@@ -377,6 +377,8 @@ const PAGES = [
   '/sources',
   '/sources?new',
   '/sources?source=s1',
+  '/sources?source=01a28000-0000-7000-8000-000000000008',
+  '/sources?youtube=1',
   '/notifications?settings',
   '/nowhere',
 ];
@@ -568,5 +570,48 @@ for (const viewport of [PHONE, WIDE]) {
     await page.goto(APP + '/sources?source=tmdb');
     await page.getByText('HU calendar').click();
     await page.getByText('River Song', { exact: true }).waitFor();
+  });
+}
+
+for (const viewport of [PHONE, WIDE]) {
+  test('Goodreads monthly source and export history at ' + viewport.width, async t => {
+    const page = await openApp(t, { viewport, path: '/sources?source=goodreads' });
+    await page.getByText('Calendar month (Europe/Budapest)').waitFor();
+    await page.getByText(/Cookie request header/).waitFor();
+    await page.getByText(/example-library.csv/).waitFor();
+    await page.getByRole('button', { name: 'Fetch now' }).click();
+    await page.getByText(/Library export queued/).waitFor();
+    await page.getByRole('button', { name: 'Switch on' }).waitFor();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  });
+}
+
+for (const viewport of [PHONE, WIDE]) {
+  test('YouTube uploads and channel pages at ' + viewport.width, async t => {
+    const page = await openApp(t, { viewport, fail: ['YouTubeUploads'] });
+    page.setDefaultTimeout(5000);
+    await page.getByRole('button', { name: 'Edit', exact: true }).click();
+    await page.getByRole('button', { name: 'Add YouTube' }).click();
+    await page.getByRole('button', { name: 'Save' }).click();
+    const card = page.locator('.home [data-widget="sync.youtube"]');
+    await card.getByText('Could not load', { exact: false }).waitFor();
+    await page.context().clearCookies({ name: 'mock-fail' });
+    await card.getByRole('button', { name: 'Retry' }).click();
+    await card.getByText('Along the river').waitFor();
+    assert.equal(await card.locator('.r').count(), 5);
+    const video = card.getByRole('link', { name: /A quick sketch/ });
+    assert.equal(await video.getAttribute('target'), '_blank');
+    assert.equal(await video.getAttribute('href'), 'https://www.youtube.com/watch?v=example0001');
+    assert.equal(await page.evaluate(() => Object.keys(localStorage).some(k => k.startsWith('widget:sync.youtube'))), false);
+    await card.locator('.wh').click();
+    await page.getByRole('button', { name: 'Load more' }).click();
+    await page.getByText('Field notes 24').waitFor();
+    await page.getByLabel('Channel', { exact: true }).selectOption('a');
+    await page.getByText('Field notes 23').waitFor();
+    assert.equal(await page.locator('.rows .r').count(), 12);
+    assert.equal(await page.getByText('A quick sketch').count(), 0);
+    await page.context().addCookies([{ name: 'mock-missing', value: 'syncYouTubeUploads', url: APP }]);
+    await page.goto(APP);
+    await card.getByText(/Not available/).waitFor();
   });
 }

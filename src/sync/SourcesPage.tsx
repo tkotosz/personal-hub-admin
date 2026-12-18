@@ -1,3 +1,4 @@
+import { UploadsPage } from './UploadsPage.tsx';
 import { ReleasesPage, ReleaseStats } from './ReleasesPage.tsx';
 import { MoviesPage } from './MoviesPage.tsx';
 import { Discovery, DiscoveryAlert, credit } from './Discovery.tsx';
@@ -38,6 +39,7 @@ const at = (iso: string | null) => (iso === null ? null : new Date(iso).toLocale
  * keeps, its URL), fetching it now, deleting it, and its latest items.
  */
 export function SourcesPage(props: PageProps) {
+  if (props.search.has('youtube')) return <UploadsPage {...props} />;
   if (props.search.has('releases')) return <ReleasesPage {...props} />;
   const discovery = props.search.get('discovery');
   if (discovery !== null) return <Discovery key={discovery} {...props} id={discovery} />;
@@ -74,6 +76,8 @@ function ItemView({ token, id, navigate, onSessionExpired }: PageProps & { id: s
 }
 
 const sourceLabels = {
+  YOUTUBE: 'YouTube subscriptions',
+  GOODREADS: 'Goodreads library',
   IMDB: 'IMDb ratings and watchlist',
   MYANIMELIST: 'MyAnimeList anime and manga',
   TMDB: 'TMDB cinema openings',
@@ -121,8 +125,8 @@ function Sources({ token, search, navigate, onSessionExpired }: PageProps) {
                 <div className="t">
                   <b>{source.name}</b>
                   <span>
-                    {source.kind === 'FEED' ? host(source.feedUrl) : sourceLabels[source.kind]} · every {every(source.fetchEverySeconds)}
-                    {source.kind !== 'TMDB' && !source.givesExports && ` · ${source.itemCount} items`}
+                    {source.kind === 'FEED' ? host(source.feedUrl) : sourceLabels[source.kind]} · {source.kind === 'GOODREADS' ? 'monthly' : 'every ' + every(source.youtubeStatus?.interval ?? source.fetchEverySeconds)}
+                    {source.kind !== 'YOUTUBE' && source.kind !== 'TMDB' && !source.givesExports && ` · ${source.itemCount} items`}
                   </span>
                 </div>
                 <div className="end">
@@ -159,7 +163,7 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
       run(async () => {
         const loaded = await loadSource(token, id);
         setSource(loaded);
-        setItems(loaded === null || loaded.kind === 'TMDB' || loaded.givesExports ? [] : await loadItems(token, loaded.name));
+        setItems(loaded === null || loaded.kind === 'YOUTUBE' || loaded.kind === 'TMDB' || loaded.givesExports ? [] : await loadItems(token, loaded.name));
         setExports(loaded === null || !loaded.givesExports ? [] : await loadExports(token, loaded.name));
       }),
     [run, token, id],
@@ -168,8 +172,10 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
 
   const back = <Back to="/sources" label="Sources" navigate={navigate} />;
   useEffect(() => {
-    if ((source?.kind !== 'IMDBDISCOVERY' && source?.kind !== 'TMDB') || busy || error) return;
-    if (!source.fetchAsked && (!source.enabled || source.status.lastFetchAt !== null)) return;
+    if ((source?.kind !== 'IMDBDISCOVERY' && source?.kind !== 'YOUTUBE' && source?.kind !== 'TMDB' && source?.kind !== 'GOODREADS') || busy || error) return;
+    const scanning = source.kind === 'YOUTUBE' && source.enabled && source.status.failingSince === null
+      && (source.youtubeStatus?.incomplete ?? 0) > 0;
+    if (!source.fetchAsked && !scanning && (!source.enabled || source.status.lastFetchAt !== null)) return;
     const timer = window.setTimeout(() => void reload(), 10000);
     return () => window.clearTimeout(timer);
   }, [source, busy, error, reload]);
@@ -191,8 +197,10 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
     if (!succeeded(result) || result === undefined) return;
     setNotice(
       result.queued
-        ? source.kind === 'TMDB' ? 'Calendar refresh queued.'
+        ? source.kind === 'YOUTUBE' ? 'YouTube check queued.'
+        : source.kind === 'TMDB' ? 'Calendar refresh queued.'
         : source.kind === 'IMDBDISCOVERY' ? 'Scan queued. The first successful scan quietly sets the baseline.'
+        : source.kind === 'GOODREADS' ? 'Library export queued. Check Latest exports after it finishes.'
         : 'Asked: the fetch runs within a minute. IMDb prepares an export for a few minutes, so come back later.'
         : result.problem !== null
         ? `The fetch failed: ${result.problem.message}`
@@ -228,10 +236,10 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
       ),
     ],
     ['Item pages', source.feedUrl === null ? null : source.itemLink === 'GUID' ? "from each item's guid" : "from each item's link"],
-    ['Fetched every', every(source.fetchEverySeconds)],
+    ['Fetched every', source.kind === 'GOODREADS' ? 'Calendar month (Europe/Budapest)' : every(source.youtubeStatus?.interval ?? source.fetchEverySeconds)],
     [
       'Keeps',
-      source.kind === 'TMDB' ? '30 days from Monday · HU and US cinema' : source.givesExports
+      source.kind === 'YOUTUBE' ? 'Up to 28 days' : source.kind === 'TMDB' ? '30 days from Monday · HU and US cinema' : source.givesExports
         ? `the last ${source.keep} exports`
         : source.kind === 'FEED' || source.kind === 'NCORE'
           ? `the newest ${source.keep} items, and those the feed still lists`
@@ -240,9 +248,10 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
     ['Items kept', source.kind === 'TMDB' || source.givesExports ? null : `${source.itemCount}${source.newestItemAt === null ? '' : `, newest ${when(source.newestItemAt)}`}`],
     [
       'Announces',
-      source.kind === 'TMDB' ? 'No item announcements' : source.announcing
+      source.kind === 'YOUTUBE' ? 'New uploads after each channel’s first check' : source.kind === 'TMDB' ? 'No item announcements' : source.announcing
         ? !source.givesExports
           ? 'each new item (sync.item.received)'
+          : source.kind === 'GOODREADS' ? 'Changed library exports only'
           : 'each new export (sync.export.received)'
         : 'not yet: the next fetch that works only fills the store',
     ],
@@ -259,12 +268,12 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
     <>
       {back}
       <PageHead title={source.name} sub={source.kind === 'FEED' ? host(source.feedUrl) : sourceLabels[source.kind]}>
-        <button className="btn primary" disabled={busy} onClick={() => void fetchNow()}>
+        <button className="btn primary" disabled={busy || ((source.kind === 'GOODREADS' || source.kind === 'YOUTUBE') && source.fetchAsked)} onClick={() => void fetchNow()}>
           Fetch now
         </button>
         <button
           className="btn"
-          disabled={busy}
+          disabled={busy || (source.kind === 'YOUTUBE' && !source.enabled && !source.youtubeStatus?.identity)}
           onClick={() => void change({ enabled: !source.enabled }, source.enabled ? `${source.name} is off: it is not fetched on schedule.` : `${source.name} is on.`)}
         >
           {source.enabled ? 'Switch off' : 'Switch on'}
@@ -278,6 +287,20 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
       )}
       <div className="card">
         <Facts facts={facts} />
+        {source.kind === 'YOUTUBE' && <>
+          {source.youtubeStatus?.identity ? <Facts facts={[
+            ['YouTube identity', source.youtubeStatus.name + ' · ' + source.youtubeStatus.identity],
+            ['Subscriptions', String(source.youtubeStatus.count)],
+            ['Last subscription refresh', at(source.youtubeStatus.refreshedAt)],
+            ['Incomplete checks', String(source.youtubeStatus.incomplete)],
+          ]} /> : <p>Grant the read-only YouTube connection to Sync. Use Fetch now to verify the channel and subscription count before switching on.</p>}
+          <p>Subscriptions refresh daily. Includes videos and Shorts. Switching off clears the saved uploads and subscriptions.</p>
+          <button className="btn" onClick={() => navigate('/sources?youtube=1')}>Browse recent uploads</button>
+        </>}
+        {source.kind === 'GOODREADS' && <>
+          <p>In Connections, save the full Cookie request header value from the signed-in Goodreads Import/Export page and grant Sync access. Replace it there if sign-in expires.</p>
+          <p>Fetch now replaces the previous download on Goodreads. The first export is saved privately without notifying Media. Reconcile it once before enabling the automation.</p>
+        </>}
         {source.kind === 'TMDB' && <ReleaseStats key={source.status.lastFetchAt} token={token} navigate={navigate} onSessionExpired={onSessionExpired} />}
         {source.kind === 'IMDBDISCOVERY' && <>
           <button className="btn" onClick={() => navigate('/sources?movies=1')}>Browse movie discoveries</button>
@@ -293,7 +316,7 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
             : <p>Alerts need <a href="/automations">Automations</a>.</p>}
         </>}
         <div className="opts">
-          {source.kind !== 'TMDB' && <button className="btn" onClick={() => setChanging(true)}>
+          {source.kind !== 'YOUTUBE' && source.kind !== 'TMDB' && <button className="btn" onClick={() => setChanging(true)}>
             Change settings
           </button>}
           {source.kind === 'NCORE' && available.mutations.has('createAutomationRule') && (
@@ -336,8 +359,8 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
           </div>
         </>
       )}
-      {source.kind !== 'TMDB' && !source.givesExports && <h2>Latest items</h2>}
-      {source.kind !== 'TMDB' && !source.givesExports && <div className="card list" aria-label="Items">
+      {source.kind !== 'YOUTUBE' && source.kind !== 'TMDB' && !source.givesExports && <h2>Latest items</h2>}
+      {source.kind !== 'YOUTUBE' && source.kind !== 'TMDB' && !source.givesExports && <div className="card list" aria-label="Items">
         {items.length === 0 && <p className="muted empty">Nothing kept yet: the first fetch fills the store.</p>}
         {items.map((item) => {
           const by = field(item, 'author');
@@ -499,12 +522,12 @@ function SettingsForm({ source, busy, error, onSave }: { source: SyncSource; bus
         </label>
       )}
       {source.feedUrl !== null && <ItemLinkField value={source.itemLink} />}
-      <label>
+      {source.kind === 'GOODREADS' ? <input type="hidden" name="minutes" value={1440} /> : <label>
         Fetched every (minutes)
         <input name="minutes" type="number" min={5} max={10080} defaultValue={Math.round(source.fetchEverySeconds / 60)} required />
-      </label>
+      </label>}
       <label>
-        Items kept
+        {source.givesExports ? 'Exports kept' : 'Items kept'}
         <input name="keep" type="number" min={1} max={1000} defaultValue={source.keep} required />
       </label>
       <button className="btn primary" disabled={busy}>

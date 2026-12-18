@@ -10,7 +10,8 @@ export type SyncProblem = { at: string; message: string; whatToDo: string };
 export type SyncSource = {
   id: string;
   name: string;
-  kind: 'FEED' | 'IMDB' | 'MYANIMELIST' | 'STEAM' | 'NCORE' | 'IMDBDISCOVERY' | 'TMDB';
+  kind: 'YOUTUBE' | 'FEED' | 'IMDB' | 'GOODREADS' | 'MYANIMELIST' | 'STEAM' | 'NCORE' | 'IMDBDISCOVERY' | 'TMDB';
+  youtubeStatus?: { identity: string | null; name: string | null; count: number; refreshedAt: string | null; incomplete: number; interval: number } | null;
   discoveryStats?: { movies: number; changes: number; seconds: number; scans: number } | null;
   enabled: boolean;
   fetchEverySeconds: number;
@@ -48,7 +49,7 @@ export type SyncExport = { id: string; source: string; export: string; fileId: s
 export type SourceChanges = { enabled?: boolean; fetchEverySeconds?: number; keep?: number; feedUrl?: string; itemLink?: ItemLink };
 
 const SOURCE =
-  'id name kind enabled fetchEverySeconds keep feedUrl itemLink announcing createdAt itemCount newestItemAt connection givesExports fetchAsked discoveryStats { movies changes seconds scans } ' +
+  'id name kind enabled fetchEverySeconds keep feedUrl itemLink announcing createdAt itemCount newestItemAt connection givesExports fetchAsked youtubeStatus { identity name count refreshedAt incomplete interval } discoveryStats { movies changes seconds scans } ' +
   'status { lastFetchAt lastSuccessAt failingSince lastProblem { at message whatToDo } }';
 const ITEM = 'id source title url publishedAt firstSeenAt fields { name values }';
 const EXPORT = 'id source export fileId path rows receivedAt';
