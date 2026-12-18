@@ -10,7 +10,9 @@ IMAGE := tkotosz/personal-hub-admin
 VERSION := 1.9.0
 PORT := 5180
 NODE := docker run --rm -u $(HOST_UID):$(HOST_GID) -e npm_config_cache=/tmp/npm -v $(CURDIR):/app -w /app
-PLAYWRIGHT := mcr.microsoft.com/playwright:v1.65.2-noble
+# Dependabot updates the exact playwright-core pin. Its Chromium build must match the image.
+PLAYWRIGHT_VERSION := $(shell sed -nE 's/^[[:space:]]*"playwright-core":[[:space:]]*"([0-9]+\.[0-9]+\.[0-9]+)".*/\1/p' package.json)
+PLAYWRIGHT := mcr.microsoft.com/playwright:v$(PLAYWRIGHT_VERSION)-noble
 
 .PHONY: lint test test-browser check mock schema image dev dev-stop
 
