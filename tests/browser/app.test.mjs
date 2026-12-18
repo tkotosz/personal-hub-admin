@@ -615,3 +615,26 @@ for (const viewport of [PHONE, WIDE]) {
     await card.getByText(/Not available/).waitFor();
   });
 }
+
+test('Matters by tag keeps separate choices and ranks open matters across pages', async (t) => {
+  for (const viewport of [PHONE, WIDE]) {
+    const page = await openApp(t, { viewport });
+    const button = name => page.getByRole('button', { name, exact: true });
+    await button('Edit').click();
+    await button('Add Matters by tag').click();
+    await button('Arts & crafts').click();
+    await button('Add Matters by tag').click();
+    await button('Workshop').waitFor();
+    assert.equal(await button('Arts & crafts').count(), 0);
+    await button('Workshop').click();
+    await button('Save').click();
+    const cards = page.locator('.w[data-widget="matters.tag"]');
+    await cards.last().getByText('No open matters with this tag').waitFor();
+    await page.reload();
+    await cards.first().getByText('Order paints').waitFor();
+    assert.deepEqual(await cards.first().locator('.r b').allTextContents(), ['Order paints', 'Buy paper', 'Project ideas']);
+    assert.equal(await cards.first().locator('.wh').getAttribute('href'), '/matters/search?tag=Arts%20%26%20crafts');
+    await cards.first().getByText('Order paints').click();
+    await page.waitForURL('**/matters/paint');
+  }
+});

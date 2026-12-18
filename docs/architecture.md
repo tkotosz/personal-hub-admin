@@ -30,8 +30,8 @@ and search results point at them.
 ## Home: widgets and layouts
 
 A **widget** (`src/home/widget.ts`) is a definition in this app, not in a service: an id, its
-service, a title, a description, a shape (tile, list or visual), at most one option (a few fixed
-choices), a GraphQL query with its variables, how it draws the answer, and the address it leads
+service, a title, a description, a shape (tile, list or visual), at most one option (fixed choices or
+live options loaded when editing), a GraphQL query with its variables, how it draws the answer, and the address it leads
 to. A widget that must read each row it listed (a message's subject) has a second step, `more`,
 which runs one more query with the first answer. The catalog (`src/home/catalog.ts`) lists them
 all.
@@ -48,7 +48,10 @@ all.
   (`preferences(key)`, `savePreferences(key, document)`; keys `dashboard.phone`,
   `dashboard.wide`), and kept on the device too, so Home draws at once. Without that API Home
   uses the default layout and Edit Home says it cannot save. A saved layout is read leniently:
-  unknown widgets are dropped and unknown options replaced by the first.
+  unknown widgets are dropped and unknown fixed options replaced by the first. Live options keep their saved
+  label even if the service is offline. Matters by tag loads tags on demand and reads all
+  matching pages before showing up to five open matters, nearest deadlines first. Its
+  results stay in memory. The heading opens tag search, which also includes closed matters.
 - **Edit Home** works on a draft of the layout; Save writes it, Cancel drops it.
 
 ## Pages

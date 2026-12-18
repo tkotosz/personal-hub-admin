@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { SessionExpired } from '../api.ts';
 import { useAvailable } from '../available.ts';
 import { SERVICES } from '../services.ts';
 import { ServiceIcon, Sheet } from '../ui/parts.tsx';
@@ -8,6 +9,8 @@ import { isAvailable } from './WidgetCard.tsx';
 import { optionLabel } from './widget.ts';
 
 type Props = {
+  token: string;
+  onSessionExpired: () => void;
   layout: Layout;
   kind: DeviceKind;
   canSave: boolean;
@@ -25,9 +28,10 @@ const EDGE_PX = 60;
  * Below, "Add more to Home": every widget not on Home, by service, with +. ✕ drops the changes,
  * Save keeps them.
  */
-export function EditHome({ layout, kind, canSave, onCancel, onSave }: Props) {
+export function EditHome({ token, onSessionExpired, layout, kind, canSave, onCancel, onSave }: Props) {
   const available = useAvailable();
   const [draft, setDraft] = useState<Layout>(layout);
+  const [adding, setAdding] = useState<string | null>(null);
   const [choosing, setChoosing] = useState<number | null>(null);
   const [dragging, setDragging] = useState<number | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -95,7 +99,7 @@ export function EditHome({ layout, kind, canSave, onCancel, onSave }: Props) {
     }
   };
 
-  const chosen = choosing === null ? undefined : widgetById(draft[choosing].widget);
+  const chosen = choosing === null ? widgetById(adding ?? '') : widgetById(draft[choosing].widget);
 
   return (
     <div className="edit-home">
@@ -130,11 +134,11 @@ export function EditHome({ layout, kind, canSave, onCancel, onSave }: Props) {
           return (
             <div
               key={`${index}:${placed.widget}:${placed.option ?? ''}`}
-              className={`et${widget.shape === 'tile' ? '' : ' full'}${dragging === index ? ' dragging' : ''}${widget.options === undefined ? '' : ' has-option'}`}
+              className={`et${widget.shape === 'tile' ? '' : ' full'}${dragging === index ? ' dragging' : ''}${!widget.options && !widget.loadOptions ? '' : ' has-option'}`}
               data-index={index}
               data-widget={widget.id}
               onClick={(e) => {
-                if (widget.options !== undefined && !(e.target as HTMLElement).closest('button, .handle')) setChoosing(index);
+                if ((widget.options || widget.loadOptions) && !(e.target as HTMLElement).closest('button, .handle')) setChoosing(index);
               }}
             >
               <button className="minus" onClick={() => setDraft((d) => remove(d, index))} aria-label={`Remove ${widget.title}${label === null ? '' : ` (${label})`}`}>
@@ -165,7 +169,7 @@ export function EditHome({ layout, kind, canSave, onCancel, onSave }: Props) {
             <h3>{s.name}</h3>
             <div className={`egrid ${kind}`}>
               {offered.map((w) => (
-                <button key={w.id} className={`et more${w.shape === 'tile' ? '' : ' full'}`} onClick={() => setDraft((d) => add(d, w))} aria-label={`Add ${w.title}`}>
+                <button key={w.id} className={`et more${w.shape === 'tile' ? '' : ' full'}`} onClick={() => w.loadOptions ? setAdding(w.id) : setDraft((d) => add(d, w))} aria-label={`Add ${w.title}`}>
                   <span className="plus-ic">+</span>
                   <div className="et-name">
                     <ServiceIcon id={w.service} />
@@ -184,6 +188,20 @@ export function EditHome({ layout, kind, canSave, onCancel, onSave }: Props) {
         Reset to the default layout
       </button>
 
+      {chosen?.loadOptions && (
+        <Sheet title={chosen.title} onClose={() => { setAdding(null); setChoosing(null); }}>
+          <p className="muted">{chosen.description}</p>
+          <LiveOptions token={token} load={chosen.loadOptions} onSessionExpired={onSessionExpired}
+            used={draft.filter(p => p.widget === chosen.id).map(p => p.option)}
+            current={choosing === null ? null : draft[choosing].option}
+            select={option => {
+              setDraft(d => choosing === null ? [...d, { widget: chosen.id, option }] : setOption(d, choosing, option));
+              setChoosing(null);
+              setAdding(null);
+            }}
+          />
+        </Sheet>
+      )}
       {choosing !== null && chosen?.options !== undefined && (
         <Sheet title={chosen.title} onClose={() => setChoosing(null)}>
           <p className="muted">{chosen.description}</p>
@@ -205,4 +223,40 @@ export function EditHome({ layout, kind, canSave, onCancel, onSave }: Props) {
       )}
     </div>
   );
+}
+
+function LiveOptions({ token, load, onSessionExpired, used, current, select }: {
+  token: string;
+  load: (token: string) => Promise<string[]>;
+  onSessionExpired: () => void;
+  used: (string | null)[];
+  current: string | null;
+  select: (option: string) => void;
+}) {
+  const [options, setOptions] = useState<string[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    let active = true;
+    load(token).then(values => {
+      if (active) setOptions(values);
+    }).catch(error => {
+      if (!active) return;
+      if (error instanceof SessionExpired) onSessionExpired();
+      setFailed(true);
+    });
+    return () => { active = false; };
+  }, [load, token, retry, onSessionExpired]);
+
+  if (failed) return <p role="alert">Could not load choices. <button className="btn" onClick={() => {
+    setFailed(false);
+    setRetry(n => n + 1);
+  }}>Retry</button></p>;
+  if (!options) return <p>Loading…</p>;
+  if (!options.length) return <p>No tags yet. Add a tag to a matter first.</p>;
+  const choices = options.filter(o => o === current || !used.includes(o));
+  if (!choices.length) return <p>All tags are already on Home.</p>;
+  return <div className="opts">{choices.map(o => (
+    <button key={o} className={o === current ? 'btn primary' : 'btn'} onClick={() => select(o)}>{o}</button>
+  ))}</div>;
 }

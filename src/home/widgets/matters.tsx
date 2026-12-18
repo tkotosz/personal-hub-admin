@@ -1,4 +1,5 @@
-import { addDays, countdown, today } from '../../matters/format.ts';
+import { matterTags, type MatterStatus } from '../../matters/api.ts';
+import { addDays, countdown, shortDay, today } from '../../matters/format.ts';
 import { Pill, Rows, Tile } from '../../ui/parts.tsx';
 import { when } from '../../ui/format.ts';
 import { defineWidget } from '../widget.ts';
@@ -8,7 +9,60 @@ const HEAT = { hot: 'bad', warm: 'warn', calm: 'ok' } as const;
 const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const weekday = (day: string) => WEEKDAY[new Date(`${day}T12:00:00`).getDay()];
 
+type Tagged = { id: string; title: string; status: MatterStatus; time: Time; nextOccurrence: string | null };
+type Matches = { findMatters: { nodes: Tagged[]; pageInfo: { hasNextPage: boolean; endCursor: string | null } } };
+const taggedQuery = `query MattersByTag($tag: String!, $after: String) {
+  findMatters(tag: $tag, first: 100, after: $after) {
+    nodes { id title status time { kind date time } nextOccurrence }
+    pageInfo { hasNextPage endCursor }
+  }
+}`;
+const day = (m: Tagged) => m.nextOccurrence ?? m.time.date;
+const order = (m: Tagged) => [m.time.kind === 'DEADLINE' ? 0 : 1, day(m) ?? '9999', m.time.time ?? ''].join('/');
+
 export const mattersWidgets = [
+  defineWidget<Matches>({
+    id: 'matters.tag',
+    service: 'matters',
+    title: 'Matters by tag',
+    description: 'Choose a tag to see open matters, nearest deadlines first',
+    shape: 'list',
+    loadOptions: async token => (await matterTags(token)).map(tag => tag.name),
+    query: taggedQuery,
+    variables: option => ({ tag: option }),
+    persist: false,
+    // Search includes closed matters and orders by last edit. Read every page before ranking.
+    more: async (data, ask, tag) => {
+      const nodes = [...data.findMatters.nodes];
+      let { pageInfo } = data.findMatters;
+      const seen = new Set<string>();
+      while (pageInfo.hasNextPage) {
+        const after = pageInfo.endCursor;
+        if (!after || seen.has(after)) throw new Error('Invalid matter cursor');
+        seen.add(after);
+        const page = await ask(taggedQuery, { tag, after }) as Matches;
+        nodes.push(...page.findMatters.nodes);
+        pageInfo = page.findMatters.pageInfo;
+      }
+      return { findMatters: { nodes, pageInfo } };
+    },
+    draw: ({ findMatters }) => (
+      <Rows empty="No open matters with this tag" rows={findMatters.nodes
+        .filter(m => m.status === 'OPEN')
+        .sort((a, b) => order(a).localeCompare(order(b)))
+        .slice(0, 5)
+        .map(m => {
+          const date = day(m);
+          return {
+            key: m.id,
+            to: `/matters/${m.id}`,
+            title: m.title,
+            sub: date ? [m.time.kind === 'DEADLINE' ? 'Due' : '', shortDay(date), m.time.time].filter(Boolean).join(' ') : 'No date',
+          };
+        })} />
+    ),
+    link: option => `/matters/search?tag=${encodeURIComponent(option ?? '')}`,
+  }),
   defineWidget<{ agenda: { date: string; matter: { id: string; title: string; time: Time } }[] }>({
     id: 'matters.due',
     service: 'matters',
