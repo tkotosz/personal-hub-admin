@@ -27,6 +27,8 @@ export type Widget<T = unknown> = {
   shape: Shape;
   /** At most one option: a few fixed choices, the first is the default. */
   options?: WidgetOption[];
+  /** Live choices are loaded when editing. The saved key is also its display label. */
+  loadOptions?: (token: string) => Promise<string[]>;
   /** One named GraphQL operation; none for a widget that only leads somewhere (Search). */
   query?: string;
   /** Set false for answers that should only live in memory. */
@@ -36,7 +38,7 @@ export type Widget<T = unknown> = {
    * A second step after the query, for a widget that must read each row it listed (a message's
    * subject): `ask` runs one more query against the admin API. Its answer is what `draw` gets.
    */
-  more?: (data: T, ask: Ask) => Promise<T>;
+  more?: (data: T, ask: Ask, option: string | null) => Promise<T>;
   draw: (data: T, option: string | null, now: Date) => ReactNode;
   /** The page (and the part of it) the widget opens; the answer, when there is one, for a widget showing one thing. */
   link: (option: string | null, data: T | null) => string;
@@ -55,7 +57,8 @@ export function rootFields(query: string): string[] {
 }
 
 /** The words of the option chosen (or the default one); null for a widget without options. */
-export function optionLabel(widget: Pick<Widget, 'options'>, option: string | null): string | null {
+export function optionLabel(widget: Pick<Widget, 'options' | 'loadOptions'>, option: string | null): string | null {
+  if (widget.loadOptions) return option;
   if (widget.options === undefined) return null;
   return (widget.options.find((o) => o.key === option) ?? widget.options[0]).label;
 }

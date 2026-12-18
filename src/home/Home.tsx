@@ -70,6 +70,8 @@ export function Home({ token, name, navigate, onSessionExpired, onEditing }: Pro
   if (editing) {
     return (
       <EditHome
+        token={token}
+        onSessionExpired={onSessionExpired}
         layout={layout}
         kind={kind}
         canSave={saving}

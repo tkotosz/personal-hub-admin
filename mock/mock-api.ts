@@ -154,6 +154,18 @@ function mockSchema(): GraphQLSchema {
     preserveResolvers: false,
     resolvers: () => ({
       Query: {
+        matterTags: () => [{ name: 'Arts & crafts', count: 4 }, { name: 'Workshop', count: 1 }],
+        findMatters: (_: unknown, { tag, after }: { tag?: string; after?: string }) => {
+          const entry = (id: string, title: string, date: string | null, status = 'OPEN') => ({
+            id, title, status, nextOccurrence: null, time: { kind: date ? 'DEADLINE' : 'NONE', date, time: null },
+          });
+          const closed = entry('done', 'Old project', null, 'CLOSED');
+          const more = tag === 'Arts & crafts' && !after;
+          const nodes = tag === 'Workshop' ? [closed] : more
+            ? [entry('ideas', 'Project ideas', null), closed, entry('paper', 'Buy paper', '2031-07-12')]
+            : [entry('paint', 'Order paints', '2031-07-01')];
+          return { nodes, totalCount: tag === 'Workshop' ? 1 : 4, pageInfo: { hasNextPage: more, endCursor: more ? 'next' : null } };
+        },
         connectionsStatus: () => ({ credentials: [{ provider: 'youtube', status: 'CONNECTED', grants: [{ service: 'sync' }] }, { provider: 'tmdb', status: 'CONNECTED', grants: [{ service: 'sync' }] }] }),
         syncYouTubeUploads: uploads,
         syncReleases: openings,

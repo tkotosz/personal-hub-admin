@@ -15,7 +15,7 @@ import { rootFields } from './widget.ts';
 const typeDefs = readFileSync(new URL('../../schema/admin.graphql', import.meta.url), 'utf8');
 const schema = addMocksToSchema({
   schema: makeExecutableSchema({ typeDefs }),
-  mocks: { DateTime: () => new Date().toISOString(), String: () => 'Made-up', Int: () => 3, Float: () => 1234.5, JSON: () => ({}) },
+  mocks: { PageInfo: () => ({ hasNextPage: false }), DateTime: () => new Date().toISOString(), String: () => 'Made-up', Int: () => 3, Float: () => 1234.5, JSON: () => ({}) },
 });
 const now = new Date();
 
@@ -44,7 +44,7 @@ describe('the catalog', () => {
   });
 });
 
-describe.each(CATALOG.flatMap((w) => (w.options ?? [{ key: null }]).map((o) => [w.id, o.key] as const)))('%s (%s)', (id, option) => {
+describe.each(CATALOG.flatMap((w) => (w.options ?? [{ key: w.loadOptions ? 'sample' : null }]).map((o) => [w.id, o.key] as const)))('%s (%s)', (id, option) => {
   const widget = widgetById(id)!;
 
   it('runs against the composed API and draws the answer', async () => {
@@ -59,7 +59,7 @@ describe.each(CATALOG.flatMap((w) => (w.options ?? [{ key: null }]).map((o) => [
         const more = await graphql({ schema, source: query, variableValues: variables });
         expect(more.errors ?? [], JSON.stringify(more.errors)).toEqual([]);
         return more.data;
-      });
+      }, option);
     }
     expect(renderToStaticMarkup(<>{widget.draw(data, option, now)}</>)).not.toBe('');
     expect(widget.link(option, data as never)).toMatch(/^\//);
