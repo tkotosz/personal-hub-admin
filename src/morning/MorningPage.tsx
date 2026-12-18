@@ -74,6 +74,9 @@ export default function MorningPage({ token, onSessionExpired, navigate }: PageP
       <div className="db-name">
         <Sunrise size={34} strokeWidth={1.6} />
         <h1>Daybreak</h1>
+        <button className="db-close" aria-label="Close Daybreak" onClick={() => navigate('/')}>
+          <X />
+        </button>
       </div>
       <div className="db-date">
         <button disabled={offset === -6} onClick={() => setOffset(offset - 1)} aria-label="Previous morning">
@@ -87,7 +90,7 @@ export default function MorningPage({ token, onSessionExpired, navigate }: PageP
     </header>
   );
   return (
-    <div className="daybreak">
+    <main className="daybreak">
       {edition?.day === day && available ? (
         <Pile key={day} {...{ day, latest, edition, masthead, reload }} />
       ) : (
@@ -110,7 +113,7 @@ export default function MorningPage({ token, onSessionExpired, navigate }: PageP
         <button onClick={reload}>Refresh</button>
         <button onClick={() => navigate('/sources')}>Sources ↗</button>
       </footer>
-    </div>
+    </main>
   );
 }
 
@@ -283,7 +286,11 @@ function Pile({
                   : editionDate(day) + ' · 08:00 Budapest'}
               </p>
               {panel === 'saved' && !saved.length && <p>Swipe right to save a story here.</p>}
-              <Rows items={panel === 'saved' ? saved : cards} choices={choices} />
+              <Rows
+                items={panel === 'saved' ? saved : cards}
+                choices={choices}
+                onRead={(id, read) => record({ ...choices, [id]: read ? 'read' : 'save' })}
+              />
             </>
           )
         )}
@@ -305,25 +312,39 @@ function Metadata({ item }: { item: Story }) {
 }
 function Visit({ item }: { item: Story }) {
   return (
-    <a target="_blank" rel="noreferrer" href={item.url}>
+    <a
+      target="_blank"
+      rel="noreferrer"
+      href={item.url}
+      // Stop before Deck Kit's native drag listener sees even a small movement during a tap.
+      onPointerDownCapture={(event) => event.stopPropagation()}
+      draggable={false}
+    >
       {item.section === 'YouTube' ? 'Watch on YouTube' : item.section === 'Cinema' ? 'View film' : 'Read article'} <ArrowUpRight size={17} />
     </a>
   );
 }
-function Rows({ items, choices }: { items: Story[]; choices: Progress }) {
+function Rows({ items, choices, onRead }: { items: Story[]; choices: Progress; onRead?(id: string, read: boolean): void }) {
   return items.map((item) => {
-    const Icon = choices[item.id] === 'save' ? BookmarkCheck : choices[item.id] ? Check : icons[item.section];
+    const choice = choices[item.id];
+    const Icon = choice === 'save' ? BookmarkCheck : choice ? Check : icons[item.section];
     return (
-      <a className="db-row" target="_blank" rel="noreferrer" href={item.url} key={item.id}>
-        <Icon size={18} />
-        <span>
-          <small>
-            {item.section} · {item.source}
-          </small>
-          {item.title}
-        </span>
-        <ArrowUpRight size={16} />
-      </a>
+      <div className="db-row" key={item.id}>
+        <a target="_blank" rel="noreferrer" href={item.url}>
+          <Icon size={18} />
+          <span>
+            <small>
+              {item.section} · {item.source}
+              {choice === 'read' && ' · Read'}
+            </small>
+            {item.title}
+          </span>
+          <ArrowUpRight size={16} />
+        </a>
+        {onRead && (choice === 'save' || choice === 'read') && (
+          <button onClick={() => onRead(item.id, choice === 'save')}>{choice === 'save' ? 'Mark as read' : 'Save again'}</button>
+        )}
+      </div>
     );
   });
 }

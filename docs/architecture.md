@@ -95,3 +95,8 @@ Deck Kit supplies gestures, arrow keys, the reducer and undo. On this device
 `daybreak.v1` stores decisions by date and item ID, pruned to the last seven editions
 on write. Titles, URLs and subscription data stay in memory. The illustrated covers are
 local SVGs. Only following an external link contacts the publisher.
+
+Home's centered Daybreak button opens `/morning` outside the Hub navigation.
+Close returns to Home, including when opening a direct link. Mark as read
+removes a saved item from Saved and keeps it completed. Edition can save it
+again. These choices stay local to Daybreak and leave the source unchanged.
