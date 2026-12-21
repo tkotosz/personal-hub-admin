@@ -1,7 +1,9 @@
 // The admin app's service worker (personal-hub contract/notifications.md, "The admin app's part"):
-// shows the notifier's Web Push messages and opens their link on a tap. A plain file, no build
-// step; served at /sw.js with the scope /. It cannot call the API (no login here): keeping the
-// device's registration current is the app's job, on every start.
+// shows the notifier's Web Push messages (grouped, sticky, silent, with up to two action buttons),
+// opens their link on a tap (a button's own link for a button), and shows a sticky one again when
+// it is dismissed. A plain file, no build step; served at /sw.js with the scope /. It cannot call
+// the API (no login here): keeping the device's registration current is the app's job, on every
+// start.
 //
 // It is also the Android share target's end (the manifest's `share_target`): what is shared to the
 // installed app arrives as a POST to /share-target, is kept in the browser's cache (`shared`, under
@@ -11,8 +13,18 @@
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
 
-// The message: { id, title, text, link, urgency, requestedAt }. Every push is shown
-// (userVisibleOnly); one that can't be read still says something arrived.
+// The message: { id, title, text, link, urgency, requestedAt } and, when asked for, `group` (the
+// sender's, prefixed with the sender), `sticky`, `silent`, `actions` ([{ title, link }], at most two).
+// Absent means none/false. Every push is shown (userVisibleOnly); one that can't be read still says
+// something arrived.
+//
+// Without a `group` the notification stands alone: tag = id. With one, it replaces what is still
+// shown of the group: that is closed first (closing from code fires no `notificationclose`), and the
+// new one gets a tag of its own, `<group>#<count>`, one more than the highest count among the
+// group's shown notifications. The count is read from what is shown, never kept in this worker's
+// memory (it restarts); a reused tag would lose the `notificationclose` Chrome on Android reports,
+// which a sticky notification depends on. Everything needed to show a notification again is kept in
+// its `data`.
 self.addEventListener('push', (event) => {
   let message = {};
   try {
@@ -20,22 +32,78 @@ self.addEventListener('push', (event) => {
   } catch {
     message = {};
   }
-  const title = typeof message.title === 'string' && message.title !== '' ? message.title : 'personal-hub';
-  event.waitUntil(
-    self.registration.showNotification(title, {
-      body: typeof message.text === 'string' ? message.text : '',
-      tag: typeof message.id === 'string' ? message.id : undefined,
-      icon: '/icons/icon-192.png',
-      badge: '/icons/icon-192.png',
-      data: { link: safeLink(message.link) },
-    }),
-  );
+  event.waitUntil(showMessage(message));
 });
 
-// A tap: an open admin window goes to the link, else a new one opens there.
+async function showMessage(message) {
+  const title = typeof message.title === 'string' && message.title !== '' ? message.title : 'personal-hub';
+  const group = typeof message.group === 'string' && message.group !== '' ? message.group : null;
+  const data = {
+    title,
+    text: typeof message.text === 'string' ? message.text : '',
+    link: safeLink(message.link),
+    group,
+    // Stickiness needs a group: the tag it comes back under is the group's.
+    sticky: group !== null && message.sticky === true,
+    silent: message.silent === true,
+    actions: cleanActions(message.actions),
+  };
+  if (group === null) {
+    return self.registration.showNotification(title, options(data, typeof message.id === 'string' ? message.id : undefined));
+  }
+  const shown = await groupShown(group);
+  const count = highestCount(shown, group) + 1;
+  for (const notification of shown) notification.close();
+  return self.registration.showNotification(title, options(data, `${group}#${count}`));
+}
+
+/** The notification's options from its data: what is shown now, and what is shown again on a dismissal. */
+function options(data, tag) {
+  return {
+    body: data.text,
+    tag,
+    icon: '/icons/icon-192.png',
+    badge: '/icons/icon-192.png',
+    silent: data.silent,
+    actions: data.actions.map((action, index) => ({ action: `a${index}`, title: action.title })),
+    data,
+  };
+}
+
+/** At most two actions with a title and a link in the admin app; anything else is dropped. */
+function cleanActions(actions) {
+  if (!Array.isArray(actions)) return [];
+  return actions
+    .filter((action) => action !== null && typeof action === 'object' && typeof action.title === 'string' && action.title !== '')
+    .slice(0, 2)
+    .map((action) => ({ title: action.title, link: safeLink(action.link) }));
+}
+
+/** What is still shown of the group. */
+async function groupShown(group) {
+  return (await self.registration.getNotifications()).filter((notification) => notification.data?.group === group);
+}
+
+/** The highest `<group>#<count>` count among the notifications, 0 for none. */
+function highestCount(notifications, group) {
+  let highest = 0;
+  for (const notification of notifications) {
+    const tag = typeof notification.tag === 'string' ? notification.tag : '';
+    if (!tag.startsWith(`${group}#`)) continue;
+    const count = Number(tag.slice(group.length + 1));
+    if (Number.isInteger(count) && count > highest) highest = count;
+  }
+  return highest;
+}
+
+// A tap: an open admin window goes to the link (the chosen action's, else the notification's), else
+// a new one opens there.
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const link = event.notification.data?.link ?? '/notifications';
+  const data = event.notification.data ?? {};
+  const chosen = /^a(\d+)$/.exec(event.action ?? '');
+  const action = chosen === null || !Array.isArray(data.actions) ? undefined : data.actions[Number(chosen[1])];
+  const link = safeLink(action !== undefined ? action.link : (data.link ?? undefined));
   event.waitUntil(
     (async () => {
       const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
@@ -47,6 +115,22 @@ self.addEventListener('notificationclick', (event) => {
         }
       }
       return self.clients.openWindow(link);
+    })(),
+  );
+});
+
+// A sticky notification dismissed (swiped away, cleared): shown again at once, silently, under the
+// next tag, from the data it was shown with. Not fired for closes from code (a tap, a replacement).
+self.addEventListener('notificationclose', (event) => {
+  const data = event.notification.data;
+  if (data === null || typeof data !== 'object' || data.sticky !== true || typeof data.group !== 'string') return;
+  event.waitUntil(
+    (async () => {
+      const shown = await groupShown(data.group);
+      // The dismissed one's own count counts too: it is no longer shown.
+      const count = Math.max(highestCount(shown, data.group), highestCount([event.notification], data.group)) + 1;
+      for (const notification of shown) notification.close();
+      await self.registration.showNotification(data.title, options({ ...data, silent: true }, `${data.group}#${count}`));
     })(),
   );
 });

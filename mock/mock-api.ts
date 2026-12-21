@@ -136,7 +136,7 @@ function mockSchema(): GraphQLSchema {
     // A made-up matter is an open one: enum values are otherwise picked at random, and a deleted
     // matter's page offers only Restore, so the screens (and the browser tests) would differ from
     // run to run.
-    Notification: () => ({ status: 'SENT', link: '/sources?discovery=tt123', title: 'New Sci-Fi movie · Paper Kites (2026)' }),
+    Notification: () => ({ status: 'SENT', link: '/sources?discovery=tt123', title: 'New Sci-Fi movie · Paper Kites (2026)', group: null, sticky: false }),
     MatterStatus: () => 'OPEN',
     // A made-up media entry is one in progress, so the screen's status buttons (Dropped, …) can be
     // pressed; picked at random, a DROPPED entry's Dropped button is disabled.
@@ -202,6 +202,7 @@ function mockSchema(): GraphQLSchema {
           : source === 'tmdb' ? { nodes: [], totalCount: 0, pageInfo: { hasNextPage: false, endCursor: null } }
           : ({ nodes: [{ id: 'release1', source: 'ncore', title: 'Paper.Kites.2026.UHD',
           firstSeenAt: NOW(), fields: [{ name: 'category', values: ['Film (HUN HD)'] }] }] }),
+        automationReminder: (_: unknown, { id }: { id: string }) => id === 'missing' ? null : reminder(id, 3),
         automationRules: () => ({ nodes: [], pageInfo: { hasNextPage: false, endCursor: null }, totalCount: 0 }),
         syncSource: (_: unknown, { id }: { id: string }) => id === youtube().id ? youtube() : id === 'tmdb' ? tmdb() : id === 'goodreads' ? goodreads() : ({
           id, kind: id === 'discovery' ? 'IMDBDISCOVERY' : 'NCORE', name: id === 'discovery' ? 'imdbdiscovery' : 'ncore',
@@ -218,6 +219,17 @@ function mockSchema(): GraphQLSchema {
         preferences: (_: unknown, { key }: { key: string }, { session }: Context) => saved.get(`${session}:${key}`) ?? null,
       },
       Mutation: {
+        doneAutomationReminder: (_: unknown, { id, occurrence }: { id: string; occurrence: string }) =>
+          stale(occurrence) ?? { reminder: { ...reminder(id, 4), status: 'DONE' }, userErrors: [] },
+        cancelAutomationReminder: (_: unknown, { id, occurrence }: { id: string; occurrence: string }) =>
+          stale(occurrence) ?? { reminder: { ...reminder(id, 4), status: 'CANCELLED' }, userErrors: [] },
+        snoozeAutomationReminder: (_: unknown, { id, occurrence, until }: { id: string; occurrence: string; until: string }) => {
+          // As the service: a future instant in ISO form.
+          if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{1,6})?(Z|[+-]\d\d:\d\d)$/.test(until) || Date.parse(until) <= Date.now()) {
+            return { reminder: null, userErrors: [{ path: ['until'], code: 'INVALID_REMINDER', message: 'Choose a future instant before the next occurrence.' }] };
+          }
+          return stale(occurrence) ?? { reminder: { ...reminder(id, 4), snoozedUntil: until }, userErrors: [] };
+        },
         fetchSyncSource: (_: unknown, { id }: { id: string }) => id === 'goodreads' || id === youtube().id ? {
           source: { ...(id === 'goodreads' ? goodreads() : youtube()), fetchAsked: true }, newItems: [], newExports: [], queued: true,
           announced: false, problem: null, userErrors: [],
@@ -230,6 +242,23 @@ function mockSchema(): GraphQLSchema {
       },
     }),
   });
+}
+
+/** A made-up sticky reminder: an event tomorrow, with its own one-hour snooze. */
+function reminder(id: string, revision: number) {
+  const day = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+  return {
+    id, title: 'Lunch', date: day, occurrence: `${day}@${revision}`, dueAt: `${day}T11:30:00.000Z`, status: 'OPEN', link: null,
+    source: 'mock', key: 'lunch', revision, sourceRevision: 1, nextAlert: `${day}T10:30:00.000Z`, snoozedUntil: null,
+    definition: { title: 'Lunch', date: day, time: '12:30', sticky: true, snooze: '1h', steps: [{ days: 1, at: '18:00' }, { minutes: 60 }, { minutes: 0 }] },
+  };
+}
+
+/** What the service answers for an occurrence that is no longer the reminder's (here: one that says so). */
+function stale(occurrence: string) {
+  return occurrence.includes('stale')
+    ? { reminder: null, userErrors: [{ path: ['occurrence'], code: 'INVALID_REMINDER', message: 'Missing, closed or stale occurrence.' }] }
+    : null;
 }
 
 type Context = { session: string };

@@ -27,6 +27,9 @@ export type Notification = {
   text: string | null;
   link: string | null;
   urgency: 'LOW' | 'NORMAL' | 'HIGH';
+  /** The sender's group (without the source prefix), if it asked for one. */
+  group: string | null;
+  sticky: boolean;
   status: NotificationStatus;
   requestedAt: string;
   sentAt: string | null;
@@ -56,7 +59,7 @@ export type EmailSettings = {
 
 const DEVICE = 'id name registeredAt lastSentAt lastFailedAt';
 const NOTIFICATION =
-  'id source title text link urgency status requestedAt sentAt reason channels deliveries { channel device { id name } status at error }';
+  'id source title text link urgency group sticky status requestedAt sentAt reason channels deliveries { channel device { id name } status at error }';
 const SETTINGS = 'quietHoursStart quietHoursEnd timeZone';
 const EMAIL_SETTINGS = 'emailAddress emailProblem channelOverrides { source channels } senders';
 const ERRORS = 'userErrors { path code message }';

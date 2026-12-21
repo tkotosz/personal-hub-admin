@@ -231,6 +231,7 @@ type Query {
   automationRuns(ruleId: ID, status: AutomationRunStatus, first: Int, after: String): AutomationRunConnection!
   automationRun(id: ID!): AutomationRun
   automationCatalog: AutomationCatalog!
+  automationReminder(id: ID!): AutomationReminder
   """
   The properties by name; archived ones only when asked.
   """
@@ -532,6 +533,9 @@ type Mutation {
   Runs a rule now (on or off), with inputs; the run goes on in the background.
   """
   runAutomationRule(input: RunAutomationRuleInput!): AutomationRunPayload!
+  doneAutomationReminder(id: ID!, occurrence: String!): AutomationReminderPayload!
+  snoozeAutomationReminder(id: ID!, occurrence: String!, until: String!): AutomationReminderPayload!
+  cancelAutomationReminder(id: ID!, occurrence: String!): AutomationReminderPayload!
   createProperty(input: CreatePropertyInput!): PropertyPayload!
   updateProperty(id: ID!, input: UpdatePropertyInput!): PropertyPayload!
   archiveProperty(id: ID!): PropertyPayload!
@@ -1020,6 +1024,28 @@ type AutomationRulePayload {
 
 type AutomationRunPayload {
   run: AutomationRun
+  userErrors: [UserError!]!
+}
+
+type AutomationReminder {
+  id: ID!
+  title: String!
+  date: String!
+  occurrence: String!
+  dueAt: DateTime!
+  status: String!
+  link: String
+  source: String!
+  key: String!
+  revision: Int!
+  sourceRevision: Int!
+  nextAlert: DateTime
+  snoozedUntil: DateTime
+  definition: JSON!
+}
+
+type AutomationReminderPayload {
+  reminder: AutomationReminder
   userErrors: [UserError!]!
 }
 
@@ -2483,6 +2509,11 @@ type Notification {
   """
   link: String
   urgency: NotificationUrgency!
+  """
+  The sender's group, as it asked (without the source prefix).
+  """
+  group: String
+  sticky: Boolean!
   status: NotificationStatus!
   requestedAt: DateTime!
   sentAt: DateTime

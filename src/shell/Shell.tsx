@@ -3,6 +3,8 @@ import { graphql, SessionExpired } from '../api.ts';
 import { AvailableContext, loadAvailable, type Available } from '../available.ts';
 import { ActivitiesPage } from '../activities/ActivitiesPage.tsx';
 import { AutomationsPage } from '../automations/AutomationsPage.tsx';
+import { ReminderPages } from '../automations/ReminderPages.tsx';
+import { reminderRoute } from '../automations/reminders.ts';
 import { BillsPage } from '../bills/BillsPage.tsx';
 import { ConnectionsPage } from '../connections/ConnectionsPage.tsx';
 import { SourcesPage } from '../sync/SourcesPage.tsx';
@@ -230,6 +232,8 @@ function Page({ page, name, onEditing }: { page: PageProps; name: string | null;
   if (path === '/mail') return <MailPage {...page} />;
   if (path === '/shares') return <SharesPage {...page} />;
   if (path === '/automations') return <AutomationsPage {...page} />;
+  const reminder = reminderRoute(path);
+  if (reminder !== null) return <ReminderPages key={path} {...page} route={reminder} />;
   if (path === '/connections') return <ConnectionsPage {...page} />;
   if (path === '/sources') return <SourcesPage {...page} />;
   if (path === '/matters' || path.startsWith('/matters/'))
