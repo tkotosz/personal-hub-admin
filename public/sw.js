@@ -43,10 +43,14 @@ self.addEventListener('push', (event) => {
 // no buttons, no group), and a tap opens the notifications screen.
 async function withdraw(message) {
   const group = typeof message.group === 'string' && message.group !== '' ? message.group : null;
-  if (group !== null) {
-    for (const notification of await groupShown(group)) notification.close();
+  // One read of what is shown: a notification just closed may still be listed right after close().
+  const shown = await self.registration.getNotifications();
+  const others = [];
+  for (const notification of shown) {
+    if (group !== null && notification.data?.group === group) notification.close();
+    else others.push(notification);
   }
-  if ((await self.registration.getNotifications()).length > 0) return undefined;
+  if (others.length > 0) return undefined;
   const title = typeof message.title === 'string' && message.title !== '' ? message.title : 'personal-hub';
   const data = { title, text: typeof message.text === 'string' ? message.text : '', link: '/notifications', group: null, sticky: false, silent: true, actions: [] };
   return self.registration.showNotification(title, options(data, `withdrawn:${group ?? (typeof message.id === 'string' ? message.id : '')}`));
