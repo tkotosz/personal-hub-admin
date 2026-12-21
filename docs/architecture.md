@@ -66,6 +66,18 @@ A provider's login page (connecting an outside account) answers at `/connections
 `App.tsx` keeps that answer before anything else, since a login may send the tab away first, and
 the Connections page finishes the connect.
 
+A reminder has pages of its own: `/automations/reminders/<id>` (the reminder, with Done, Snooze, Cancel)
+and the two addresses a notification's buttons open, which act at once on opening:
+`/automations/reminders/<id>/done?occurrence=<day>@<revision>` and `/snooze?occurrence=…&for=<duration>`
+(a number and `s`, `m`, `h` or `d`). A refusal (a stale occurrence) is shown in words and changes nothing.
+
+## The service worker
+
+`public/sw.js` shows Web Push messages. A message with a `group` replaces what is still shown of the
+group, under a tag of its own (`<group>#<count>`, the count read from what is shown); a `sticky` one
+is shown again, silently, when dismissed; `actions` become buttons whose links the tap opens.
+Tested in `src/serviceWorker.test.ts` against a fake worker global.
+
 ## Checks
 
 - Unit tests (Vitest): formatting, the layout operations, and the catalog: every widget's query

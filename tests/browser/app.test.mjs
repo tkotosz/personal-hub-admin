@@ -371,6 +371,9 @@ const PAGES = [
   '/automations?rule=r1',
   '/automations?rule=new',
   '/automations?run=x1',
+  '/automations/reminders/r1',
+  '/automations/reminders/r1/done?occurrence=2026-12-22%403',
+  '/automations/reminders/r1/snooze?occurrence=2026-12-22%403&for=1h',
   '/connections',
   '/connections?connection=c1',
   '/connections?new',
@@ -393,6 +396,88 @@ test('every page loads its data from the API without an error', async (t) => {
       await noScreenError(page, `${path} at ${viewport.width}px`);
     }
   }
+});
+
+/** The mutations (by operation name) the page sends, with their variables. */
+function recordMutations(page) {
+  const sent = [];
+  page.on('request', (request) => {
+    const body = request.url().endsWith('/graphql') ? request.postDataJSON() : null;
+    const name = /mutation\s+(\w+)/.exec(body?.query ?? '')?.[1];
+    if (name !== undefined) sent.push({ name, variables: body.variables });
+  });
+  return sent;
+}
+
+test('reminder page: its facts, Done, the reminder\'s own snooze, another time, and Cancel', async (t) => {
+  const page = await openApp(t);
+  const sent = recordMutations(page);
+  await page.goto(APP + '/automations/reminders/r1');
+  await page.getByRole('heading', { name: 'Lunch' }).waitFor();
+  await page.getByText('The day before, 18:00').waitFor();
+  await page.getByText('1 hour before').waitFor();
+  await page.getByText('Yes: asks again until answered').waitFor();
+  await page.getByRole('button', { name: 'Snooze 1 hour' }).click();
+  await page.getByText(/^Snoozed until /).waitFor();
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].name, 'SnoozeAutomationReminder');
+  assert.match(sent[0].variables.occurrence, /@3$/);
+  const until = Date.parse(sent[0].variables.until);
+  assert.ok(Math.abs(until - Date.now() - 3600000) < 60000, 'one hour from now');
+  await page.getByRole('button', { name: 'Pick a time' }).click();
+  await page.getByLabel('Time', { exact: true }).fill('2031-01-02T09:30');
+  await page.getByRole('dialog').getByRole('button', { name: 'Snooze' }).click();
+  await page.getByRole('dialog').waitFor({ state: 'detached' });
+  assert.equal(sent[1].name, 'SnoozeAutomationReminder');
+  assert.match(sent[1].variables.occurrence, /@4$/, 'acts on the occurrence the last answer gave');
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await page.getByText('This reminder is done: nothing more to do.').waitFor();
+  assert.equal(sent[2].name, 'DoneAutomationReminder');
+  await page.goto(APP + '/automations/reminders/r1');
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.getByRole('button', { name: 'Cancel the reminder' }).click();
+  await page.getByText('Canceled.').waitFor();
+  assert.equal(sent.at(-1).name, 'CancelAutomationReminder');
+});
+
+test('reminder done link: marks it done once on opening, says so, links to the reminder', async (t) => {
+  const page = await openApp(t);
+  const sent = recordMutations(page);
+  await page.goto(APP + '/automations/reminders/r1/done?occurrence=2026-12-22%403');
+  await page.getByText('Marked done: Lunch.').waitFor();
+  await page.waitForLoadState('networkidle');
+  assert.deepEqual(sent, [{ name: 'DoneAutomationReminder', variables: { id: 'r1', occurrence: '2026-12-22@3' } }], 'one mutation, with the decoded occurrence');
+  await page.getByRole('link', { name: 'Open the reminder' }).click();
+  await page.waitForURL(/\/automations\/reminders\/r1$/);
+});
+
+test('reminder done link: a stale occurrence is refused in words', async (t) => {
+  const page = await openApp(t);
+  await page.goto(APP + '/automations/reminders/r1/done?occurrence=2026-12-22%40stale');
+  await page.getByText(/Nothing was changed\. Missing, closed or stale occurrence\./).waitFor();
+  assert.equal(await page.getByText('Marked done').count(), 0);
+  await page.getByRole('link', { name: 'Open the reminder' }).waitFor();
+});
+
+test('reminder snooze link: snoozes for the duration once, says until when; a bad duration only says so', async (t) => {
+  const page = await openApp(t);
+  const sent = recordMutations(page);
+  await page.goto(APP + '/automations/reminders/r1/snooze?occurrence=2026-12-22%403&for=15m');
+  await page.getByText(/Snoozed: Lunch, until /).waitFor();
+  await page.waitForLoadState('networkidle');
+  assert.equal(sent.length, 1);
+  assert.ok(Math.abs(Date.parse(sent[0].variables.until) - Date.now() - 900000) < 60000, 'fifteen minutes from now');
+  await page.getByRole('link', { name: 'Snooze for another time' }).waitFor();
+
+  for (const bad of ['1w', 'soon', '']) {
+    await page.goto(APP + `/automations/reminders/r1/snooze?occurrence=2026-12-22%403&for=${bad}`);
+    await page.getByText('is not a length of time').waitFor();
+  }
+  await page.waitForLoadState('networkidle');
+  assert.equal(sent.length, 1, 'no mutation for a bad duration');
+
+  await page.goto(APP + '/automations/reminders/r1/snooze?occurrence=2026-12-22%40stale&for=1h');
+  await page.getByText(/Nothing was changed\. Missing, closed or stale occurrence\./).waitFor();
 });
 
 test('notifications: one that has gone is deleted from its sheet, then the history is cleared', async (t) => {
