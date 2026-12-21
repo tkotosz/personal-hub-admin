@@ -533,8 +533,8 @@ type Mutation {
   Runs a rule now (on or off), with inputs; the run goes on in the background.
   """
   runAutomationRule(input: RunAutomationRuleInput!): AutomationRunPayload!
-  doneAutomationReminder(id: ID!, occurrence: String!): AutomationReminderPayload!
-  snoozeAutomationReminder(id: ID!, occurrence: String!, until: String!): AutomationReminderPayload!
+  doneAutomationReminder(id: ID!, occurrence: String!, fromNotification: Boolean = false): AutomationReminderPayload!
+  snoozeAutomationReminder(id: ID!, occurrence: String!, until: String!, fromNotification: Boolean = false): AutomationReminderPayload!
   cancelAutomationReminder(id: ID!, occurrence: String!): AutomationReminderPayload!
   createProperty(input: CreatePropertyInput!): PropertyPayload!
   updateProperty(id: ID!, input: UpdatePropertyInput!): PropertyPayload!
@@ -2497,6 +2497,7 @@ A notification a service asked for (a <service>.notification.requested event), a
 """
 type Notification {
   id: ID!
+  kind: NotificationKind!
   """
   The service that asked (the event's source).
   """
@@ -3234,6 +3235,15 @@ enum NotificationStatus {
   NO_DEVICE
   REJECTED
   DUPLICATE
+  WITHDRAWN
+}
+
+"""
+A notification asked for, or the withdrawal of a group (section "Withdrawing").
+"""
+enum NotificationKind {
+  NOTIFICATION
+  WITHDRAWAL
 }
 
 """

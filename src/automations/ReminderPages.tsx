@@ -84,7 +84,7 @@ function useOnce(onSessionExpired: () => void, act: (() => Promise<ReminderPaylo
 function DoneNow({ token, navigate, onSessionExpired, id, occurrence }: PageProps & { id: string; occurrence: string | null }) {
   const outcome = useOnce(
     onSessionExpired,
-    occurrence === null ? null : () => doneReminder(token, id, occurrence),
+    occurrence === null ? null : () => doneReminder(token, id, occurrence, true),
     occurrence === null ? 'This link has no occurrence, so nothing was marked done.' : null,
   );
   return (
@@ -116,7 +116,7 @@ function SnoozeNow({ token, navigate, onSessionExpired, id, occurrence, duration
       ? null
       : () => {
           until.current = snoozeEnd(seconds);
-          return snoozeReminder(token, id, occurrence, until.current);
+          return snoozeReminder(token, id, occurrence, until.current, true);
         },
     problem,
   );

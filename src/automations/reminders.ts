@@ -29,20 +29,24 @@ export async function getReminder(token: string, id: string): Promise<Reminder |
   return data.automationReminder;
 }
 
-export async function doneReminder(token: string, id: string, occurrence: string): Promise<ReminderPayload> {
+/**
+ * `fromNotification`: the call comes from a notification's button page, so the service does not
+ * withdraw the notification (the device that showed it closed it already).
+ */
+export async function doneReminder(token: string, id: string, occurrence: string, fromNotification = false): Promise<ReminderPayload> {
   const data = await graphql<{ doneAutomationReminder: ReminderPayload }>(
     token,
-    `mutation DoneAutomationReminder($id: ID!, $occurrence: String!) { doneAutomationReminder(id: $id, occurrence: $occurrence) { reminder { ${REMINDER} } ${ERRORS} } }`,
-    { id, occurrence },
+    `mutation DoneAutomationReminder($id: ID!, $occurrence: String!, $fromNotification: Boolean) { doneAutomationReminder(id: $id, occurrence: $occurrence, fromNotification: $fromNotification) { reminder { ${REMINDER} } ${ERRORS} } }`,
+    fromNotification ? { id, occurrence, fromNotification } : { id, occurrence },
   );
   return data.doneAutomationReminder;
 }
 
-export async function snoozeReminder(token: string, id: string, occurrence: string, until: Date): Promise<ReminderPayload> {
+export async function snoozeReminder(token: string, id: string, occurrence: string, until: Date, fromNotification = false): Promise<ReminderPayload> {
   const data = await graphql<{ snoozeAutomationReminder: ReminderPayload }>(
     token,
-    `mutation SnoozeAutomationReminder($id: ID!, $occurrence: String!, $until: String!) { snoozeAutomationReminder(id: $id, occurrence: $occurrence, until: $until) { reminder { ${REMINDER} } ${ERRORS} } }`,
-    { id, occurrence, until: until.toISOString() },
+    `mutation SnoozeAutomationReminder($id: ID!, $occurrence: String!, $until: String!, $fromNotification: Boolean) { snoozeAutomationReminder(id: $id, occurrence: $occurrence, until: $until, fromNotification: $fromNotification) { reminder { ${REMINDER} } ${ERRORS} } }`,
+    fromNotification ? { id, occurrence, until: until.toISOString(), fromNotification } : { id, occurrence, until: until.toISOString() },
   );
   return data.snoozeAutomationReminder;
 }
