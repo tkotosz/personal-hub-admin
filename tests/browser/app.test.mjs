@@ -446,7 +446,7 @@ test('reminder done link: marks it done once on opening, says so, links to the r
   await page.goto(APP + '/automations/reminders/r1/done?occurrence=2026-12-22%403');
   await page.getByText('Marked done: Lunch.').waitFor();
   await page.waitForLoadState('networkidle');
-  assert.deepEqual(sent, [{ name: 'DoneAutomationReminder', variables: { id: 'r1', occurrence: '2026-12-22@3' } }], 'one mutation, with the decoded occurrence');
+  assert.deepEqual(sent, [{ name: 'DoneAutomationReminder', variables: { id: 'r1', occurrence: '2026-12-22@3', fromNotification: true } }], 'one mutation, with the decoded occurrence, from a notification');
   await page.getByRole('link', { name: 'Open the reminder' }).click();
   await page.waitForURL(/\/automations\/reminders\/r1$/);
 });

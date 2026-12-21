@@ -136,7 +136,7 @@ function mockSchema(): GraphQLSchema {
     // A made-up matter is an open one: enum values are otherwise picked at random, and a deleted
     // matter's page offers only Restore, so the screens (and the browser tests) would differ from
     // run to run.
-    Notification: () => ({ status: 'SENT', link: '/sources?discovery=tt123', title: 'New Sci-Fi movie · Paper Kites (2026)', group: null, sticky: false }),
+    Notification: () => ({ kind: 'NOTIFICATION', status: 'SENT', link: '/sources?discovery=tt123', title: 'New Sci-Fi movie · Paper Kites (2026)', group: null, sticky: false }),
     MatterStatus: () => 'OPEN',
     // A made-up media entry is one in progress, so the screen's status buttons (Dropped, …) can be
     // pressed; picked at random, a DROPPED entry's Dropped button is disabled.

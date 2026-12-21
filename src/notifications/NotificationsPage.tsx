@@ -26,6 +26,7 @@ const TONE: Record<NotificationStatus, 'ok' | 'warn' | 'bad' | 'plain'> = {
   NO_DEVICE: 'bad',
   REJECTED: 'bad',
   DUPLICATE: 'plain',
+  WITHDRAWN: 'plain',
 };
 
 /** Notifications: what the services asked to tell the owner, and what became of each. `?settings`: where they reach the owner. */
@@ -112,6 +113,7 @@ function History({ token, navigate, onSessionExpired }: PageProps) {
               <div className="t">
                 <b>{n.title}</b>
                 <span>
+                  {n.kind === 'WITHDRAWAL' && `Withdrawn: ${n.group ?? 'a group'} · `}
                   {n.source}
                   {n.text !== null && ` · ${n.text}`}
                 </span>
@@ -134,6 +136,12 @@ function History({ token, navigate, onSessionExpired }: PageProps) {
           <dl className="facts">
             <dt>From</dt>
             <dd>{opened.source}</dd>
+            {opened.kind === 'WITHDRAWAL' && (
+              <>
+                <dt>Kind</dt>
+                <dd>Withdrawal: closes the group's notifications on the devices{opened.group !== null && ` (${opened.group})`}</dd>
+              </>
+            )}
             <dt>State</dt>
             <dd>
               <Pill tone={TONE[opened.status]}>{STATUS_LABEL[opened.status]}</Pill>

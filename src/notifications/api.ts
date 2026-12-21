@@ -9,7 +9,10 @@ export type PushDevice = {
   lastFailedAt: string | null;
 };
 
-export type NotificationStatus = 'QUEUED' | 'HELD' | 'SENT' | 'FAILED' | 'EXPIRED' | 'NO_DEVICE' | 'REJECTED' | 'DUPLICATE';
+export type NotificationStatus = 'QUEUED' | 'HELD' | 'SENT' | 'FAILED' | 'EXPIRED' | 'NO_DEVICE' | 'REJECTED' | 'DUPLICATE' | 'WITHDRAWN';
+
+/** A notification asked for, or the withdrawal of a group. */
+export type NotificationKind = 'NOTIFICATION' | 'WITHDRAWAL';
 
 export type Delivery = {
   channel: 'PUSH' | 'EMAIL';
@@ -22,6 +25,7 @@ export type Delivery = {
 /** A notification a service asked for, and what became of it. */
 export type Notification = {
   id: string;
+  kind: NotificationKind;
   source: string;
   title: string;
   text: string | null;
@@ -59,7 +63,7 @@ export type EmailSettings = {
 
 const DEVICE = 'id name registeredAt lastSentAt lastFailedAt';
 const NOTIFICATION =
-  'id source title text link urgency group sticky status requestedAt sentAt reason channels deliveries { channel device { id name } status at error }';
+  'id kind source title text link urgency group sticky status requestedAt sentAt reason channels deliveries { channel device { id name } status at error }';
 const SETTINGS = 'quietHoursStart quietHoursEnd timeZone';
 const EMAIL_SETTINGS = 'emailAddress emailProblem channelOverrides { source channels } senders';
 const ERRORS = 'userErrors { path code message }';
@@ -359,4 +363,5 @@ export const STATUS_LABEL: Record<NotificationStatus, string> = {
   NO_DEVICE: 'No device',
   REJECTED: 'Rejected',
   DUPLICATE: 'Duplicate',
+  WITHDRAWN: 'Withdrawn',
 };
