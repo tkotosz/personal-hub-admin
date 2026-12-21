@@ -139,6 +139,18 @@ function History({ token, navigate, onSessionExpired }: PageProps) {
               <Pill tone={TONE[opened.status]}>{STATUS_LABEL[opened.status]}</Pill>
               {opened.reason !== null && <span className="muted"> {opened.reason}</span>}
             </dd>
+            {opened.group !== null && (
+              <>
+                <dt>Group</dt>
+                <dd>{opened.group}</dd>
+              </>
+            )}
+            {opened.sticky && (
+              <>
+                <dt>Sticky</dt>
+                <dd>Comes back when dismissed, until answered</dd>
+              </>
+            )}
             <dt>Asked</dt>
             <dd>{new Date(opened.requestedAt).toLocaleString('en-GB')}</dd>
             {opened.sentAt !== null && (
