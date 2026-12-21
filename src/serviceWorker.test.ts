@@ -207,3 +207,66 @@ describe('a message without a group', () => {
     expect(w.shown().map((n) => n.title)).toEqual(['One', 'personal-hub']);
   });
 });
+
+describe('a withdraw message', () => {
+  const withdrawal = (extra: Record<string, unknown> = {}) => ({ kind: 'withdraw', id: 'w1', group: GROUP, title: 'Done: Lunch', text: 'Marked done', ...extra });
+  let w: ReturnType<typeof worker>;
+  beforeEach(() => void (w = worker()));
+
+  it('closes the group\'s sticky notification and shows a calm one: silent, ordinary, leading to the notifications screen', async () => {
+    await w.push(reminder('n1'));
+    await w.push(withdrawal());
+    const [calm] = w.shown();
+    expect(w.shown()).toHaveLength(1);
+    expect(calm).toMatchObject({ title: 'Done: Lunch', body: 'Marked done', tag: `withdrawn:${GROUP}`, silent: true, actions: [] });
+    expect(calm!.data).toMatchObject({ group: null, sticky: false, link: '/notifications' });
+    await w.tap(calm!);
+    expect(w.log.opened).toEqual(['/notifications']);
+  });
+
+  it('does not bring the closed sticky notification back, nor the calm one when it is swiped away', async () => {
+    await w.push(reminder('n1'));
+    await w.push(withdrawal());
+    expect(w.everything[0]!.closed).toBe(true);
+    await w.dismiss(w.shown()[0]!);
+    expect(w.shown()).toHaveLength(0);
+  });
+
+  it('shows nothing when another notification of the app stays shown', async () => {
+    await w.push(reminder('n1'));
+    await w.push({ id: 'plain', title: 'Plain' });
+    await w.push(withdrawal());
+    expect(w.shown().map((n) => n.tag)).toEqual(['plain']);
+  });
+
+  it('shows the calm one when nothing of the group is shown and nothing else is', async () => {
+    await w.push(withdrawal());
+    expect(w.shown().map((n) => n.title)).toEqual(['Done: Lunch']);
+  });
+
+  it('shows nothing when nothing of the group is shown but something else is', async () => {
+    await w.push({ id: 'plain', title: 'Plain' });
+    await w.push(withdrawal());
+    expect(w.shown().map((n) => n.tag)).toEqual(['plain']);
+  });
+
+  it('leaves another group\'s notification untouched', async () => {
+    await w.push(reminder('o1', { group: 'bills:statement:s1', sticky: true, actions: [] }));
+    await w.push(reminder('n1'));
+    await w.push(withdrawal());
+    expect(w.shown().map((n) => n.tag)).toEqual(['bills:statement:s1#1']);
+  });
+
+  it('with a missing or invalid group still shows something when nothing else is shown', async () => {
+    await w.push(withdrawal({ group: undefined, id: 'w2' }));
+    expect(w.shown().map((n) => [n.title, n.tag])).toEqual([['Done: Lunch', 'withdrawn:w2']]);
+    const other = worker();
+    await other.push({ kind: 'withdraw', group: 7 });
+    expect(other.shown().map((n) => n.title)).toEqual(['personal-hub']);
+  });
+
+  it('is told apart from a notification only by its kind: any other message is shown as before', async () => {
+    await w.push({ kind: 'other', id: 'x', title: 'Plain', group: GROUP });
+    expect(w.shown().map((n) => n.tag)).toEqual([`${GROUP}#1`]);
+  });
+});

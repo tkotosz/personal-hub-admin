@@ -32,8 +32,25 @@ self.addEventListener('push', (event) => {
   } catch {
     message = {};
   }
-  event.waitUntil(showMessage(message));
+  event.waitUntil(message !== null && typeof message === 'object' && message.kind === 'withdraw' ? withdraw(message) : showMessage(message));
 });
+
+// A withdraw message ({ kind: 'withdraw', id, group, title, text? }): what the group's notification
+// was about is settled elsewhere. What is shown of the group is closed (from code: no
+// `notificationclose`, so a sticky one does not come back). If then nothing else of the app is
+// shown, a calm one takes its place: Chrome on Android adds "This site has been updated in the
+// background" when a push ends with nothing shown. The calm one is silent and ordinary (not sticky,
+// no buttons, no group), and a tap opens the notifications screen.
+async function withdraw(message) {
+  const group = typeof message.group === 'string' && message.group !== '' ? message.group : null;
+  if (group !== null) {
+    for (const notification of await groupShown(group)) notification.close();
+  }
+  if ((await self.registration.getNotifications()).length > 0) return undefined;
+  const title = typeof message.title === 'string' && message.title !== '' ? message.title : 'personal-hub';
+  const data = { title, text: typeof message.text === 'string' ? message.text : '', link: '/notifications', group: null, sticky: false, silent: true, actions: [] };
+  return self.registration.showNotification(title, options(data, `withdrawn:${group ?? (typeof message.id === 'string' ? message.id : '')}`));
+}
 
 async function showMessage(message) {
   const title = typeof message.title === 'string' && message.title !== '' ? message.title : 'personal-hub';
