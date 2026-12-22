@@ -10,7 +10,7 @@ export type SyncProblem = { at: string; message: string; whatToDo: string };
 export type SyncSource = {
   id: string;
   name: string;
-  kind: 'YOUTUBE' | 'FEED' | 'IMDB' | 'GOODREADS' | 'MYANIMELIST' | 'STEAM' | 'NCORE' | 'IMDBDISCOVERY' | 'TMDB';
+  kind: 'YOUTUBE' | 'FEED' | 'IMDB' | 'GOODREADS' | 'MYANIMELIST' | 'STEAM' | 'NCORE' | 'IMDBDISCOVERY' | 'TMDB' | 'TAKEOUT';
   youtubeStatus?: { identity: string | null; name: string | null; count: number; refreshedAt: string | null; incomplete: number; interval: number } | null;
   discoveryStats?: { movies: number; changes: number; seconds: number; scans: number } | null;
   enabled: boolean;
