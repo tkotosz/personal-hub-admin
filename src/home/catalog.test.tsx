@@ -40,11 +40,11 @@ describe('the catalog', () => {
       if (w.query === undefined) continue;
       expect(rootFields(w.query).length, w.id).toBeGreaterThan(0);
     }
-    expect(SERVICES.length).toBe(15);
+    expect(SERVICES.length).toBe(14);
   });
 });
 
-describe.each(CATALOG.flatMap((w) => (w.options ?? [{ key: w.loadOptions ? 'sample' : null }]).map((o) => [w.id, o.key] as const)))('%s (%s)', (id, option) => {
+describe.each(CATALOG.flatMap((w) => (w.options ?? [{ key: null }]).map((o) => [w.id, o.key] as const)))('%s (%s)', (id, option) => {
   const widget = widgetById(id)!;
 
   it('runs against the composed API and draws the answer', async () => {

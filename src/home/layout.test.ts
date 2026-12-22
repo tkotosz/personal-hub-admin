@@ -1,23 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import { add, canAdd, defaultLayout, deviceKind, fromDocument, move, preferencesKey, remove, setOption, toDocument, unusedOptions, type Layout } from './layout.ts';
 
-const due = { id: 'matters.due', options: [{ key: 'today' }, { key: 'week' }] };
-const open = { id: 'matters.open' };
+const due = { id: 'automations.due', options: [{ key: 'today' }, { key: 'week' }] };
+const open = { id: 'automations.failed' };
 const known = (id: string) => [due, open].find((w) => w.id === id);
 const layout: Layout = [
-  { widget: 'matters.due', option: 'today' },
-  { widget: 'matters.open', option: null },
+  { widget: 'automations.due', option: 'today' },
+  { widget: 'automations.failed', option: null },
   { widget: 'files.inbox', option: null },
 ];
 
 describe('the layout operations', () => {
   it('adds a widget at the end with its first option', () => {
-    expect(add([], due)).toEqual([{ widget: 'matters.due', option: 'today' }]);
-    expect(add([], open)).toEqual([{ widget: 'matters.open', option: null }]);
+    expect(add([], due)).toEqual([{ widget: 'automations.due', option: 'today' }]);
+    expect(add([], open)).toEqual([{ widget: 'automations.failed', option: null }]);
   });
 
   it('adds a widget with an option again, with an option not on Home yet', () => {
-    expect(add(layout, due).at(-1)).toEqual({ widget: 'matters.due', option: 'week' });
+    expect(add(layout, due).at(-1)).toEqual({ widget: 'automations.due', option: 'week' });
     expect(unusedOptions(layout, due)).toEqual(['week']);
   });
 
@@ -30,18 +30,18 @@ describe('the layout operations', () => {
   });
 
   it('removes the widget at a place', () => {
-    expect(remove(layout, 1).map((p) => p.widget)).toEqual(['matters.due', 'files.inbox']);
+    expect(remove(layout, 1).map((p) => p.widget)).toEqual(['automations.due', 'files.inbox']);
   });
 
   it('moves a widget forwards and backwards', () => {
-    expect(move(layout, 0, 2).map((p) => p.widget)).toEqual(['matters.open', 'files.inbox', 'matters.due']);
-    expect(move(layout, 2, 0).map((p) => p.widget)).toEqual(['files.inbox', 'matters.due', 'matters.open']);
+    expect(move(layout, 0, 2).map((p) => p.widget)).toEqual(['automations.failed', 'files.inbox', 'automations.due']);
+    expect(move(layout, 2, 0).map((p) => p.widget)).toEqual(['files.inbox', 'automations.due', 'automations.failed']);
     expect(move(layout, 1, 1)).toBe(layout);
     expect(move(layout, 0, 9)).toBe(layout);
   });
 
   it('changes an option and leaves the layout it came from as it was', () => {
-    expect(setOption(layout, 0, 'week')[0]).toEqual({ widget: 'matters.due', option: 'week' });
+    expect(setOption(layout, 0, 'week')[0]).toEqual({ widget: 'automations.due', option: 'week' });
     expect(layout[0].option).toBe('today');
   });
 });
@@ -71,11 +71,11 @@ describe('a saved layout document', () => {
 
   it('drops widgets the app does not know and mends unknown options', () => {
     const document = {
-      widgets: [{ widget: 'gone.widget', option: null }, { widget: 'matters.due', option: 'year' }, { widget: 'matters.open', option: 'x' }, 'nonsense'],
+      widgets: [{ widget: 'gone.widget', option: null }, { widget: 'automations.due', option: 'year' }, { widget: 'automations.failed', option: 'x' }, 'nonsense'],
     };
     expect(fromDocument(document, known)).toEqual([
-      { widget: 'matters.due', option: 'today' },
-      { widget: 'matters.open', option: null },
+      { widget: 'automations.due', option: 'today' },
+      { widget: 'automations.failed', option: null },
     ]);
   });
 

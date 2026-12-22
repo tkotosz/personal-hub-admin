@@ -1,5 +1,5 @@
 import { graphql } from '../api.ts';
-import { addDays, countdown, shortDay } from '../matters/format.ts';
+import { addDays, countdown, shortDay } from '../ui/days.ts';
 
 /** One day of a reminder, as the agenda lists it: a repeating one comes back once for every day. */
 export type AgendaEntry = { id: string; title: string; date: string; status: string; definition: unknown };
@@ -106,5 +106,5 @@ export function whenText(entry: AgendaEntry): string {
 
 /** How far its day is: `2 days over`, `today`, `tomorrow`, `in 5 days`. */
 export function distance(date: string, today: string): { text: string; tone: 'bad' | 'warn' | 'plain' } {
-  return { text: countdown(date, today).text, tone: date < today ? 'bad' : date === today ? 'warn' : 'plain' };
+  return { text: countdown(date, today), tone: date < today ? 'bad' : date === today ? 'warn' : 'plain' };
 }

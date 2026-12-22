@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { today } from '../matters/format.ts';
+import { today } from '../ui/days.ts';
 import { memoryPath, reminderContext } from '../brain/memories.ts';
 import type { PageProps } from '../shell/Shell.tsx';
 import { ErrorNote, PageHead, Pill } from '../ui/parts.tsx';

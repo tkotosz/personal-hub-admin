@@ -1,4 +1,4 @@
-import { addDays } from '../matters/format.ts';
+import { addDays } from '../ui/days.ts';
 import { stepsText, type Reminder } from './reminders.ts';
 
 /**

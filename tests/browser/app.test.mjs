@@ -121,8 +121,8 @@ test('Edit Home: add, remove, drag, change an option, save; the hub keeps it', a
 
   // Remove Coming up.
   await page.getByRole('button', { name: 'Remove Coming up' }).click();
-  // Add Recently closed: it goes to the end.
-  await page.getByRole('button', { name: 'Add Recently closed' }).click();
+  // Add Recent runs: it goes to the end.
+  await page.getByRole('button', { name: 'Add Recent runs' }).click();
   // Change Due from Today to Next 7 days.
   await page.locator('.egrid [data-widget="automations.due"]').click();
   await page.getByRole('dialog').getByRole('button', { name: 'Next 7 days' }).click();
@@ -144,7 +144,7 @@ test('Edit Home: add, remove, drag, change an option, save; the hub keeps it', a
     'notifications.failed',
     'notifications.latest',
     'activities.recent',
-    'matters.closed',
+    'automations.runs',
   ];
   assert.deepEqual(await editWidgets(page), expected);
 
@@ -155,7 +155,7 @@ test('Edit Home: add, remove, drag, change an option, save; the hub keeps it', a
 
   // Another device (a fresh browser context, nothing cached) of the same owner gets it from the hub.
   const other = await openApp(t, { session });
-  await other.locator('.home [data-widget="matters.closed"]').waitFor();
+  await other.locator('.home [data-widget="automations.runs"]').waitFor();
   assert.deepEqual(await homeWidgets(other), expected);
 });
 
@@ -163,7 +163,7 @@ test('Edit Home: cancel leaves Home as it was', async (t) => {
   const page = await openApp(t);
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await page.getByRole('button', { name: 'Remove Coming up' }).click();
-  await page.getByRole('button', { name: 'Add Shelf' }).click();
+  await page.getByRole('button', { name: 'Add Recent files' }).click();
   await page.getByRole('button', { name: 'Cancel' }).click();
   assert.deepEqual(await homeWidgets(page), PHONE_DEFAULT);
   // Reset brings the default back after changes.
@@ -272,14 +272,8 @@ test('without the preferences app Home shows the default and Edit cannot save', 
   assert.ok(await page.getByRole('button', { name: 'Save' }).isDisabled());
 });
 
-test('Quick add: a new matter and an upload to the inbox', async (t) => {
+test('Quick add: an upload to the inbox', async (t) => {
   const page = await openApp(t);
-  await page.getByRole('button', { name: 'Quick add' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: /^Matter/ }).click();
-  await page.waitForURL(/\/matters\?new$/);
-  await page.getByRole('button', { name: 'Start the matter' }).waitFor();
-  await page.goto(APP);
-
   await page.getByRole('button', { name: 'Quick add' }).click();
   await page.getByRole('dialog').getByRole('button', { name: /^Upload a file/ }).click();
   await page.waitForURL(/\/browse\?path=inbox&upload$/);
@@ -337,9 +331,6 @@ const PAGES = [
   '/activities?from=2026-12-01',
   '/browse',
   '/browse?path=inbox',
-  '/matters',
-  '/matters/closed',
-  '/matters/search',
   '/media',
   '/media?status=IN_PROGRESS',
   '/media?entry=m1',
@@ -755,6 +746,12 @@ test('reminders: the next day of each, by when it is; further ahead on asking', 
   await page.waitForURL(/\/reminders$/);
 });
 
+test('an old link to a matter leads to the reminders', async (t) => {
+  const page = await openApp(t, { path: '/matters/m1' });
+  await page.getByRole('heading', { name: 'Reminders' }).waitFor();
+  await page.getByText('Water the plants').waitFor();
+});
+
 test('Quick add: a new reminder, then on the list', async (t) => {
   const page = await openApp(t);
   const sent = recordMutations(page);
@@ -1061,29 +1058,6 @@ for (const viewport of [PHONE, WIDE]) {
     await card.getByText(/Not available/).waitFor();
   });
 }
-
-test('Matters by tag keeps separate choices and ranks open matters across pages', async (t) => {
-  for (const viewport of [PHONE, WIDE]) {
-    const page = await openApp(t, { viewport });
-    const button = name => page.getByRole('button', { name, exact: true });
-    await button('Edit').click();
-    await button('Add Matters by tag').click();
-    await button('Arts & crafts').click();
-    await button('Add Matters by tag').click();
-    await button('Workshop').waitFor();
-    assert.equal(await button('Arts & crafts').count(), 0);
-    await button('Workshop').click();
-    await button('Save').click();
-    const cards = page.locator('.w[data-widget="matters.tag"]');
-    await cards.last().getByText('No open matters with this tag').waitFor();
-    await page.reload();
-    await cards.first().getByText('Order paints').waitFor();
-    assert.deepEqual(await cards.first().locator('.r b').allTextContents(), ['Order paints', 'Buy paper', 'Project ideas']);
-    assert.equal(await cards.first().locator('.wh').getAttribute('href'), '/matters/search?tag=Arts%20%26%20crafts');
-    await cards.first().getByText('Order paints').click();
-    await page.waitForURL('**/matters/paint');
-  }
-});
 
 test('Daybreak mixes sources, saves a swipe, resumes, and keeps mornings separate', async t => {
   const page = await openApp(t);

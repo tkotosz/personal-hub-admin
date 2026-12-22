@@ -27,8 +27,6 @@ export type Widget<T = unknown> = {
   shape: Shape;
   /** At most one option: a few fixed choices, the first is the default. */
   options?: WidgetOption[];
-  /** Live choices are loaded when editing. The saved key is also its display label. */
-  loadOptions?: (token: string) => Promise<string[]>;
   /** One named GraphQL operation; none for a widget that only leads somewhere (Search). */
   query?: string;
   /** Set false for answers that should only live in memory. */
@@ -57,8 +55,7 @@ export function rootFields(query: string): string[] {
 }
 
 /** The words of the option chosen (or the default one); null for a widget without options. */
-export function optionLabel(widget: Pick<Widget, 'options' | 'loadOptions'>, option: string | null): string | null {
-  if (widget.loadOptions) return option;
+export function optionLabel(widget: Pick<Widget, 'options'>, option: string | null): string | null {
   if (widget.options === undefined) return null;
   return (widget.options.find((o) => o.key === option) ?? widget.options[0]).label;
 }

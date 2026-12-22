@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNod
 import { loadReminders, whenText, type AgendaEntry } from '../automations/agenda.ts';
 import { reminderLink } from '../automations/reminders.ts';
 import { useAvailable } from '../available.ts';
-import { today } from '../matters/format.ts';
+import { today } from '../ui/days.ts';
 import type { PageProps } from '../shell/Shell.tsx';
 import { count, when } from '../ui/format.ts';
 import { Back, Chips, ErrorNote, Facts, PageHead, Pill, Sheet, WithLinks } from '../ui/parts.tsx';

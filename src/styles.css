@@ -4,7 +4,7 @@
 :root {
   --bg: #0e0f11; --card: #17181c; --card2: #1d1f24; --line: #26282e; --text: #eceef2;
   --muted: #8b8f99; --accent: #f97316; --ok: #4ade80; --warn: #fbbf24; --bad: #f87171;
-  --matters: #a78bfa; --activities: #fb923c; --wornways: #f97362; --media: #f472b6;
+  --activities: #fb923c; --wornways: #f97362; --media: #f472b6;
   --inventory: #34d399; --bills: #facc15; --mail: #60a5fa; --files: #38bdf8; --shares: #fdba74;
   --notifications: #c084fc; --automations: #2dd4bf; --connections: #94a3b8; --search: #e5e7eb;
   --sync: #a3e635; --brain: #e879f9;
@@ -102,7 +102,7 @@ h2 { font-size: 17px; } h3 { font-size: 12px; text-transform: uppercase; letter-
 .toast { position: fixed; left: 50%; bottom: calc(var(--tabbar-height) + 20px); transform: translateX(-50%); background: #26282e; padding: 8px 14px; border-radius: 10px; font-size: 13px; z-index: 12; }
 
 /* the services' colors */
-.svc-matters { --svc: var(--matters); } .svc-activities { --svc: var(--activities); } .svc-wornways { --svc: var(--wornways); }
+.svc-activities { --svc: var(--activities); } .svc-wornways { --svc: var(--wornways); }
 .svc-media { --svc: var(--media); } .svc-inventory { --svc: var(--inventory); } .svc-bills { --svc: var(--bills); }
 .svc-mail { --svc: var(--mail); } .svc-files { --svc: var(--files); } .svc-shares { --svc: var(--shares); }
 .svc-notifications { --svc: var(--notifications); } .svc-automations { --svc: var(--automations); }
@@ -227,13 +227,8 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; margin:
 .events { display: flex; flex-wrap: wrap; gap: 6px; }
 .switch { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
 
-/* Matters: tags as wrapping chips, rows to pick one from, a recurring matter's occurrences */
-.chips.wrap { flex-wrap: wrap; overflow: visible; }
-.chips .muted { font-size: 11px; }
+/* Rows to pick one from, and a note's text */
 .form .field { display: grid; gap: 5px; }
 .form .field .chips, .form .field .card { margin: 0; }
 .pick .r[aria-pressed='true'] .t > b, .pick .r[aria-pressed='true'] .end { color: var(--accent); }
 .note { font-weight: 400; }
-.occ { border-top: 1px solid var(--line); padding: 4px 0; }
-.occ:first-child { border-top: 0; }
-.occ summary b { color: var(--text); font-weight: 550; }

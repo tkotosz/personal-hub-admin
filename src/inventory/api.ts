@@ -33,7 +33,6 @@ export type Item = ItemSummary & {
   purchase: { id: string; shop: string; orderedOn: string; orderNumber: string | null; orderLink: string | null; total: Money | null } | null;
   entries: { id: string; kind: 'NOTE' | 'LINK' | 'FILE'; createdAt: string; text: string | null; url: string | null; title: string | null; file: InventoryFile | null }[];
   purchaseFiles: InventoryFile[];
-  matterLinks: { matterId: string; matter: { id: string; title: string } | null }[];
   deletedAt: string | null;
 };
 
@@ -74,7 +73,7 @@ const ITEM =
   `${SUMMARY} details serialNumber acquired warrantyNote returnBy goneOn goneAmount { ${MONEY} } ` +
   `purchase { id shop orderedOn orderNumber orderLink total { ${MONEY} } } ` +
   `entries { id kind createdAt text url title file { ${FILE} } } purchaseFiles { ${FILE} } ` +
-  'matterLinks { matterId matter { id title } } deletedAt';
+  'deletedAt';
 const PURCHASE = `id shop seller orderNumber orderedOn total { ${MONEY} } orderLink files { ${FILE} } items { ${SUMMARY} }`;
 const ERRORS = 'userErrors { path code message }';
 
