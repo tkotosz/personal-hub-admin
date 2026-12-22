@@ -217,6 +217,8 @@ function mockSchema(): GraphQLSchema {
           publishedAt: NOW(), firstSeenAt: NOW(), fields: [{ name: 'category', values: ['Film (HUN HD)'] }],
         }),
         brainGuidance: (_: unknown, _arguments: unknown, { session }: Context) => [...guidanceOf(session).values()],
+        brainMemories: (_: unknown, _arguments: unknown, { session }: Context) => ({ nodes: [...couponsOf(session).values()], totalCount: couponsOf(session).size, pageInfo: { hasNextPage: false, endCursor: null } }),
+        brainMemory: (_: unknown, { id }: { id: string }, { session }: Context) => couponsOf(session).get(id) ?? null,
         preferences: (_: unknown, { key }: { key: string }, { session }: Context) => saved.get(`${session}:${key}`) ?? null,
       },
       Mutation: {
@@ -239,6 +241,11 @@ function mockSchema(): GraphQLSchema {
           const guidance = { ...waiting, waits: false, inForce: waiting.current, approvedAt: NOW() };
           guidanceOf(session).set(input.memoryId, guidance);
           return { guidance, userErrors: [] };
+        },
+        changeBrainMemory: (_: unknown, { input }: { input: { memoryId: string; properties: object } }, { session }: Context) => {
+          const memory = { ...couponsOf(session).get(input.memoryId)!, properties: input.properties };
+          couponsOf(session).set(input.memoryId, memory);
+          return { memory, actionId: 'used', userErrors: [] };
         },
         removeBrainGuidance: (_: unknown, { input }: { input: { memoryId: string } }, { session }: Context) => {
           guidanceOf(session).delete(input.memoryId);
@@ -295,6 +302,33 @@ function guidanceOf(session: string): Map<string, Guidance> {
       current: text('packing', 'packing for a trip', 'List the days first.', 'd4') }],
   ]);
   guidance.set(session, made);
+  return made;
+}
+
+type Coupon = { id: string; kind: string; title: string; deletedAt: null; happenedFrom: string; happenedTo: string; properties: object; notes: object[]; links: object[] };
+const coupons = new Map<string, Map<string, Coupon>>();
+
+/** Store coupons, per session: one on its last day, one valid for days, one that starts later. */
+function couponsOf(session: string): Map<string, Coupon> {
+  const kept = coupons.get(session);
+  if (kept !== undefined) return kept;
+  const coupon = (id: string, title: string, from: number, to: number, properties: object): [string, Coupon] => {
+    const midnight = (days: number, seconds = 0) => {
+      const now = new Date();
+      return new Date(now.getFullYear(), now.getMonth(), now.getDate() + days, 0, 0, seconds).toISOString();
+    };
+    return [`owner/${id}`, {
+      id: `owner/${id}`, kind: 'COUPON', title, deletedAt: null, happenedFrom: midnight(from), happenedTo: midnight(to + 1, -1), properties,
+      notes: [{ id: `${id}-note`, text: 'Once only. Not with other coupons.' }],
+      links: [{ type: 'WITH', other: { id: 'owner/shop', kind: 'PLACE', title: 'Corner Shop' } }],
+    }];
+  };
+  const made = new Map([
+    coupon('c1', 'Corner Shop: 500 Ft off from 5000 Ft', -5, 9, { barcode: '1234567890128', barcode_format: 'code128', minimum_spend: 5000, paper_only: true }),
+    coupon('c2', 'Corner Shop: free coffee', -5, 0, { barcode: '1234567890128', barcode_format: 'ean13' }),
+    coupon('c3', 'Corner Shop: 10% off tea', 3, 9, { barcode: 'https://example.com/c3', barcode_format: 'qr', paper_only: false }),
+  ]);
+  coupons.set(session, made);
   return made;
 }
 

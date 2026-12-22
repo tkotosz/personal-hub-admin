@@ -365,6 +365,9 @@ const PAGES = [
   '/mail?message=m1',
   '/mind',
   '/mind?memory=claude%2Fg2',
+  '/coupons',
+  '/coupons/c1',
+  '/coupons/missing',
   '/shares',
   '/shares?all',
   '/automations',
@@ -410,6 +413,45 @@ function recordMutations(page) {
   });
   return sent;
 }
+
+test('coupons: from the list to the barcode for the till, then used', async (t) => {
+  const page = await openApp(t);
+  const sent = recordMutations(page);
+  await page.goto(APP + '/coupons');
+  const valid = page.getByLabel('Valid now').getByRole('link');
+  assert.match(await valid.nth(0).innerText(), /free coffee[^]*last day/);
+  await page.getByLabel('Later').getByText('starts in 3 days').waitFor();
+  await valid.nth(1).click();
+  await page.waitForURL(/\/coupons\/c1$/);
+  await page.getByText('Take the paper: copies are not accepted.').waitFor();
+  await page.getByText('Once only. Not with other coupons.').waitFor();
+
+  await page.getByRole('button', { name: 'Show the barcode full screen' }).click();
+  const full = page.getByRole('dialog', { name: 'Barcode' });
+  await full.getByText('1234567890128').waitFor();
+  assert.deepEqual(await full.boundingBox(), { x: 0, y: 0, ...PHONE });
+  await full.click();
+  await full.waitFor({ state: 'detached' });
+
+  await page.getByRole('button', { name: 'Used', exact: true }).click();
+  assert.equal(sent.length, 0);
+  await page.getByRole('dialog').getByRole('button', { name: 'Yes, used' }).click();
+  await page.getByText(/^used on /).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Used', exact: true }).count(), 0);
+  assert.deepEqual(sent.map((s) => s.name), ['UseCoupon', 'StopCouponAlerts']);
+  assert.deepEqual(sent[1].variables, { key: 'coupon:owner/c1' });
+  await page.getByText('‹ Coupons').click();
+  await page.getByLabel('Valid now').getByText('free coffee').waitFor();
+  assert.equal(await page.getByText('500 Ft off').count(), 0);
+});
+
+test('coupons: a failed stop of the alerts is said, and can be tried again', async (t) => {
+  const page = await openApp(t, { fail: ['StopCouponAlerts'], path: '/coupons/c1' });
+  await page.getByRole('button', { name: 'Used', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Yes, used' }).click();
+  await page.getByRole('alert').getByText(/marked used, but its alerts could not be stopped/).waitFor();
+  await page.getByRole('button', { name: 'Used', exact: true }).waitFor();
+});
 
 test('mind: a changed skill shows what changes, and is approved with the text that was shown', async (t) => {
   const page = await openApp(t);
