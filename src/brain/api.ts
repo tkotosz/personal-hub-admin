@@ -1,0 +1,100 @@
+import { graphql, type UserError } from '../api.ts';
+
+/** What guides Claude (the brain service): core memories, read at every start, and skills, read before their work. */
+export type GuidanceRole = 'CORE' | 'SKILL';
+
+export type GuidanceText = {
+  name: string;
+  appliesWhen: string | null;
+  why: string | null;
+  text: string | null;
+  /** Names exactly this text: an approval gives it back. */
+  digest: string;
+};
+
+export type Guidance = {
+  memoryId: string;
+  role: GuidanceRole;
+  /** Whether it says something the owner has not approved. */
+  waits: boolean;
+  /** What the memory says now, approved or not. */
+  current: GuidanceText;
+  /** What the owner approved: the only text Claude follows. */
+  inForce: GuidanceText | null;
+  askedBy: 'OWNER' | 'CLAUDE' | 'AUTOMATIONS' | 'SYSTEM';
+  askedAt: string;
+  approvedAt: string | null;
+};
+
+const TEXT = '{ name appliesWhen why text digest }';
+const GUIDANCE = `memoryId role waits current ${TEXT} inForce ${TEXT} askedBy askedAt approvedAt`;
+const ERRORS = 'userErrors { path code message }';
+
+export async function loadGuidance(token: string): Promise<Guidance[]> {
+  return (await graphql<{ brainGuidance: Guidance[] }>(token, `query BrainGuidance { brainGuidance { ${GUIDANCE} } }`)).brainGuidance;
+}
+
+/** Puts the text with this digest in force: refused when the memory says something else by now. */
+export async function approveGuidance(token: string, memoryId: string, digest: string): Promise<{ guidance: Guidance | null; userErrors: UserError[] }> {
+  return (
+    await graphql<{ approveBrainGuidance: { guidance: Guidance | null; userErrors: UserError[] } }>(
+      token,
+      `mutation ApproveBrainGuidance($input: ApproveBrainGuidanceInput!) { approveBrainGuidance(input: $input) { guidance { ${GUIDANCE} } ${ERRORS} } }`,
+      { input: { memoryId, digest } },
+    )
+  ).approveBrainGuidance;
+}
+
+/** Takes it out of force, or refuses one that waits; the memory itself stays. */
+export async function removeGuidance(token: string, memoryId: string): Promise<{ userErrors: UserError[] }> {
+  return (
+    await graphql<{ removeBrainGuidance: { userErrors: UserError[] } }>(
+      token,
+      `mutation RemoveBrainGuidance($input: RemoveBrainGuidanceInput!) { removeBrainGuidance(input: $input) { memoryId ${ERRORS} } }`,
+      { input: { memoryId } },
+    )
+  ).removeBrainGuidance;
+}
+
+/** Everything an approval covers, as lines: nothing Claude would follow is left out. */
+export function guidanceLines(text: GuidanceText): string[] {
+  const head = [`Name: ${text.name}`, `When: ${text.appliesWhen ?? '(not given)'}`, `Why: ${text.why ?? '(not given)'}`, ''];
+  return [...head.join('\n').split('\n'), ...(text.text ?? '(no text)').split('\n')];
+}
+
+export type DiffLine = { kind: 'same' | 'added' | 'removed'; text: string };
+
+/** Past this many compared pairs of lines, the changed part is shown whole: removed, then added. */
+const MOST_PAIRS = 4_000_000;
+
+/** What changed between two texts, line by line (the longest common lines stay). */
+export function diffLines(before: string[], after: string[]): DiffLine[] {
+  let start = 0;
+  while (start < before.length && start < after.length && before[start] === after[start]) start++;
+  let end = 0;
+  while (end < before.length - start && end < after.length - start && before[before.length - 1 - end] === after[after.length - 1 - end]) end++;
+  const a = before.slice(start, before.length - end);
+  const b = after.slice(start, after.length - end);
+  const line = (kind: DiffLine['kind']) => (text: string): DiffLine => ({ kind, text });
+  const changed: DiffLine[] = [];
+  if (a.length * b.length > MOST_PAIRS) {
+    changed.push(...a.map(line('removed')), ...b.map(line('added')));
+  } else {
+    // common[i][j]: the most lines a from i and b from j have in common
+    const common = Array.from({ length: a.length + 1 }, () => new Uint32Array(b.length + 1));
+    for (let i = a.length - 1; i >= 0; i--) {
+      for (let j = b.length - 1; j >= 0; j--) common[i][j] = a[i] === b[j] ? common[i + 1][j + 1] + 1 : Math.max(common[i + 1][j], common[i][j + 1]);
+    }
+    let i = 0;
+    let j = 0;
+    while (i < a.length || j < b.length) {
+      if (i < a.length && j < b.length && a[i] === b[j]) {
+        changed.push({ kind: 'same', text: a[i] });
+        i++;
+        j++;
+      } else if (j === b.length || (i < a.length && common[i + 1][j] >= common[i][j + 1])) changed.push({ kind: 'removed', text: a[i++] });
+      else changed.push({ kind: 'added', text: b[j++] });
+    }
+  }
+  return [...before.slice(0, start).map(line('same')), ...changed, ...after.slice(after.length - end).map(line('same'))];
+}

@@ -363,6 +363,8 @@ const PAGES = [
   '/videos?new',
   '/mail',
   '/mail?message=m1',
+  '/mind',
+  '/mind?memory=claude%2Fg2',
   '/shares',
   '/shares?all',
   '/automations',
@@ -408,6 +410,53 @@ function recordMutations(page) {
   });
   return sent;
 }
+
+test('mind: a changed skill shows what changes, and is approved with the text that was shown', async (t) => {
+  const page = await openApp(t);
+  const sent = recordMutations(page);
+  await page.goto(APP + '/mind');
+  await page.getByLabel('Waiting for you').getByRole('link', { name: /tea/ }).click();
+  await page.waitForURL(/memory=claude%2Fg2$/);
+  const changes = page.getByLabel('What changes');
+  await changes.getByText('- Wait three minutes.').waitFor();
+  await changes.getByText('+ Wait five minutes.').waitFor();
+  await page.getByLabel('In force now').getByText('Wait three minutes.').waitFor();
+  await page.getByRole('button', { name: 'Approve' }).click();
+  await page.getByText(/^Approved: Claude follows it/).waitFor();
+  assert.deepEqual(sent, [{ name: 'ApproveBrainGuidance', variables: { input: { memoryId: 'claude/g2', digest: 'd3' } } }]);
+  await page.getByLabel('In force now').getByText('Wait five minutes.').waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Approve' }).count(), 0);
+});
+
+test('mind: a text that changed since it was shown is not approved, and is read again', async (t) => {
+  const page = await openApp(t);
+  await page.route('**/graphql', async (route) => {
+    const body = route.request().postDataJSON();
+    if (!/ApproveBrainGuidance/.test(body.query)) return route.fallback();
+    body.variables.input.digest = 'older';
+    await route.continue({ postData: JSON.stringify(body) });
+  });
+  await page.goto(APP + '/mind?memory=claude%2Fg3');
+  await page.getByRole('button', { name: 'Approve' }).click();
+  await page.getByRole('alert').getByText(/says something else by now/).waitFor();
+  assert.equal(await page.getByText(/^Approved:/).count(), 0);
+  await page.getByRole('button', { name: 'Retry' }).click();
+  await page.getByRole('alert').waitFor({ state: 'detached' });
+  await page.getByLabel('The text to approve').waitFor();
+});
+
+test('mind: a new skill is refused only after asking', async (t) => {
+  const page = await openApp(t);
+  const sent = recordMutations(page);
+  await page.goto(APP + '/mind?memory=claude%2Fg3');
+  await page.getByRole('button', { name: 'Refuse' }).click();
+  assert.equal(sent.length, 0);
+  await page.getByRole('dialog').getByRole('button', { name: 'Refuse it' }).click();
+  await page.waitForURL(/\/mind$/);
+  await page.getByLabel('Waiting for you').getByText('tea').waitFor();
+  assert.equal(await page.getByText('packing').count(), 0);
+  assert.deepEqual(sent, [{ name: 'RemoveBrainGuidance', variables: { input: { memoryId: 'claude/g3' } } }]);
+});
 
 test('reminder page: its facts, Done, the reminder\'s own snooze, another time, and Cancel', async (t) => {
   const page = await openApp(t);
