@@ -121,6 +121,38 @@ function discoveries() {
 }
 
 
+/** Small gradients, standing in for the photos' thumbnails. */
+const thumbnails = [
+  'UklGRnIAAABXRUJQVlA4IGYAAADQBACdASooAB4APrVIokq/pCMhsBVaq/AWiWQAxPV/oRK2x7pqC7Jt29QPWGwTwAD+cZaJ9L08fklbSFNM/cx2Je4uY+DkmOAiT3xLD+D+flP0onp69S4jPJLQEu/PmfnqpKOJwAA=',
+  'UklGRlwAAABXRUJQVlA4IFAAAADQAwCdASooAB4APrVOo0snJCMhpWzI4BaJZwDLaAtzmArJexF3l4AA/s06osaQh8GyRTbcZc28Xmq8Kom63kn7a4bvvI68naSlfYedowAAAA==',
+  'UklGRmgAAABXRUJQVlA4IFwAAABQBACdASooAB4APrVMo0qnJCOhqrgMAOAWiWMAyNQLM5gNfiwdNb1Mmy0AAP64yiifbqBP5HYQ3YYYTVmCFbeFUTdXn65Wy23KWVrvdX2kKoktDrlqY6nSYECgAA==',
+];
+
+type PhotoFilter = { from?: string; to?: string; person?: string; text?: string; kind?: string };
+
+/** 70 photos up to the filter's end (or now), an hour apart (closer when the filter is shorter); every seventh is a video, one has no thumbnail. */
+function photos(_: unknown, { first, after, filter }: { first: number; after?: string; filter?: PhotoFilter }) {
+  const end = Date.parse(filter?.to ?? NOW());
+  const apart = Math.min(3600000, (end - Date.parse(filter?.from ?? '2020-01-01')) / 71);
+  const rows = Array.from({ length: 70 }, (_, i) => ({
+    id: `photo-${i}`, link: `https://photos.google.com/photo/example-${i}`, fileName: `IMG_${1000 + i}.jpg`,
+    kind: i % 7 === 3 ? 'VIDEO' : 'PHOTO', takenAt: new Date(end - (i + 1) * apart).toISOString(),
+    description: i === 0 ? 'The lake at dawn' : null, durationSeconds: i % 7 === 3 ? 75 : null,
+    thumbnail: i === 5 ? null : thumbnails[i % thumbnails.length],
+  })).filter((p) => (!filter?.kind || p.kind === filter.kind) && (!filter?.from || p.takenAt >= filter.from)
+    && (!filter?.text || `${p.description} ${p.fileName}`.toLowerCase().includes(filter.text.toLowerCase())));
+  const offset = Number(after ?? 0);
+  return { nodes: rows.slice(offset, offset + first), totalCount: rows.length,
+    pageInfo: { hasNextPage: offset + first < rows.length, endCursor: String(offset + first) } };
+}
+
+const photoImports = () => [
+  { id: 'running', directory: 'photos/imports/2026-12-20', requestedAt: NOW(), finishedAt: null, parts: 103, partsRead: 41, failedParts: [],
+    newPhotos: 19204, photos: 19204, withoutThumbnail: 2, leftOver: null },
+  { id: 'done', directory: 'photos/imports/2026-10-20', requestedAt: NOW(), finishedAt: NOW(), parts: 2, partsRead: 1,
+    failedParts: [{ path: 'photos/imports/2026-10-20/part-2.zip', problem: 'It is no ZIP file.' }], newPhotos: 12, photos: 840, withoutThumbnail: 1, leftOver: ['Photos from 2026/clip.mp'] },
+];
+
 /** The snapshot with made-up answers; every mutation succeeds (no user errors). */
 function mockSchema(): GraphQLSchema {
   const typeDefs = readFileSync(new URL('../schema/admin.graphql', import.meta.url), 'utf8');
@@ -173,6 +205,9 @@ function mockSchema(): GraphQLSchema {
     preserveResolvers: false,
     resolvers: () => ({
       Query: {
+        photos,
+        photoMonths: () => [['2026-07', 412], ['2026-06', 70], ['2025-12', 1204]].map(([month, count]) => ({ month, count })),
+        photoImports,
         journalEvents,
         journalActivity,
         serviceStates,
