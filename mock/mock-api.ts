@@ -208,6 +208,9 @@ function mockSchema(): GraphQLSchema {
           id, source: 'ncore', title: 'Paper.Kites.2026.1080p', url: 'https://ncore.pro/torrents.php?action=details&id=42',
           publishedAt: NOW(), firstSeenAt: NOW(), fields: [{ name: 'category', values: ['Film (HUN HD)'] }],
         }),
+        // `moved` is a file whose link names the folder it was in before; `gone` was purged
+        file: (_: unknown, { id }: { id: string }) => id === 'gone' ? null : ({
+          id, name: 'notes.txt', path: id === 'moved' ? 'brain/note/new/notes.txt' : 'inbox/notes.txt', size: 21, mediaType: 'text/plain', updatedAt: NOW(), deletedAt: null, restorable: true }),
         brainGuidance: (_: unknown, _arguments: unknown, { session }: Context) => [...guidanceOf(session).values()],
         brainCore: (_: unknown, _arguments: unknown, { session }: Context) => coreOf(session),
         brainMemories: (_: unknown, { kind }: { kind: string }, { session }: Context) => {

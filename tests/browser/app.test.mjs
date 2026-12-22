@@ -322,6 +322,28 @@ test('a link to one file opens it', async (t) => {
   await page.waitForURL(/\/browse\?path=inbox$/);
 });
 
+test('a link to a file that was moved since shows the folder it is in now', async (t) => {
+  const page = await openApp(t, { path: '/browse?path=old%2Fplace&file=moved' });
+  const asked = [];
+  page.on('request', (request) => {
+    if (request.url().endsWith('/graphql') && /directory\(/.test(request.postData() ?? '')) asked.push(request.postDataJSON().variables.path);
+  });
+  await page.reload();
+  await page.getByRole('dialog').getByText('brain/note/new/notes.txt').waitFor();
+  await page.getByRole('heading', { name: 'new', exact: true, includeHidden: true }).waitFor();
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+  await page.waitForURL(/\/browse\?path=brain%2Fnote%2Fnew$/);
+  assert.ok(asked.length > 0);
+  assert.ok(asked.every((path) => path === 'brain/note/new'), `only the folder it is in was asked for, not ${asked}`);
+});
+
+test('a link to a file that is gone says so and shows its folder', async (t) => {
+  const page = await openApp(t, { path: '/browse?path=inbox&file=gone' });
+  await page.getByText('That file is no longer in the hub.').waitFor();
+  await page.getByRole('heading', { name: 'inbox', exact: true }).waitFor();
+  assert.equal(await page.getByRole('dialog').count(), 0);
+});
+
 const PAGES = [
   '/apps',
   '/search',
