@@ -11,6 +11,7 @@ import { MindPage } from '../brain/MindPage.tsx';
 import { BillsPage } from '../bills/BillsPage.tsx';
 import { ConnectionsPage } from '../connections/ConnectionsPage.tsx';
 import { SourcesPage } from '../sync/SourcesPage.tsx';
+import { JournalPage } from '../journal/JournalPage.tsx';
 import { FilesPage } from '../files/FilesPage.tsx';
 import { Home } from '../home/Home.tsx';
 import { InventoryPage } from '../inventory/InventoryPage.tsx';
@@ -248,6 +249,7 @@ function Page({ page, name, onEditing }: { page: PageProps; name: string | null;
   const reminder = reminderRoute(path);
   if (reminder !== null) return <ReminderPages key={path} {...page} route={reminder} />;
   if (path === '/connections') return <ConnectionsPage {...page} />;
+  if (path === '/journal') return <JournalPage key={page.search.toString()} {...page} />;
   if (path === '/sources') return <SourcesPage {...page} />;
   // The service that was here is gone: an old notification still leads to what is due.
   if (/^\/matters(\/|$)/.test(path)) return <RemindersPage {...page} />;

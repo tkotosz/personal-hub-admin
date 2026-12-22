@@ -325,6 +325,14 @@ type Query {
   Item prices less refunds, by category or by year, per currency; from and to (YYYY-MM-DD) take the items of those days.
   """
   itemSpending(groupBy: ItemSpendingGroupBy!, from: String, to: String): [ItemSpendingGroup!]!
+  """
+  At most 200 a page.
+  """
+  journalEvents(first: Int = 50, after: String, order: JournalOrder = NEWEST_FIRST, filter: JournalEventFilter): JournalEventConnection!
+  """
+  How busy each service was in the last minutes (1 to 1440).
+  """
+  journalActivity(minutes: Int = 10): JournalActivity!
   mailStatus: MailStatus!
   """
   A message by its Gmail id; null when there is none.
@@ -2160,6 +2168,93 @@ type ItemCategoryPayload {
 }
 
 """
+An event of the hub, kept for 30 days. Its content is never kept.
+"""
+type JournalEvent {
+  """
+  The sender's id of the event.
+  """
+  id: ID!
+  """
+  The event's place in the order of arrival: `after` goes on from it.
+  """
+  cursor: String!
+  """
+  The service that sent it.
+  """
+  source: String!
+  """
+  What happened: `service.entity.pastTenseAction`.
+  """
+  type: String!
+  """
+  The id of the thing it is about.
+  """
+  subject: String
+  """
+  When it happened, as the sender says.
+  """
+  time: DateTime!
+  """
+  When it arrived in the journal.
+  """
+  recordedAt: DateTime!
+  outcome: JournalOutcome!
+  """
+  The services that listen to events of this type now, without those that listen to every event.
+  """
+  receivedBy: [String!]!
+  """
+  The chain it belongs to: the events that led to one another share it.
+  """
+  traceId: String
+  """
+  The request it came from, as in the services' log lines.
+  """
+  correlationId: String
+}
+
+type JournalEventConnection {
+  nodes: [JournalEvent!]!
+  pageInfo: PageInfo!
+  """
+  Counts every event the filter lets through: leave it out when following the journal.
+  """
+  totalCount: Int!
+}
+
+"""
+One service's events since a time.
+"""
+type JournalServiceActivity {
+  service: String!
+  """
+  The events it sent.
+  """
+  sent: Int!
+  """
+  The events of the types it listens to; 0 for a service that listens to every event.
+  """
+  received: Int!
+  """
+  The events it sent that tell of a failure.
+  """
+  failed: Int!
+  """
+  When its last event arrived; null when it sent none since then.
+  """
+  lastSentAt: DateTime
+}
+
+type JournalActivity {
+  since: DateTime!
+  """
+  Every running service, by name, the quiet ones too.
+  """
+  services: [JournalServiceActivity!]!
+}
+
+"""
 The owner's Gmail as mail sees it: whether Gmail announces new mail to the hub (the watch), how
 far the mailbox's history was read, what went wrong last, and the messages announced last.
 """
@@ -3056,6 +3151,25 @@ enum ItemSpendingGroupBy {
 }
 
 """
+Whether an event tells of something that failed.
+"""
+enum JournalOutcome {
+  OK
+  FAILED
+}
+
+"""
+The order the events arrived in, either way.
+"""
+enum JournalOrder {
+  NEWEST_FIRST
+  """
+  With `after`: what came since that event. This is how to follow the journal live.
+  """
+  OLDEST_FIRST
+}
+
+"""
 What an entry is.
 """
 enum MediaKind {
@@ -3672,6 +3786,33 @@ input SendMailInput {
   Paths of files in the hub's files to attach (mail reads its own folder, mail/); at most 10, 18 MB in all.
   """
   attachments: [String!] = []
+}
+
+"""
+Every condition given must hold.
+"""
+input JournalEventFilter {
+  """
+  Sent by one of these services.
+  """
+  sources: [String!]
+  """
+  Of one of these types. A word may be `*` (any one word) or `#` (any number of words).
+  """
+  types: [String!]
+  """
+  Of none of these types, written the same way.
+  """
+  exceptTypes: [String!]
+  """
+  About this thing.
+  """
+  subject: String
+  """
+  Of this chain.
+  """
+  traceId: String
+  outcome: JournalOutcome
 }
 
 input MediaLinkInput {
