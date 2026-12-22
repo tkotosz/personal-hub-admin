@@ -18,7 +18,7 @@ export function route(source: string, receivedBy: string[]): string {
 }
 
 /** The ones to choose from; any other (a new agent) is written as it names itself. */
-export const ACTORS = ['owner', 'claude', 'automations', 'system'];
+export const ACTORS = ['owner', 'claude', 'chatgpt', 'gemini', 'automations', 'system'];
 
 /** Who did it, as words: `owner` → `You`. */
 export function actorName(actor: string): string {
@@ -29,6 +29,8 @@ export function actorName(actor: string): string {
       return 'A rule';
     case 'system':
       return 'The system';
+    case 'chatgpt':
+      return 'ChatGPT';
     default:
       return actor.charAt(0).toUpperCase() + actor.slice(1);
   }

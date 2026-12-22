@@ -13,7 +13,7 @@ export type Reminder = {
   dueAt: string;
   /** OPEN, DONE or CANCELLED. */
   status: string;
-  /** Who made it: `owner` (here or through Claude), or `rule:<id>`. */
+  /** Who made it: `owner` (here or through an agent), or `rule:<id>`. */
   source: string;
   link: string | null;
   nextAlert: string | null;

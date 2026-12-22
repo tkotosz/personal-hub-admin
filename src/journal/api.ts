@@ -9,7 +9,7 @@ export type JournalEvent = {
   subject: string | null;
   time: string;
   outcome: 'OK' | 'FAILED';
-  /** Who did it: `owner`, `system`, `automations` or an agent (`claude`); null when nobody is named. */
+  /** Who did it: `owner`, `system`, `automations` or an agent (`claude`, `chatgpt`, `gemini`); null when nobody is named. */
   actor: string | null;
   receivedBy: string[];
   traceId: string | null;

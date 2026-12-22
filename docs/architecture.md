@@ -85,9 +85,10 @@ The brain's memories are at `/brain/memories` (found by words and by meaning, or
 records at other services, links and the open reminders whose `context` is `brain:<memory id>`; notes and
 files are changed there, each change with its Undo. Links, kinds and properties are only shown.
 
-`/mind` shows what the brain service gives Claude at the start of every conversation. Rules and skills are
-followed, and only with the owner's approval of the exact text (`?memory=<id>`). The core is knowledge: the
-memories with the most votes that fit in its length, with those next in line. `?core=<id>` opens one with
+`/mind` shows what the brain service gives the agents (Claude, ChatGPT, Gemini) at the start of every
+conversation. Rules and skills are the same for all and followed, and only with the owner's approval of the exact text (`?memory=<id>`). The core is knowledge: the
+memories with the most votes that fit in its length, with those next in line. Each agent has its own, from
+the owner's mind and its own (`?of=<agent>`). `?core=<id>` opens one with
 its votes, and the owner votes there; the brain weighs the votes and decides what is in.
 
 What is shared to the installed app from the phone waits in the browser's cache until `/share/<id>` keeps

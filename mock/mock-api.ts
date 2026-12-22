@@ -212,7 +212,7 @@ function mockSchema(): GraphQLSchema {
         file: (_: unknown, { id }: { id: string }) => id === 'gone' ? null : ({
           id, name: 'notes.txt', path: id === 'moved' ? 'brain/note/new/notes.txt' : 'inbox/notes.txt', size: 21, mediaType: 'text/plain', updatedAt: NOW(), deletedAt: null, restorable: true }),
         brainGuidance: (_: unknown, _arguments: unknown, { session }: Context) => [...guidanceOf(session).values()],
-        brainCore: (_: unknown, _arguments: unknown, { session }: Context) => coreOf(session),
+        brainCore: (_: unknown, { mind }: { mind?: string }, { session }: Context) => coreOf(session, mind ?? 'OWNER'),
         brainMemories: (_: unknown, { kind }: { kind: string }, { session }: Context) => {
           const nodes = kind === 'COUPON' ? [...couponsOf(session).values()] : [...memoriesOf(session).values()].filter((m) => m.kind === kind && m.deletedAt === null);
           return { nodes, totalCount: nodes.length, pageInfo: { hasNextPage: false, endCursor: null } };
@@ -383,7 +383,7 @@ type GuidanceText = { name: string; appliesWhen: string | null; why: string | nu
 type Guidance = { memoryId: string; role: string; waits: boolean; current: GuidanceText; inForce: GuidanceText | null; askedBy: string; askedAt: string; approvedAt: string | null };
 const guidance = new Map<string, Map<string, Guidance>>();
 
-/** What guides Claude, per session: a rule in force, a changed skill and a new one that wait. */
+/** What guides the agents, per session: a rule in force, a changed skill and a new one that wait. */
 function guidanceOf(session: string): Map<string, Guidance> {
   const kept = guidance.get(session);
   if (kept !== undefined) return kept;
@@ -391,11 +391,11 @@ function guidanceOf(session: string): Map<string, Guidance> {
   const about = { askedBy: 'CLAUDE', askedAt: NOW() };
   const brevity = text('Short answers', null, 'Answer in a few sentences.', 'd1');
   const made = new Map<string, Guidance>([
-    ['claude/g1', { ...about, memoryId: 'claude/g1', role: 'RULE', waits: false, current: brevity, inForce: brevity, approvedAt: NOW() }],
-    ['claude/g2', { ...about, memoryId: 'claude/g2', role: 'SKILL', waits: true, approvedAt: NOW(),
+    ['owner/g1', { ...about, memoryId: 'owner/g1', role: 'RULE', waits: false, current: brevity, inForce: brevity, approvedAt: NOW() }],
+    ['owner/g2', { ...about, memoryId: 'owner/g2', role: 'SKILL', waits: true, approvedAt: NOW(),
       inForce: text('tea', 'making tea', 'Warm the pot.\nWait three minutes.', 'd2'),
       current: text('tea', 'making tea', 'Warm the pot.\nWait five minutes.', 'd3') }],
-    ['claude/g3', { ...about, memoryId: 'claude/g3', role: 'SKILL', waits: true, approvedAt: null, inForce: null,
+    ['owner/g3', { ...about, memoryId: 'owner/g3', role: 'SKILL', waits: true, approvedAt: null, inForce: null,
       current: text('packing', 'packing for a trip', 'List the days first.', 'd4') }],
   ]);
   guidance.set(session, made);
@@ -407,24 +407,27 @@ type Voted = { memoryId: string; kind: string; title: string; appliesWhen: strin
 const voted = new Map<string, Map<string, Voted>>();
 const scoreOf = (memory: Voted) => memory.votes.reduce((sum, v) => sum + v.countsNow, 0);
 
-/** Memories with votes, per session: two of the core and one with too few. */
+/** Memories with votes, per session: two of the core and one with too few; and one in ChatGPT's own mind. */
 function votedOf(session: string): Map<string, Voted> {
   const kept = voted.get(session);
   if (kept !== undefined) return kept;
-  const vote = (kind: string, points: number, countsNow: number, reason: string | null = null) => ({ kind, points, countsNow, by: 'CLAUDE', reason, at: NOW() });
+  const vote = (kind: string, points: number, countsNow: number, reason: string | null = null, by = 'CLAUDE') => ({ kind, points, countsNow, by, reason, at: NOW() });
   const made = new Map<string, Voted>([
     ['owner/boat', { memoryId: 'owner/boat', kind: 'TOPIC', title: 'The model boat', appliesWhen: 'the model boat is worked on', text: 'The hull is glued. Next: the mast.', isCut: true,
       votes: [vote('VOTE', 1, 1, 'Knew where the work had stopped'), vote('STARTING', 3, 1.5)] }],
     ['owner/tea', { memoryId: 'owner/tea', kind: 'NOTE', title: 'Prefers green tea', appliesWhen: null, text: null, isCut: false, votes: [vote('VOTE', 1, 0.9)] }],
     ['owner/kite', { memoryId: 'owner/kite', kind: 'NOTE', title: 'The red kite', appliesWhen: null, text: 'In the attic.', isCut: false, votes: [vote('OPENED', 0.2, 0.2)] }],
+    ['chatgpt/knots', { memoryId: 'chatgpt/knots', kind: 'NOTE', title: 'How the knots are drawn', appliesWhen: null, text: 'Three steps to a picture.', isCut: false,
+      votes: [vote('VOTE', 1, 0.7, null, 'CHATGPT')] }],
   ]);
   voted.set(session, made);
   return made;
 }
 
-/** The core as the service gives it: from half a point up, the highest score first. */
-function coreOf(session: string) {
-  const all = [...votedOf(session).values()].map((m) => ({ ...m, score: scoreOf(m) })).sort((a, b) => b.score - a.score);
+/** The core as the service gives it: from half a point up, the highest score first, of the minds that agent reaches. */
+function coreOf(session: string, mind: string) {
+  const reached = (id: string) => mind === 'OWNER' || id.startsWith('owner/') || id.startsWith(`${mind.toLowerCase()}/`);
+  const all = [...votedOf(session).values()].filter((m) => reached(m.memoryId)).map((m) => ({ ...m, score: scoreOf(m) })).sort((a, b) => b.score - a.score);
   return { memories: all.filter((m) => m.score >= 0.5), next: all.filter((m) => m.score > 0 && m.score < 0.5), length: 1240, longest: 10000 };
 }
 
