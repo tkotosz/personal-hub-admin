@@ -84,6 +84,7 @@ const sourceLabels = {
   STEAM: 'Steam games',
   NCORE: 'nCore movies and series',
   IMDBDISCOVERY: 'IMDb Discovery',
+  TAKEOUT: 'Google Takeouts, for Photos',
 };
 
 function Sources({ token, search, navigate, onSessionExpired }: PageProps) {
