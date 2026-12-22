@@ -518,9 +518,10 @@ type Query {
   brainGuidance(role: BrainGuidanceRole, name: String): [BrainGuidance!]!
   """
   The core: the memories the votes brought to the top, the highest score first, as many as fit in
-  `longest` characters. Knowledge for every conversation, never instructions.
+  `longest` characters. Knowledge for every conversation, never instructions. To an agent only those
+  it reaches; `mind` asks for the core of the agent with that mind (the owner's: of all minds).
   """
-  brainCore: BrainCore!
+  brainCore(mind: BrainMind): BrainCore!
 }
 
 type Mutation {
@@ -4342,6 +4343,8 @@ One memory space: the owner's life, or Claude's know-how about working with the 
 enum BrainMind {
   OWNER
   CLAUDE
+  CHATGPT
+  GEMINI
 }
 
 """What a memory is."""
@@ -4390,6 +4393,8 @@ enum BrainKind {
 enum BrainMaker {
   OWNER
   CLAUDE
+  CHATGPT
+  GEMINI
   AUTOMATIONS
   SYSTEM
 }
@@ -4613,10 +4618,18 @@ type BrainUndoPayload {
 enum BrainSearchMind {
   """The owner's mind."""
   OWNER
-  """Claude's mind."""
+  """Claude's mind; to another agent refused, as each of these."""
   CLAUDE
-  """Both."""
-  BOTH
+  """ChatGPT's mind."""
+  CHATGPT
+  """Gemini's mind."""
+  GEMINI
+  """
+  Every mind the caller reaches: an agent its own and the owner's, the owner all.
+  """
+  ALL
+  """The name of ALL while there were two minds."""
+  BOTH @deprecated(reason: "Use ALL.")
 }
 
 """What a search found."""

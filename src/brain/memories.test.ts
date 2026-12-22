@@ -8,8 +8,8 @@ it("keeps the slash of a memory's id in its address, as search writes it", () =>
 });
 
 it('reads the memory a reminder is about from its context', () => {
-  expect(contextMemory(reminderContext('owner/m1'))).toBe('owner/m1');
-  for (const other of [undefined, null, 5, '', 'bills:1', 'brain:', 'brain:owner/', 'brain:owner/a/b']) expect(contextMemory(other)).toBeNull();
+  for (const id of ['owner/m1', 'claude/m1', 'chatgpt/m1', 'gemini/m1']) expect(contextMemory(reminderContext(id))).toBe(id);
+  for (const other of [undefined, null, 5, '', 'bills:1', 'brain:', 'brain:owner/', 'brain:owner/a/b', 'brain:someone/m1']) expect(contextMemory(other)).toBeNull();
 });
 
 it("keeps a file in the memory's own folder, whatever its name", () => {

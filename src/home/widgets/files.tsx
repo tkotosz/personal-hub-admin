@@ -2,7 +2,7 @@ import { Rows, Tile } from '../../ui/parts.tsx';
 import { count, size, when } from '../../ui/format.ts';
 import { defineWidget } from '../widget.ts';
 
-/** Where uploads from Claude and Quick add land, waiting to be put where they belong. */
+/** Where uploads from an agent and Quick add land, waiting to be put where they belong. */
 export const INBOX = 'inbox';
 
 export const filesWidgets = [

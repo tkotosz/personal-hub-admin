@@ -8,6 +8,7 @@ import { count, when } from '../ui/format.ts';
 import { Back, Chips, ErrorNote, Facts, PageHead, Pill, Sheet, WithLinks } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
 import { couponPath } from './coupons.ts';
+import { makerName } from './makers.ts';
 import {
   addNote,
   attachFile,
@@ -190,8 +191,6 @@ function NewNote({ token, navigate, onSessionExpired }: PageProps) {
   );
 }
 
-const MAKER: Record<string, string> = { OWNER: 'you', CLAUDE: 'Claude', AUTOMATIONS: 'an automation', SYSTEM: 'the hub' };
-
 function MemoryView({ token, id, navigate, onSessionExpired }: PageProps & { id: string }) {
   const available = useAvailable();
   const { busy, error, setError, run, succeeded } = useApi(onSessionExpired);
@@ -298,7 +297,7 @@ function MemoryView({ token, id, navigate, onSessionExpired }: PageProps & { id:
             ['Applies when', memory.appliesWhen],
             ['In the words', memory.evidence === null ? null : <span key="words" className="prose">{memory.evidence}</span>],
             ['Known from', memory.origin],
-            ['Kept', `${when(memory.recordedAt)}, by ${MAKER[memory.madeBy] ?? memory.madeBy.toLowerCase()}`],
+            ['Kept', `${when(memory.recordedAt)}, by ${makerName(memory.madeBy)}`],
           ]}
         />
       </div>
@@ -313,7 +312,7 @@ function MemoryView({ token, id, navigate, onSessionExpired }: PageProps & { id:
                 <WithLinks text={n.text} />
               </b>
               <span>
-                {when(n.writtenAt)}, by {MAKER[n.madeBy] ?? n.madeBy.toLowerCase()}
+                {when(n.writtenAt)}, by {makerName(n.madeBy)}
                 {!deleted && (
                   <>
                     <button className="btn small quiet" disabled={busy} onClick={() => write(n)}>

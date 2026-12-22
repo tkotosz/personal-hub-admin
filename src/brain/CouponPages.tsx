@@ -53,7 +53,7 @@ function Coupons({ token, navigate, onSessionExpired }: PageProps) {
 
   return (
     <>
-      <PageHead title="Coupons" sub="Send Claude a photo of one to keep it here." />
+      <PageHead title="Coupons" sub="Send your agent a photo of one to keep it here." />
       <ErrorNote message={error} onRetry={() => void reload()} />
       {all === null && error === null && <p className="muted">Loading…</p>}
       {all !== null && (

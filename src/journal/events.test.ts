@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BOOKKEEPING, filterOf } from './api.ts';
-import { actorName, eventName, route, signOf } from './events.ts';
+import { ACTORS, actorName, eventName, route, signOf } from './events.ts';
 
 describe('the journal', () => {
   it('writes an event type as words', () => {
@@ -28,6 +28,6 @@ describe('the journal', () => {
   });
 
   it('says who did it, an agent it never heard of by its own name', () => {
-    expect(['owner', 'claude', 'automations', 'system', 'gemini'].map(actorName)).toEqual(['You', 'Claude', 'A rule', 'The system', 'Gemini']);
+    expect([...ACTORS, 'someone'].map(actorName)).toEqual(['You', 'Claude', 'ChatGPT', 'Gemini', 'A rule', 'The system', 'Someone']);
   });
 });

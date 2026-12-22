@@ -1,9 +1,8 @@
 import { graphql, type UserError } from '../api.ts';
+import type { Agent, Maker } from './makers.ts';
 
-/** What guides Claude (the brain service): rules, read at every start, and skills, read before their work. */
+/** What guides the agents (the brain service): rules, read at every start, and skills, read before their work. */
 export type GuidanceRole = 'RULE' | 'SKILL';
-
-export type Maker = 'OWNER' | 'CLAUDE' | 'AUTOMATIONS' | 'SYSTEM';
 
 export type GuidanceText = {
   name: string;
@@ -21,7 +20,7 @@ export type Guidance = {
   waits: boolean;
   /** What the memory says now, approved or not. */
   current: GuidanceText;
-  /** What the owner approved: the only text Claude follows. */
+  /** What the owner approved: the only text the agents follow. */
   inForce: GuidanceText | null;
   askedBy: Maker;
   askedAt: string;
@@ -81,13 +80,13 @@ export type CoreMemory = {
   votes: Vote[];
 };
 
-/** What Claude knows at the start of every conversation: the memories with the most votes that fit. */
+/** What an agent knows at the start of every conversation: the memories with the most votes, of those it may read, that fit. */
 export type Core = { memories: CoreMemory[]; next: CoreMemory[]; length: number; longest: number };
 
 const CORE_MEMORY = '{ memoryId kind title appliesWhen text isCut score votes { kind points countsNow by reason at } }';
 
-export async function loadCore(token: string): Promise<Core> {
-  return (await graphql<{ brainCore: Core }>(token, `query BrainCore { brainCore { memories ${CORE_MEMORY} next ${CORE_MEMORY} length longest } }`)).brainCore;
+export async function loadCore(token: string, of: Agent): Promise<Core> {
+  return (await graphql<{ brainCore: Core }>(token, `query BrainCore($of: BrainMind) { brainCore(mind: $of) { memories ${CORE_MEMORY} next ${CORE_MEMORY} length longest } }`, { of })).brainCore;
 }
 
 export type CountedVote = { memoryId: string; score: number; inCore: boolean };
@@ -112,7 +111,7 @@ export function points(value: number, signed = false): string {
   return signed && rounded > 0 ? `+${size}` : size;
 }
 
-/** Everything an approval covers, as lines: nothing Claude would follow is left out. */
+/** Everything an approval covers, as lines: nothing an agent would follow is left out. */
 export function guidanceLines(text: GuidanceText): string[] {
   const head = [`Name: ${text.name}`, `When: ${text.appliesWhen ?? '(not given)'}`, `Why: ${text.why ?? '(not given)'}`, ''];
   return [...head.join('\n').split('\n'), ...(text.text ?? '(no text)').split('\n')];
