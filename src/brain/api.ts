@@ -1,7 +1,9 @@
 import { graphql, type UserError } from '../api.ts';
 
-/** What guides Claude (the brain service): core memories, read at every start, and skills, read before their work. */
-export type GuidanceRole = 'CORE' | 'SKILL';
+/** What guides Claude (the brain service): rules, read at every start, and skills, read before their work. */
+export type GuidanceRole = 'RULE' | 'SKILL';
+
+export type Maker = 'OWNER' | 'CLAUDE' | 'AUTOMATIONS' | 'SYSTEM';
 
 export type GuidanceText = {
   name: string;
@@ -21,7 +23,7 @@ export type Guidance = {
   current: GuidanceText;
   /** What the owner approved: the only text Claude follows. */
   inForce: GuidanceText | null;
-  askedBy: 'OWNER' | 'CLAUDE' | 'AUTOMATIONS' | 'SYSTEM';
+  askedBy: Maker;
   askedAt: string;
   approvedAt: string | null;
 };
@@ -54,6 +56,60 @@ export async function removeGuidance(token: string, memoryId: string): Promise<{
       { input: { memoryId } },
     )
   ).removeBrainGuidance;
+}
+
+/** A vote on a memory; `countsNow` is what is left of its points, as votes lose weight with time. */
+export type Vote = {
+  kind: 'VOTE' | 'STARTING' | 'OPENED';
+  points: number;
+  countsNow: number;
+  by: Maker;
+  reason: string | null;
+  at: string;
+};
+
+export type CoreMemory = {
+  memoryId: string;
+  kind: string;
+  title: string;
+  appliesWhen: string | null;
+  text: string | null;
+  /** Whether the memory says more than what is shown. */
+  isCut: boolean;
+  score: number;
+  /** The newest first. */
+  votes: Vote[];
+};
+
+/** What Claude knows at the start of every conversation: the memories with the most votes that fit. */
+export type Core = { memories: CoreMemory[]; next: CoreMemory[]; length: number; longest: number };
+
+const CORE_MEMORY = '{ memoryId kind title appliesWhen text isCut score votes { kind points countsNow by reason at } }';
+
+export async function loadCore(token: string): Promise<Core> {
+  return (await graphql<{ brainCore: Core }>(token, `query BrainCore { brainCore { memories ${CORE_MEMORY} next ${CORE_MEMORY} length longest } }`)).brainCore;
+}
+
+export type CountedVote = { memoryId: string; score: number; inCore: boolean };
+
+/** The owner's vote; a second one on the same day replaces the first. */
+export async function voteOnMemory(token: string, memoryId: string, up: boolean, reason: string): Promise<{ counted: CountedVote[]; userErrors: UserError[] }> {
+  const words = reason.trim();
+  return (
+    await graphql<{ voteOnBrainMemories: { counted: CountedVote[]; userErrors: UserError[] } }>(
+      token,
+      `mutation VoteOnBrainMemories($input: VoteOnBrainMemoriesInput!) { voteOnBrainMemories(input: $input) { counted { memoryId score inCore } ${ERRORS} } }`,
+      { input: { votes: [{ memoryId, up, ...(words === '' ? {} : { reason: words }) }] } },
+    )
+  ).voteOnBrainMemories;
+}
+
+/** `2.4`, `+3`, `−1`: a score or a vote's points, to one decimal; one too small to show is `0`. */
+export function points(value: number, signed = false): string {
+  const rounded = Math.round(value * 10) / 10;
+  const size = String(Math.abs(rounded));
+  if (rounded < 0) return `\u2212${size}`;
+  return signed && rounded > 0 ? `+${size}` : size;
 }
 
 /** Everything an approval covers, as lines: nothing Claude would follow is left out. */
