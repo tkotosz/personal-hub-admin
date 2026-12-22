@@ -452,26 +452,6 @@ function ItemView({ token, id, navigate, onSessionExpired }: PageProps & { id: s
         )}
       </Section>
 
-      {item.matterLinks.length > 0 && (
-        <Section title="Matters">
-          {item.matterLinks.map((link) => (
-            <a
-              key={link.matterId}
-              className="r link"
-              href={`/matters/${link.matterId}`}
-              onClick={(e) => {
-                e.preventDefault();
-                navigate(`/matters/${encodeURIComponent(link.matterId)}`);
-              }}
-            >
-              <div className="t">
-                <b>{link.matter?.title ?? 'A matter no longer there'}</b>
-              </div>
-            </a>
-          ))}
-        </Section>
-      )}
-
       <div className="opts">
         {item.deletedAt !== null ? (
           <button className="btn primary" disabled={busy} onClick={() => void apply(() => restoreItem(token, item.id), 'Restored.')}>

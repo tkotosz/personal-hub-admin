@@ -1,7 +1,7 @@
 import { STATUS_TEXT, type RunStatus } from '../../automations/api.ts';
 import { AGENDA, distance, nextOpen, timeOf, whenText, type AgendaEntry } from '../../automations/agenda.ts';
 import { reminderLink } from '../../automations/reminders.ts';
-import { addDays, today } from '../../matters/format.ts';
+import { addDays, today } from '../../ui/days.ts';
 import { Pill, Rows, Tile } from '../../ui/parts.tsx';
 import { when } from '../../ui/format.ts';
 import { defineWidget } from '../widget.ts';

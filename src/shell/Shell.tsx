@@ -15,7 +15,6 @@ import { FilesPage } from '../files/FilesPage.tsx';
 import { Home } from '../home/Home.tsx';
 import { InventoryPage } from '../inventory/InventoryPage.tsx';
 import { MailPage } from '../mail/MailPage.tsx';
-import { MattersScreen } from '../matters/MattersScreen.tsx';
 import { MediaPage } from '../media/MediaPage.tsx';
 import { bell } from '../ui/bell.tsx';
 import { NotificationsPage } from '../notifications/NotificationsPage.tsx';
@@ -250,8 +249,8 @@ function Page({ page, name, onEditing }: { page: PageProps; name: string | null;
   if (reminder !== null) return <ReminderPages key={path} {...page} route={reminder} />;
   if (path === '/connections') return <ConnectionsPage {...page} />;
   if (path === '/sources') return <SourcesPage {...page} />;
-  if (path === '/matters' || path.startsWith('/matters/'))
-    return <MattersScreen token={page.token} path={path} startNew={page.search.has('new')} onSessionExpired={page.onSessionExpired} navigate={page.navigate} />;
+  // The service that was here is gone: an old notification still leads to what is due.
+  if (/^\/matters(\/|$)/.test(path)) return <RemindersPage {...page} />;
   if (path.startsWith('/share/'))
     return <ShareScreen token={page.token} id={path.slice('/share/'.length)} onSessionExpired={page.onSessionExpired} navigate={page.navigate} />;
   return <NotFound navigate={page.navigate} />;

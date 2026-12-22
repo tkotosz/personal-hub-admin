@@ -8,7 +8,7 @@ export type Layout = Placed[];
 export type DeviceKind = 'phone' | 'wide';
 
 /** What the layout operations need to know of a widget. */
-export type WidgetInfo = { id: string; loadOptions?: (token: string) => Promise<string[]>; options?: { key: string }[] };
+export type WidgetInfo = { id: string; options?: { key: string }[] };
 
 /** Under 700 px wide: the phone layout (and the tab bar); wider: the wide one (and the rail). */
 export const PHONE_MAX_WIDTH = 700;
@@ -25,7 +25,7 @@ export function unusedOptions(layout: Layout, widget: WidgetInfo): (string | nul
 }
 
 /** Whether "Add more" offers the widget: it is not on Home, or it is with an option still unused. */
-export const canAdd = (layout: Layout, widget: WidgetInfo): boolean => !!widget.loadOptions || unusedOptions(layout, widget).length > 0;
+export const canAdd = (layout: Layout, widget: WidgetInfo): boolean => unusedOptions(layout, widget).length > 0;
 
 /** Adds the widget at the end, with its first unused option; unchanged when it cannot be added. */
 export function add(layout: Layout, widget: WidgetInfo): Layout {
@@ -96,13 +96,6 @@ export function fromDocument(document: unknown, known: (id: string) => WidgetInf
     const { widget: id, option } = entry as { widget?: unknown; option?: unknown };
     const widget = typeof id === 'string' ? known(id) : undefined;
     if (widget === undefined) continue;
-    // A saved tag survives a missing service or a tag with no remaining matters.
-    if (widget.loadOptions) {
-      if (typeof option === 'string' && option.trim() && !layout.some(p => p.widget === id && p.option === option)) {
-        layout.push({ widget: widget.id, option });
-      }
-      continue;
-    }
     const options = widget.options?.map((o) => o.key);
     const chosen = options === undefined ? null : typeof option === 'string' && options.includes(option) ? option : options[0];
     layout.push({ widget: widget.id, option: chosen });

@@ -7,7 +7,6 @@ import { bell } from './ui/bell.tsx';
  * in the composed API (the platform runs it).
  */
 export type ServiceId =
-  | 'matters'
   | 'activities'
   | 'wornways'
   | 'media'
@@ -35,7 +34,6 @@ export type Service = {
 };
 
 export const SERVICES: Service[] = [
-  { id: 'matters', name: 'Matters', sign: '☑', path: '/matters', field: 'agenda' },
   { id: 'activities', name: 'Activities', sign: '⚲', path: '/activities', field: 'activities' },
   { id: 'wornways', name: 'Videos', sign: '▶', path: '/videos', field: 'videos' },
   { id: 'media', name: 'Media', sign: '◫', path: '/media', field: 'mediaEntries' },

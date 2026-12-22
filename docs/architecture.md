@@ -49,10 +49,7 @@ all.
   (`preferences(key)`, `savePreferences(key, document)`; keys `dashboard.phone`,
   `dashboard.wide`), and kept on the device too, so Home draws at once. Without that API Home
   uses the default layout and Edit Home says it cannot save. A saved layout is read leniently:
-  unknown widgets are dropped and unknown fixed options replaced by the first. Live options keep their saved
-  label even if the service is offline. Matters by tag loads tags on demand and reads all
-  matching pages before showing up to five open matters, nearest deadlines first. Its
-  results stay in memory. The heading opens tag search, which also includes closed matters.
+  unknown widgets are dropped and unknown fixed options replaced by the first.
 - **Edit Home** works on a draft of the layout; Save writes it, Cancel drops it.
 
 ## Pages
