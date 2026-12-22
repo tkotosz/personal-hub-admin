@@ -980,6 +980,13 @@ test('journal: bookkeeping is hidden, failures alone, one service, and an event 
   await page.goBack();
   await page.getByText('Search document updated').first().waitFor();
 
+  await page.goto(`${APP}/journal`);
+  await page.getByRole('combobox', { name: 'Done by' }).selectOption({ label: 'You' });
+  await page.waitForURL(/\?by=owner$/);
+  await page.waitForLoadState('networkidle');
+  assert.equal(await rows.count(), 1);
+  assert.match(await rows.first().innerText(), /Bill imported[\s\S]*You · bills/);
+
   await page.goto(`${APP}/journal?service=bills`);
   await page.getByRole('button', { name: /Bill imported/ }).click();
   const sheet = page.getByRole('dialog', { name: 'Bill imported' });
@@ -987,7 +994,9 @@ test('journal: bookkeeping is hidden, failures alone, one service, and an event 
   await chain.first().waitFor();
   assert.deepEqual(await chain.locator('b').allTextContents(), ['Bill imported', 'Notification requested', 'Notification failed']);
   await chain.last().click();
-  await page.getByRole('dialog', { name: 'Notification failed' }).getByText('notifier.notification.failed').waitFor();
+  const failed = page.getByRole('dialog', { name: 'Notification failed' });
+  await failed.getByText('notifier.notification.failed').waitFor();
+  await failed.getByText('The system').waitFor();
 });
 
 test('journal: an event list that fails says so, and can be tried again', async (t) => {

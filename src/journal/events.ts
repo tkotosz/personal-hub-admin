@@ -17,6 +17,23 @@ export function route(source: string, receivedBy: string[]): string {
   return receivedBy.length === 0 ? source : `${source} → ${receivedBy.join(', ')}`;
 }
 
+/** The ones to choose from; any other (a new agent) is written as it names itself. */
+export const ACTORS = ['owner', 'claude', 'automations', 'system'];
+
+/** Who did it, as words: `owner` → `You`. */
+export function actorName(actor: string): string {
+  switch (actor) {
+    case 'owner':
+      return 'You';
+    case 'automations':
+      return 'A rule';
+    case 'system':
+      return 'The system';
+    default:
+      return actor.charAt(0).toUpperCase() + actor.slice(1);
+  }
+}
+
 /** The app's sign for a service of the platform; null for one without pages here (admin-mcp, backup). */
 export function signOf(source: string): ServiceId | null {
   switch (source) {

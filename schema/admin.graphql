@@ -2206,6 +2206,11 @@ type JournalEvent {
   recordedAt: DateTime!
   outcome: JournalOutcome!
   """
+  Who did it: `owner`, `system` (work with no request behind it), `automations`, or an agent such as
+  `claude`. Null when the sender names nobody.
+  """
+  actor: String
+  """
   The services that listen to events of this type now, without those that listen to every event.
   """
   receivedBy: [String!]!
@@ -3818,6 +3823,10 @@ input JournalEventFilter {
   """
   traceId: String
   outcome: JournalOutcome
+  """
+  Done by one of these.
+  """
+  actors: [String!]
 }
 
 input MediaLinkInput {

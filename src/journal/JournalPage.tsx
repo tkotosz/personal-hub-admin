@@ -14,7 +14,7 @@ import {
   type ServiceActivity,
   type Show,
 } from './api.ts';
-import { eventName, moment, route, signOf } from './events.ts';
+import { ACTORS, actorName, eventName, moment, route, signOf } from './events.ts';
 
 const SHOWS: { value: Show; label: string }[] = [
   { value: 'events', label: 'Events' },
@@ -31,7 +31,7 @@ const HINT: Record<Show, string> = {
 /** Sent by the same service with the same id: one event, whichever page or chain gave it. */
 const keyOf = (event: JournalEvent): string => `${event.source}/${event.id}`;
 
-/** The journal: what happened in the hub in the last 30 days. `?show=`, `?service=` narrow it. */
+/** The journal: what happened in the hub in the last 30 days. `?show=`, `?service=`, `?by=` narrow it. */
 export function JournalPage({ token, search, navigate, onSessionExpired }: PageProps) {
   const { busy, error, run } = useApi(onSessionExpired);
   const [page, setPage] = useState<EventPage | null>(null);
@@ -39,8 +39,9 @@ export function JournalPage({ token, search, navigate, onSessionExpired }: PageP
   const [opened, setOpened] = useState<JournalEvent | null>(null);
   const show = SHOWS.find((s) => s.value === search.get('show'))?.value ?? 'events';
   const source = search.get('service');
+  const actor = search.get('by');
 
-  const reload = useCallback(() => run(async () => setPage(await listEvents(token, filterOf(show, source), null))), [run, token, show, source]);
+  const reload = useCallback(() => run(async () => setPage(await listEvents(token, filterOf(show, source, actor), null))), [run, token, show, source, actor]);
   useEffect(() => void reload(), [reload]);
   // only the choice of services: without it the list still works
   useEffect(() => void loadServices(token).then(setServices, () => undefined), [token]);
@@ -48,21 +49,24 @@ export function JournalPage({ token, search, navigate, onSessionExpired }: PageP
   const loadMore = () =>
     run(async () => {
       if (page === null) return;
-      const next = await listEvents(token, filterOf(show, source), page.pageInfo.endCursor);
+      const next = await listEvents(token, filterOf(show, source, actor), page.pageInfo.endCursor);
       setPage({ ...next, nodes: [...page.nodes, ...next.nodes] });
     });
 
-  const narrow = (to: { show?: Show; source?: string | null }) => {
+  const narrow = (to: { show?: Show; source?: string | null; actor?: string | null }) => {
     const query = new URLSearchParams();
     const nextShow = to.show ?? show;
     const nextSource = to.source === undefined ? source : to.source;
+    const nextActor = to.actor === undefined ? actor : to.actor;
     if (nextShow !== 'events') query.set('show', nextShow);
     if (nextSource !== null) query.set('service', nextSource);
+    if (nextActor !== null) query.set('by', nextActor);
     navigate(query.size === 0 ? '/journal' : `/journal?${query}`);
   };
 
   const names = services.map((s) => s.service);
   if (source !== null && !names.includes(source)) names.push(source);
+  const actors = actor === null || ACTORS.includes(actor) ? ACTORS : [...ACTORS, actor];
 
   return (
     <>
@@ -78,6 +82,14 @@ export function JournalPage({ token, search, navigate, onSessionExpired }: PageP
           {names.map((name) => (
             <option key={name} value={name}>
               {name}
+            </option>
+          ))}
+        </select>
+        <select aria-label="Done by" value={actor ?? ''} onChange={(e) => narrow({ actor: e.target.value === '' ? null : e.target.value })}>
+          <option value="">By anyone</option>
+          {actors.map((one) => (
+            <option key={one} value={one}>
+              {actorName(one)}
             </option>
           ))}
         </select>
@@ -117,7 +129,11 @@ function EventRow({ event, at, here = false, onOpen }: { event: JournalEvent; at
       )}
       <div className="t">
         <b>{eventName(event.type)}</b>
-        <span>{route(event.source, event.receivedBy)}</span>
+        <span>
+          {/* the system is behind most events: only the others are named in the list */}
+          {event.actor !== null && event.actor !== 'system' && <strong>{actorName(event.actor)} · </strong>}
+          {route(event.source, event.receivedBy)}
+        </span>
       </div>
       <div className="end">
         {event.outcome === 'FAILED' && <Pill tone="bad">Failed</Pill>} {at}
@@ -153,6 +169,7 @@ function Opened({
         facts={[
           ['Type', event.type],
           ['When', moment(event.time)],
+          ['Done by', event.actor === null ? 'not known' : actorName(event.actor)],
           ['From', event.source],
           ['To', event.receivedBy.length === 0 ? 'no service in particular' : event.receivedBy.join(', ')],
           ['About', event.subject],
