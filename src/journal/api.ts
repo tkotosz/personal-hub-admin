@@ -1,0 +1,79 @@
+import { graphql } from '../api.ts';
+
+/** An event some service announced, as the journal keeps it for 30 days (never its content). */
+export type JournalEvent = {
+  id: string;
+  cursor: string;
+  source: string;
+  type: string;
+  subject: string | null;
+  time: string;
+  outcome: 'OK' | 'FAILED';
+  receivedBy: string[];
+  traceId: string | null;
+};
+
+export type EventPage = {
+  nodes: JournalEvent[];
+  pageInfo: { hasNextPage: boolean; endCursor: string | null };
+};
+
+/** What the list shows: what happened, only what failed, or every event there is. */
+export type Show = 'events' | 'failures' | 'everything';
+
+export type EventFilter = {
+  sources?: string[];
+  exceptTypes?: string[];
+  traceId?: string;
+  outcome?: 'FAILED';
+};
+
+/**
+ * Events services send to keep each other up to date, most of all that there are: a rule that ran
+ * and search documents. Hidden until asked for. A rule that failed is among the failures.
+ */
+export const BOOKKEEPING = ['automations.run.finished', '*.searchDocument.*', '*.searchReindex.*', 'search.reindex.requested'];
+
+/** The most events of one chain an opened event shows. */
+export const CHAIN_LIMIT = 100;
+
+const EVENT = 'id cursor source type subject time outcome receivedBy traceId';
+
+export function filterOf(show: Show, source: string | null): EventFilter {
+  return {
+    ...(source === null ? {} : { sources: [source] }),
+    ...(show === 'events' ? { exceptTypes: BOOKKEEPING } : {}),
+    ...(show === 'failures' ? { outcome: 'FAILED' as const } : {}),
+  };
+}
+
+/** Newest first. */
+export async function listEvents(token: string, filter: EventFilter, after: string | null): Promise<EventPage> {
+  const data = await graphql<{ journalEvents: EventPage }>(
+    token,
+    `query JournalEvents($filter: JournalEventFilter, $after: String) { journalEvents(first: 50, after: $after, filter: $filter) { nodes { ${EVENT} } pageInfo { hasNextPage endCursor } } }`,
+    { filter, after },
+  );
+  return data.journalEvents;
+}
+
+/** The events that led to one another, in the order they happened. */
+export async function loadChain(token: string, traceId: string): Promise<EventPage> {
+  const data = await graphql<{ journalEvents: EventPage }>(
+    token,
+    `query JournalChain($filter: JournalEventFilter) { journalEvents(first: ${CHAIN_LIMIT}, order: OLDEST_FIRST, filter: $filter) { nodes { ${EVENT} } pageInfo { hasNextPage endCursor } } }`,
+    { filter: { traceId } },
+  );
+  return data.journalEvents;
+}
+
+export type ServiceActivity = { service: string; sent: number; failed: number };
+
+/** The services, by name, with the events each sent in the last 24 hours. */
+export async function loadServices(token: string): Promise<ServiceActivity[]> {
+  const data = await graphql<{ journalActivity: { services: ServiceActivity[] } }>(
+    token,
+    'query JournalServices { journalActivity(minutes: 1440) { services { service sent failed } } }',
+  );
+  return data.journalActivity.services;
+}

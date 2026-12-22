@@ -7,7 +7,7 @@
   --activities: #fb923c; --wornways: #f97362; --media: #f472b6;
   --inventory: #34d399; --bills: #facc15; --mail: #60a5fa; --files: #38bdf8; --shares: #fdba74;
   --notifications: #c084fc; --automations: #2dd4bf; --connections: #94a3b8; --search: #e5e7eb;
-  --sync: #a3e635; --brain: #e879f9;
+  --sync: #a3e635; --brain: #e879f9; --journal: #a5b4fc;
   --tabbar-height: 66px;
   color-scheme: dark;
 }
@@ -101,13 +101,20 @@ h2 { font-size: 17px; } h3 { font-size: 12px; text-transform: uppercase; letter-
 .apps a.off { opacity: .55; }
 .toast { position: fixed; left: 50%; bottom: calc(var(--tabbar-height) + 20px); transform: translateX(-50%); background: #26282e; padding: 8px 14px; border-radius: 10px; font-size: 13px; z-index: 12; }
 
+/* the journal */
+.journal-filter { flex-wrap: wrap; }
+.journal-filter .chips { margin: 0; padding: 0; }
+.journal-filter select { width: auto; max-width: 100%; }
+.chain { margin: 0; padding: 0; list-style: none; }
+.chain .r.here b { color: var(--accent); }
+
 /* the services' colors */
 .svc-activities { --svc: var(--activities); } .svc-wornways { --svc: var(--wornways); }
 .svc-media { --svc: var(--media); } .svc-inventory { --svc: var(--inventory); } .svc-bills { --svc: var(--bills); }
 .svc-mail { --svc: var(--mail); } .svc-files { --svc: var(--files); } .svc-shares { --svc: var(--shares); }
 .svc-notifications { --svc: var(--notifications); } .svc-automations { --svc: var(--automations); }
 .svc-connections { --svc: var(--connections); } .svc-search { --svc: var(--search); } .svc-sync { --svc: var(--sync); }
-.svc-brain { --svc: var(--brain); }
+.svc-brain { --svc: var(--brain); } .svc-journal { --svc: var(--journal); }
 .ic[class*='svc-'] { background: color-mix(in srgb, var(--svc) 18%, transparent); color: var(--svc); }
 .bar[class*='svc-'] { background: var(--svc); }
 

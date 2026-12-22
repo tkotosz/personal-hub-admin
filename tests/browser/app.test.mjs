@@ -380,6 +380,7 @@ const PAGES = [
   '/automations/reminders/r1/done?occurrence=2026-12-22%403',
   '/automations/reminders/r1/snooze?occurrence=2026-12-22%403&for=1h',
   '/connections',
+  '/journal',
   '/connections?connection=c1',
   '/connections?new',
   '/sources',
@@ -868,6 +869,43 @@ test('notifications: one that has gone is deleted from its sheet, then the histo
   await page.getByRole('button', { name: 'Delete them' }).click();
   await page.getByRole('status').getByText(/^Deleted \d+ notifications?\.$/).waitFor();
   await noScreenError(page, 'notifications');
+});
+
+test('journal: bookkeeping is hidden, failures alone, one service, and an event with its chain', async (t) => {
+  const page = await openApp(t, { path: '/journal' });
+  const rows = page.locator('.content > .card.list > .r');
+  assert.equal(await rows.count(), 7, 'the two chains, without the rules that ran and the search updates');
+  assert.match(await rows.first().innerText(), /Notification failed[\s\S]*notifier[\s\S]*Failed/);
+
+  await page.getByRole('button', { name: 'Failures' }).click();
+  await page.getByText('Run finished').waitFor();
+  assert.equal(await rows.count(), 2, 'a rule that failed is among the failures');
+  assert.equal(new URL(page.url()).search, '?show=failures');
+
+  await page.getByRole('button', { name: 'Everything' }).click();
+  await page.getByRole('button', { name: 'Load more' }).click();
+  await page.waitForLoadState('networkidle');
+  assert.equal(await rows.count(), 60);
+
+  await page.getByRole('combobox', { name: 'Service' }).selectOption('wornways');
+  await page.getByText('Video rendered').waitFor();
+  assert.equal(await rows.count(), 2);
+  await page.goBack();
+  await page.getByText('Search document updated').first().waitFor();
+
+  await page.goto(`${APP}/journal?service=bills`);
+  await page.getByRole('button', { name: /Bill imported/ }).click();
+  const sheet = page.getByRole('dialog', { name: 'Bill imported' });
+  const chain = sheet.getByRole('list', { name: 'The chain' }).getByRole('button');
+  await chain.first().waitFor();
+  assert.deepEqual(await chain.locator('b').allTextContents(), ['Bill imported', 'Notification requested', 'Notification failed']);
+  await chain.last().click();
+  await page.getByRole('dialog', { name: 'Notification failed' }).getByText('notifier.notification.failed').waitFor();
+});
+
+test('journal: an event list that fails says so, and can be tried again', async (t) => {
+  const page = await openApp(t, { path: '/journal', fail: ['JournalEvents'] });
+  await page.locator('.error[role="alert"]').getByRole('button', { name: 'Retry' }).waitFor();
 });
 
 test('an alert opens the exact release and handles an expired item', async (t) => {

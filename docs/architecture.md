@@ -60,6 +60,11 @@ mutations). Pages are built from the shared parts in `src/ui/`: rows, tiles, chi
 way back from an opened item. One item opens by a query parameter on the service's address
 (`/videos?video=<id>`), so links from notifications and search results open it directly.
 
+`/journal` lists what the services announced, kept by the journal service for 30 days. Most events are
+bookkeeping (a rule that ran, search documents): the page leaves those types out until asked for
+(`BOOKKEEPING`, `src/journal/api.ts`), and failures are listed whatever their type. An opened event shows
+the events of its trace: what led to what. `?show=failures` and `?service=<name>` open it narrowed.
+
 A provider's login page (connecting an outside account) answers at `/connections/callback`;
 `App.tsx` keeps that answer before anything else, since a login may send the tab away first, and
 the Connections page finishes the connect.
