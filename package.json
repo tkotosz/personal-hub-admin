@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@tkotosz/deck-kit": "0.1.0",
+    "bwip-js": "4.11.4",
     "graphql": "17.1.0",
     "lucide-react": "1.94.0",
     "maplibre-gl": "6.22.0",

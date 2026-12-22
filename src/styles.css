@@ -23,6 +23,7 @@ h1 { font-size: 24px; margin: 2px 0; letter-spacing: -0.01em; }
 h2 { font-size: 17px; } h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 18px 0 6px; }
 .muted { color: var(--muted); }
 .bad { color: var(--bad); }
+.warn { color: var(--warn); }
 .centered { min-height: 100vh; display: grid; place-content: center; justify-items: center; gap: 1rem; padding: 1rem; }
 .logo { color: var(--accent); }
 
@@ -177,6 +178,17 @@ div.w { cursor: pointer; }
   .sheet { align-items: center; }
   .sheet .panel { border-radius: 18px; border: 1px solid var(--line); }
 }
+
+/* a coupon's barcode: always black on white, for a scanner */
+.barcode { background: #fff; color: #000; display: grid; justify-items: center; gap: 8px; width: 100%; }
+.barcode > div { width: 100%; max-width: 480px; }
+.barcode.square > div { max-width: 260px; }
+.barcode svg { display: block; width: 100%; height: auto; }
+.barcode b { font-size: 16px; letter-spacing: .06em; overflow-wrap: anywhere; }
+.barcode-card { display: block; width: 100%; background: #fff; border-radius: 16px; padding: 18px 20px 12px; margin-bottom: 12px; }
+.barcode-full { position: fixed; inset: 0; z-index: 20; background: #fff; display: grid; align-content: center; justify-items: center; gap: 40px; padding: 24px; cursor: pointer; }
+.barcode-full b { font-size: 20px; }
+.barcode-full .btn { background: #fff; color: #111; border-color: #bbb; }
 
 /* choices as chips: filters by kind or status, a page's tabs */
 .chips { display: flex; gap: 6px; overflow-x: auto; margin: 0 0 10px; padding-bottom: 2px; scrollbar-width: none; }

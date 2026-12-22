@@ -27,6 +27,8 @@ import { NotFound } from './NotFound.tsx';
 import { QuickAdd } from './QuickAdd.tsx';
 
 const MorningPage = lazy(() => import('../morning/MorningPage.tsx'));
+// on its own: it brings the barcode library
+const CouponPages = lazy(() => import('../brain/CouponPages.tsx'));
 
 type Props = {
   token: string;
@@ -232,6 +234,12 @@ function Page({ page, name, onEditing }: { page: PageProps; name: string | null;
   if (path === '/videos') return <VideosPage {...page} />;
   if (path === '/mail') return <MailPage {...page} />;
   if (path === '/mind') return <MindPage {...page} />;
+  if (path === '/coupons' || path.startsWith('/coupons/'))
+    return (
+      <Suspense fallback={<p className="muted">Loading…</p>}>
+        <CouponPages {...page} />
+      </Suspense>
+    );
   if (path === '/shares') return <SharesPage {...page} />;
   if (path === '/automations') return <AutomationsPage {...page} />;
   const reminder = reminderRoute(path);

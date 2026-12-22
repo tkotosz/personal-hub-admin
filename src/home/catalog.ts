@@ -2,6 +2,7 @@ import { SERVICES, type ServiceId } from '../services.ts';
 import { activitiesWidgets } from './widgets/activities.tsx';
 import { automationsWidgets } from './widgets/automations.tsx';
 import { billsWidgets } from './widgets/bills.tsx';
+import { brainWidgets } from './widgets/brain.tsx';
 import { connectionsWidgets } from './widgets/connections.tsx';
 import { filesWidgets } from './widgets/files.tsx';
 import { inventoryWidgets } from './widgets/inventory.tsx';
@@ -30,6 +31,7 @@ export const CATALOG: Widget[] = [
   ...notificationsWidgets,
   ...automationsWidgets,
   ...connectionsWidgets,
+  ...brainWidgets,
   ...searchWidgets,
 ].sort(
   (a, b) => SERVICES.findIndex((s) => s.id === a.service) - SERVICES.findIndex((s) => s.id === b.service),

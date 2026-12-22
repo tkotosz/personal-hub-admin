@@ -71,6 +71,11 @@ and the two addresses a notification's buttons open, which act at once on openin
 `/automations/reminders/<id>/done?occurrence=<day>@<revision>` and `/snooze?occurrence=…&for=<duration>`
 (a number and `s`, `m`, `h` or `d`). A refusal (a stale occurrence) is shown in words and changes nothing.
 
+A store's coupon is a memory of the brain service with a page of its own, `/coupons/<id>` (its reminder's
+link): the barcode drawn from its text (`src/brain/Barcode.tsx`, loaded with the page), full screen on
+white for the till, and Used, which writes the day on the memory and then withdraws the reminder
+`coupon:<memory id>`. `/coupons` and the Home widget list the open ones.
+
 ## The service worker
 
 `public/sw.js` shows Web Push messages. A message with a `group` replaces what is still shown of the
