@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { SessionExpired, type UserError } from '../api.ts';
+import { contextMemory, memoryPath } from '../brain/memories.ts';
 import type { PageProps } from '../shell/Shell.tsx';
 import { ErrorNote, Facts, PageHead, Pill, Sheet } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
@@ -200,7 +201,8 @@ function ReminderView({ token, navigate, onSessionExpired, id }: PageProps & { i
   const snooze = ownSnooze(reminder?.definition);
   const snoozeAt = (until: Date) => act((r) => snoozeReminder(token, id, r.occurrence, until), (r) => `Snoozed until ${localTime(r.snoozedUntil ?? until)}.`);
   const open = reminder?.status === 'OPEN';
-  const definition = (reminder?.definition ?? {}) as { sticky?: unknown; closesItself?: unknown; until?: unknown };
+  const definition = (reminder?.definition ?? {}) as { sticky?: unknown; closesItself?: unknown; until?: unknown; context?: unknown };
+  const about = contextMemory(definition.context);
   const repeats = repeatText(definition);
 
   return (
@@ -234,6 +236,7 @@ function ReminderView({ token, navigate, onSessionExpired, id }: PageProps & { i
                 ['Sticky', definition.sticky === true ? 'Yes: asks again until answered' : null],
                 ['Closes', definition.closesItself === true ? 'By itself, when the day is over' : null],
                 ['About', reminder.link?.startsWith('/') === true ? <Link key="link" to={reminder.link} navigate={navigate}>{reminder.link}</Link> : reminder.link],
+                ['Memory', about === null ? null : <Link key="memory" to={memoryPath(about)} navigate={navigate}>Open what it is about</Link>],
                 ['Made by', reminder.source.startsWith('rule:') ? <Link key="rule" to={`/automations?rule=${encodeURIComponent(reminder.source.slice(5))}`} navigate={navigate}>a rule: change it there</Link> : null],
                 ['Occurrence', reminder.occurrence],
               ]}

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { today } from '../matters/format.ts';
+import { memoryPath, reminderContext } from '../brain/memories.ts';
 import type { PageProps } from '../shell/Shell.tsx';
 import { ErrorNote, PageHead, Pill } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
@@ -66,12 +67,13 @@ export function RemindersPage(props: PageProps) {
           </button>
         </p>
       )}
-      {search.has('new') && <NewReminder {...props} day={day} />}
+      {search.has('new') && <NewReminder {...props} day={day} about={search.get('about')} />}
     </>
   );
 }
 
-function NewReminder({ token, navigate, onSessionExpired, day }: PageProps & { day: string }) {
+/** `about`: the memory it is about (`?about=owner/<uuid>`), whose page then lists it. */
+function NewReminder({ token, navigate, onSessionExpired, day, about }: PageProps & { day: string; about: string | null }) {
   const { busy, error, run, succeeded } = useApi(onSessionExpired);
   // One key per form: sending it again after a lost answer gives the reminder already made.
   const [key] = useState(() => crypto.randomUUID());
@@ -82,9 +84,9 @@ function NewReminder({ token, navigate, onSessionExpired, day }: PageProps & { d
       initial={newForm(day)}
       busy={busy}
       error={error}
-      onClose={() => navigate('/reminders')}
+      onClose={() => navigate(about === null ? '/reminders' : memoryPath(about))}
       onSubmit={async (form) => {
-        const result = await run(() => createReminder(token, toDefinition(form, null), key));
+        const result = await run(() => createReminder(token, { ...toDefinition(form, null), ...(about === null ? {} : { context: reminderContext(about) }) }, key));
         if (succeeded(result) && result?.reminder != null) navigate(reminderLink(result.reminder.id));
       }}
     />

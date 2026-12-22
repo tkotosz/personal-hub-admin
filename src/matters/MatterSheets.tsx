@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { uploadFile } from '../files/api.ts';
+import { nameOf, uploadFile } from '../files/api.ts';
 import {
   addFile,
   addLink,
@@ -312,7 +312,7 @@ export function FileSheet({ token, run, succeeded, busy, error, onClose, matterI
       setProgress(`Uploading ${index + 1} of ${files.length}…`);
       const uploaded = await run(() => uploadFile(token, filePath(matterId, file.name), file, () => undefined));
       if (uploaded === undefined) return setProgress(null);
-      const added = await run(() => addFile(token, matterId, { id: uploaded.id, path: uploaded.path, name: uploaded.name, mediaType: uploaded.mediaType, size: uploaded.size }));
+      const added = await run(() => addFile(token, matterId, { id: uploaded.id, path: uploaded.path, name: nameOf(uploaded.path), mediaType: uploaded.mediaType, size: uploaded.size }));
       if (!succeeded(added)) return setProgress(null);
     }
     setProgress(null);

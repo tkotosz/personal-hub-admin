@@ -219,6 +219,7 @@ pre.error.code { display: block; }
 code { font-family: ui-monospace, 'Cascadia Code', Menlo, monospace; font-size: .92em; background: var(--card2); border-radius: 4px; padding: 0 4px; }
 .problems { display: block; margin: 0; padding: 9px 12px 9px 28px; }
 .r .t.wrap > b, .r .t.wrap > span { white-space: normal; }
+.r .t.wrap > b.prose { white-space: pre-wrap; }
 .form p { margin: 0; }
 .r.step { align-items: flex-start; }
 details summary { cursor: pointer; color: var(--muted); font-size: 13px; margin: 4px 0; }

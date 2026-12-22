@@ -6,6 +6,7 @@ import { AutomationsPage } from '../automations/AutomationsPage.tsx';
 import { ReminderPages } from '../automations/ReminderPages.tsx';
 import { RemindersPage } from '../automations/RemindersPage.tsx';
 import { reminderRoute } from '../automations/reminders.ts';
+import { MemoryPages } from '../brain/MemoryPages.tsx';
 import { MindPage } from '../brain/MindPage.tsx';
 import { BillsPage } from '../bills/BillsPage.tsx';
 import { ConnectionsPage } from '../connections/ConnectionsPage.tsx';
@@ -234,6 +235,7 @@ function Page({ page, name, onEditing }: { page: PageProps; name: string | null;
   if (path === '/bills') return <BillsPage key={page.search.get('status') ?? ''} {...page} />;
   if (path === '/videos') return <VideosPage {...page} />;
   if (path === '/mail') return <MailPage {...page} />;
+  if (path === '/brain/memories' || path.startsWith('/brain/memories/')) return <MemoryPages {...page} />;
   if (path === '/mind') return <MindPage {...page} />;
   if (path === '/coupons' || path.startsWith('/coupons/'))
     return (

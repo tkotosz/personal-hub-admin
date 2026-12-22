@@ -15,6 +15,12 @@ export type HubFile = {
   restorable: boolean;
 };
 
+/** What an upload answers: less than the API's file (no name, no folder; both are in the path). */
+export type UploadedFile = Pick<HubFile, 'id' | 'path' | 'size' | 'mediaType' | 'createdAt' | 'updatedAt'>;
+
+/** An upload that must not replace anything found a file at its path. */
+export class AlreadyThere extends Error {}
+
 export type FilePage = {
   nodes: HubFile[];
   pageInfo: { hasNextPage: boolean; endCursor: string | null };
@@ -80,6 +86,9 @@ export function breadcrumbs(path: string): { name: string; path: string }[] {
   const parts = cleanPath(path).split('/').filter((part) => part !== '');
   return parts.map((name, index) => ({ name, path: parts.slice(0, index + 1).join('/') }));
 }
+
+/** `inbox/a.txt` → `a.txt` */
+export const nameOf = (filePath: string): string => filePath.slice(filePath.lastIndexOf('/') + 1);
 
 /** The directory a file is in: `photos/2026/a.jpg` → `photos/2026`. */
 export function directoryOf(filePath: string): string {
@@ -181,23 +190,26 @@ async function failure(response: Response): Promise<Error> {
 /**
  * Uploads one file to `path` through the file route (the proxy asks login-check first, then
  * hands the request to the files service). XMLHttpRequest rather than fetch: it reports upload
- * progress, and the browser streams the file from disk either way.
+ * progress, and the browser streams the file from disk either way. A file already at `path` is
+ * replaced, or with `replace` false left alone (`AlreadyThere`).
  */
-export function uploadFile(token: string, path: string, file: File, onProgress: (fraction: number) => void): Promise<HubFile> {
+export function uploadFile(token: string, path: string, file: File, onProgress: (fraction: number) => void, replace = true): Promise<UploadedFile> {
   return new Promise((resolve, reject) => {
     const request = new XMLHttpRequest();
     request.open('PUT', `/files/${encodePath(path)}`);
     request.setRequestHeader('authorization', `Bearer ${token}`);
     request.setRequestHeader('content-type', file.type === '' ? 'application/octet-stream' : file.type);
+    if (!replace) request.setRequestHeader('if-none-match', '*');
     request.upload.onprogress = (event) => {
       if (event.lengthComputable) onProgress(event.loaded / event.total);
     };
     request.onerror = () => reject(new Error('Upload failed: no connection'));
     request.onload = () => {
       if (request.status === 200 || request.status === 201) {
-        resolve(JSON.parse(request.responseText) as HubFile);
+        resolve(JSON.parse(request.responseText) as UploadedFile);
         return;
       }
+      if (request.status === 412) return reject(new AlreadyThere(`There is a file at ${path} already.`));
       void failure(new Response(request.responseText, { status: request.status })).then(reject);
     };
     request.send(file);
