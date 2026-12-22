@@ -215,6 +215,7 @@ function mockSchema(): GraphQLSchema {
           return { nodes, totalCount: nodes.length, pageInfo: { hasNextPage: false, endCursor: null } };
         },
         brainMemory: (_: unknown, { id }: { id: string }, { session }: Context) => couponsOf(session).get(id) ?? memoriesOf(session).get(id) ?? null,
+        brainMemoryAt: (_: unknown, { address }: { address: string }, { session }: Context) => [...memoriesOf(session).values()].find((m) => m.references.some((r) => r.address === address)) ?? null,
         brainSearch: (_: unknown, { words, kind }: { words: string; kind?: string }, { session }: Context) => {
           const has = (text: string) => text.toLowerCase().includes(words.toLowerCase());
           const hits = [...memoriesOf(session).values()].filter((m) => m.deletedAt === null && (!kind || m.kind === kind)).flatMap((m) => {
@@ -258,8 +259,8 @@ function mockSchema(): GraphQLSchema {
           guidanceOf(session).set(input.memoryId, guidance);
           return { guidance, userErrors: [] };
         },
-        createBrainMemory: (_: unknown, { input }: { input: { kind: string; title: string; origin: string } }, { session }: Context) =>
-          changeMemory(session, `owner/made-${crypto.randomUUID()}`, () => ({ kind: input.kind, title: input.title, origin: input.origin })),
+        createBrainMemory: (_: unknown, { input }: { input: { kind: string; title: string; origin: string; properties?: object } }, { session }: Context) =>
+          changeMemory(session, `owner/made-${crypto.randomUUID()}`, () => ({ kind: input.kind, title: input.title, origin: input.origin, properties: input.properties ?? {} })),
         deleteBrainMemory: (_: unknown, { input }: { input: { memoryId: string } }, { session }: Context) => changeMemory(session, input.memoryId, () => ({ deletedAt: NOW() })),
         restoreBrainMemory: (_: unknown, { input }: { input: { memoryId: string } }, { session }: Context) => changeMemory(session, input.memoryId, () => ({ deletedAt: null })),
         addBrainNote: (_: unknown, { input }: { input: { memoryId: string; text: string } }, { session }: Context) =>
@@ -270,6 +271,8 @@ function mockSchema(): GraphQLSchema {
           changeMemory(session, withNote(session, input.noteId), (m) => ({ notes: m.notes.filter((n) => n.id !== input.noteId) })),
         attachBrainFile: (_: unknown, { input }: { input: { memoryId: string; fileId: string; path: string; name: string } }, { session }: Context) =>
           changeMemory(session, input.memoryId, (m) => ({ references: [...m.references, memoryReference(`hub://files/${input.fileId}`, { name: input.name, path: input.path })] })),
+        addBrainReference: (_: unknown, { input }: { input: { memoryId: string; address: string; smallCopy?: object } }, { session }: Context) =>
+          changeMemory(session, input.memoryId, (m) => ({ references: [...m.references, memoryReference(input.address, input.smallCopy ?? {})] })),
         undoBrainAction: (_: unknown, { input }: { input: { actionId: string } }, { session }: Context) => {
           const before = memoryActions.get(input.actionId);
           if (before === undefined) return { actionId: null, undone: null, userErrors: [{ path: ['actionId'], code: 'NOT_FOUND', message: 'There is no such action.' }] };
@@ -481,6 +484,7 @@ function memoriesOf(session: string): Map<string, MockMemory> {
       links: [link('WITH', true, 'example-net', 'ORGANIZATION', 'Example Net')],
     },
     { ...memory('owner/example-net', { kind: 'ORGANIZATION', title: 'Example Net' }), links: [link('WITH', false, 'internet', 'CONTRACT', 'Home internet')] },
+    { ...memory('owner/maps', { kind: 'BOOKMARK', title: 'Maps for cyclists', properties: { site: 'example.com' } }), references: [memoryReference('https://example.com/maps', { title: 'Maps for cyclists' })] },
     { ...memory('owner/paint', { title: 'The color of the living room' }), notes: [memoryNote('owner/n2', 'Warm white, number 12.')] },
   ].map((m) => [m.id, m]));
   memories.set(session, made);
@@ -560,7 +564,7 @@ function withoutFailures<T>(value: T): T {
   return Object.fromEntries(
     Object.entries(value).map(([key, field]) =>
       // A memory comes from the mock's own store: deleted there means deleted.
-      key === 'brainMemory' ? [key, field] : key !== 'errors' && (/(^e|E)rror$/.test(key) || key === 'deletedAt' || key === 'pausedReason') && typeof field === 'string'
+      key === 'brainMemory' || key === 'brainMemoryAt' ? [key, field] : key !== 'errors' && (/(^e|E)rror$/.test(key) || key === 'deletedAt' || key === 'pausedReason') && typeof field === 'string'
         ? [key, null]
         : [key, withoutFailures(field)],
     ),

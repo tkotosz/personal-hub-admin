@@ -11,6 +11,7 @@ import { couponPath } from './coupons.ts';
 import {
   addNote,
   attachFile,
+  bookmarked,
   changeNote,
   contextMemory,
   createNote,
@@ -232,6 +233,7 @@ function MemoryView({ token, id, navigate, onSessionExpired }: PageProps & { id:
   const deleted = memory.deletedAt !== null;
   const links = memory.links.filter((l) => !l.other.deleted);
   const place = memory.happenedIn;
+  const page = bookmarked(memory);
   const write = (note: Note | 'new') => {
     setText(note === 'new' ? '' : note.text);
     setError(null);
@@ -259,6 +261,11 @@ function MemoryView({ token, id, navigate, onSessionExpired }: PageProps & { id:
           <button className="btn primary" onClick={() => navigate(couponPath(id))}>
             Show the barcode
           </button>
+        )}
+        {page !== null && (
+          <a className="btn primary" href={page} target="_blank" rel="noreferrer">
+            Open the page
+          </a>
         )}
       </PageHead>
       <ErrorNote message={writing === null ? error : null} />
