@@ -1,7 +1,7 @@
 /**
  * What Android's share sheet sent to the installed app: the service worker (`public/sw.js`) keeps
  * it in the browser's cache under /shared/<id>; the share screen reads it here and forgets it once
- * it is added to a matter (or after a day).
+ * it is kept in the brain (or after a day).
  */
 const SHARED = 'shared';
 const KEEP_MS = 86_400_000;
@@ -50,4 +50,24 @@ export function sharedNote(shared: Pick<Shared, 'url' | 'text' | 'title'>): stri
   const url = sharedUrl(shared);
   const text = (url === null ? shared.text : shared.text.replace(url, '')).trim();
   return text === shared.title.trim() ? '' : text;
+}
+
+const LONGEST_TITLE = 80;
+
+/** A title for it: the one shared, else the address without its scheme, the first file's name, or the text's first line. */
+export function sharedTitle(shared: Pick<Shared, 'title' | 'url' | 'text' | 'files'>): string {
+  const url = sharedUrl(shared);
+  const title = shared.title.trim() || (url?.replace(/^https?:\/\//i, '').replace(/\/$/, '') ?? shared.files[0]?.name ?? shared.text.trim().split('\n')[0]!);
+  return title.length <= LONGEST_TITLE ? title : `${title.slice(0, LONGEST_TITLE - 1)}…`;
+}
+
+/** The text of the note it becomes: its words, then its address. */
+export function sharedText(shared: Pick<Shared, 'url' | 'text' | 'title'>): string {
+  return [sharedNote(shared), sharedUrl(shared) ?? ''].filter((part) => part !== '').join('\n');
+}
+
+/** The note on a memory it is added to: the shared title comes first, since no title of its own holds it. */
+export function noteFor(shared: Pick<Shared, 'title'>, text: string): string {
+  const title = shared.title.trim();
+  return [title === '' || text.includes(title) ? '' : title, text.trim()].filter((part) => part !== '').join('\n');
 }

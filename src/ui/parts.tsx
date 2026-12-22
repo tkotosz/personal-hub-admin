@@ -167,6 +167,20 @@ export function Chips<T extends string | number | null>({ label, value, choices,
   );
 }
 
+/** A text with its web addresses as links. */
+export function WithLinks({ text }: { text: string }) {
+  // The ending of a sentence is not part of an address.
+  return text.split(/(https?:\/\/[^\s<>"]*[^\s<>".,;:!?)\]])/i).map((part, i) =>
+    i % 2 === 0 ? (
+      part
+    ) : (
+      <a key={i} href={part} target="_blank" rel="noreferrer">
+        {part}
+      </a>
+    ),
+  );
+}
+
 /** Label and value pairs: an opened item's details. Pairs without a value are left out. */
 export function Facts({ facts }: { facts: [string, ReactNode][] }) {
   const shown = facts.filter(([, value]) => value !== null && value !== undefined && value !== '');

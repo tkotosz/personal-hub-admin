@@ -536,6 +536,54 @@ test('a new note whose text could not be kept: trying again does not make a seco
   assert.deepEqual(sent.map((s) => s.name), ['CreateNote', 'AddMemoryNote', 'AddMemoryNote']);
 });
 
+/** Opens the share page with what the service worker would have kept. */
+async function openShared(page, shared, files = []) {
+  await page.evaluate(
+    async ({ shared, files }) => {
+      const cache = await caches.open('shared');
+      const kept = files.map(({ name, type, body }, i) => ({ key: `/shared/s1/file/${i}`, name, type, size: body.length }));
+      for (const [i, file] of files.entries()) await cache.put(kept[i].key, new Response(file.body, { headers: { 'content-type': file.type } }));
+      await cache.put('/shared/s1', new Response(JSON.stringify({ title: '', text: '', url: '', at: Date.now(), ...shared, files: kept })));
+    },
+    { shared, files },
+  );
+  await page.goto(APP + '/share/s1');
+  await page.getByRole('heading', { name: 'Keep in the brain' }).waitFor();
+}
+
+test('share: a link becomes a new note with one tap', async (t) => {
+  const page = await openApp(t);
+  const sent = recordMutations(page);
+  await openShared(page, { title: 'A good read', text: 'https://example.com/read' });
+  await page.getByRole('button', { name: 'Keep' }).click();
+  await page.waitForURL(/\/brain\/memories\/owner\/made-/);
+  await page.getByRole('heading', { name: 'A good read' }).waitFor();
+  assert.equal(await page.getByRole('link', { name: 'https://example.com/read' }).getAttribute('target'), '_blank');
+  assert.deepEqual(sent.map((s) => s.name), ['CreateNote', 'AddMemoryNote']);
+  await page.goto(APP + '/share/s1');
+  await page.getByRole('heading', { name: 'Nothing shared' }).waitFor();
+});
+
+test('share: files go to a memory found by typing; a failed step is tried again, and nothing twice', async (t) => {
+  const page = await openApp(t, { fail: ['AttachMemoryFile'] });
+  const sent = recordMutations(page);
+  await openShared(page, { title: 'Scans' }, [{ name: 'one.txt', type: 'text/plain', body: 'One' }, { name: 'two.txt', type: 'text/plain', body: 'Two' }]);
+  await page.getByLabel('Find a memory').fill('internet');
+  await page.getByRole('group', { name: 'Where to' }).getByRole('button', { name: /Home internet/ }).click();
+  assert.equal(await page.getByLabel('Title').count(), 0);
+  await page.getByRole('button', { name: 'Keep' }).click();
+  await page.getByText(/Not everything is kept yet/).waitFor();
+  await page.context().clearCookies({ name: 'mock-fail' });
+  await page.getByRole('button', { name: 'Keep' }).click();
+  await page.waitForURL(/\/brain\/memories\/owner\/internet$/);
+  const files = page.getByLabel('Files and records');
+  await files.getByText('one.txt').waitFor();
+  await files.getByText('two.txt').waitFor();
+  await page.getByLabel('Notes', { exact: true }).getByText('Scans').waitFor();
+  assert.deepEqual(sent.map((s) => s.name), ['AddMemoryNote', 'AttachMemoryFile', 'AttachMemoryFile', 'AttachMemoryFile']);
+  assert.equal(sent.at(-1).variables.input.path, 'brain/contract/internet/two.txt');
+});
+
 test('coupons: from the list to the barcode for the till, then used', async (t) => {
   const page = await openApp(t);
   const sent = recordMutations(page);
