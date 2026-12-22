@@ -1,5 +1,0 @@
-# `make dev`: personal-hub's platform runs this checkout's build (tkotosz/personal-hub-admin:dev) instead of
-# its pinned admin app, at the same address with the same login client; used together with
-# personal-hub's compose.yaml, nothing else changes. `make dev-stop` goes back to the pinned image.
-services:
-  admin: { image: tkotosz/personal-hub-admin:dev }
