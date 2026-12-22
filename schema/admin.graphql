@@ -490,6 +490,44 @@ type Query {
   Exports kept, newest first; one source's when named.
   """
   syncExports(first: Int = 20, after: String, source: String): SyncExportConnection!
+
+  """
+  Memories found by words (any language, accents optional, inside longer words too): every word in
+  a memory's title, an alias, a note or its evidence; and by meaning: a question in one language
+  finds a memory written in another, though no word is shared. The two lists are fused, a memory
+  found both ways first; `meaningSkipped` says when the embedder did not answer and only words
+  were used. The owner's mind unless `mind` says otherwise;
+  deleted ones only when `deleted` is true; narrowed to a `kind` and to memories that happened
+  between `happenedFrom` and `happenedTo` (either end open). `first` 20 when left out, 1 to 50.
+  """
+  brainSearch(words: String!, mind: BrainSearchMind, kind: BrainKind, happenedFrom: DateTime, happenedTo: DateTime, deleted: Boolean, first: Int): BrainSearchResult!
+  """
+  One memory with everything it has, deleted or not; null when there is none.
+  """
+  brainMemory(id: ID!): BrainMemory
+  """
+  The change log's actions, newest first, a page at a time: `first` 20 when left out, at most 100;
+  `after` is the previous page's `endCursor`.
+  """
+  brainActions(first: Int, after: String): BrainActionConnection!
+  """A proposal's receipt."""
+  brainProposal(proposalId: String!): BrainProposal
+  """Every filter rule, newest first."""
+  brainFilterRules(service: String): [BrainFilterRule!]!
+  """
+  The review pile: held proposals, oldest first; of one service when given. first: 1–100, default 20.
+  """
+  brainReviewPile(service: String, first: Int, after: String): BrainProposalConnection!
+  """
+  What the intake would decide for this proposal now; nothing is written.
+  """
+  brainDryRunProposal(input: ProposeBrainMemoryInput!): BrainDryRunPayload!
+  """
+  What guides Claude, and what waits for the owner's approval, the first asked for first: core
+  memories and skills, of one role or name (any case) when given. Only `inForce` is to be followed.
+  Those whose memory is deleted are left out.
+  """
+  brainGuidance(role: BrainGuidanceRole, name: String): [BrainGuidance!]!
 }
 
 type Mutation {
@@ -848,6 +886,117 @@ type Mutation {
   Fetches a source now, whether it is on or not; Goodreads and IMDb exports, discovery scans, YouTube checks and TMDB refreshes are queued.
   """
   fetchSyncSource(id: ID!): FetchSyncSourcePayload!
+
+  """Makes a memory: one action of whoever asks, to undo it by."""
+  createBrainMemory(input: CreateBrainMemoryInput!): BrainMemoryPayload!
+  """
+  Changes fields of a memory, as one action to undo it by. A field left out stays; given as null it
+  is emptied. A field the memory's leading service fills (an activity's title, time and place) is
+  refused. The kind never changes.
+  """
+  changeBrainMemory(input: ChangeBrainMemoryInput!): BrainMemoryPayload!
+  """
+  Deletes a memory: it is kept, with everything it had, and can be restored.
+  """
+  deleteBrainMemory(input: DeleteBrainMemoryInput!): BrainMemoryPayload!
+  """
+  Brings a deleted memory back with everything it had; one merged into another is unmerged instead.
+  """
+  restoreBrainMemory(input: RestoreBrainMemoryInput!): BrainMemoryPayload!
+  """
+  Takes an action back as a whole, or not at all: refused when later actions changed the same
+  rows or added again what it removed (undo those first, newest first), or when it would remove a
+  memory later rows point at. The undo is an action of its own: undoing it brings the action back.
+  """
+  undoBrainAction(input: UndoBrainActionInput!): BrainUndoPayload!
+  """
+  Adds a note to a memory: one action of whoever asks, to undo it by. The payload gives the memory.
+  """
+  addBrainNote(input: AddBrainNoteInput!): BrainMemoryPayload!
+  """
+  Rewrites a note: who wrote it and when stay. The payload gives the memory it belongs to.
+  """
+  changeBrainNote(input: ChangeBrainNoteInput!): BrainMemoryPayload!
+  """
+  Removes a note; undoing the action brings it back. The payload gives the memory it belonged to.
+  """
+  removeBrainNote(input: RemoveBrainNoteInput!): BrainMemoryPayload!
+  """
+  Gives a memory another name it is found by: one action; the payload gives the memory.
+  """
+  addBrainAlias(input: AddBrainAliasInput!): BrainMemoryPayload!
+  """Removes an alias: one action; the payload gives the memory it was on."""
+  removeBrainAlias(input: RemoveBrainAliasInput!): BrainMemoryPayload!
+  """
+  Links one memory to another, as one action to undo it by. `merged_into` is only made by a merge.
+  The payload's memory is the one the link goes from.
+  """
+  linkBrainMemories(input: LinkBrainMemoriesInput!): BrainMemoryPayload!
+  """
+  Removes a link, as one action to undo it by; both memories stay. The payload's memory is the one it went from.
+  """
+  unlinkBrainMemories(input: UnlinkBrainMemoriesInput!): BrainMemoryPayload!
+  """
+  Adds a reference to a memory: one action of whoever asks; the payload gives the memory.
+  """
+  addBrainReference(input: AddBrainReferenceInput!): BrainMemoryPayload!
+  """
+  Removes a reference; undoing the action brings it back. The one its leading service finds the
+  memory by (an activity's `hub://activities/<id>`) stays. The payload gives the memory it was on.
+  """
+  removeBrainReference(input: RemoveBrainReferenceInput!): BrainMemoryPayload!
+  """
+  Marks a reference gone or broken since a moment; a reference marked already keeps its first
+  moment. The memory is kept. The payload gives the memory the reference is on.
+  """
+  markBrainReference(input: MarkBrainReferenceInput!): BrainMemoryPayload!
+  """
+  Attaches a file of the hub's files service, uploaded there already, to a memory: the memory gets
+  the reference `hub://files/<fileId>` with the file's path, name, media type and size. The brain
+  does not call the files service. One action; the payload gives the memory.
+  """
+  attachBrainFile(input: AttachBrainFileInput!): BrainMemoryPayload!
+  """
+  Merges a memory into another that is the same thing, as one action: its notes, references, aliases
+  and links move to the memory kept, which fills only the fields it lacks; the memory merged is
+  deleted and leads to it (`merged_into`). With `preview` it only says what would happen. Of two
+  activities, the one its leading service leads is kept; two it both leads are refused. Undo the
+  action to take it back, or unmerge it when undoing is refused.
+  """
+  mergeBrainMemories(input: MergeBrainMemoriesInput!): BrainMergePayload!
+  """
+  Takes a merge back when undoing it is refused because something changed since: the memory merged
+  away returns with what the merge moved, while it is still on the memory kept; what arrived on the
+  memory kept after the merge stays. An action of its own. The payload's memory is the one brought back.
+  """
+  unmergeBrainMemories(input: UnmergeBrainMemoriesInput!): BrainMemoryPayload!
+  """
+  Proposes a record of a hub service as a memory. The same proposalId with the same contents
+  gives the first receipt again; with other contents it is refused. The intake decides it soon
+  after; read the receipt with brainProposal.
+  """
+  proposeBrainMemory(input: ProposeBrainMemoryInput!): BrainProposalPayload!
+  """Adds a filter rule; the held proposals it now decides are settled."""
+  addBrainFilterRule(input: AddBrainFilterRuleInput!): BrainFilterRulePayload!
+  """Removes a filter rule (undoable); nothing already decided changes."""
+  removeBrainFilterRule(input: RemoveBrainFilterRuleInput!): BrainFilterRulePayload!
+  """
+  Answers a held proposal with one of its choices; for a mail, may remember it as a filter rule.
+  """
+  answerBrainProposal(input: AnswerBrainProposalInput!): BrainAnswerPayload!
+  """
+  Saves a core memory or a skill: a new memory in Claude's mind, or a change of one there is, as one
+  action to undo it by. It waits for the owner's approval; what was approved before stays in force.
+  """
+  saveBrainGuidance(input: SaveBrainGuidanceInput!): BrainGuidancePayload!
+  """
+  Puts the text the owner read in force. Only from the admin app; undoing an action never does it.
+  """
+  approveBrainGuidance(input: ApproveBrainGuidanceInput!): BrainGuidanceApprovalPayload!
+  """
+  Takes guidance out of force, or refuses one that waits; the memory stays. Only from the admin app.
+  """
+  removeBrainGuidance(input: RemoveBrainGuidanceInput!): BrainGuidanceRemovalPayload!
 }
 
 type ActivityPayload {
@@ -4408,4 +4557,927 @@ type SyncOpeningConnection {
 enum SyncRegion {
   HU
   US
+}
+
+"""
+One memory space: the owner's life, or Claude's know-how about working with the owner.
+"""
+enum BrainMind {
+  OWNER
+  CLAUDE
+}
+
+"""What a memory is."""
+enum BrainKind {
+  """Something written down."""
+  NOTE
+  """
+  A place memories happen in (a country, a restaurant), with an outline or a point.
+  """
+  PLACE
+  """A context memories are made in (the server, the phone)."""
+  CONTEXT
+  """What memories are about (the bike), linked to."""
+  TOPIC
+  """
+  Something the owner did and recorded (a ride, a walk): properties need its sport.
+  """
+  ACTIVITY
+  """A message of the owner's mailbox: one memory per message."""
+  MAIL
+  """
+  Someone the owner knows: the full name as the title; birthday (MM-DD) and birth_year when known.
+  """
+  PERSON
+  """
+  An agreement running over time with an outside party (a loan, a policy); number as the provider writes it.
+  """
+  CONTRACT
+  """
+  A company or an authority on the other side of contracts (a bank, an insurer).
+  """
+  ORGANIZATION
+}
+
+"""Whose hand made a memory, a note, a link or a change."""
+enum BrainMaker {
+  OWNER
+  CLAUDE
+  AUTOMATIONS
+  SYSTEM
+}
+
+"""How one memory relates to another."""
+enum BrainLinkType {
+  """Connected, without saying how (the same both ways)."""
+  RELATED
+  """A part of the other (a ride part of a trip)."""
+  PART_OF
+  """Outdated: the other is its next version."""
+  REPLACED_BY
+  """Came from the other."""
+  CAME_FROM
+  """Is about the other (a note about a topic)."""
+  ABOUT
+  """Merged into the other (only a merge makes it)."""
+  MERGED_INTO
+  """Made with the other: a contract with its provider."""
+  WITH
+}
+
+"""
+Whether a link is confirmed, or proposed and waiting to be kept or removed.
+"""
+enum BrainLinkStatus {
+  CONFIRMED
+  PROPOSED
+}
+
+"""
+What a reference can be marked: its record is no longer there, or no longer opens.
+"""
+enum BrainReferenceMark {
+  """The record was deleted at its service."""
+  GONE
+  """The record is there but no longer opens."""
+  BROKEN
+}
+
+"""
+One memory with everything it has. Its id is its mind and its UUID, `owner/<uuid>` or
+`claude/<uuid>`. A deleted memory is still read, with `deletedAt`.
+"""
+type BrainMemory {
+  id: ID!
+  mind: BrainMind!
+  kind: BrainKind!
+  title: String!
+  """Why it matters, for one that guides behavior."""
+  why: String
+  """When it applies, for one that guides behavior."""
+  appliesWhen: String
+  """Where it came from (experienced it, the owner said so)."""
+  origin: String!
+  """The memory it came from (the friend, the show), when one."""
+  originMemoryId: ID
+  """The words behind it, quoted as they were said."""
+  evidence: String
+  happenedFrom: DateTime
+  happenedTo: DateTime
+  """The memory it happened in (a place), deleted or not."""
+  happenedIn: BrainMemorySummary
+  """Where exactly it happened: GeoJSON geometry."""
+  happenedShape: JSON
+  recordedAt: DateTime!
+  recordedInId: ID
+  recordedShape: JSON
+  """Its kind's properties, a JSON object."""
+  properties: JSON!
+  madeBy: BrainMaker!
+  deletedAt: DateTime
+  """Oldest first."""
+  notes: [BrainNote!]!
+  """By address."""
+  references: [BrainReference!]!
+  """By name."""
+  aliases: [BrainAlias!]!
+  """Its links one step out, both ways, oldest first."""
+  links: [BrainLink!]!
+  """
+  What happened in it (a place's visits): the latest 20, not deleted, newest first.
+  """
+  happenedHere: [BrainMemorySummary!]!
+  """How many memories happened in it, not deleted."""
+  happenedHereCount: Int!
+}
+
+"""
+A memory at the other end of something: enough to show it, and to read it next with brainMemory.
+"""
+type BrainMemorySummary {
+  id: ID!
+  kind: BrainKind!
+  title: String!
+  happenedFrom: DateTime
+  deleted: Boolean!
+}
+
+"""Something written about a memory."""
+type BrainNote {
+  id: ID!
+  text: String!
+  madeBy: BrainMaker!
+  writtenAt: DateTime!
+}
+
+"""
+Where a memory's data lives: an address that stays the same while the record's title or path
+changes (`hub://<service>/<id>`, `hub://files/<id>`, or a web address).
+"""
+type BrainReference {
+  id: ID!
+  address: String!
+  """What recall needs of the record, a JSON object."""
+  smallCopy: JSON!
+  """When the record was found to be gone."""
+  goneAt: DateTime
+  """When the record was found to no longer open."""
+  brokenAt: DateTime
+  madeBy: BrainMaker!
+  addedAt: DateTime!
+}
+
+"""Another name a memory is known by."""
+type BrainAlias {
+  id: ID!
+  name: String!
+  madeBy: BrainMaker!
+}
+
+"""
+A link of a memory, from it or to it, with the memory at its other end.
+"""
+type BrainLink {
+  id: ID!
+  type: BrainLinkType!
+  status: BrainLinkStatus!
+  """
+  True when the link goes from this memory to the other, false when it comes from the other.
+  """
+  outgoing: Boolean!
+  other: BrainMemorySummary!
+  madeBy: BrainMaker!
+  madeAt: DateTime!
+}
+
+"""What a change to a memory gave."""
+type BrainMemoryPayload {
+  """The memory as it is now; null when the change was refused."""
+  memory: BrainMemory
+  """
+  The change recorded, to undo it by; null when nothing needed to change or it was refused.
+  """
+  actionId: ID
+  userErrors: [UserError!]!
+}
+
+"""
+One action of the change log: everything one change did at once, to undo as a whole. Its id is a
+plain UUID: actions belong to no mind.
+"""
+type BrainAction {
+  id: ID!
+  madeBy: BrainMaker!
+  """
+  Why it was made: the caller's reason, or what the change did (`change note "Water meter": title`).
+  """
+  reason: String!
+  """Where it was made (the phone, Claude Code on the server)."""
+  context: String
+  at: DateTime!
+  """The action this one took back, when it is an undo."""
+  undoes: ID
+  """The undo that took this action back, when one did."""
+  undoneBy: ID
+  """
+  How many rows (memories, notes, aliases, references, links) it changed.
+  """
+  changedRows: Int!
+}
+
+type BrainActionConnection {
+  nodes: [BrainAction!]!
+  pageInfo: PageInfo!
+  """How many actions the change log holds in all."""
+  totalCount: Int!
+}
+
+"""What undoing an action gave."""
+type BrainUndoPayload {
+  """
+  The undo recorded, which is an action of its own: undo it to bring the action back; null when refused.
+  """
+  actionId: ID
+  """The action taken back, as it is now; null when refused."""
+  undone: BrainAction
+  userErrors: [UserError!]!
+}
+
+"""Which minds a search looks in."""
+enum BrainSearchMind {
+  """The owner's mind."""
+  OWNER
+  """Claude's mind."""
+  CLAUDE
+  """Both."""
+  BOTH
+}
+
+"""What a search found."""
+type BrainSearchResult {
+  """Best first: at most as many as asked."""
+  hits: [BrainSearchHit!]!
+  """How many memories matched in all."""
+  total: Int!
+  """
+  True when search by meaning was left out because the brain's embedder did not answer in time: the
+  hits are then found by words alone, and a memory only its meaning would find is missing. Ask again
+  a little later.
+  """
+  meaningSkipped: Boolean!
+}
+
+"""A memory a search found, and where its words matched."""
+type BrainSearchHit {
+  memory: BrainMemorySummary!
+  """
+  Where the words matched: `title`, `alias \"<the alias>\"`, `a note`, `its evidence`; `a near
+  spelling` when only a word close to one did, `its meaning` when only its meaning did.
+  """
+  matchedIn: [String!]!
+}
+
+input CreateBrainMemoryInput {
+  """The owner's (default), or Claude's own for its know-how."""
+  mind: BrainMind = OWNER
+  kind: BrainKind!
+  """Not empty, at most 500 characters."""
+  title: String!
+  """
+  Where it came from: experienced it, the owner said so, read it in a mail.
+  """
+  origin: String!
+  """The memory it came from (the friend, the show): `owner/<uuid>`."""
+  originMemoryId: ID
+  """The words behind it, quoted as they were said."""
+  evidence: String
+  """Why it matters, for one that guides behavior."""
+  why: String
+  """When it applies, for one that guides behavior."""
+  appliesWhen: String
+  """
+  ISO 8601: a day alone (2026-12-20), or a day and a time with its offset (2026-12-20T10:00:00+01:00).
+  """
+  happenedFrom: String
+  """
+  ISO 8601, not before happenedFrom; left out, it happened at one moment.
+  """
+  happenedTo: String
+  """The memory it happened in (a place): `owner/<uuid>`, not deleted."""
+  happenedInId: ID
+  """
+  Where exactly it happened: GeoJSON geometry (a point, a line, an area).
+  """
+  happenedShape: JSON
+  """
+  The memory it was recorded in (a context): `owner/<uuid>`, not deleted.
+  """
+  recordedInId: ID
+  recordedShape: JSON
+  """
+  Its kind's properties, a JSON object: an activity's sport and numbers, a person's birthday.
+  """
+  properties: JSON
+  """
+  Where the change is made (the phone, Claude Code on the server); kept with the change.
+  """
+  context: String
+  """Why the change is made; kept with the change."""
+  reason: String
+}
+
+input ChangeBrainMemoryInput {
+  """The memory to change: `owner/<uuid>`, not deleted."""
+  memoryId: ID!
+  """
+  A field left out stays as it is; given as null it is emptied where it may be empty.
+  """
+  title: String
+  why: String
+  appliesWhen: String
+  origin: String
+  originMemoryId: ID
+  evidence: String
+  happenedFrom: String
+  happenedTo: String
+  happenedInId: ID
+  happenedShape: JSON
+  recordedInId: ID
+  recordedShape: JSON
+  """Replaces the memory's properties as a whole."""
+  properties: JSON
+  """
+  Where the change is made (the phone, Claude Code on the server); kept with the change.
+  """
+  context: String
+  """Why the change is made; kept with the change."""
+  reason: String
+}
+
+input DeleteBrainMemoryInput {
+  memoryId: ID!
+  context: String
+  reason: String
+}
+
+input RestoreBrainMemoryInput {
+  memoryId: ID!
+  context: String
+  reason: String
+}
+
+input UndoBrainActionInput {
+  """
+  The action to take back, as a change's `actionId` or `brainActions` gives it.
+  """
+  actionId: ID!
+  """
+  Where the undo is made (the phone, Claude Code on the server); kept with it.
+  """
+  context: String
+  """
+  Why; kept with the undo. Without one it reads `undo: <the action's reason>`.
+  """
+  reason: String
+}
+
+input AddBrainNoteInput {
+  """The memory the note is about: `owner/<uuid>`, not deleted."""
+  memoryId: ID!
+  """Not empty."""
+  text: String!
+  """
+  Where the change is made (the phone, Claude Code on the server); kept with the change.
+  """
+  context: String
+  """Why the change is made; kept with the change."""
+  reason: String
+}
+
+input ChangeBrainNoteInput {
+  """The note: `owner/<uuid>`, on a memory that is not deleted."""
+  noteId: ID!
+  """
+  Not empty. Who wrote the note and when stay; nothing is recorded when the text is the same.
+  """
+  text: String!
+  """
+  Where the change is made (the phone, Claude Code on the server); kept with the change.
+  """
+  context: String
+  """Why the change is made; kept with the change."""
+  reason: String
+}
+
+input RemoveBrainNoteInput {
+  """The note: `owner/<uuid>`, on a memory that is not deleted."""
+  noteId: ID!
+  """
+  Where the change is made (the phone, Claude Code on the server); kept with the change.
+  """
+  context: String
+  """Why the change is made; kept with the change."""
+  reason: String
+}
+
+input AddBrainAliasInput {
+  """The memory to name: `owner/<uuid>`, not deleted."""
+  memoryId: ID!
+  """
+  The other name, not empty, at most 200 characters; a memory has each name once, whatever the letters' case.
+  """
+  alias: String!
+  """
+  Where the change is made (the phone, Claude Code on the server); kept with the change.
+  """
+  context: String
+  """Why the change is made; kept with the change."""
+  reason: String
+}
+
+input RemoveBrainAliasInput {
+  """The alias: `owner/<uuid>`, as the memory's aliases give it."""
+  aliasId: ID!
+  """
+  Where the change is made (the phone, Claude Code on the server); kept with the change.
+  """
+  context: String
+  """Why the change is made; kept with the change."""
+  reason: String
+}
+
+input LinkBrainMemoriesInput {
+  """
+  The memory the link goes from: `owner/<uuid>` or `claude/<uuid>`, not deleted. The link is kept in its mind.
+  """
+  fromId: ID!
+  """
+  The memory it goes to, in either mind, not deleted, not the same memory.
+  """
+  toId: ID!
+  """
+  A link of one type is made once each way round; related says the same both ways, so it is made once.
+  """
+  type: BrainLinkType!
+  status: BrainLinkStatus = CONFIRMED
+  """
+  Where the change is made (the phone, Claude Code on the server); kept with the change.
+  """
+  context: String
+  """Why the change is made; kept with the change."""
+  reason: String
+}
+
+input UnlinkBrainMemoriesInput {
+  """The link to remove, as a memory's `links` give it: `owner/<uuid>`."""
+  linkId: ID!
+  """Where the change is made; kept with the change."""
+  context: String
+  """Why the change is made; kept with the change."""
+  reason: String
+}
+
+input AddBrainReferenceInput {
+  """
+  The memory the reference is on: `owner/<uuid>` or `claude/<uuid>`, not deleted.
+  """
+  memoryId: ID!
+  """
+  Where the data lives: `hub://<service>/<id>` (`hub://activities/123`), `hub://files/<id>`, or a
+  web address. An address belongs to one memory at most, in either mind.
+  """
+  address: String!
+  """What recall needs of the record, a JSON object; `{}` when left out."""
+  smallCopy: JSON
+  """
+  Where the change is made (the phone, Claude Code on the server); kept with the change.
+  """
+  context: String
+  """Why the change is made; kept with the change."""
+  reason: String
+}
+
+input RemoveBrainReferenceInput {
+  """
+  The reference: `owner/<uuid>`, as the memory's references give it. The one its leading service finds the memory by stays.
+  """
+  referenceId: ID!
+  """
+  Where the change is made (the phone, Claude Code on the server); kept with the change.
+  """
+  context: String
+  """Why the change is made; kept with the change."""
+  reason: String
+}
+
+input MarkBrainReferenceInput {
+  """The reference: `owner/<uuid>`, on a memory that is not deleted."""
+  referenceId: ID!
+  """Gone (the service deleted the record) or broken (it no longer opens)."""
+  mark: BrainReferenceMark!
+  """
+  Since when, in ISO 8601 with its offset (or a day alone); now when left out. A reference marked already keeps its first moment.
+  """
+  since: String
+  """
+  Where the change is made (the phone, Claude Code on the server); kept with the change.
+  """
+  context: String
+  """Why the change is made; kept with the change."""
+  reason: String
+}
+
+input AttachBrainFileInput {
+  """
+  The memory the file is attached to: `owner/<uuid>` or `claude/<uuid>`, not deleted.
+  """
+  memoryId: ID!
+  """
+  The file's id in the hub's files service (a UUID); it must be uploaded there already. The memory gets the reference `hub://files/<id>`, which belongs to one memory at most.
+  """
+  fileId: ID!
+  """
+  The file's path in the files service: names joined by /, none empty, none `.` or `..`, at most
+  1024 bytes. By convention `brain/<kind>/<memory uuid>/<name>`.
+  """
+  path: String!
+  """The file's name, not empty."""
+  name: String!
+  """The file's media type, when known."""
+  mediaType: String
+  """The file's size in bytes, not negative, when known."""
+  size: Int
+  """
+  Where the change is made (the phone, Claude Code on the server); kept with the change.
+  """
+  context: String
+  """Why the change is made; kept with the change."""
+  reason: String
+}
+
+input MergeBrainMemoriesInput {
+  """
+  The memory merged away: `owner/<uuid>` or `claude/<uuid>`, not deleted. It is deleted and leads to the memory kept.
+  """
+  memoryId: ID!
+  """
+  The memory kept: the same mind and kind, not deleted, not the same memory. Of two activities, the one its leading service leads.
+  """
+  intoId: ID!
+  """
+  Only say what the merge would do: nothing changes and no action is recorded. False when left out.
+  """
+  preview: Boolean
+  """
+  Where the change is made (the phone, Claude Code on the server); kept with the change.
+  """
+  context: String
+  """Why the change is made; kept with the change."""
+  reason: String
+}
+
+input UnmergeBrainMemoriesInput {
+  """The merge to take back: the `actionId` the merge gave."""
+  actionId: ID!
+  """
+  Where the change is made (the phone, Claude Code on the server); kept with the change.
+  """
+  context: String
+  """Why the change is made; kept with the change."""
+  reason: String
+}
+
+"""What a merge does (or would, for a preview)."""
+type BrainMergeSummary {
+  """How many notes move to the memory kept."""
+  movedNotes: Int!
+  """How many references move to the memory kept."""
+  movedReferences: Int!
+  """
+  How many aliases move to the memory kept; one it has already is dropped.
+  """
+  movedAliases: Int!
+  """How many links move to the memory kept."""
+  movedLinks: Int!
+  """
+  How many other memories point at the memory kept now (they pointed at the memory merged).
+  """
+  pointingAtKept: Int!
+  """
+  The fields the memory kept fills from the memory merged (why, applies_when, time, place, shape, properties: ...); none when it lacked nothing.
+  """
+  filled: [String!]!
+  """
+  What is dropped instead of moved, and why (a link between the two, one the memory kept has already).
+  """
+  dropped: [String!]!
+}
+
+"""What a merge gave."""
+type BrainMergePayload {
+  """The memory kept, as it is now; null when the merge was refused."""
+  memory: BrainMemory
+  """
+  The merge recorded, to undo or unmerge it by; null for a preview and when refused.
+  """
+  actionId: ID
+  """What the merge does; null when refused."""
+  summary: BrainMergeSummary
+  userErrors: [UserError!]!
+}
+
+"""What a proposal says happened to its record."""
+enum BrainProposalChange {
+  """The record as it is now: new, or changed since it was last proposed."""
+  OBSERVED
+  """The record was deleted at its service: identity alone."""
+  DELETED
+}
+
+"""Where a proposal stands."""
+enum BrainProposalStatus {
+  """Waiting for the intake."""
+  WAITING
+  """Decided and carried out."""
+  DECIDED
+  """In the review pile, waiting for an answer."""
+  HELD
+  """Its decision could not be carried out: see error."""
+  FAILED
+}
+
+"""What the intake does with a proposal."""
+enum BrainProposalOutcome {
+  """A memory already holds the record's reference: it follows the record."""
+  UPDATE
+  """The record was deleted: its reference on the memory is marked gone."""
+  MARK_GONE
+  """A new memory, holding the record's reference."""
+  KEEP
+  """Not stored: the record still lives at its service."""
+  FORGET
+  """Waiting for the owner or Claude to pick one of its choices."""
+  HOLD
+}
+
+input BrainProposalSourceInput {
+  """The hub service that has the record: lowercase letters, digits and -."""
+  service: String!
+  """The record's id at that service; not empty, at most 200 characters."""
+  recordId: String!
+}
+
+input ProposeBrainMemoryInput {
+  """
+  Stable across retries (derived from the event and the record); at most 200 characters.
+  """
+  proposalId: String!
+  source: BrainProposalSourceInput!
+  change: BrainProposalChange!
+  kind: BrainKind!
+  """
+  Left out or empty for an observed record: (no title). At most 500 characters.
+  """
+  title: String
+  """ISO 8601, as createBrainMemory takes it."""
+  happenedFrom: String
+  happenedTo: String
+  """GeoJSON geometry."""
+  happenedShape: JSON
+  """
+  The kind's properties (an activity's sport, distance_m, …; a mail's from, to, labels).
+  """
+  properties: JSON
+  """What the reference keeps of the record (a mail's subject and sender)."""
+  smallCopy: JSON
+  aliases: [String!]
+  """
+  The record's own words (a note's text), kept word for word on a kept memory.
+  """
+  evidence: String
+}
+
+"""One choice of a held proposal."""
+type BrainProposalChoice {
+  """The index to answer with."""
+  index: Int!
+  outcome: BrainProposalOutcome!
+  """The memory it would update or mark, when it names one: owner/<uuid>."""
+  memoryId: ID
+  reasons: [String!]!
+}
+
+"""A proposal as the intake has it: its receipt."""
+type BrainProposal {
+  proposalId: String!
+  """The record's reference: hub://<service>/<recordId>."""
+  address: String!
+  service: String!
+  recordId: String!
+  change: BrainProposalChange!
+  kind: BrainKind!
+  title: String!
+  """The sender's address, for a mail; null otherwise."""
+  sender: String
+  status: BrainProposalStatus!
+  """Null while waiting."""
+  outcome: BrainProposalOutcome
+  reasons: [String!]!
+  """The memory it was kept as, updated or marked on: owner/<uuid>."""
+  memoryId: ID
+  """For a held one: what can be answered."""
+  choices: [BrainProposalChoice!]!
+  arrivedAt: DateTime!
+  decidedAt: DateTime
+  error: String
+}
+
+type BrainProposalPayload {
+  """Null when refused."""
+  proposal: BrainProposal
+  userErrors: [UserError!]!
+}
+
+"""What an answer to a held mail remembers as a filter rule."""
+enum BrainRememberBy {
+  """The sender's whole address."""
+  SENDER
+  """The sender's domain, its full host (mail.example.com)."""
+  DOMAIN
+}
+
+type BrainProposalConnection {
+  nodes: [BrainProposal!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+"""What the intake would decide now, nothing written."""
+type BrainDryRun {
+  outcome: BrainProposalOutcome!
+  reasons: [String!]!
+  memoryId: ID
+  choices: [BrainProposalChoice!]!
+}
+
+type BrainDryRunPayload {
+  """Null when the input was refused."""
+  dryRun: BrainDryRun
+  userErrors: [UserError!]!
+}
+
+"""
+A filter rule: what a service's proposals of a kind become when no memory holds their record yet.
+For mail, a sender pattern (an address, or @host for a domain) and an optional subject part
+narrow it.
+"""
+type BrainFilterRule {
+  id: ID!
+  service: String!
+  kind: BrainKind!
+  """
+  An address (a@example.com) or a host (@example.com); null: every sender.
+  """
+  sender: String
+  """A part of the subject, any case; null: every subject."""
+  subject: String
+  keep: Boolean!
+  reason: String!
+  madeBy: BrainMaker!
+  madeAt: DateTime!
+}
+
+input AnswerBrainProposalInput {
+  proposalId: String!
+  """One of the held proposal's choices."""
+  choice: Int!
+  """
+  For a mail: also remember the answer as a filter rule, by sender or by domain.
+  """
+  remember: BrainRememberBy
+  """With remember: only mails whose subject holds this part."""
+  subject: String
+}
+
+type BrainAnswerPayload {
+  proposal: BrainProposal
+  """The filter rule remembered, if any."""
+  rule: BrainFilterRule
+  """Other held proposals the remembered rule decided."""
+  settled: Int!
+  userErrors: [UserError!]!
+}
+
+"""How a memory guides Claude."""
+enum BrainGuidanceRole {
+  """Read at the start of every conversation."""
+  CORE
+  """Listed with when it is used; read when its work comes up."""
+  SKILL
+}
+
+"""A memory that guides Claude, or waits to."""
+type BrainGuidance {
+  memoryId: ID!
+  role: BrainGuidanceRole!
+  """Whether the memory says something the owner has not approved."""
+  waits: Boolean!
+  """What the memory says now, approved or not."""
+  current: BrainGuidanceText!
+  """
+  What the owner approved: the only text to follow; null before the first approval.
+  """
+  inForce: BrainGuidanceText
+  askedBy: BrainMaker!
+  askedAt: DateTime!
+  approvedAt: DateTime
+}
+
+type BrainGuidanceText {
+  """The memory's title."""
+  name: String!
+  appliesWhen: String
+  why: String
+  """The memory's notes, oldest first."""
+  text: String
+  """Names exactly this text; an approval gives it."""
+  digest: String!
+}
+
+input SaveBrainGuidanceInput {
+  role: BrainGuidanceRole!
+  """
+  The memory to change; left out, a new one is made. What is left out below stays as it is.
+  """
+  memoryId: ID
+  """
+  At most 100 characters; needed for a new one. No two skills have the same.
+  """
+  name: String
+  """When it applies, at most 1,000 characters; a skill needs it."""
+  appliesWhen: String
+  """Why, at most 1,000 characters."""
+  why: String
+  """
+  At most 2,000 characters for a core memory, 30,000 for a skill, which needs it.
+  """
+  text: String
+  """Where a new one came from (the owner said so)."""
+  origin: String
+}
+
+type BrainGuidancePayload {
+  guidance: BrainGuidance
+  """
+  The change recorded, to undo it by; null when the memory said the same already.
+  """
+  actionId: ID
+  userErrors: [UserError!]!
+}
+
+input ApproveBrainGuidanceInput {
+  memoryId: ID!
+  """
+  The digest of the `current` text the owner read; refused when the memory says something else by now.
+  """
+  digest: String!
+}
+
+type BrainGuidanceApprovalPayload {
+  guidance: BrainGuidance
+  userErrors: [UserError!]!
+}
+
+input RemoveBrainGuidanceInput {
+  memoryId: ID!
+}
+
+type BrainGuidanceRemovalPayload {
+  memoryId: ID
+  userErrors: [UserError!]!
+}
+
+type BrainFilterRulePayload {
+  rule: BrainFilterRule
+  """The change recorded, to undo it by."""
+  actionId: ID
+  """Held proposals the change decided."""
+  settled: Int!
+  userErrors: [UserError!]!
+}
+
+input AddBrainFilterRuleInput {
+  service: String!
+  kind: BrainKind!
+  sender: String
+  subject: String
+  keep: Boolean!
+  """
+  Why: shown with every decision it makes. Not empty, at most 200 characters.
+  """
+  reason: String!
+}
+
+input RemoveBrainFilterRuleInput {
+  id: ID!
 }

@@ -216,6 +216,7 @@ function mockSchema(): GraphQLSchema {
           id, source: 'ncore', title: 'Paper.Kites.2026.1080p', url: 'https://ncore.pro/torrents.php?action=details&id=42',
           publishedAt: NOW(), firstSeenAt: NOW(), fields: [{ name: 'category', values: ['Film (HUN HD)'] }],
         }),
+        brainGuidance: (_: unknown, _arguments: unknown, { session }: Context) => [...guidanceOf(session).values()],
         preferences: (_: unknown, { key }: { key: string }, { session }: Context) => saved.get(`${session}:${key}`) ?? null,
       },
       Mutation: {
@@ -229,6 +230,19 @@ function mockSchema(): GraphQLSchema {
             return { reminder: null, userErrors: [{ path: ['until'], code: 'INVALID_REMINDER', message: 'Choose a future instant before the next occurrence.' }] };
           }
           return stale(occurrence) ?? { reminder: { ...reminder(id, 4), snoozedUntil: until }, userErrors: [] };
+        },
+        approveBrainGuidance: (_: unknown, { input }: { input: { memoryId: string; digest: string } }, { session }: Context) => {
+          const waiting = guidanceOf(session).get(input.memoryId);
+          if (waiting === undefined || waiting.current.digest !== input.digest) {
+            return { guidance: null, userErrors: [{ path: ['digest'], code: 'TEXT_CHANGED', message: 'The memory says something else by now: read it again.' }] };
+          }
+          const guidance = { ...waiting, waits: false, inForce: waiting.current, approvedAt: NOW() };
+          guidanceOf(session).set(input.memoryId, guidance);
+          return { guidance, userErrors: [] };
+        },
+        removeBrainGuidance: (_: unknown, { input }: { input: { memoryId: string } }, { session }: Context) => {
+          guidanceOf(session).delete(input.memoryId);
+          return { memoryId: input.memoryId, userErrors: [] };
         },
         fetchSyncSource: (_: unknown, { id }: { id: string }) => id === 'goodreads' || id === youtube().id ? {
           source: { ...(id === 'goodreads' ? goodreads() : youtube()), fetchAsked: true }, newItems: [], newExports: [], queued: true,
@@ -259,6 +273,29 @@ function stale(occurrence: string) {
   return occurrence.includes('stale')
     ? { reminder: null, userErrors: [{ path: ['occurrence'], code: 'INVALID_REMINDER', message: 'Missing, closed or stale occurrence.' }] }
     : null;
+}
+
+type GuidanceText = { name: string; appliesWhen: string | null; why: string | null; text: string; digest: string };
+type Guidance = { memoryId: string; role: string; waits: boolean; current: GuidanceText; inForce: GuidanceText | null; askedBy: string; askedAt: string; approvedAt: string | null };
+const guidance = new Map<string, Map<string, Guidance>>();
+
+/** What guides Claude, per session: a core memory in force, a changed skill and a new one that wait. */
+function guidanceOf(session: string): Map<string, Guidance> {
+  const kept = guidance.get(session);
+  if (kept !== undefined) return kept;
+  const text = (name: string, appliesWhen: string | null, words: string, digest: string) => ({ name, appliesWhen, why: null, text: words, digest });
+  const about = { askedBy: 'CLAUDE', askedAt: NOW() };
+  const brevity = text('Short answers', null, 'Answer in a few sentences.', 'd1');
+  const made = new Map<string, Guidance>([
+    ['claude/g1', { ...about, memoryId: 'claude/g1', role: 'CORE', waits: false, current: brevity, inForce: brevity, approvedAt: NOW() }],
+    ['claude/g2', { ...about, memoryId: 'claude/g2', role: 'SKILL', waits: true, approvedAt: NOW(),
+      inForce: text('tea', 'making tea', 'Warm the pot.\nWait three minutes.', 'd2'),
+      current: text('tea', 'making tea', 'Warm the pot.\nWait five minutes.', 'd3') }],
+    ['claude/g3', { ...about, memoryId: 'claude/g3', role: 'SKILL', waits: true, approvedAt: null, inForce: null,
+      current: text('packing', 'packing for a trip', 'List the days first.', 'd4') }],
+  ]);
+  guidance.set(session, made);
+  return made;
 }
 
 type Context = { session: string };
