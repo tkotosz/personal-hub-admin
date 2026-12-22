@@ -106,3 +106,30 @@ export function journalActivity() {
     }),
   };
 }
+
+/** One service that fails, one that needs the owner, and two problems that are over. */
+export function serviceStates() {
+  const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+  const problems = [
+    { id: 'p1', service: 'activities', title: 'Connection failing', health: 'ATTENTION', alerts: 1, since: ago(300), endedAt: null,
+      detail: "activities cannot use strava: it refused the connection (a revoked app, an expired grant). Reconnect it on the admin app's Connections screen; activities waits until then." },
+    { id: 'p2', service: 'mail', title: 'Service gone', health: 'FAILING', alerts: 1, since: ago(12), endedAt: null,
+      detail: 'mail has not been running for 3 minutes: `docker compose ps -a` on the server tells how it ended.' },
+  ];
+  const names = ['activities', 'automations', 'bills', 'brain', 'connections', 'files', 'inventory', 'journal', 'mail', 'media', 'notifier', 'search', 'shares', 'sync', 'wornways'];
+  return {
+    checkedAt: ago(0),
+    services: names.map((service) => {
+      const own = problems.filter((p) => p.service === service);
+      return { service, health: own.at(0)?.health ?? 'OK', since: own.at(0)?.since ?? null, problems: own };
+    }),
+  };
+}
+
+export function pastServiceProblems() {
+  const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
+  return [
+    { id: 'p3', service: 'sync', title: 'Something broke', detail: 'A step threw in sync.', health: 'FAILING', alerts: 3, since: ago(9), endedAt: ago(8.5) },
+    { id: 'p4', service: 'proxy', title: 'Container not answering', detail: 'proxy has not answered.', health: 'FAILING', alerts: 1, since: ago(50), endedAt: ago(49.95) },
+  ];
+}

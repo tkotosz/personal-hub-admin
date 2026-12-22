@@ -1018,6 +1018,27 @@ test('journal: bookkeeping is hidden, failures alone, one service, and an event 
   await failed.getByText('The system').waitFor();
 });
 
+test('journal: which services have a problem, since when, and what is over', async (t) => {
+  const page = await openApp(t, { path: '/journal' });
+  await page.getByRole('button', { name: /mail does not work · activities needs you/ }).click();
+  const sheet = page.getByRole('dialog', { name: 'The services' });
+  const now = sheet.getByRole('list', { name: 'Problems now' }).getByRole('listitem');
+  assert.equal(await now.count(), 2);
+  assert.match(await now.filter({ hasText: 'mail' }).innerText(), /mail · Service gone[\s\S]*since [\s\S]*has not been running[\s\S]*Fails/);
+  assert.match(await now.filter({ hasText: 'strava' }).innerText(), /activities · Connection failing[\s\S]*Needs you/);
+  await sheet.getByText(/^All right: automations, bills, /).waitFor();
+  const past = sheet.getByRole('list', { name: 'Past problems' }).getByRole('listitem');
+  await past.first().waitFor();
+  assert.match(await past.first().innerText(), /sync · Something broke[\s\S]*for 30 min/);
+  await noScreenError(page, 'the services');
+});
+
+test('journal: services that cannot be asked are not known, and the events still show', async (t) => {
+  const page = await openApp(t, { path: '/journal', fail: ['ServiceStates'] });
+  await page.getByRole('button', { name: /Not known how the services are/ }).waitFor();
+  await page.getByText('Notification failed').waitFor();
+});
+
 test('journal: an event list that fails says so, and can be tried again', async (t) => {
   const page = await openApp(t, { path: '/journal', fail: ['JournalEvents'] });
   await page.locator('.error[role="alert"]').getByRole('button', { name: 'Retry' }).waitFor();

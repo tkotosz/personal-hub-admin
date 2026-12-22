@@ -107,6 +107,14 @@ h2 { font-size: 17px; } h3 { font-size: 12px; text-transform: uppercase; letter-
 .journal-filter select { width: auto; max-width: 100%; }
 .chain { margin: 0; padding: 0; list-style: none; }
 .chain .r.here b { color: var(--accent); }
+.services { display: flex; align-items: center; gap: 12px; width: 100%; margin-bottom: 12px; text-align: left; }
+.services b, .services .t > span { display: block; }
+.services .t > span { color: var(--muted); font-size: 12.5px; }
+.services .dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+.services .dot.ok { background: var(--ok); } .services .dot.warn { background: var(--warn); } .services .dot.bad { background: var(--bad); }
+.r.problem { align-items: flex-start; }
+.r.problem .t b, .r.problem .t > span { white-space: normal; }
+.r.problem .t p { margin: 4px 0 0; font-size: 13px; overflow-wrap: anywhere; }
 
 /* the services' colors */
 .svc-activities { --svc: var(--activities); } .svc-wornways { --svc: var(--wornways); }
