@@ -1,8 +1,7 @@
 # AGENTS.md
 
 personal-hub-admin is personal-hub's admin app, also the phone app: a widget dashboard (Home) and
-every service's pages, a React app (Vite, TypeScript) served by nginx; a platform service
-personal-hub runs from a pinned image (`tkotosz/personal-hub-admin:<VERSION>`). personal-hub's
+every service's pages, a React app (Vite, TypeScript) served by nginx; a platform service of personal-hub. personal-hub's
 architecture and contract are the source of truth for the API, the login and the file route. How the app is put together: `docs/architecture.md`.
 
 ## Commands
@@ -17,16 +16,18 @@ Everything runs in containers (Node from the pinned image; the browser tests in 
 - `make check` — all three.
 - `make mock` — the app on http://localhost:5180 against the mock API, for working on pages.
   Without Docker: `npm ci && npm run mock`.
-- `make schema` — refreshes `schema/admin.graphql`, the snapshot of the composed admin API, from
-  a running personal-hub (`PLATFORM_DIR`, default `../personal-hub`). Refresh it when a service's
+- `make schema` — refreshes `schema/admin.graphql`, the snapshot of the composed admin API: `make schema
+  from=<file>`, a hub's composed `admin.schema.graphql` (personal-hub keeps it in `var/supergraph/`). Refresh it when a service's
   API changes, in the same change as the widgets and pages that use it.
-- `make image` — builds the image locally.
-- `make dev` — with personal-hub running beside this repository: builds this checkout as
-  `tkotosz/personal-hub-admin:dev` and runs it in the platform in place of the pinned admin app, at
-  `https://admin.localhost` with the `admin` login client (`compose.platform-dev.yaml`): the app
-  against the real services. `make dev-stop` goes back to the pinned image.
-- **A release:** bump `VERSION`, commit, tag `v<VERSION>`, push: the image workflow publishes
-  the image; then bump the pin in personal-hub's `compose.yaml`.
+
+**This repository builds a Docker image and knows nothing of where or how it runs.** What the image accepts is
+in the README ("The image"): keep it in step with the code. Which version runs, with which settings,
+containers, labels and volumes, is decided in personal-hub (`services/admin.yaml`), and so is running this
+checkout on the local hub (there: `make dev service=admin`).
+
+**A release** is a GitHub release `vX.Y.Z` on `main` (`gh release create v1.2.3 --generate-notes`): it runs the
+checks and publishes `tkotosz/personal-hub-admin:X.Y.Z`, once; the tag is the only version. Its notes say
+when a release needs a new setting, container or event label, which then changes in personal-hub with the version.
 
 ## The mock API
 
