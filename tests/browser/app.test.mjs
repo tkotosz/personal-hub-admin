@@ -414,6 +414,22 @@ function recordMutations(page) {
   return sent;
 }
 
+test("Apps opens the pages beside a service's main one", async (t) => {
+  const page = await openApp(t);
+  for (const [name, address, shown] of [
+    ['Coupons', /\/coupons$/, page.getByRole('heading', { name: 'Coupons' })],
+    ['YouTube', /\/sources\?youtube=1$/, page.getByRole('heading', { name: 'YouTube' })],
+    ['Movie discoveries', /\/sources\?movies=1$/, page.getByRole('heading', { name: 'Movie discoveries' })],
+    ['Upcoming releases', /\/sources\?releases=US$/, page.getByRole('heading', { name: 'Upcoming releases' })],
+    ['Daybreak', /\/morning$/, page.getByRole('button', { name: 'Close Daybreak' })],
+  ]) {
+    await page.goto(APP + '/apps');
+    await page.locator('.apps').getByRole('link', { name, exact: true }).click();
+    await page.waitForURL(address);
+    await shown.waitFor();
+  }
+});
+
 test('coupons: from the list to the barcode for the till, then used', async (t) => {
   const page = await openApp(t);
   const sent = recordMutations(page);

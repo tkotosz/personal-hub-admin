@@ -1,11 +1,11 @@
 import { useEffect, type ReactNode } from 'react';
 import { service, type ServiceId } from '../services.ts';
 
-/** The service's sign on its color: widgets, Apps, Quick add. */
-export function ServiceIcon({ id }: { id: ServiceId }) {
+/** The service's sign (or the one given, a page's own) on its color: widgets, Apps, Quick add. */
+export function ServiceIcon({ id, sign = service(id).sign }: { id: ServiceId; sign?: ReactNode }) {
   return (
     <span className={`ic svc-${id}`} aria-hidden="true">
-      {service(id).sign}
+      {sign}
     </span>
   );
 }

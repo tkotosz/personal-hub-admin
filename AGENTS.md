@@ -59,6 +59,8 @@ Everything runs in containers (Node from the pinned image; the browser tests in 
   (unknown ids are dropped from saved layouts).
 - A list widget's row gives `to`, its item's address, whenever the item has a page or a view of
   its own; the card follows it (a list or visual card is not one link, a tile is).
+- Every page has a tile in Apps: a new one that is not its service's main page goes into
+  `MORE_PAGES` in `src/services.ts` (`src/services.test.ts` checks the shell's routes).
 - Page addresses are stable (`/matters`, `/activities?activity=<id>`,
   `/browse?path=…`): notification and search links point at them.
 - A page or widget never fails the whole screen: a widget shows "could not load" with Retry,
