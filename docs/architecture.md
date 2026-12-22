@@ -15,7 +15,8 @@ sends the owner back through the login (`SessionExpired` from `src/api.ts`).
 
 The composed API holds only the services that are running. At start the shell asks the API for
 its root query and mutation fields (introspection, `src/available.ts`) and keeps them as the
-available set. `src/services.ts` names, per service, the root field that shows it runs. Whatever
+available set. `src/services.ts` names, per service, the root field that shows it runs, and the pages
+beside a service's main one (Coupons, Daybreak): Apps shows a tile for each. Whatever
 belongs to a service that is not running is marked so (the Apps grid) or left out (Quick add,
 Edit Home's catalog); nothing asks a field the API does not have.
 

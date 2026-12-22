@@ -1,28 +1,27 @@
 import { useAvailable } from '../available.ts';
-import { SERVICES, type Service } from '../services.ts';
+import { APPS } from '../services.ts';
 import { PageHead, ServiceIcon } from '../ui/parts.tsx';
 
-/** Apps: every service, opening its pages in this app; Search has its own tab. */
+/** Apps: every page of this app, so each is reached without a widget or a link; Search has its own tab. */
 export function AppsPage({ navigate }: { navigate: (to: string) => void }) {
   const available = useAvailable();
-  const running = (s: Service) => available.queries.has(s.field);
   return (
     <>
-      <PageHead title="Apps" sub="Every service's pages." />
+      <PageHead title="Apps" sub="Every page of the hub." />
       <div className="apps">
-        {SERVICES.filter((s) => s.id !== 'search').map((s) => (
+        {APPS.map((p) => (
           <a
-            key={s.id}
-            href={s.path}
-            className={running(s) ? undefined : 'off'}
+            key={p.path}
+            href={p.path}
+            className={available.queries.has(p.field) ? undefined : 'off'}
             onClick={(e) => {
               e.preventDefault();
-              navigate(s.path);
+              navigate(p.path);
             }}
           >
-            <ServiceIcon id={s.id} />
-            <b>{s.name}</b>
-            {!running(s) && <span className="muted">not running</span>}
+            <ServiceIcon id={p.service} sign={p.sign} />
+            <b>{p.name}</b>
+            {!available.queries.has(p.field) && <span className="muted">not running</span>}
           </a>
         ))}
       </div>

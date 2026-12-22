@@ -52,4 +52,21 @@ export const SERVICES: Service[] = [
   { id: 'search', name: 'Search', sign: '⌕', path: '/search', field: 'search' },
 ];
 
+/** A page with a tile in Apps: a service's main one, or one beside it. */
+export type AppPage = Pick<Service, 'name' | 'sign' | 'path' | 'field'> & { service: ServiceId };
+
+const MORE_PAGES: AppPage[] = [
+  { service: 'brain', name: 'Coupons', sign: '✂', path: '/coupons', field: 'brainMemories' },
+  { service: 'sync', name: 'Daybreak', sign: '☀', path: '/morning', field: 'syncSources' },
+  { service: 'sync', name: 'YouTube', sign: '▷', path: '/sources?youtube=1', field: 'syncYouTubeUploads' },
+  { service: 'sync', name: 'Movie discoveries', sign: '✧', path: '/sources?movies=1', field: 'syncItems' },
+  { service: 'sync', name: 'Upcoming releases', sign: '◷', path: '/sources?releases=US', field: 'syncReleases' },
+];
+
+/** What Apps shows: every service's page, its other pages right after it. Search has its own tab. */
+export const APPS: AppPage[] = SERVICES.filter((s) => s.id !== 'search').flatMap(({ id, name, sign, path, field }) => [
+  { service: id, name, sign, path, field },
+  ...MORE_PAGES.filter((p) => p.service === id),
+]);
+
 export const service = (id: ServiceId): Service => SERVICES.find((s) => s.id === id)!;
