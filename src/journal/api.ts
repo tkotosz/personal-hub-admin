@@ -9,6 +9,8 @@ export type JournalEvent = {
   subject: string | null;
   time: string;
   outcome: 'OK' | 'FAILED';
+  /** Who did it: `owner`, `system`, `automations` or an agent (`claude`); null when nobody is named. */
+  actor: string | null;
   receivedBy: string[];
   traceId: string | null;
 };
@@ -26,6 +28,7 @@ export type EventFilter = {
   exceptTypes?: string[];
   traceId?: string;
   outcome?: 'FAILED';
+  actors?: string[];
 };
 
 /**
@@ -37,11 +40,12 @@ export const BOOKKEEPING = ['automations.run.finished', '*.searchDocument.*', '*
 /** The most events of one chain an opened event shows. */
 export const CHAIN_LIMIT = 100;
 
-const EVENT = 'id cursor source type subject time outcome receivedBy traceId';
+const EVENT = 'id cursor source type subject time outcome actor receivedBy traceId';
 
-export function filterOf(show: Show, source: string | null): EventFilter {
+export function filterOf(show: Show, source: string | null, actor: string | null): EventFilter {
   return {
     ...(source === null ? {} : { sources: [source] }),
+    ...(actor === null ? {} : { actors: [actor] }),
     ...(show === 'events' ? { exceptTypes: BOOKKEEPING } : {}),
     ...(show === 'failures' ? { outcome: 'FAILED' as const } : {}),
   };
