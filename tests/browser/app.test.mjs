@@ -353,6 +353,8 @@ const PAGES = [
   '/activities?from=2026-12-01',
   '/browse',
   '/browse?path=inbox',
+  '/photos',
+  '/photos?month=2025-12',
   '/media',
   '/media?status=IN_PROGRESS',
   '/media?entry=m1',
@@ -454,6 +456,47 @@ test("Apps opens the pages beside a service's main one", async (t) => {
     await page.waitForURL(address);
     await shown.waitFor();
   }
+});
+
+test('photos: by month, more of them, found by words, and an import started', async (t) => {
+  const page = await openApp(t, { path: '/photos' });
+  const sent = recordMutations(page);
+  await page.getByRole('status').getByText('41 of 103 parts read').waitFor();
+  const photos = page.locator('.photos a');
+  await photos.nth(59).waitFor();
+  assert.equal(await photos.count(), 60);
+  assert.equal(await photos.first().getAttribute('href'), 'https://photos.google.com/photo/example-0');
+  assert.ok(await photos.first().locator('img').evaluate((img) => img.decode().then(() => img.naturalWidth > 0)), 'the thumbnail is drawn');
+  await page.getByRole('button', { name: 'Load more' }).click();
+  await photos.nth(69).waitFor();
+
+  await page.getByRole('button', { name: '2025', exact: true }).click();
+  await page.waitForURL(/\?month=2025-12$/);
+  await page.getByRole('button', { name: 'Videos' }).click();
+  await page.waitForFunction(() => document.querySelectorAll('.photos a').length === 10);
+
+  await page.getByRole('button', { name: 'All', exact: true }).click();
+  await page.getByLabel('Find photos').fill('lake');
+  await page.getByLabel('Find photos').press('Enter');
+  await page.getByRole('heading', { name: '1 found' }).waitFor();
+  assert.equal(await photos.count(), 1);
+
+  await page.getByRole('button', { name: 'Imports' }).click();
+  await page.getByText('1 part failed').waitFor();
+  await page.getByLabel("Folder in the hub's files").fill('photos/imports/2027-01-20');
+  await Promise.all([
+    page.waitForRequest((request) => request.postData()?.includes('mutation ImportPhotos') ?? false),
+    page.getByRole('button', { name: 'Import', exact: true }).click(),
+  ]);
+  assert.deepEqual(sent, [{ name: 'ImportPhotos', variables: { directory: 'photos/imports/2027-01-20' } }]);
+});
+
+test('an activity shows the photos taken during it, and none when photos is not running', async (t) => {
+  const page = await openApp(t, { path: '/activities?activity=a1' });
+  await page.getByRole('region', { name: 'Photos' }).locator('.photos a').first().waitFor();
+
+  const without = await openApp(t, { path: '/activities?activity=a1', missing: ['photos'] });
+  assert.equal(await without.getByRole('region', { name: 'Photos' }).count(), 0);
 });
 
 test('brain: found by words, narrowed to a kind, then the page of a memory', async (t) => {

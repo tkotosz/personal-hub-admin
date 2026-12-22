@@ -4,7 +4,7 @@
 :root {
   --bg: #0e0f11; --card: #17181c; --card2: #1d1f24; --line: #26282e; --text: #eceef2;
   --muted: #8b8f99; --accent: #f97316; --ok: #4ade80; --warn: #fbbf24; --bad: #f87171;
-  --activities: #fb923c; --wornways: #f97362; --media: #f472b6;
+  --activities: #fb923c; --wornways: #f97362; --media: #f472b6; --photos: #4fd1c5;
   --inventory: #34d399; --bills: #facc15; --mail: #60a5fa; --files: #38bdf8; --shares: #fdba74;
   --notifications: #c084fc; --automations: #2dd4bf; --connections: #94a3b8; --search: #e5e7eb;
   --sync: #a3e635; --brain: #e879f9; --journal: #a5b4fc;
@@ -118,7 +118,7 @@ h2 { font-size: 17px; } h3 { font-size: 12px; text-transform: uppercase; letter-
 
 /* the services' colors */
 .svc-activities { --svc: var(--activities); } .svc-wornways { --svc: var(--wornways); }
-.svc-media { --svc: var(--media); } .svc-inventory { --svc: var(--inventory); } .svc-bills { --svc: var(--bills); }
+.svc-media { --svc: var(--media); } .svc-photos { --svc: var(--photos); } .svc-inventory { --svc: var(--inventory); } .svc-bills { --svc: var(--bills); }
 .svc-mail { --svc: var(--mail); } .svc-files { --svc: var(--files); } .svc-shares { --svc: var(--shares); }
 .svc-notifications { --svc: var(--notifications); } .svc-automations { --svc: var(--automations); }
 .svc-connections { --svc: var(--connections); } .svc-search { --svc: var(--search); } .svc-sync { --svc: var(--sync); }
@@ -247,3 +247,10 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; margin:
 .form .field .chips, .form .field .card { margin: 0; }
 .pick .r[aria-pressed='true'] .t > b, .pick .r[aria-pressed='true'] .end { color: var(--accent); }
 .note { font-weight: 400; }
+
+/* Photos: square thumbnails, as many beside each other as fit; a video's length in the corner */
+.photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 4px; }
+.photos a { position: relative; aspect-ratio: 1; overflow: hidden; border-radius: 8px; background: var(--card2); display: grid; place-items: center; }
+.photos img { width: 100%; height: 100%; object-fit: cover; }
+.photos a > .muted { font-size: 11px; padding: 6px; overflow-wrap: anywhere; }
+.photos .length { position: absolute; right: 5px; bottom: 5px; font-size: 11px; padding: 1px 6px; border-radius: 6px; background: #000a; color: #fff; }

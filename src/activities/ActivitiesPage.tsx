@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { graphql } from '../api.ts';
+import { useAvailable } from '../available.ts';
+import { PhotosDuring } from '../photos/PhotoGrid.tsx';
 import type { PageProps } from '../shell/Shell.tsx';
 import { count, hoursMinutes, km, sportName, when } from '../ui/format.ts';
 import { ErrorNote, PageHead, Rows, Sheet } from '../ui/parts.tsx';
@@ -238,13 +240,14 @@ function ImportSheet({ busy, onClose, onImport }: { busy: boolean; onClose: () =
   );
 }
 
-/** One activity: its track and numbers, where it is elsewhere, its name to change. */
+/** One activity: its track and numbers, the photos taken during it, where it is elsewhere, its name to change. */
 function OpenedActivity({ id, token, navigate, onSessionExpired, onRenamed }: { id: string; token: string; navigate: (to: string) => void; onSessionExpired: () => void; onRenamed: () => void }) {
   const { busy, error, run, succeeded } = useApi(onSessionExpired);
   const [activity, setActivity] = useState<Activity | null | undefined>(undefined);
   const [points, setPoints] = useState<Track | null>(null);
   const [editing, setEditing] = useState<{ name: string; description: string } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const hasPhotos = useAvailable().queries.has('photos');
 
   useEffect(() => {
     void run(async () => {
@@ -316,6 +319,14 @@ function OpenedActivity({ id, token, navigate, onSessionExpired, onRenamed }: { 
         </div>
       </div>
       {activity.description !== '' && <p className="card prose">{activity.description}</p>}
+      {hasPhotos && (
+        <PhotosDuring
+          from={activity.startedAt}
+          to={new Date(Date.parse(activity.startedAt) + activity.durationSeconds * 1000).toISOString()}
+          token={token}
+          onSessionExpired={onSessionExpired}
+        />
+      )}
       <div className="card">
         <Rows
           empty="Not known elsewhere."
