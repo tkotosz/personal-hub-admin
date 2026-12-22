@@ -7,7 +7,7 @@
 //
 // It is also the Android share target's end (the manifest's `share_target`): what is shared to the
 // installed app arrives as a POST to /share-target, is kept in the browser's cache (`shared`, under
-// /shared/<id>, one entry per file), and /share/<id> opens, where the owner picks its matter.
+// /shared/<id>, one entry per file), and /share/<id> opens, where the owner keeps it in the brain.
 // Nothing else is cached or intercepted: the app always loads fresh. Keep this file the one worker.
 
 self.addEventListener('install', () => self.skipWaiting());

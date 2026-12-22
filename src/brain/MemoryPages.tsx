@@ -5,7 +5,7 @@ import { useAvailable } from '../available.ts';
 import { today } from '../matters/format.ts';
 import type { PageProps } from '../shell/Shell.tsx';
 import { count, when } from '../ui/format.ts';
-import { Back, Chips, ErrorNote, Facts, PageHead, Pill, Sheet } from '../ui/parts.tsx';
+import { Back, Chips, ErrorNote, Facts, PageHead, Pill, Sheet, WithLinks } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
 import { couponPath } from './coupons.ts';
 import {
@@ -302,7 +302,9 @@ function MemoryView({ token, id, navigate, onSessionExpired }: PageProps & { id:
         {memory.notes.map((n) => (
           <div className="r" key={n.id}>
             <div className="t wrap">
-              <b className="prose note">{n.text}</b>
+              <b className="prose note">
+                <WithLinks text={n.text} />
+              </b>
               <span>
                 {when(n.writtenAt)}, by {MAKER[n.madeBy] ?? n.madeBy.toLowerCase()}
                 {!deleted && (

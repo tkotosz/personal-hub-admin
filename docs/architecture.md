@@ -88,6 +88,10 @@ followed, and only with the owner's approval of the exact text (`?memory=<id>`).
 memories with the most votes that fit in its length, with those next in line. `?core=<id>` opens one with
 its votes, and the owner votes there; the brain weighs the votes and decides what is in.
 
+What is shared to the installed app from the phone waits in the browser's cache until `/share/<id>` keeps
+it in the brain: as a new note, or on a memory found by typing; files go to `brain/<kind>/<memory uuid>/`
+(`src/share/`). When a step fails, trying again goes on from it, so nothing is kept twice.
+
 A store's coupon is a memory of the brain service with a page of its own, `/coupons/<id>` (its reminder's
 link): the barcode drawn from its text (`src/brain/Barcode.tsx`, loaded with the page), full screen on
 white for the till, and Used, which writes the day on the memory and then withdraws the reminder
