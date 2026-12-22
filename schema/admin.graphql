@@ -333,6 +333,14 @@ type Query {
   How busy each service was in the last minutes (1 to 1440).
   """
   journalActivity(minutes: Int = 10): JournalActivity!
+  """
+  How every service is now, by the platform's alerts, read once a minute.
+  """
+  serviceStates: ServiceStates!
+  """
+  The problems that ended in the last days (1 to 30), the last to end first, at most 200.
+  """
+  pastServiceProblems(days: Int = 1): [ServiceProblem!]!
   mailStatus: MailStatus!
   """
   A message by its Gmail id; null when there is none.
@@ -2263,6 +2271,78 @@ type JournalActivity {
   Every running service, by name, the quiet ones too.
   """
   services: [JournalServiceActivity!]!
+}
+
+"""
+How a service is.
+"""
+enum ServiceHealth {
+  OK
+  """
+  It works, and something needs the owner.
+  """
+  ATTENTION
+  FAILING
+  """
+  Nobody knows: the alerts have not answered for 10 minutes, or nothing is measured.
+  """
+  UNKNOWN
+}
+
+"""
+What is wrong with a service, or was, as the platform's alerts say. Kept for 30 days once over.
+"""
+type ServiceProblem {
+  id: ID!
+  """
+  The service, or a part of the platform (`proxy`, `backup`).
+  """
+  service: String!
+  """
+  The alert's name.
+  """
+  title: String!
+  """
+  What it means and what to look at.
+  """
+  detail: String!
+  """
+  FAILING or ATTENTION.
+  """
+  health: ServiceHealth!
+  """
+  How many times the alert fired at once, at most: a run that broke fires for itself.
+  """
+  alerts: Int!
+  since: DateTime!
+  """
+  Null while it goes on.
+  """
+  endedAt: DateTime
+}
+
+type ServiceState {
+  service: String!
+  health: ServiceHealth!
+  """
+  Since when; null for a service that is all right.
+  """
+  since: DateTime
+  """
+  Those going on, the longest first.
+  """
+  problems: [ServiceProblem!]!
+}
+
+type ServiceStates {
+  """
+  When the alerts last answered; null: never.
+  """
+  checkedAt: DateTime
+  """
+  Every running service, by name, and any part of the platform that has a problem.
+  """
+  services: [ServiceState!]!
 }
 
 """

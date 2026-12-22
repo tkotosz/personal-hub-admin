@@ -15,6 +15,7 @@ import {
   type Show,
 } from './api.ts';
 import { ACTORS, actorName, eventName, moment, route, signOf } from './events.ts';
+import { Services } from './Services.tsx';
 
 const SHOWS: { value: Show; label: string }[] = [
   { value: 'events', label: 'Events' },
@@ -31,12 +32,13 @@ const HINT: Record<Show, string> = {
 /** Sent by the same service with the same id: one event, whichever page or chain gave it. */
 const keyOf = (event: JournalEvent): string => `${event.source}/${event.id}`;
 
-/** The journal: what happened in the hub in the last 30 days. `?show=`, `?service=`, `?by=` narrow it. */
+/** The journal: how the services are, and what happened in the hub in the last 30 days. `?show=`, `?service=`, `?by=` narrow it. */
 export function JournalPage({ token, search, navigate, onSessionExpired }: PageProps) {
   const { busy, error, run } = useApi(onSessionExpired);
   const [page, setPage] = useState<EventPage | null>(null);
   const [services, setServices] = useState<ServiceActivity[]>([]);
   const [opened, setOpened] = useState<JournalEvent | null>(null);
+  const [asked, setAsked] = useState(0);
   const show = SHOWS.find((s) => s.value === search.get('show'))?.value ?? 'events';
   const source = search.get('service');
   const actor = search.get('by');
@@ -71,10 +73,18 @@ export function JournalPage({ token, search, navigate, onSessionExpired }: PageP
   return (
     <>
       <PageHead title="Journal" sub="What happened in the hub in the last 30 days, newest first.">
-        <button className="btn" disabled={busy} onClick={() => void reload()}>
+        <button
+          className="btn"
+          disabled={busy}
+          onClick={() => {
+            setAsked(asked + 1);
+            void reload();
+          }}
+        >
           Refresh
         </button>
       </PageHead>
+      <Services token={token} asked={asked} onSessionExpired={onSessionExpired} />
       <div className="toolbar journal-filter">
         <Chips label="Show" value={show} choices={SHOWS} onChange={(value) => narrow({ show: value })} />
         <select aria-label="Service" value={source ?? ''} onChange={(e) => narrow({ source: e.target.value === '' ? null : e.target.value })}>

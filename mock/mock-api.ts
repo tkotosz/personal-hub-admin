@@ -22,7 +22,7 @@ import { graphql, isObjectType, type GraphQLSchema } from 'graphql';
 import type { Plugin } from 'vite';
 
 import { cutoff, editionDay } from '../src/morning/edition.ts';
-import { journalActivity, journalEvents } from './journal.ts';
+import { journalActivity, journalEvents, pastServiceProblems, serviceStates } from './journal.ts';
 import { releaseWindow } from '../src/sync/releases.ts';
 
 const OWNER = 'owner@example.com';
@@ -175,6 +175,8 @@ function mockSchema(): GraphQLSchema {
       Query: {
         journalEvents,
         journalActivity,
+        serviceStates,
+        pastServiceProblems,
         connectionsStatus: () => ({ credentials: [{ provider: 'youtube', status: 'CONNECTED', grants: [{ service: 'sync' }] }, { provider: 'tmdb', status: 'CONNECTED', grants: [{ service: 'sync' }] }] }),
         syncYouTubeUploads: uploads,
         syncReleases: openings,

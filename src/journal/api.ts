@@ -81,3 +81,42 @@ export async function loadServices(token: string): Promise<ServiceActivity[]> {
   );
   return data.journalActivity.services;
 }
+
+/** `ATTENTION`: it works, and something needs the owner. `UNKNOWN`: nobody looked. */
+export type ServiceHealth = 'OK' | 'ATTENTION' | 'FAILING' | 'UNKNOWN';
+
+export type ServiceProblem = {
+  id: string;
+  service: string;
+  title: string;
+  detail: string;
+  health: ServiceHealth;
+  since: string;
+  /** null while it goes on. */
+  endedAt: string | null;
+};
+
+export type ServiceState = { service: string; health: ServiceHealth; since: string | null; problems: ServiceProblem[] };
+
+/** `checkedAt`: when the platform's alerts last answered; null: never. */
+export type ServiceStates = { checkedAt: string | null; services: ServiceState[] };
+
+const PROBLEM = 'id service title detail health since endedAt';
+
+/** How every service is now. */
+export async function loadStates(token: string): Promise<ServiceStates> {
+  const data = await graphql<{ serviceStates: ServiceStates }>(
+    token,
+    `query ServiceStates { serviceStates { checkedAt services { service health since problems { ${PROBLEM} } } } }`,
+  );
+  return data.serviceStates;
+}
+
+/** How many days back the opened line looks. */
+export const PAST_DAYS = 7;
+
+/** What was wrong and is over, the last to end first. */
+export async function loadPastProblems(token: string): Promise<ServiceProblem[]> {
+  const data = await graphql<{ pastServiceProblems: ServiceProblem[] }>(token, `query PastServiceProblems { pastServiceProblems(days: ${PAST_DAYS}) { ${PROBLEM} } }`);
+  return data.pastServiceProblems;
+}
