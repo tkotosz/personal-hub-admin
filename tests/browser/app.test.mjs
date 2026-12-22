@@ -1032,8 +1032,9 @@ test('journal: bookkeeping is hidden, failures alone, one service, and an event 
   assert.equal(new URL(page.url()).search, '?show=failures');
 
   await page.getByRole('button', { name: 'Everything' }).click();
+  await rows.nth(49).waitFor();
   await page.getByRole('button', { name: 'Load more' }).click();
-  await page.waitForLoadState('networkidle');
+  await rows.nth(59).waitFor();
   assert.equal(await rows.count(), 60);
 
   await page.getByRole('combobox', { name: 'Service' }).selectOption('wornways');
