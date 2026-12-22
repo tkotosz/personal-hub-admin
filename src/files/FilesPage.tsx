@@ -34,8 +34,13 @@ import {
  * files are kept (Google Drive).
  */
 export function FilesPage({ token, search, navigate, onSessionExpired }: PageProps) {
-  const path = search.get('path');
-  const { busy, error, setError, run, succeeded } = useApi(onSessionExpired);
+  // A link to one file (?file=<id>, as notifications and search give) opens it, in the folder it is in now:
+  // the link may be older than its last move.
+  const fileId = search.get('file');
+  const [linked, setLinked] = useState<{ id: string; folder: string | null } | null>(null);
+  const looking = fileId !== null && linked?.id !== fileId;
+  const path = (looking || fileId === null ? null : (linked?.folder ?? null)) ?? search.get('path');
+  const { busy, error, run, succeeded } = useApi(onSessionExpired);
   const [folders, setFolders] = useState<Folder[] | null>(null);
   const [directory, setDirectory] = useState<Directory | null | undefined>(undefined);
   const [drive, setDrive] = useState<DriveStatus | null>(null);
@@ -62,20 +67,24 @@ export function FilesPage({ token, search, navigate, onSessionExpired }: PagePro
     [run, token, path],
   );
   useEffect(() => {
+    if (looking) return;
     setDirectory(undefined);
     void reload();
-  }, [reload]);
+  }, [reload, looking]);
 
-  // A link to one file (?file=<id>, as notifications and search give) opens it straight away.
-  const fileId = search.get('file');
   useEffect(() => {
     if (fileId === null) return;
-    void run(async () => {
-      const file = await getFile(token, fileId);
-      if (file === null) setError('That file is no longer in the hub.');
-      else setOpened(file);
+    let current = true;
+    void run(() => getFile(token, fileId)).then((file) => {
+      if (!current || file === undefined) return;
+      setLinked({ id: fileId, folder: file === null ? null : directoryOf(file.path) });
+      setOpened(file);
     });
-  }, [run, token, fileId, setError]);
+    return () => {
+      current = false;
+    };
+  }, [run, token, fileId]);
+  const gone = fileId !== null && !looking && linked?.folder === null;
 
   const loadMore = () =>
     run(async () => {
@@ -155,7 +164,7 @@ export function FilesPage({ token, search, navigate, onSessionExpired }: PagePro
       </PageHead>
       <input ref={picker} type="file" multiple hidden aria-label="Files to upload" onChange={(e) => void upload(e.target.files)} />
       {notice !== null && <p className="ok" role="status">{notice}</p>}
-      <ErrorNote message={error} />
+      <ErrorNote message={error ?? (gone ? 'That file is no longer in the hub.' : null)} />
       {uploading !== null && (
         <p className="muted" role="status">
           Uploading {uploading.name}: {Math.round(uploading.fraction * 100)}%
