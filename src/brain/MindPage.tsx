@@ -49,13 +49,15 @@ function Mind({ token, search, navigate, onSessionExpired }: PageProps) {
   const of = agentIn(search);
   const { error, run } = useApi(onSessionExpired);
   const [all, setAll] = useState<Guidance[] | null>(null);
-  const [core, setCore] = useState<Core | null>(null);
+  const [loaded, setLoaded] = useState<{ of: Agent; core: Core } | null>(null);
+  // never one agent's core under another's name, while the other one's is on its way
+  const core = loaded?.of === of ? loaded.core : null;
   const reload = useCallback(
     () =>
       run(async () => {
         const [guidance, top] = await Promise.all([loadGuidance(token), loadCore(token, of)]);
         setAll(guidance);
-        setCore(top);
+        setLoaded({ of, core: top });
       }),
     [run, token, of],
   );
