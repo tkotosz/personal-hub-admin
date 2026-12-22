@@ -45,6 +45,20 @@ export function sharedUrl(shared: Pick<Shared, 'url' | 'text'>): string | null {
   return shared.text.match(/https?:\/\/\S+/i)?.[0] ?? null;
 }
 
+/** What only says who sent the link, never which page it is. */
+const TRACKING = /^(utm_.+|fbclid|gclid|igsh|igshid|mc_cid|mc_eid)$/;
+
+/** The address a page is kept under, so the same page shared twice has the same one; null for one that is no address. */
+export function pageAddress(url: string): string | null {
+  if (!URL.canParse(url)) return null;
+  const page = new URL(url);
+  const tracking = [...page.searchParams.keys()].filter((name) => TRACKING.test(name) || (name === 'si' && /(^|\.)youtu(be\.com|\.be)$/.test(page.hostname)));
+  for (const name of tracking) page.searchParams.delete(name);
+  // `#:~:text=…` is the text Chrome highlights in a page shared from a selection.
+  page.hash = page.hash.replace(/:~:.*$/, '');
+  return page.href.replace(/#$/, '');
+}
+
 /** The text without the address (what is left is a note, when anything is). */
 export function sharedNote(shared: Pick<Shared, 'url' | 'text' | 'title'>): string {
   const url = sharedUrl(shared);
@@ -61,9 +75,9 @@ export function sharedTitle(shared: Pick<Shared, 'title' | 'url' | 'text' | 'fil
   return title.length <= LONGEST_TITLE ? title : `${title.slice(0, LONGEST_TITLE - 1)}…`;
 }
 
-/** The text of the note it becomes: its words, then its address. */
-export function sharedText(shared: Pick<Shared, 'url' | 'text' | 'title'>): string {
-  return [sharedNote(shared), sharedUrl(shared) ?? ''].filter((part) => part !== '').join('\n');
+/** The text of the note it becomes, alone or on another memory: its words, then its address. */
+export function noteWith(words: string, url: string | null): string {
+  return [words.trim(), url === null || words.includes(url) ? '' : url].filter((part) => part !== '').join('\n');
 }
 
 /** The note on a memory it is added to: the shared title comes first, since no title of its own holds it. */

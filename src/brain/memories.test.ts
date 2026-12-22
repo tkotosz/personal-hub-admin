@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contextMemory, filePath, happenedText, listLine, memoryId, memoryPath, numbered, propertyFacts, referenceView, relation, reminderContext } from './memories.ts';
+import { bookmarked, contextMemory, filePath, happenedText, listLine, memoryId, memoryPath, numbered, propertyFacts, referenceView, relation, reminderContext, siteOf } from './memories.ts';
 
 it("keeps the slash of a memory's id in its address, as search writes it", () => {
   expect(memoryPath('owner/m1')).toBe('/brain/memories/owner/m1');
@@ -79,4 +79,14 @@ it('tells the memories of a kind apart', () => {
   expect(listLine({ ...listed, kind: 'PERSON', properties: { birthday: '03-15' } })).toBe('born 15 March');
   expect(listLine({ ...listed, kind: 'CONTRACT', properties: { number: 'EX-1' }, happenedFrom: new Date(2031, 4, 1).toISOString() })).toBe('EX-1 · 1 May 2031');
   expect(listLine({ ...listed, kind: 'NOTE', properties: null })).toBe('note');
+  expect(listLine({ ...listed, kind: 'BOOKMARK', properties: { site: 'example.com' } })).toBe('example.com');
+});
+
+it('knows the page a bookmark is of', () => {
+  const reference = (address: string) => ({ id: address, address, smallCopy: {}, goneAt: null, brokenAt: null });
+  const references = [reference('hub://files/f1'), reference('https://www.example.com/a')];
+  expect(bookmarked({ kind: 'BOOKMARK', references })).toBe('https://www.example.com/a');
+  expect(bookmarked({ kind: 'BOOKMARK', references: [] })).toBeNull();
+  expect(bookmarked({ kind: 'NOTE', references })).toBeNull();
+  expect(siteOf('https://www.example.com/a')).toBe('example.com');
 });

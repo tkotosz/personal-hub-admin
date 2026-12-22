@@ -91,8 +91,10 @@ memories with the most votes that fit in its length, with those next in line. `?
 its votes, and the owner votes there; the brain weighs the votes and decides what is in.
 
 What is shared to the installed app from the phone waits in the browser's cache until `/share/<id>` keeps
-it in the brain: as a new note, or on a memory found by typing; files go to `brain/<kind>/<memory uuid>/`
-(`src/share/`). When a step fails, trying again goes on from it, so nothing is kept twice.
+it in the brain: a link as a bookmark, anything else as a note, or on a memory found by typing; files go to
+`brain/<kind>/<memory uuid>/` (`src/share/`). A web address belongs to one memory at most, so a page shared
+again (without what only tracks who shared it) goes to the memory that has it. When a step fails, trying
+again goes on from it, so nothing is kept twice.
 
 A store's coupon is a memory of the brain service with a page of its own, `/coupons/<id>` (its reminder's
 link): the barcode drawn from its text (`src/brain/Barcode.tsx`, loaded with the page), full screen on

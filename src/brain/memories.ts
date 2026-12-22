@@ -3,7 +3,7 @@ import { AlreadyThere, directoryOf, nameOf, uploadFile, type UploadedFile } from
 import { adminRoute } from '../search/api.ts';
 
 /** The brain's memories: what one holds, finding them, and the changes its page makes. */
-export type Kind = 'NOTE' | 'PERSON' | 'CONTRACT' | 'ORGANIZATION' | 'PLACE' | 'TOPIC' | 'COUPON' | 'ACTIVITY' | 'MAIL' | 'CONTEXT';
+export type Kind = 'NOTE' | 'BOOKMARK' | 'PERSON' | 'CONTRACT' | 'ORGANIZATION' | 'PLACE' | 'TOPIC' | 'COUPON' | 'ACTIVITY' | 'MAIL' | 'CONTEXT';
 export type Summary = { id: string; kind: Kind; title: string; happenedFrom: string | null; deleted: boolean };
 export type Note = { id: string; text: string; madeBy: string; writtenAt: string };
 export type Reference = { id: string; address: string; smallCopy: unknown; goneAt: string | null; brokenAt: string | null };
@@ -39,6 +39,7 @@ export type Changed = { actionId: string | null; userErrors: UserError[] };
 /** Every kind with its name for one and for many, the ones kept by hand first. */
 export const KINDS: { kind: Kind; one: string; many: string }[] = [
   { kind: 'NOTE', one: 'note', many: 'Notes' },
+  { kind: 'BOOKMARK', one: 'bookmark', many: 'Bookmarks' },
   { kind: 'PERSON', one: 'person', many: 'People' },
   { kind: 'CONTRACT', one: 'contract', many: 'Contracts' },
   { kind: 'ORGANIZATION', one: 'organization', many: 'Organizations' },
@@ -121,6 +122,26 @@ export const undo = (token: string, actionId: string) => change(token, 'UndoMemo
 /** A new memory of kind note, still without its text (`addNote` writes it). */
 export const createNote = (token: string, title: string) =>
   change(token, 'CreateNote', 'createBrainMemory', 'CreateBrainMemoryInput', { kind: 'NOTE', title, origin: 'the owner wrote it in the admin app' }, 'memory { id }');
+
+/** A web page kept to find again, still without its address (`addAddress` gives it): its host is what the list shows. */
+export const createBookmark = (token: string, title: string, url: string) =>
+  change(token, 'CreateBookmark', 'createBrainMemory', 'CreateBrainMemoryInput', { kind: 'BOOKMARK', title, origin: 'the owner kept it in the admin app', properties: { site: siteOf(url) } }, 'memory { id }');
+export const addAddress = (token: string, id: string, url: string, title: string) =>
+  change(token, 'AddMemoryAddress', 'addBrainReference', 'AddBrainReferenceInput', { memoryId: id, address: url, smallCopy: { title } });
+
+export type AtAddress = Pick<Memory, 'id' | 'kind' | 'title' | 'deletedAt'>;
+/** The memory that has this web address, deleted or not; null when none has it. */
+export async function memoryAt(token: string, url: string): Promise<AtAddress | null> {
+  const data = await graphql<{ brainMemoryAt: AtAddress | null }>(token, 'query MemoryAt($address: String!) { brainMemoryAt(address: $address) { id kind title deletedAt } }', { address: url });
+  return data.brainMemoryAt;
+}
+
+/** `https://www.example.com/a` → `example.com` */
+export const siteOf = (url: string): string => new URL(url).host.replace(/^www\./, '');
+
+/** The page a bookmark is of: its first web address. */
+export const bookmarked = ({ kind, references }: Pick<Memory, 'kind' | 'references'>): string | null =>
+  kind === 'BOOKMARK' ? (references.find((r) => /^https?:\/\//.test(r.address))?.address ?? null) : null;
 
 /** Where a memory's file is kept: `brain/<kind>/<memory uuid>/<name>`, the brain's own convention. */
 export function filePath(memory: Pick<Memory, 'id' | 'kind'>, name: string): string {
@@ -241,6 +262,6 @@ export function listLine({ kind, properties, happenedFrom }: Listed): string {
   const own =
     kind === 'PERSON' && birthday !== null
       ? `born ${new Date(2000, Number(birthday[1]) - 1, Number(birthday[2])).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}`
-      : kind === 'MAIL' ? text('from') : kind === 'CONTRACT' ? text('number') : kind === 'ACTIVITY' ? text('sport') : null;
+      : kind === 'MAIL' ? text('from') : kind === 'CONTRACT' ? text('number') : kind === 'ACTIVITY' ? text('sport') : kind === 'BOOKMARK' ? text('site') : null;
   return [own ?? kindName(kind), happenedFrom === null ? null : moment(happenedFrom)].filter((part) => part !== null).join(' · ');
 }

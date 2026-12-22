@@ -543,17 +543,82 @@ async function openShared(page, shared, files = []) {
   await page.getByRole('heading', { name: 'Keep in the brain' }).waitFor();
 }
 
-test('share: a link becomes a new note with one tap', async (t) => {
+test('share: a link becomes a bookmark with one tap', async (t) => {
   const page = await openApp(t);
   const sent = recordMutations(page);
-  await openShared(page, { title: 'A good read', text: 'https://example.com/read' });
+  await openShared(page, { title: 'A good read', text: 'https://www.example.com/read?utm_source=phone' });
+  assert.equal(await page.getByRole('button', { name: /New bookmark/ }).getAttribute('aria-pressed'), 'true');
   await page.getByRole('button', { name: 'Keep' }).click();
   await page.waitForURL(/\/brain\/memories\/owner\/made-/);
   await page.getByRole('heading', { name: 'A good read' }).waitFor();
-  assert.equal(await page.getByRole('link', { name: 'https://example.com/read' }).getAttribute('target'), '_blank');
-  assert.deepEqual(sent.map((s) => s.name), ['CreateNote', 'AddMemoryNote']);
+  const open = page.getByRole('link', { name: 'Open the page' });
+  assert.equal(await open.getAttribute('href'), 'https://www.example.com/read');
+  assert.equal(await open.getAttribute('target'), '_blank');
+  assert.deepEqual(sent.map((s) => s.name), ['CreateBookmark', 'AddMemoryAddress']);
   await page.goto(APP + '/share/s1');
   await page.getByRole('heading', { name: 'Nothing shared' }).waitFor();
+  await page.goto(APP + '/brain/memories?kind=BOOKMARK');
+  await page.getByLabel('Memories').getByRole('link', { name: /A good read\s*example\.com/ }).waitFor();
+});
+
+test('share: a link can still be a note, with the address in it', async (t) => {
+  const page = await openApp(t);
+  const sent = recordMutations(page);
+  await openShared(page, { title: 'A good read', text: 'https://example.com/read' });
+  await page.getByRole('button', { name: /New note/ }).click();
+  await page.getByLabel('Text', { exact: true }).fill('For the train');
+  await page.getByRole('button', { name: 'Keep' }).click();
+  await page.waitForURL(/\/brain\/memories\/owner\/made-/);
+  await page.getByRole('link', { name: 'https://example.com/read' }).waitFor();
+  assert.deepEqual(sent.map((s) => s.name), ['CreateNote', 'AddMemoryNote']);
+  assert.equal(sent[1].variables.input.text, 'For the train\nhttps://example.com/read');
+});
+
+test('share: a page kept already is not kept twice, and one deleted comes back', async (t) => {
+  const page = await openApp(t);
+  const sent = recordMutations(page);
+  const link = { title: 'Maps', text: 'https://example.com/maps?utm_source=phone' };
+  await openShared(page, link);
+  await page.getByRole('button', { name: /Maps for cyclists.*has this page already/s }).waitFor();
+  assert.equal(await page.getByRole('button', { name: /New bookmark/ }).count(), 0);
+  await page.getByLabel('Note (optional)').fill('The best for gravel.');
+  await page.getByRole('button', { name: 'Keep' }).click();
+  await page.waitForURL(/\/brain\/memories\/owner\/maps$/);
+  await page.getByLabel('Notes', { exact: true }).getByText('The best for gravel.', { exact: true }).waitFor();
+  assert.deepEqual(sent.map((s) => s.name), ['AddMemoryNote']);
+
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await page.getByRole('button', { name: 'Delete the memory' }).click();
+  await page.getByText('deleted', { exact: true }).waitFor();
+  await openShared(page, link);
+  await page.getByRole('button', { name: /has this page, deleted/ }).waitFor();
+  await page.getByRole('button', { name: 'Keep', exact: true }).click();
+  await page.waitForURL(/\/brain\/memories\/owner\/maps$/);
+  await page.getByRole('link', { name: 'Open the page' }).waitFor();
+  assert.deepEqual(sent.map((s) => s.name), ['AddMemoryNote', 'DeleteMemory', 'RestoreMemory']);
+});
+
+test('share: when it could not look for the page, Keep looks first', async (t) => {
+  const page = await openApp(t, { fail: ['MemoryAt'] });
+  const sent = recordMutations(page);
+  await openShared(page, { title: 'Maps', text: 'https://example.com/maps' });
+  await page.getByRole('alert').waitFor();
+  await page.context().clearCookies({ name: 'mock-fail' });
+  await page.getByRole('button', { name: 'Keep' }).click();
+  await page.getByRole('button', { name: /has this page already/ }).waitFor();
+  assert.deepEqual(sent, []);
+});
+
+test('share: a bookmark whose address failed is tried again, and not made twice', async (t) => {
+  const page = await openApp(t, { fail: ['AddMemoryAddress'] });
+  const sent = recordMutations(page);
+  await openShared(page, { title: 'A good read', text: 'https://example.com/read' });
+  await page.getByRole('button', { name: 'Keep' }).click();
+  await page.getByText(/Not everything is kept yet/).waitFor();
+  await page.context().clearCookies({ name: 'mock-fail' });
+  await page.getByRole('button', { name: 'Keep' }).click();
+  await page.getByRole('link', { name: 'Open the page' }).waitFor();
+  assert.deepEqual(sent.map((s) => s.name), ['CreateBookmark', 'AddMemoryAddress', 'AddMemoryAddress']);
 });
 
 test('share: files go to a memory found by typing; a failed step is tried again, and nothing twice', async (t) => {

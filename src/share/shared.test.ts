@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { noteFor, sharedNote, sharedText, sharedTitle, sharedUrl } from './shared.ts';
+import { noteFor, noteWith, pageAddress, sharedNote, sharedTitle, sharedUrl } from './shared.ts';
 
 describe('what was shared', () => {
   it('takes the address from url, or from the text (Chrome on Android puts it there)', () => {
@@ -11,6 +11,21 @@ describe('what was shared', () => {
   it('keeps the rest of the text as a note, not the title again', () => {
     expect(sharedNote({ url: '', text: 'Mátra hills https://ride-notes.example/matra', title: 'Mátra hills' })).toBe('');
     expect(sharedNote({ url: '', text: 'Bring the passport', title: '' })).toBe('Bring the passport');
+  });
+});
+
+describe('the address a page is kept under', () => {
+  it('is the same however the page was shared', () => {
+    expect(pageAddress('https://Example.com')).toBe('https://example.com/');
+    expect(pageAddress('https://example.com/a?id=7&utm_source=app&utm_medium=share&fbclid=x')).toBe('https://example.com/a?id=7');
+    expect(pageAddress('https://example.com/a#:~:text=a%20line')).toBe('https://example.com/a');
+    expect(pageAddress('https://youtu.be/abc?si=who')).toBe('https://youtu.be/abc');
+  });
+
+  it('keeps what may tell pages apart', () => {
+    expect(pageAddress('https://example.com/a?si=7#part')).toBe('https://example.com/a?si=7#part');
+    expect(pageAddress('https://example.com/a?q=a%20b')).toBe('https://example.com/a?q=a%20b');
+    expect(pageAddress('https://')).toBeNull();
   });
 });
 
@@ -27,9 +42,10 @@ describe('the note it becomes', () => {
   });
 
   it('holds the words, then the address', () => {
-    expect(sharedText({ ...shared, title: 'A page', text: 'Worth reading https://example.com/a' })).toBe('Worth reading\nhttps://example.com/a');
-    expect(sharedText({ ...shared, title: 'A page', text: 'A page', url: 'https://example.com/a' })).toBe('https://example.com/a');
-    expect(sharedText(shared)).toBe('');
+    expect(noteWith(' Worth reading ', 'https://example.com/a')).toBe('Worth reading\nhttps://example.com/a');
+    expect(noteWith('', 'https://example.com/a')).toBe('https://example.com/a');
+    expect(noteWith('See https://example.com/a', 'https://example.com/a')).toBe('See https://example.com/a');
+    expect(noteWith(' ', null)).toBe('');
   });
 
   it('says its title when it is added to another memory', () => {
