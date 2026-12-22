@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { uploadFile } from '../files/api.ts';
+import { nameOf, uploadFile } from '../files/api.ts';
 import { MatterPick } from './MatterSheets.tsx';
 import { addFile, addLink, addNote, createMatter, filePath, recentMatters, type MatterSummary } from './api.ts';
 import { shortUrl } from './format.ts';
@@ -67,7 +67,7 @@ export function ShareScreen({ token, id, onSessionExpired, navigate }: Props) {
       if (blob === null) continue;
       const uploaded = await run(() => uploadFile(token, filePath(matterId, file.name), blob, () => undefined));
       if (uploaded === undefined) return setProgress(null);
-      if (!succeeded(await run(() => addFile(token, matterId, { id: uploaded.id, path: uploaded.path, name: uploaded.name, mediaType: uploaded.mediaType, size: uploaded.size })))) return setProgress(null);
+      if (!succeeded(await run(() => addFile(token, matterId, { id: uploaded.id, path: uploaded.path, name: nameOf(uploaded.path), mediaType: uploaded.mediaType, size: uploaded.size })))) return setProgress(null);
     }
     setProgress(null);
     if (note.trim() !== '' && !succeeded(await run(() => addNote(token, matterId, note)))) return;

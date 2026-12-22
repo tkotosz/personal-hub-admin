@@ -78,6 +78,11 @@ and the two addresses a notification's buttons open, which act at once on openin
 `/automations/reminders/<id>/done?occurrence=<day>@<revision>` and `/snooze?occurrence=…&for=<duration>`
 (a number and `s`, `m`, `h` or `d`). A refusal (a stale occurrence) is shown in words and changes nothing.
 
+The brain's memories are at `/brain/memories` (found by words and by meaning, or listed by kind) and
+`/brain/memories/<mind>/<uuid>`, the address search results give. A memory's page shows its notes, files,
+records at other services, links and the open reminders whose `context` is `brain:<memory id>`; notes and
+files are changed there, each change with its Undo. Links, kinds and properties are only shown.
+
 A store's coupon is a memory of the brain service with a page of its own, `/coupons/<id>` (its reminder's
 link): the barcode drawn from its text (`src/brain/Barcode.tsx`, loaded with the page), full screen on
 white for the till, and Used, which writes the day on the memory and then withdraws the reminder

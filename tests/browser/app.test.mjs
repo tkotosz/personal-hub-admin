@@ -365,6 +365,12 @@ const PAGES = [
   '/mail?message=m1',
   '/mind',
   '/mind?memory=claude%2Fg2',
+  '/brain/memories',
+  '/brain/memories?kind=PERSON',
+  '/brain/memories?q=tea',
+  '/brain/memories?new',
+  '/brain/memories/owner/internet',
+  '/brain/memories/owner/missing',
   '/coupons',
   '/coupons/c1',
   '/coupons/missing',
@@ -420,6 +426,7 @@ test("Apps opens the pages beside a service's main one", async (t) => {
   const page = await openApp(t);
   for (const [name, address, shown] of [
     ['Reminders', /\/reminders$/, page.getByRole('heading', { name: 'Reminders' })],
+    ['Brain', /\/brain\/memories$/, page.getByRole('heading', { name: 'Brain' })],
     ['Coupons', /\/coupons$/, page.getByRole('heading', { name: 'Coupons' })],
     ['YouTube', /\/sources\?youtube=1$/, page.getByRole('heading', { name: 'YouTube' })],
     ['Movie discoveries', /\/sources\?movies=1$/, page.getByRole('heading', { name: 'Movie discoveries' })],
@@ -431,6 +438,101 @@ test("Apps opens the pages beside a service's main one", async (t) => {
     await page.waitForURL(address);
     await shown.waitFor();
   }
+});
+
+test('brain: found by words, narrowed to a kind, then the page of a memory', async (t) => {
+  const page = await openApp(t, { path: '/brain/memories' });
+  await page.getByLabel('Memories', { exact: true }).getByText('The color of the living room').waitFor();
+  await page.getByRole('button', { name: 'Contracts' }).click();
+  await page.waitForURL(/\?kind=CONTRACT$/);
+  await page.getByLabel('Memories', { exact: true }).getByText('EX-1234').waitFor();
+  await page.getByLabel('Search memories').fill('tea');
+  await page.getByRole('search').getByRole('button', { name: 'Search' }).click();
+  await page.waitForURL(/\?q=tea$/);
+  assert.match(await page.getByLabel('Found').innerText(), /Robin Field\s+person · in a note/);
+  await page.getByRole('button', { name: 'Contracts' }).click();
+  await page.getByText('Nothing found.').waitFor();
+
+  await page.goto(APP + '/brain/memories/owner/internet');
+  await page.getByText('Two years, then month by month.').waitFor();
+  assert.equal(await page.getByRole('link', { name: /contract\.pdf/ }).getAttribute('href'), '/browse?path=brain%2Fcontract%2Finternet&file=f1');
+  assert.equal(await page.getByRole('link', { name: /The plans/ }).getAttribute('target'), '_blank');
+  await page.getByLabel('Linked').getByText('Example Net').click();
+  await page.waitForURL(/\/brain\/memories\/owner\/example-net$/);
+  await page.getByLabel('Linked').getByText('with it · contract').waitFor();
+});
+
+test('a memory: a note added, changed and removed, a file attached, deleted and restored', async (t) => {
+  const page = await openApp(t, { path: '/brain/memories/owner/robin' });
+  const sent = recordMutations(page);
+  const notes = page.getByLabel('Notes', { exact: true });
+  await notes.getByText('Allergic to nuts.').waitFor();
+  await page.getByLabel('Reminders', { exact: true }).getByText("Robin's birthday").waitFor();
+
+  await page.getByRole('button', { name: 'Add a note' }).click();
+  await page.getByRole('dialog').getByLabel('Text').fill('Moved to the coast.');
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+  await notes.getByText('Moved to the coast.').waitFor();
+  await notes.getByRole('button', { name: 'Edit' }).nth(1).click();
+  await page.getByRole('dialog').getByLabel('Text').fill('Moved to the lake.');
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+  await notes.getByText('Moved to the lake.').waitFor();
+  await notes.getByRole('button', { name: 'Remove' }).nth(1).click();
+  await page.getByText('Note removed.').waitFor();
+  assert.equal(await page.getByText('Moved to the lake.').count(), 0);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await notes.getByText('Moved to the lake.').waitFor();
+
+  await page.getByLabel('File to attach').setInputFiles({ name: 'card.txt', mimeType: 'text/plain', buffer: Buffer.from('Hello') });
+  await page.getByText('Attached card.txt.').waitFor();
+  assert.equal(sent.at(-1).variables.input.path, 'brain/person/robin/card.txt');
+  await page.getByLabel('Files and records').getByText('card.txt').waitFor();
+  await page.getByLabel('File to attach').setInputFiles({ name: 'taken.txt', mimeType: 'text/plain', buffer: Buffer.from('Hello') });
+  await page.getByLabel('Files and records').getByText('taken (2).txt').waitFor();
+
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await page.getByText('Its reminder stays.').waitFor();
+  await page.getByRole('button', { name: 'Delete the memory' }).click();
+  await page.getByText('Deleted.').waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Add a note' }).count(), 0);
+  await page.getByRole('button', { name: 'Restore' }).click();
+  await page.getByRole('button', { name: 'Add a note' }).waitFor();
+  assert.deepEqual(sent.map((s) => s.name), ['AddMemoryNote', 'ChangeMemoryNote', 'RemoveMemoryNote', 'UndoMemoryChange', 'AttachMemoryFile', 'AttachMemoryFile', 'DeleteMemory', 'RestoreMemory']);
+});
+
+test('Quick add: a note is kept with its text, then a reminder about it', async (t) => {
+  const page = await openApp(t);
+  const sent = recordMutations(page);
+  await page.getByRole('button', { name: 'Quick add' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /^Note/ }).click();
+  await page.getByRole('dialog').getByLabel('Title').fill('Spare key');
+  await page.getByRole('dialog').getByLabel('Text').fill('With the neighbor.');
+  await page.getByRole('dialog').getByRole('button', { name: 'Keep' }).click();
+  await page.waitForURL(/\/brain\/memories\/owner\/made-/);
+  await page.getByLabel('Notes', { exact: true }).getByText('With the neighbor.').waitFor();
+  const id = new URL(page.url()).pathname.slice('/brain/memories/'.length);
+
+  await page.getByRole('button', { name: 'Remind me about it' }).click();
+  await page.getByRole('dialog').getByLabel('Title').fill('Get the key back');
+  await page.getByRole('dialog').getByRole('button', { name: 'Add' }).click();
+  await page.waitForURL(/\/automations\/reminders\/made-/);
+  assert.deepEqual(sent.map((s) => s.name), ['CreateNote', 'AddMemoryNote', 'CreateAutomationReminder']);
+  assert.equal(sent[2].variables.definition.context, `brain:${id}`);
+  await page.getByRole('link', { name: 'Open what it is about' }).click();
+  await page.getByLabel('Reminders', { exact: true }).getByText('Get the key back').waitFor();
+});
+
+test('a new note whose text could not be kept: trying again does not make a second one', async (t) => {
+  const page = await openApp(t, { fail: ['AddMemoryNote'], path: '/brain/memories?new' });
+  const sent = recordMutations(page);
+  await page.getByRole('dialog').getByLabel('Title').fill('Spare key');
+  await page.getByRole('dialog').getByLabel('Text').fill('With the neighbor.');
+  await page.getByRole('dialog').getByRole('button', { name: 'Keep' }).click();
+  await page.getByText(/The note is kept, but not its text/).waitFor();
+  await page.context().clearCookies({ name: 'mock-fail' });
+  await page.getByRole('dialog').getByRole('button', { name: 'Keep' }).click();
+  await page.getByLabel('Notes', { exact: true }).getByText('With the neighbor.').waitFor();
+  assert.deepEqual(sent.map((s) => s.name), ['CreateNote', 'AddMemoryNote', 'AddMemoryNote']);
 });
 
 test('coupons: from the list to the barcode for the till, then used', async (t) => {

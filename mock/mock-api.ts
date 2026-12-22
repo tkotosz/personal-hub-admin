@@ -222,8 +222,19 @@ function mockSchema(): GraphQLSchema {
           publishedAt: NOW(), firstSeenAt: NOW(), fields: [{ name: 'category', values: ['Film (HUN HD)'] }],
         }),
         brainGuidance: (_: unknown, _arguments: unknown, { session }: Context) => [...guidanceOf(session).values()],
-        brainMemories: (_: unknown, _arguments: unknown, { session }: Context) => ({ nodes: [...couponsOf(session).values()], totalCount: couponsOf(session).size, pageInfo: { hasNextPage: false, endCursor: null } }),
-        brainMemory: (_: unknown, { id }: { id: string }, { session }: Context) => couponsOf(session).get(id) ?? null,
+        brainMemories: (_: unknown, { kind }: { kind: string }, { session }: Context) => {
+          const nodes = kind === 'COUPON' ? [...couponsOf(session).values()] : [...memoriesOf(session).values()].filter((m) => m.kind === kind && m.deletedAt === null);
+          return { nodes, totalCount: nodes.length, pageInfo: { hasNextPage: false, endCursor: null } };
+        },
+        brainMemory: (_: unknown, { id }: { id: string }, { session }: Context) => couponsOf(session).get(id) ?? memoriesOf(session).get(id) ?? null,
+        brainSearch: (_: unknown, { words, kind }: { words: string; kind?: string }, { session }: Context) => {
+          const has = (text: string) => text.toLowerCase().includes(words.toLowerCase());
+          const hits = [...memoriesOf(session).values()].filter((m) => m.deletedAt === null && (!kind || m.kind === kind)).flatMap((m) => {
+            const matchedIn = [...(has(m.title) ? ['title'] : []), ...(m.notes.some((n) => has(n.text)) ? ['a note'] : [])];
+            return matchedIn.length === 0 ? [] : [{ memory: { ...m, deleted: false }, matchedIn }];
+          });
+          return { hits, total: hits.length, meaningSkipped: false };
+        },
         preferences: (_: unknown, { key }: { key: string }, { session }: Context) => saved.get(`${session}:${key}`) ?? null,
       },
       Mutation: {
@@ -258,6 +269,24 @@ function mockSchema(): GraphQLSchema {
           const guidance = { ...waiting, waits: false, inForce: waiting.current, approvedAt: NOW() };
           guidanceOf(session).set(input.memoryId, guidance);
           return { guidance, userErrors: [] };
+        },
+        createBrainMemory: (_: unknown, { input }: { input: { kind: string; title: string; origin: string } }, { session }: Context) =>
+          changeMemory(session, `owner/made-${crypto.randomUUID()}`, () => ({ kind: input.kind, title: input.title, origin: input.origin })),
+        deleteBrainMemory: (_: unknown, { input }: { input: { memoryId: string } }, { session }: Context) => changeMemory(session, input.memoryId, () => ({ deletedAt: NOW() })),
+        restoreBrainMemory: (_: unknown, { input }: { input: { memoryId: string } }, { session }: Context) => changeMemory(session, input.memoryId, () => ({ deletedAt: null })),
+        addBrainNote: (_: unknown, { input }: { input: { memoryId: string; text: string } }, { session }: Context) =>
+          changeMemory(session, input.memoryId, (m) => ({ notes: [...m.notes, memoryNote(`owner/${crypto.randomUUID()}`, input.text)] })),
+        changeBrainNote: (_: unknown, { input }: { input: { noteId: string; text: string } }, { session }: Context) =>
+          changeMemory(session, withNote(session, input.noteId), (m) => ({ notes: m.notes.map((n) => (n.id === input.noteId ? { ...n, text: input.text } : n)) })),
+        removeBrainNote: (_: unknown, { input }: { input: { noteId: string } }, { session }: Context) =>
+          changeMemory(session, withNote(session, input.noteId), (m) => ({ notes: m.notes.filter((n) => n.id !== input.noteId) })),
+        attachBrainFile: (_: unknown, { input }: { input: { memoryId: string; fileId: string; path: string; name: string } }, { session }: Context) =>
+          changeMemory(session, input.memoryId, (m) => ({ references: [...m.references, memoryReference(`hub://files/${input.fileId}`, { name: input.name, path: input.path })] })),
+        undoBrainAction: (_: unknown, { input }: { input: { actionId: string } }, { session }: Context) => {
+          const before = memoryActions.get(input.actionId);
+          if (before === undefined) return { actionId: null, undone: null, userErrors: [{ path: ['actionId'], code: 'NOT_FOUND', message: 'There is no such action.' }] };
+          memoriesOf(session).set(before.id, before);
+          return { actionId: 'undone', undone: null, userErrors: [] };
         },
         changeBrainMemory: (_: unknown, { input }: { input: { memoryId: string; properties: object } }, { session }: Context) => {
           const memory = { ...couponsOf(session).get(input.memoryId)!, properties: input.properties };
@@ -393,6 +422,57 @@ function couponsOf(session: string): Map<string, Coupon> {
   return made;
 }
 
+const memoryNote = (id: string, text: string) => ({ id, text, madeBy: 'OWNER', writtenAt: NOW() });
+const memoryReference = (address: string, smallCopy: object) => ({ id: `owner/${address}`, address, smallCopy, goneAt: null, brokenAt: null, madeBy: 'OWNER', addedAt: NOW() });
+const memory = (id: string, fields: Partial<{ kind: string; title: string; origin: string; properties: object }> = {}) => ({
+  id, mind: 'OWNER', kind: 'NOTE', title: id, why: null, appliesWhen: null, origin: 'the owner said so', evidence: null as string | null,
+  happenedFrom: null as string | null, happenedTo: null, happenedIn: null, recordedAt: NOW(), properties: {}, madeBy: 'CLAUDE', deletedAt: null as string | null,
+  notes: [] as ReturnType<typeof memoryNote>[], references: [] as ReturnType<typeof memoryReference>[], aliases: [] as { id: string; name: string; madeBy: string }[],
+  links: [] as object[], happenedHere: [], happenedHereCount: 0, ...fields,
+});
+type MockMemory = ReturnType<typeof memory>;
+const memories = new Map<string, Map<string, MockMemory>>();
+/** The memory as it was before each change, by the change's action: undoing puts it back. */
+const memoryActions = new Map<string, MockMemory>();
+
+/** The brain's memories, per session: a person, a contract with its provider, and a note. */
+function memoriesOf(session: string): Map<string, MockMemory> {
+  const kept = memories.get(session);
+  if (kept !== undefined) return kept;
+  const link = (type: string, outgoing: boolean, id: string, kind: string, title: string) => ({
+    id: `owner/${type}-${id}`, type, status: 'CONFIRMED', outgoing, other: { id: `owner/${id}`, kind, title, happenedFrom: null, deleted: false }, madeBy: 'CLAUDE', madeAt: NOW(),
+  });
+  const made = new Map([
+    { ...memory('owner/robin', { kind: 'PERSON', title: 'Robin Field', properties: { birthday: '03-15', birth_year: 1990 } }), notes: [memoryNote('owner/n1', 'Likes green tea.\nAllergic to nuts.')] },
+    {
+      ...memory('owner/internet', { kind: 'CONTRACT', title: 'Home internet', properties: { number: 'EX-1234' } }), happenedFrom: '2025-05-01T00:00:00Z',
+      evidence: 'Two years, then month by month.',
+      references: [
+        memoryReference('hub://files/f1', { name: 'contract.pdf', path: 'brain/contract/internet/contract.pdf' }),
+        memoryReference('https://example.com/plans', { title: 'The plans' }),
+      ],
+      links: [link('WITH', true, 'example-net', 'ORGANIZATION', 'Example Net')],
+    },
+    { ...memory('owner/example-net', { kind: 'ORGANIZATION', title: 'Example Net' }), links: [link('WITH', false, 'internet', 'CONTRACT', 'Home internet')] },
+    { ...memory('owner/paint', { title: 'The color of the living room' }), notes: [memoryNote('owner/n2', 'Warm white, number 12.')] },
+  ].map((m) => [m.id, m]));
+  memories.set(session, made);
+  return made;
+}
+
+/** The memory a note is on. */
+const withNote = (session: string, noteId: string) => [...memoriesOf(session).values()].find((m) => m.notes.some((n) => n.id === noteId))?.id ?? '';
+
+/** Changes a memory (or makes one) and records the change, to undo it by. */
+function changeMemory(session: string, id: string, change: (memory: MockMemory) => object) {
+  const before = memoriesOf(session).get(id) ?? memory(id);
+  const after = { ...before, ...change(before) };
+  const actionId = crypto.randomUUID();
+  memoryActions.set(actionId, before);
+  memoriesOf(session).set(id, after);
+  return { memory: after, actionId, userErrors: [] };
+}
+
 type Context = { session: string };
 /** What was saved through `savePreferences`, by session and key. */
 const saved = new Map<string, { key: string; document: unknown; updatedAt: string }>();
@@ -452,7 +532,8 @@ function withoutFailures<T>(value: T): T {
   if (value === null || typeof value !== 'object') return value;
   return Object.fromEntries(
     Object.entries(value).map(([key, field]) =>
-      key !== 'errors' && (/(^e|E)rror$/.test(key) || key === 'deletedAt' || key === 'pausedReason') && typeof field === 'string'
+      // A memory comes from the mock's own store: deleted there means deleted.
+      key === 'brainMemory' ? [key, field] : key !== 'errors' && (/(^e|E)rror$/.test(key) || key === 'deletedAt' || key === 'pausedReason') && typeof field === 'string'
         ? [key, null]
         : [key, withoutFailures(field)],
     ),
@@ -516,6 +597,8 @@ export function mockApi(): Plugin {
         }
         if (url.pathname.startsWith('/files/') && request.method === 'PUT') {
           await body(request);
+          // As the service: `If-None-Match: *` refuses to replace a file. One named taken.txt is always there.
+          if (request.headers['if-none-match'] === '*' && url.pathname.endsWith('/taken.txt')) return json(response, { error: 'precondition_failed', message: 'There is a file.' }, 412);
           return json(response, madeUpFile(decodeURIComponent(url.pathname.slice('/files/'.length))), 201);
         }
         if (url.pathname.startsWith('/files/') || url.pathname.startsWith('/ids/')) {
