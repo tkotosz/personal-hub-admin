@@ -13,6 +13,8 @@ export type Reminder = {
   dueAt: string;
   /** OPEN, DONE or CANCELLED. */
   status: string;
+  /** Who made it: `owner` (here or through Claude), or `rule:<id>`. */
+  source: string;
   link: string | null;
   nextAlert: string | null;
   snoozedUntil: string | null;
@@ -21,7 +23,7 @@ export type Reminder = {
 
 export type ReminderPayload = { reminder: Reminder | null; userErrors: UserError[] };
 
-const REMINDER = 'id title date occurrence dueAt status link nextAlert snoozedUntil definition';
+const REMINDER = 'id title date occurrence dueAt status source link nextAlert snoozedUntil definition';
 const ERRORS = 'userErrors { path code message }';
 
 export async function getReminder(token: string, id: string): Promise<Reminder | null> {
@@ -58,6 +60,26 @@ export async function cancelReminder(token: string, id: string, occurrence: stri
     { id, occurrence },
   );
   return data.cancelAutomationReminder;
+}
+
+/** `key` names this one request: the same key again gives the reminder already made. */
+export async function createReminder(token: string, definition: object, key: string): Promise<ReminderPayload> {
+  const data = await graphql<{ createAutomationReminder: ReminderPayload }>(
+    token,
+    `mutation CreateAutomationReminder($definition: JSON!, $key: String) { createAutomationReminder(definition: $definition, key: $key) { reminder { ${REMINDER} } ${ERRORS} } }`,
+    { definition, key },
+  );
+  return data.createAutomationReminder;
+}
+
+/** `definition` replaces the reminder's as a whole. */
+export async function updateReminder(token: string, id: string, occurrence: string, definition: object): Promise<ReminderPayload> {
+  const data = await graphql<{ updateAutomationReminder: ReminderPayload }>(
+    token,
+    `mutation UpdateAutomationReminder($id: ID!, $occurrence: String!, $definition: JSON!) { updateAutomationReminder(id: $id, occurrence: $occurrence, definition: $definition) { reminder { ${REMINDER} } ${ERRORS} } }`,
+    { id, occurrence, definition },
+  );
+  return data.updateAutomationReminder;
 }
 
 /** The address of a reminder's page. */

@@ -1,4 +1,7 @@
 import { STATUS_TEXT, type RunStatus } from '../../automations/api.ts';
+import { AGENDA, distance, nextOpen, timeOf, whenText, type AgendaEntry } from '../../automations/agenda.ts';
+import { reminderLink } from '../../automations/reminders.ts';
+import { addDays, today } from '../../matters/format.ts';
 import { Pill, Rows, Tile } from '../../ui/parts.tsx';
 import { when } from '../../ui/format.ts';
 import { defineWidget } from '../widget.ts';
@@ -15,8 +18,60 @@ const TONE: Record<RunStatus, 'ok' | 'warn' | 'bad' | 'plain'> = {
 };
 
 type Runs = { nodes: { startedAt: string }[] };
+type Agenda = { automationAgenda: { nodes: AgendaEntry[] } };
 
 export const automationsWidgets = [
+  defineWidget<Agenda>({
+    id: 'automations.due',
+    service: 'automations',
+    title: 'Due',
+    description: 'Reminders for today or the next 7 days, and overdue ones',
+    shape: 'list',
+    options: [
+      { key: 'today', label: 'Today' },
+      { key: 'week', label: 'Next 7 days' },
+    ],
+    query: AGENDA,
+    variables: (option, now) => ({ from: today(now), to: option === 'week' ? addDays(today(now), 7) : today(now) }),
+    draw: ({ automationAgenda }, option, now) => (
+      <Rows
+        empty={option === 'week' ? 'Nothing in the next 7 days' : 'Nothing due today'}
+        rows={nextOpen(automationAgenda.nodes)
+          .slice(0, 5)
+          .map((r) => {
+            const { text, tone } = distance(r.date, today(now));
+            return {
+              key: r.id,
+              to: reminderLink(r.id),
+              title: r.title,
+              sub: whenText(r),
+              end: tone === 'bad' ? <Pill tone="bad">{text}</Pill> : tone === 'warn' ? (timeOf(r.definition) ?? text) : text,
+            };
+          })}
+      />
+    ),
+    link: () => '/reminders',
+  }),
+  defineWidget<Agenda>({
+    id: 'automations.upcoming',
+    service: 'automations',
+    title: 'Coming up',
+    description: 'The next five reminders after today',
+    shape: 'list',
+    // The first 100 days of reminders within a year hold the next five, unless some repeat daily.
+    query: AGENDA,
+    variables: (_option, now) => ({ from: today(now), to: addDays(today(now), 364) }),
+    draw: ({ automationAgenda }, _option, now) => (
+      <Rows
+        empty="Nothing in the next 12 months"
+        rows={nextOpen(automationAgenda.nodes)
+          .filter((r) => r.date > today(now))
+          .slice(0, 5)
+          .map((r) => ({ key: r.id, to: reminderLink(r.id), title: r.title, sub: whenText(r), end: distance(r.date, today(now)).text }))}
+      />
+    ),
+    link: () => '/reminders',
+  }),
   defineWidget<{ automationRuns: { nodes: { id: string; ruleName: string; status: RunStatus; startedAt: string; error: string | null }[] } }>({
     id: 'automations.runs',
     service: 'automations',

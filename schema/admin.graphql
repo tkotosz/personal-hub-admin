@@ -232,6 +232,7 @@ type Query {
   automationRun(id: ID!): AutomationRun
   automationCatalog: AutomationCatalog!
   automationReminder(id: ID!): AutomationReminder
+  automationAgenda(from: String!, to: String!, first: Int, after: String): AutomationAgenda!
   """
   The properties by name; archived ones only when asked.
   """
@@ -578,6 +579,8 @@ type Mutation {
   Runs a rule now (on or off), with inputs; the run goes on in the background.
   """
   runAutomationRule(input: RunAutomationRuleInput!): AutomationRunPayload!
+  createAutomationReminder(definition: JSON!, key: String): AutomationReminderPayload!
+  updateAutomationReminder(id: ID!, occurrence: String!, definition: JSON!, newOccurrence: Boolean): AutomationReminderPayload!
   doneAutomationReminder(id: ID!, occurrence: String!, fromNotification: Boolean = false): AutomationReminderPayload!
   snoozeAutomationReminder(id: ID!, occurrence: String!, until: String!, fromNotification: Boolean = false): AutomationReminderPayload!
   cancelAutomationReminder(id: ID!, occurrence: String!): AutomationReminderPayload!
@@ -1199,6 +1202,13 @@ type AutomationReminder {
   nextAlert: DateTime
   snoozedUntil: DateTime
   definition: JSON!
+}
+
+type AutomationAgenda {
+  nodes: [AutomationReminder!]!
+  totalCount: Int!
+  pageInfo: PageInfo!
+  userErrors: [UserError!]!
 }
 
 type AutomationReminderPayload {

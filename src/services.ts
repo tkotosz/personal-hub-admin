@@ -56,6 +56,7 @@ export const SERVICES: Service[] = [
 export type AppPage = Pick<Service, 'name' | 'sign' | 'path' | 'field'> & { service: ServiceId };
 
 const MORE_PAGES: AppPage[] = [
+  { service: 'automations', name: 'Reminders', sign: '⏰\uFE0E', path: '/reminders', field: 'automationAgenda' },
   { service: 'brain', name: 'Coupons', sign: '✂', path: '/coupons', field: 'brainMemories' },
   { service: 'sync', name: 'Daybreak', sign: '☀', path: '/morning', field: 'syncSources' },
   { service: 'sync', name: 'YouTube', sign: '▷', path: '/sources?youtube=1', field: 'syncYouTubeUploads' },

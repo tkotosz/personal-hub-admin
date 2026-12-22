@@ -3,7 +3,8 @@ import { service, type ServiceId } from '../services.ts';
 import { ServiceIcon, Sheet } from '../ui/parts.tsx';
 
 /** What + offers: each opens its form on the service's page (`?new`, `?upload`). */
-const ENTRIES: { service: ServiceId; title: string; description: string; to: string }[] = [
+const ENTRIES: { service: ServiceId; title: string; description: string; to: string; sign?: string }[] = [
+  { service: 'automations', title: 'Reminder', description: 'on a day, once or again and again', to: '/reminders?new', sign: '⏰\uFE0E' },
   { service: 'matters', title: 'Matter', description: 'at a time, by a deadline, or without a time', to: '/matters?new' },
   { service: 'inventory', title: 'Inventory item', description: 'something you own, with its purchase', to: '/inventory?new' },
   { service: 'media', title: 'Media entry', description: 'a film, book, game or series', to: '/media?new' },
@@ -28,7 +29,7 @@ export function QuickAdd({ navigate, onClose }: { navigate: (to: string) => void
             navigate(e.to);
           }}
         >
-          <ServiceIcon id={e.service} />
+          <ServiceIcon id={e.service} sign={e.sign} />
           <span className="t">
             <b>{e.title}</b>
             <span>{e.description}</span>

@@ -17,24 +17,24 @@ const WIDE = { width: 1440, height: 900 };
 
 // The default layouts, as src/home/layout.ts gives them (widget ids in order).
 const PHONE_DEFAULT = [
-  'matters.due',
+  'automations.due',
   'activities.totals',
-  'matters.open',
+  'automations.failed',
   'activities.latest',
-  'matters.radar',
+  'automations.upcoming',
   'files.inbox',
   'notifications.failed',
   'notifications.latest',
   'activities.recent',
 ];
 const WIDE_DEFAULT = [
-  'matters.due',
+  'automations.due',
   'activities.latest',
   'activities.totals',
   'activities.totals',
-  'matters.open',
+  'automations.failed',
   'files.inbox',
-  'matters.radar',
+  'automations.upcoming',
   'activities.weeks',
   'notifications.latest',
   'files.recent',
@@ -119,17 +119,17 @@ test('Edit Home: add, remove, drag, change an option, save; the hub keeps it', a
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   assert.deepEqual(await editWidgets(page), PHONE_DEFAULT);
 
-  // Remove Radar.
-  await page.getByRole('button', { name: 'Remove Radar' }).click();
+  // Remove Coming up.
+  await page.getByRole('button', { name: 'Remove Coming up' }).click();
   // Add Recently closed: it goes to the end.
   await page.getByRole('button', { name: 'Add Recently closed' }).click();
   // Change Due from Today to Next 7 days.
-  await page.locator('.egrid [data-widget="matters.due"]').click();
+  await page.locator('.egrid [data-widget="automations.due"]').click();
   await page.getByRole('dialog').getByRole('button', { name: 'Next 7 days' }).click();
   assert.equal(await page.getByRole('button', { name: 'Remove Due (Next 7 days)' }).count(), 1);
   // Drag Latest activity (fourth) above Due (first).
   const handle = await page.getByRole('button', { name: 'Drag Latest activity' }).boundingBox();
-  const first = await page.locator('.egrid [data-widget="matters.due"]').boundingBox();
+  const first = await page.locator('.egrid [data-widget="automations.due"]').boundingBox();
   await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
   await page.mouse.down();
   await page.mouse.move(first.x + first.width / 2, first.y + 10, { steps: 12 });
@@ -137,9 +137,9 @@ test('Edit Home: add, remove, drag, change an option, save; the hub keeps it', a
 
   const expected = [
     'activities.latest',
-    'matters.due',
+    'automations.due',
     'activities.totals',
-    'matters.open',
+    'automations.failed',
     'files.inbox',
     'notifications.failed',
     'notifications.latest',
@@ -151,7 +151,7 @@ test('Edit Home: add, remove, drag, change an option, save; the hub keeps it', a
   await page.getByRole('button', { name: 'Save' }).click();
   await page.getByText('Home saved').waitFor();
   assert.deepEqual(await homeWidgets(page), expected);
-  assert.match(await page.locator('.home [data-widget="matters.due"] .title').innerText(), /Next 7 days/);
+  assert.match(await page.locator('.home [data-widget="automations.due"] .title').innerText(), /Next 7 days/);
 
   // Another device (a fresh browser context, nothing cached) of the same owner gets it from the hub.
   const other = await openApp(t, { session });
@@ -162,13 +162,13 @@ test('Edit Home: add, remove, drag, change an option, save; the hub keeps it', a
 test('Edit Home: cancel leaves Home as it was', async (t) => {
   const page = await openApp(t);
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
-  await page.getByRole('button', { name: 'Remove Radar' }).click();
+  await page.getByRole('button', { name: 'Remove Coming up' }).click();
   await page.getByRole('button', { name: 'Add Shelf' }).click();
   await page.getByRole('button', { name: 'Cancel' }).click();
   assert.deepEqual(await homeWidgets(page), PHONE_DEFAULT);
   // Reset brings the default back after changes.
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
-  await page.getByRole('button', { name: 'Remove Radar' }).click();
+  await page.getByRole('button', { name: 'Remove Coming up' }).click();
   await page.getByRole('button', { name: 'Reset to the default layout' }).click();
   assert.deepEqual(await editWidgets(page), PHONE_DEFAULT);
 });
@@ -185,28 +185,28 @@ test('a widget leads to its page', async (t) => {
   await page.getByRole('link', { name: 'Garmin Connect' }).waitFor();
 
   await page.getByRole('link', { name: 'Home' }).click();
-  await page.locator('.home [data-widget="matters.open"]').click();
-  await page.waitForURL(/\/matters$/);
-  await noScreenError(page, 'matters');
+  await page.locator('.home [data-widget="automations.failed"]').click();
+  await page.waitForURL(/\/automations\?tab=runs&status=FAILED$/);
+  await noScreenError(page, 'automations');
 });
 
 test("a list widget's row opens its item; its header and the space around the rows open the page", async (t) => {
   const page = await openApp(t);
-  const radar = page.locator('.home [data-widget="matters.radar"]');
-  const row = radar.locator('.rows a.r').first();
+  const upcoming = page.locator('.home [data-widget="automations.upcoming"]');
+  const row = upcoming.locator('.rows a.r').first();
   const href = await row.getAttribute('href');
-  assert.match(href, /^\/matters\/[^/]+$/);
+  assert.match(href, /^\/automations\/reminders\/[^/]+$/);
   await row.click();
   await page.waitForURL((url) => url.pathname === href);
-  await noScreenError(page, 'matters');
+  await noScreenError(page, 'the reminder');
 
   await page.getByRole('link', { name: 'Home' }).click();
-  await radar.getByRole('link', { name: /Radar/ }).click();
-  await page.waitForURL(/\/matters$/);
+  await upcoming.getByRole('link', { name: /Coming up/ }).click();
+  await page.waitForURL(/\/reminders$/);
 
   await page.getByRole('link', { name: 'Home' }).click();
-  await radar.click({ position: { x: 4, y: 4 } });
-  await page.waitForURL(/\/matters$/);
+  await upcoming.click({ position: { x: 4, y: 4 } });
+  await page.waitForURL(/\/reminders$/);
 });
 
 // The map's tiles come from OpenFreeMap; the tests never reach it.
@@ -249,13 +249,13 @@ test('a failing widget shows Retry while the others still draw', async (t) => {
   await inbox.getByText('Could not load').waitFor();
   assert.equal(new URL(page.url()).pathname, '/');
   assert.equal(await page.getByText('Could not load').count(), 1, 'only the failing widget');
-  assert.ok((await page.locator('.home [data-widget="matters.open"]').innerText()).includes('with a deadline'));
+  assert.ok((await page.locator('.home [data-widget="automations.due"]').innerText()).includes('Water the plants'));
 });
 
 test('a service that is not running: its widgets say so, Apps marks it, Edit Home does not offer it', async (t) => {
   const page = await openApp(t, { missing: ['activities', 'activity', 'activityTotals', 'garminStatus', 'track'] });
   await page.locator('.home [data-widget="activities.totals"]').getByText('Not available: Activities is not running.').waitFor();
-  assert.ok((await page.locator('.home [data-widget="matters.open"]').innerText()).includes('with a deadline'));
+  assert.ok((await page.locator('.home [data-widget="automations.due"]').innerText()).includes('Water the plants'));
   await page.getByRole('link', { name: 'Apps' }).click();
   await page.getByText('not running').first().waitFor();
   // Edit Home does not offer its widgets.
@@ -376,6 +376,8 @@ const PAGES = [
   '/automations?rule=r1',
   '/automations?rule=new',
   '/automations?run=x1',
+  '/reminders',
+  '/reminders?new',
   '/automations/reminders/r1',
   '/automations/reminders/r1/done?occurrence=2026-12-22%403',
   '/automations/reminders/r1/snooze?occurrence=2026-12-22%403&for=1h',
@@ -417,6 +419,7 @@ function recordMutations(page) {
 test("Apps opens the pages beside a service's main one", async (t) => {
   const page = await openApp(t);
   for (const [name, address, shown] of [
+    ['Reminders', /\/reminders$/, page.getByRole('heading', { name: 'Reminders' })],
     ['Coupons', /\/coupons$/, page.getByRole('heading', { name: 'Coupons' })],
     ['YouTube', /\/sources\?youtube=1$/, page.getByRole('heading', { name: 'YouTube' })],
     ['Movie discoveries', /\/sources\?movies=1$/, page.getByRole('heading', { name: 'Movie discoveries' })],
@@ -545,6 +548,71 @@ test('reminder page: its facts, Done, the reminder\'s own snooze, another time, 
   await page.getByRole('button', { name: 'Cancel the reminder' }).click();
   await page.getByText('Canceled.').waitFor();
   assert.equal(sent.at(-1).name, 'CancelAutomationReminder');
+});
+
+test('reminders: the next day of each, by when it is; further ahead on asking', async (t) => {
+  const page = await openApp(t, { path: '/reminders' });
+  const names = (group) => page.getByLabel(group, { exact: true }).locator('.t > b').allInnerTexts();
+  await page.getByLabel('Overdue').getByText('2 days over').waitFor();
+  assert.deepEqual(await names('Overdue'), ['Send the meter readings']);
+  assert.deepEqual(await names('Today'), ['Water the plants']);
+  assert.deepEqual(await names('Next 7 days'), ['Stretch', "Robin's birthday"], 'a daily one once, on its next open day');
+  assert.match(await page.getByLabel('Next 7 days').innerText(), /every day[^]*every year · turns 40/);
+  assert.equal(await page.getByText('Car inspection').count(), 1);
+  assert.equal(await page.getByText('Renew the passport').count(), 0);
+  await page.getByRole('button', { name: 'Look further ahead' }).click();
+  await page.getByText('Renew the passport').waitFor();
+  assert.equal(await page.getByText('Stretch').count(), 1);
+  await page.getByText('Water the plants').click();
+  await page.waitForURL(/\/automations\/reminders\/plants$/);
+  await page.getByRole('link', { name: 'Reminders' }).click();
+  await page.waitForURL(/\/reminders$/);
+});
+
+test('Quick add: a new reminder, then on the list', async (t) => {
+  const page = await openApp(t);
+  const sent = recordMutations(page);
+  await page.getByRole('button', { name: 'Quick add' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /^Reminder/ }).click();
+  await page.waitForURL(/\/reminders\?new$/);
+  const form = page.getByRole('dialog', { name: 'New reminder' });
+  await form.getByLabel('Title').fill('Dentist');
+  await form.getByLabel('Day', { exact: true }).fill('2031-03-15');
+  await form.getByLabel('Time (empty: all day)').fill('10:30');
+  await form.getByLabel('Alerts').selectOption('event');
+  await form.getByText('The day before, 18:00 · 1 hour before').waitFor();
+  await form.getByLabel('Repeats').selectOption('yearly');
+  await form.getByRole('button', { name: 'Add' }).click();
+  await page.waitForURL(/\/automations\/reminders\/made-/);
+  await page.getByRole('heading', { name: 'Dentist' }).waitFor();
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].name, 'CreateAutomationReminder');
+  assert.match(sent[0].variables.key, /^[0-9a-f-]{36}$/);
+  assert.deepEqual(sent[0].variables.definition, { title: 'Dentist', date: '2031-03-15', repeat: '15 3 *', time: '10:30', type: 'event' });
+});
+
+test('reminder page: Edit changes what was touched and keeps the rest', async (t) => {
+  const page = await openApp(t, { path: '/automations/reminders/birthday' });
+  const sent = recordMutations(page);
+  await page.getByText('By itself, when the day is over').waitFor();
+  await page.getByText('turns 40').waitFor();
+  await page.getByRole('button', { name: 'Edit' }).click();
+  const form = page.getByRole('dialog', { name: 'Edit reminder' });
+  assert.equal(await form.getByLabel('Repeats').inputValue(), 'yearly');
+  assert.equal(await form.getByLabel('Alerts').inputValue(), 'event');
+  await form.getByLabel('Title').fill("Robin's party");
+  await form.getByLabel('Ask again every hour until answered').check();
+  await form.getByRole('button', { name: 'Save' }).click();
+  await page.getByText('Saved.').waitFor();
+  await page.getByRole('heading', { name: "Robin's party" }).waitFor();
+  assert.equal(sent.length, 1);
+  assert.match(sent[0].variables.occurrence, /@3$/);
+  const { definition } = sent[0].variables;
+  assert.equal(definition.title, "Robin's party");
+  assert.equal(definition.sticky, true);
+  assert.equal(definition.closesItself, true);
+  assert.equal(definition.context, 'brain:owner/robin');
+  assert.match(definition.repeat, /^\d+ \d+ \*$/);
 });
 
 test('reminder done link: marks it done once on opening, says so, links to the reminder', async (t) => {

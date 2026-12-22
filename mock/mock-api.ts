@@ -202,7 +202,12 @@ function mockSchema(): GraphQLSchema {
           : source === 'tmdb' ? { nodes: [], totalCount: 0, pageInfo: { hasNextPage: false, endCursor: null } }
           : ({ nodes: [{ id: 'release1', source: 'ncore', title: 'Paper.Kites.2026.UHD',
           firstSeenAt: NOW(), fields: [{ name: 'category', values: ['Film (HUN HD)'] }] }] }),
-        automationReminder: (_: unknown, { id }: { id: string }) => id === 'missing' ? null : reminder(id, 3),
+        automationReminder: (_: unknown, { id }: { id: string }, { session }: Context) =>
+          id === 'missing' ? null : remindersOf(session).get(id) ?? reminder(id, 3),
+        automationAgenda: (_: unknown, { from, to }: { from: string; to: string }, { session }: Context) => {
+          const nodes = [...remindersOf(session).values()].flatMap((r) => daysOf(r, from, to)).sort((a, b) => a.date.localeCompare(b.date));
+          return { nodes, totalCount: nodes.length, pageInfo: { hasNextPage: false, endCursor: null }, userErrors: [] };
+        },
         automationRules: () => ({ nodes: [], pageInfo: { hasNextPage: false, endCursor: null }, totalCount: 0 }),
         syncSource: (_: unknown, { id }: { id: string }) => id === youtube().id ? youtube() : id === 'tmdb' ? tmdb() : id === 'goodreads' ? goodreads() : ({
           id, kind: id === 'discovery' ? 'IMDBDISCOVERY' : 'NCORE', name: id === 'discovery' ? 'imdbdiscovery' : 'ncore',
@@ -222,6 +227,18 @@ function mockSchema(): GraphQLSchema {
         preferences: (_: unknown, { key }: { key: string }, { session }: Context) => saved.get(`${session}:${key}`) ?? null,
       },
       Mutation: {
+        createAutomationReminder: (_: unknown, { definition, key }: { definition: Definition; key: string }, { session }: Context) => {
+          const made = reminderOf(`made-${key}`, definition, 1);
+          remindersOf(session).set(made.id, made);
+          return { reminder: made, userErrors: [] };
+        },
+        updateAutomationReminder: (_: unknown, { id, occurrence, definition }: { id: string; occurrence: string; definition: Definition }, { session }: Context) => {
+          const refused = stale(occurrence);
+          if (refused !== null) return refused;
+          const changed = reminderOf(id, definition, Number(occurrence.split('@')[1]) + 1);
+          remindersOf(session).set(id, changed);
+          return { reminder: changed, userErrors: [] };
+        },
         doneAutomationReminder: (_: unknown, { id, occurrence }: { id: string; occurrence: string }) =>
           stale(occurrence) ?? { reminder: { ...reminder(id, 4), status: 'DONE' }, userErrors: [] },
         cancelAutomationReminder: (_: unknown, { id, occurrence }: { id: string; occurrence: string }) =>
@@ -270,9 +287,53 @@ function reminder(id: string, revision: number) {
   const day = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
   return {
     id, title: 'Lunch', date: day, occurrence: `${day}@${revision}`, dueAt: `${day}T11:30:00.000Z`, status: 'OPEN', link: null,
-    source: 'mock', key: 'lunch', revision, sourceRevision: 1, nextAlert: `${day}T10:30:00.000Z`, snoozedUntil: null,
+    source: 'owner', key: 'lunch', revision, sourceRevision: 1, nextAlert: `${day}T10:30:00.000Z`, snoozedUntil: null,
     definition: { title: 'Lunch', date: day, time: '12:30', sticky: true, snooze: '1h', steps: [{ days: 1, at: '18:00' }, { minutes: 60 }, { minutes: 0 }] },
   };
+}
+
+type Definition = { title: string; date: string; time?: string; repeat?: string } & Record<string, unknown>;
+type MockReminder = ReturnType<typeof reminderOf>;
+const dayFromNow = (days: number) => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
+
+function reminderOf(id: string, definition: Definition, revision: number) {
+  const { title, date, time } = definition;
+  const due = `${date}T${time ?? '09:00'}:00.000Z`;
+  return {
+    id, title, date, occurrence: `${date}@${revision}`, dueAt: due, status: 'OPEN', link: null, source: 'owner', key: id, revision,
+    sourceRevision: 0, nextAlert: due, snoozedUntil: null, definition,
+  };
+}
+
+const reminders = new Map<string, Map<string, MockReminder>>();
+
+/** The owner's reminders, per session: one overdue, one done today and open again tomorrow, one today, and later ones. */
+function remindersOf(session: string): Map<string, MockReminder> {
+  const kept = reminders.get(session);
+  if (kept !== undefined) return kept;
+  const birthday = dayFromNow(5);
+  const [, month, date] = birthday.split('-').map(Number);
+  const made = new Map([
+    reminderOf('meters', { title: 'Send the meter readings', date: dayFromNow(-2), type: 'deadline' }, 2),
+    reminderOf('stretch', { title: 'Stretch', date: dayFromNow(0), time: '10:00', repeat: '* * *' }, 7),
+    reminderOf('plants', { title: 'Water the plants', date: dayFromNow(0), time: '18:00', repeat: `* * ${new Date().getUTCDay()}`, sticky: true }, 4),
+    reminderOf('birthday', { title: "Robin's birthday", date: birthday, type: 'event', repeat: `${date} ${month} *`, ageFrom: Number(birthday.slice(0, 4)) - 40, closesItself: true, context: 'brain:owner/robin' }, 3),
+    reminderOf('inspection', { title: 'Car inspection', date: dayFromNow(40), type: 'deadline', steps: [{ days: 30, at: '09:00' }, { days: 7, at: '09:00' }] }, 1),
+    reminderOf('passport', { title: 'Renew the passport', date: dayFromNow(800), type: 'event' }, 1),
+  ].map((r) => [r.id, r]));
+  reminders.set(session, made);
+  return made;
+}
+
+/** A reminder's days in a stretch, as the service lists them: an overdue one always, a daily one once a day. */
+function daysOf(r: MockReminder, from: string, to: string): MockReminder[] {
+  if (r.date < from && r.date < dayFromNow(0)) return [r];
+  if (r.definition.repeat !== '* * *') return r.date >= from && r.date <= to ? [r] : [];
+  const days = [];
+  for (let i = 0; dayFromNow(i) <= to && days.length < 92; i++) {
+    if (dayFromNow(i) >= from) days.push({ ...r, date: dayFromNow(i), status: i === 0 ? 'DONE' : 'OPEN' });
+  }
+  return days;
 }
 
 /** What the service answers for an occurrence that is no longer the reminder's (here: one that says so). */
