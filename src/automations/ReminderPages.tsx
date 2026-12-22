@@ -3,6 +3,9 @@ import { SessionExpired, type UserError } from '../api.ts';
 import type { PageProps } from '../shell/Shell.tsx';
 import { ErrorNote, Facts, PageHead, Pill, Sheet } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
+import { ageText, repeatText } from './agenda.ts';
+import { alertsOf, formOf, toDefinition } from './reminderForm.ts';
+import { ReminderSheet } from './ReminderSheet.tsx';
 import {
   cancelReminder,
   doneReminder,
@@ -14,7 +17,7 @@ import {
   reminderLink,
   snoozeEnd,
   snoozeReminder,
-  stepsText,
+  updateReminder,
   type Reminder,
   type ReminderPayload,
   type ReminderRoute,
@@ -178,6 +181,7 @@ function ReminderView({ token, navigate, onSessionExpired, id }: PageProps & { i
   const [picking, setPicking] = useState(false);
   const [time, setTime] = useState('');
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [editing, setEditing] = useState(false);
 
   const load = useCallback(() => run(async () => setReminder(await getReminder(token, id))), [run, token, id]);
   useEffect(() => void load(), [load]);
@@ -190,18 +194,25 @@ function ReminderView({ token, navigate, onSessionExpired, id }: PageProps & { i
     setNotice(said(result.reminder));
     setPicking(false);
     setConfirmCancel(false);
+    setEditing(false);
   };
 
   const snooze = ownSnooze(reminder?.definition);
   const snoozeAt = (until: Date) => act((r) => snoozeReminder(token, id, r.occurrence, until), (r) => `Snoozed until ${localTime(r.snoozedUntil ?? until)}.`);
   const open = reminder?.status === 'OPEN';
-  const sticky = (reminder?.definition as { sticky?: unknown } | null)?.sticky === true;
-  const steps = reminder === null || reminder === undefined ? [] : stepsText(reminder.definition);
+  const definition = (reminder?.definition ?? {}) as { sticky?: unknown; closesItself?: unknown; until?: unknown };
+  const repeats = repeatText(definition);
 
   return (
     <>
-      <PageHead title={reminder?.title ?? 'Reminder'} sub={<Link to="/automations" navigate={navigate}>Automations</Link>} />
-      <ErrorNote message={picking ? null : error} onRetry={reminder === undefined ? () => void load() : undefined} />
+      <PageHead title={reminder?.title ?? 'Reminder'} sub={<Link to="/reminders" navigate={navigate}>Reminders</Link>}>
+        {open && reminder?.source === 'owner' && (
+          <button className="btn" disabled={busy} onClick={() => setEditing(true)}>
+            Edit
+          </button>
+        )}
+      </PageHead>
+      <ErrorNote message={picking || editing ? null : error} onRetry={reminder === undefined ? () => void load() : undefined} />
       {notice !== null && (
         <p className="ok" role="status">
           {notice}
@@ -215,10 +226,15 @@ function ReminderView({ token, navigate, onSessionExpired, id }: PageProps & { i
               facts={[
                 ['State', <Pill key="s" tone={TONE[reminder.status] ?? 'plain'}>{STATUS_TEXT[reminder.status] ?? reminder.status.toLowerCase()}</Pill>],
                 [open ? 'Next occurrence' : 'Last occurrence', `${reminder.date} (due ${localTime(reminder.dueAt)})`],
+                ['Repeats', repeats === null ? null : `${repeats}${typeof definition.until === 'string' ? `, until ${definition.until}` : ''}`],
+                ['Age', ageText(definition, reminder.date)],
                 ['Snoozed until', reminder.snoozedUntil === null ? null : localTime(reminder.snoozedUntil)],
                 ['Next alert', open && reminder.nextAlert !== null ? localTime(reminder.nextAlert) : null],
-                ['Alerts', steps.length === 0 ? null : <ul key="steps" style={{ margin: 0, paddingLeft: '1.1em' }}>{steps.map((step, i) => <li key={i}>{step}</li>)}</ul>],
-                ['Sticky', sticky ? 'Yes: asks again until answered' : null],
+                ['Alerts', <ul key="steps" style={{ margin: 0, paddingLeft: '1.1em' }}>{alertsOf(definition).map((step, i) => <li key={i}>{step}</li>)}</ul>],
+                ['Sticky', definition.sticky === true ? 'Yes: asks again until answered' : null],
+                ['Closes', definition.closesItself === true ? 'By itself, when the day is over' : null],
+                ['About', reminder.link?.startsWith('/') === true ? <Link key="link" to={reminder.link} navigate={navigate}>{reminder.link}</Link> : reminder.link],
+                ['Made by', reminder.source.startsWith('rule:') ? <Link key="rule" to={`/automations?rule=${encodeURIComponent(reminder.source.slice(5))}`} navigate={navigate}>a rule: change it there</Link> : null],
                 ['Occurrence', reminder.occurrence],
               ]}
             />
@@ -258,6 +274,18 @@ function ReminderView({ token, navigate, onSessionExpired, id }: PageProps & { i
                 Keep
               </button>
             </div>
+          )}
+          {editing && (
+            <ReminderSheet
+              title="Edit reminder"
+              submit="Save"
+              initial={formOf(reminder)}
+              definition={reminder.definition}
+              busy={busy}
+              error={error}
+              onClose={() => setEditing(false)}
+              onSubmit={(form) => void act((r) => updateReminder(token, id, r.occurrence, toDefinition(form, r)), () => 'Saved.')}
+            />
           )}
           {picking && (
             <Sheet title="Snooze until" onClose={() => setPicking(false)}>

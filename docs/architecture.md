@@ -67,7 +67,13 @@ A provider's login page (connecting an outside account) answers at `/connections
 `App.tsx` keeps that answer before anything else, since a login may send the tab away first, and
 the Connections page finishes the connect.
 
-A reminder has pages of its own: `/automations/reminders/<id>` (the reminder, with Done, Snooze, Cancel)
+`/reminders` lists every open reminder of the automations service on its next day (overdue, today, the
+next 7 days, then by month). The service lists a year at most and a repeating reminder once a day, so
+the page asks for quarters side by side and keeps the first open day of each (`src/automations/agenda.ts`).
+One form makes and edits a reminder; an edit replaces the definition as a whole, so what was not
+touched, and what the form cannot show, goes back as it was (`src/automations/reminderForm.ts`).
+
+A reminder has pages of its own: `/automations/reminders/<id>` (the reminder, with Done, Snooze, Cancel, Edit)
 and the two addresses a notification's buttons open, which act at once on opening:
 `/automations/reminders/<id>/done?occurrence=<day>@<revision>` and `/snooze?occurrence=…&for=<duration>`
 (a number and `s`, `m`, `h` or `d`). A refusal (a stale occurrence) is shown in words and changes nothing.
