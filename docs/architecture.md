@@ -83,6 +83,11 @@ The brain's memories are at `/brain/memories` (found by words and by meaning, or
 records at other services, links and the open reminders whose `context` is `brain:<memory id>`; notes and
 files are changed there, each change with its Undo. Links, kinds and properties are only shown.
 
+`/mind` shows what the brain service gives Claude at the start of every conversation. Rules and skills are
+followed, and only with the owner's approval of the exact text (`?memory=<id>`). The core is knowledge: the
+memories with the most votes that fit in its length, with those next in line. `?core=<id>` opens one with
+its votes, and the owner votes there; the brain weighs the votes and decides what is in.
+
 A store's coupon is a memory of the brain service with a page of its own, `/coupons/<id>` (its reminder's
 link): the barcode drawn from its text (`src/brain/Barcode.tsx`, loaded with the page), full screen on
 white for the till, and Used, which writes the day on the memory and then withdraws the reminder

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { diffLines, guidanceLines } from './api.ts';
+import { diffLines, guidanceLines, points } from './api.ts';
 
 const shown = (before: string[], after: string[]) => diffLines(before, after).map((l) => `${{ same: ' ', added: '+', removed: '-' }[l.kind]}${l.text}`);
 
@@ -14,6 +14,13 @@ describe('guidanceLines', () => {
       'Wait.',
     ]);
     expect(guidanceLines({ name: 'tea', appliesWhen: null, why: null, text: null, digest: 'd' }).at(-1)).toBe('(no text)');
+  });
+});
+
+describe('points', () => {
+  it('rounds to one decimal, with a sign when asked', () => {
+    expect([2.44, 3, 0.04, -1, -0.04].map((n) => points(n))).toEqual(['2.4', '3', '0', '\u22121', '0']);
+    expect([2.95, 0.2, 0, -3].map((n) => points(n, true))).toEqual(['+3', '+0.2', '0', '\u22123']);
   });
 });
 

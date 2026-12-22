@@ -365,6 +365,7 @@ const PAGES = [
   '/mail?message=m1',
   '/mind',
   '/mind?memory=claude%2Fg2',
+  '/mind?core=owner%2Fboat',
   '/brain/memories',
   '/brain/memories?kind=PERSON',
   '/brain/memories?q=tea',
@@ -619,6 +620,41 @@ test('mind: a new skill is refused only after asking', async (t) => {
   await page.getByLabel('Waiting for you').getByText('tea').waitFor();
   assert.equal(await page.getByText('packing').count(), 0);
   assert.deepEqual(sent, [{ name: 'RemoveBrainGuidance', variables: { input: { memoryId: 'claude/g3' } } }]);
+});
+
+test('mind: the core shows scores and votes, and the owner votes with a reason', async (t) => {
+  const page = await openApp(t);
+  const sent = recordMutations(page);
+  await page.goto(APP + '/mind');
+  await page.getByLabel('Rules', { exact: true }).getByText('Short answers').waitFor();
+  await page.getByText(/1.240 of 10.000 characters used/).waitFor();
+  assert.deepEqual(await page.getByLabel('Core memories').locator('.end').allTextContents(), ['2.5', '0.9']);
+  await page.getByLabel('Next in line').getByRole('link', { name: /The red kite/ }).click();
+  await page.waitForURL(/core=owner%2Fkite$/);
+  await page.getByText('Next in line for the core').waitFor();
+  await page.getByLabel('Votes').getByText('Claude: opened it').waitFor();
+  await page.getByLabel('Why (optional)').fill('Asked about it every week');
+  await page.getByRole('button', { name: 'Vote up' }).click();
+  await page.getByText('Your vote counts. Its score is 3.2 now: a core memory.').waitFor();
+  await page.getByLabel('Votes').getByText('Asked about it every week').waitFor();
+  await page.getByText('Core memory: known at the start of every conversation').waitFor();
+  assert.deepEqual(sent, [{ name: 'VoteOnBrainMemories', variables: { input: { votes: [{ memoryId: 'owner/kite', up: true, reason: 'Asked about it every week' }] } } }]);
+  await page.getByRole('link', { name: 'Open the memory' }).click();
+  await page.waitForURL(/\/brain\/memories\/owner(\/|%2F)kite$/);
+});
+
+test('mind: a vote down takes a memory out of the core, and says so', async (t) => {
+  const page = await openApp(t);
+  const sent = recordMutations(page);
+  await page.goto(APP + '/mind');
+  await page.getByLabel('Core memories').getByRole('link', { name: /Prefers green tea/ }).click();
+  await page.getByRole('button', { name: 'Vote down' }).click();
+  await page.getByText(/Its score is .2\.1 now: not in the core\./).waitFor();
+  await page.getByText('This memory is neither in the core nor next in line.').waitFor();
+  assert.deepEqual(sent, [{ name: 'VoteOnBrainMemories', variables: { input: { votes: [{ memoryId: 'owner/tea', up: false }] } } }]);
+  await page.getByRole('link', { name: 'Mind' }).first().click();
+  await page.getByLabel('Core memories').getByRole('link', { name: /The model boat/ }).waitFor();
+  assert.equal(await page.getByText('Prefers green tea').count(), 0);
 });
 
 test('reminder page: its facts, Done, the reminder\'s own snooze, another time, and Cancel', async (t) => {

@@ -222,6 +222,7 @@ function mockSchema(): GraphQLSchema {
           publishedAt: NOW(), firstSeenAt: NOW(), fields: [{ name: 'category', values: ['Film (HUN HD)'] }],
         }),
         brainGuidance: (_: unknown, _arguments: unknown, { session }: Context) => [...guidanceOf(session).values()],
+        brainCore: (_: unknown, _arguments: unknown, { session }: Context) => coreOf(session),
         brainMemories: (_: unknown, { kind }: { kind: string }, { session }: Context) => {
           const nodes = kind === 'COUPON' ? [...couponsOf(session).values()] : [...memoriesOf(session).values()].filter((m) => m.kind === kind && m.deletedAt === null);
           return { nodes, totalCount: nodes.length, pageInfo: { hasNextPage: false, endCursor: null } };
@@ -292,6 +293,19 @@ function mockSchema(): GraphQLSchema {
           const memory = { ...couponsOf(session).get(input.memoryId)!, properties: input.properties };
           couponsOf(session).set(input.memoryId, memory);
           return { memory, actionId: 'used', userErrors: [] };
+        },
+        voteOnBrainMemories: (_: unknown, { input }: { input: { votes: { memoryId: string; up: boolean; reason?: string }[] } }, { session }: Context) => {
+          const [{ memoryId, up, reason }] = input.votes;
+          const memory = votedOf(session).get(memoryId);
+          if (memory === undefined) {
+            return { counted: [], userErrors: [{ path: ['input', 'votes', '0'], code: 'NOT_FOUND', message: 'There is no such memory.' }] };
+          }
+          // As the service: a second vote of the owner today replaces the first.
+          memory.votes = [
+            { kind: 'VOTE', points: up ? 3 : -3, countsNow: up ? 3 : -3, by: 'OWNER', reason: reason ?? null, at: NOW() },
+            ...memory.votes.filter((v) => v.by !== 'OWNER'),
+          ];
+          return { counted: [{ memoryId, score: scoreOf(memory), inCore: scoreOf(memory) >= 0.5 }], userErrors: [] };
         },
         removeBrainGuidance: (_: unknown, { input }: { input: { memoryId: string } }, { session }: Context) => {
           guidanceOf(session).delete(input.memoryId);
@@ -376,7 +390,7 @@ type GuidanceText = { name: string; appliesWhen: string | null; why: string | nu
 type Guidance = { memoryId: string; role: string; waits: boolean; current: GuidanceText; inForce: GuidanceText | null; askedBy: string; askedAt: string; approvedAt: string | null };
 const guidance = new Map<string, Map<string, Guidance>>();
 
-/** What guides Claude, per session: a core memory in force, a changed skill and a new one that wait. */
+/** What guides Claude, per session: a rule in force, a changed skill and a new one that wait. */
 function guidanceOf(session: string): Map<string, Guidance> {
   const kept = guidance.get(session);
   if (kept !== undefined) return kept;
@@ -384,7 +398,7 @@ function guidanceOf(session: string): Map<string, Guidance> {
   const about = { askedBy: 'CLAUDE', askedAt: NOW() };
   const brevity = text('Short answers', null, 'Answer in a few sentences.', 'd1');
   const made = new Map<string, Guidance>([
-    ['claude/g1', { ...about, memoryId: 'claude/g1', role: 'CORE', waits: false, current: brevity, inForce: brevity, approvedAt: NOW() }],
+    ['claude/g1', { ...about, memoryId: 'claude/g1', role: 'RULE', waits: false, current: brevity, inForce: brevity, approvedAt: NOW() }],
     ['claude/g2', { ...about, memoryId: 'claude/g2', role: 'SKILL', waits: true, approvedAt: NOW(),
       inForce: text('tea', 'making tea', 'Warm the pot.\nWait three minutes.', 'd2'),
       current: text('tea', 'making tea', 'Warm the pot.\nWait five minutes.', 'd3') }],
@@ -393,6 +407,32 @@ function guidanceOf(session: string): Map<string, Guidance> {
   ]);
   guidance.set(session, made);
   return made;
+}
+
+type MockVote = { kind: string; points: number; countsNow: number; by: string; reason: string | null; at: string };
+type Voted = { memoryId: string; kind: string; title: string; appliesWhen: string | null; text: string | null; isCut: boolean; votes: MockVote[] };
+const voted = new Map<string, Map<string, Voted>>();
+const scoreOf = (memory: Voted) => memory.votes.reduce((sum, v) => sum + v.countsNow, 0);
+
+/** Memories with votes, per session: two of the core and one with too few. */
+function votedOf(session: string): Map<string, Voted> {
+  const kept = voted.get(session);
+  if (kept !== undefined) return kept;
+  const vote = (kind: string, points: number, countsNow: number, reason: string | null = null) => ({ kind, points, countsNow, by: 'CLAUDE', reason, at: NOW() });
+  const made = new Map<string, Voted>([
+    ['owner/boat', { memoryId: 'owner/boat', kind: 'TOPIC', title: 'The model boat', appliesWhen: 'the model boat is worked on', text: 'The hull is glued. Next: the mast.', isCut: true,
+      votes: [vote('VOTE', 1, 1, 'Knew where the work had stopped'), vote('STARTING', 3, 1.5)] }],
+    ['owner/tea', { memoryId: 'owner/tea', kind: 'NOTE', title: 'Prefers green tea', appliesWhen: null, text: null, isCut: false, votes: [vote('VOTE', 1, 0.9)] }],
+    ['owner/kite', { memoryId: 'owner/kite', kind: 'NOTE', title: 'The red kite', appliesWhen: null, text: 'In the attic.', isCut: false, votes: [vote('OPENED', 0.2, 0.2)] }],
+  ]);
+  voted.set(session, made);
+  return made;
+}
+
+/** The core as the service gives it: from half a point up, the highest score first. */
+function coreOf(session: string) {
+  const all = [...votedOf(session).values()].map((m) => ({ ...m, score: scoreOf(m) })).sort((a, b) => b.score - a.score);
+  return { memories: all.filter((m) => m.score >= 0.5), next: all.filter((m) => m.score > 0 && m.score < 0.5), length: 1240, longest: 10000 };
 }
 
 type Coupon = { id: string; kind: string; title: string; deletedAt: null; happenedFrom: string; happenedTo: string; properties: object; notes: object[]; links: object[] };
