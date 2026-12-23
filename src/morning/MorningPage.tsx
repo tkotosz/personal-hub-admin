@@ -19,7 +19,7 @@ import {
   Sunrise,
   X,
 } from 'lucide-react';
-import { SessionExpired } from '../api.ts';
+import { graphql, SessionExpired } from '../api.ts';
 import { useAvailable } from '../available.ts';
 import type { PageProps } from '../shell/Shell.tsx';
 import { Artwork } from './Artwork.tsx';
@@ -53,7 +53,7 @@ export default function MorningPage({ token, onSessionExpired, navigate }: PageP
     let active = true;
     setEdition(undefined);
     setError(false);
-    prepare(token, day, retry > 0).then(
+    prepare((query, variables) => graphql(token, query, variables), day, retry > 0).then(
       (data) => {
         if (active) setEdition({ ...data, day });
       },

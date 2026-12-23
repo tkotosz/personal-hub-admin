@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { Ask } from '../home/widget.ts';
 import { cutoff, editionDay, shift } from './edition.ts';
 import { loadEdition, type Edition } from './api.ts';
 
@@ -18,14 +19,13 @@ export function useLatest() {
   return day;
 }
 
-// Share the in-flight work between Home and the reader. Discard the content after a short handoff.
-let current: { token: string; day: string; data: Promise<Edition> } | undefined;
+// Share the in-flight work between the Home widget and the reader. Discard the content after a short handoff.
+let current: { day: string; data: Promise<Edition> } | undefined;
 let latestIds: { day: string; ids: string[] } | undefined;
-export const preparedIds = (day: string) => (latestIds?.day === day ? latestIds.ids : undefined);
-export function prepare(token: string, day: string, refresh = false) {
-  if (!refresh && current?.token === token && current.day === day) return current.data;
-  const data = loadEdition(token, day);
-  current = { token, day, data };
+export function prepare(ask: Ask, day: string, refresh = false) {
+  if (!refresh && current?.day === day) return current.data;
+  const data = loadEdition(ask, day);
+  current = { day, data };
   const clear = () => {
     if (current?.data === data) current = undefined;
   };
@@ -36,4 +36,14 @@ export function prepare(token: string, day: string, refresh = false) {
     else setTimeout(clear, 60000);
   }, clear);
   return data;
+}
+
+/** What the Home widget shows of an edition: its item IDs only, null when a source did not answer. */
+export type Morning = { day: string; ids: string[] | null };
+/** The latest edition for the widget, gathered now unless this visit already did. */
+export async function latestMorning(ask: Ask): Promise<Morning> {
+  const day = editionDay(new Date());
+  if (latestIds?.day === day) return latestIds;
+  const { cards, warnings } = await prepare(ask, day);
+  return { day, ids: warnings.length ? null : cards.map((c) => c.id) };
 }

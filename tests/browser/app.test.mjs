@@ -17,6 +17,7 @@ const WIDE = { width: 1440, height: 900 };
 
 // The default layouts, as src/home/layout.ts gives them (widget ids in order).
 const PHONE_DEFAULT = [
+  'sync.daybreak',
   'automations.due',
   'activities.totals',
   'automations.failed',
@@ -28,6 +29,7 @@ const PHONE_DEFAULT = [
   'activities.recent',
 ];
 const WIDE_DEFAULT = [
+  'sync.daybreak',
   'automations.due',
   'activities.latest',
   'activities.totals',
@@ -127,7 +129,7 @@ test('Edit Home: add, remove, drag, change an option, save; the hub keeps it', a
   await page.locator('.egrid [data-widget="automations.due"]').click();
   await page.getByRole('dialog').getByRole('button', { name: 'Next 7 days' }).click();
   assert.equal(await page.getByRole('button', { name: 'Remove Due (Next 7 days)' }).count(), 1);
-  // Drag Latest activity (fourth) above Due (first).
+  // Drag Latest activity (fifth) above Due (second).
   const handle = await page.getByRole('button', { name: 'Drag Latest activity' }).boundingBox();
   const first = await page.locator('.egrid [data-widget="automations.due"]').boundingBox();
   await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
@@ -136,6 +138,7 @@ test('Edit Home: add, remove, drag, change an option, save; the hub keeps it', a
   await page.mouse.up();
 
   const expected = [
+    'sync.daybreak',
     'activities.latest',
     'automations.due',
     'activities.totals',
@@ -1349,7 +1352,7 @@ for (const viewport of [PHONE, WIDE]) {
 
 test('Daybreak mixes sources, saves a swipe, resumes, and keeps mornings separate', async t => {
   const page = await openApp(t);
-  await page.getByRole('button', { name: /Daybreak/ }).click();
+  await page.locator('.home [data-widget="sync.daybreak"]').click();
   const top = page.locator('.db-story');
   await top.getByText('City Journal').waitFor();
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
@@ -1392,6 +1395,32 @@ test('Daybreak mixes sources, saves a swipe, resumes, and keeps mornings separat
   assert.doesNotMatch(await page.evaluate(() => localStorage.getItem('daybreak.v1')), /youtube|night train|example0000/i);
 });
 
+test('Daybreak on Home is a widget: it counts what is left, and can be removed and added', async (t) => {
+  const page = await openApp(t);
+  const tile = page.locator('.home [data-widget="sync.daybreak"]');
+  const left = async () => Number(/(\d+) to flip/.exec(await tile.innerText())?.[1]);
+  await tile.getByText(/to flip/).waitFor();
+  const before = await left();
+  await tile.click();
+  await page.locator('.db-story').waitFor();
+  await page.getByRole('button', { name: 'Pass', exact: true }).click();
+  await page.getByText(/^1 \/ /).waitFor();
+  await page.getByRole('button', { name: 'Close Daybreak' }).click();
+  await tile.getByText(`${before - 1} to flip`).waitFor();
+  assert.doesNotMatch(await page.evaluate(() => localStorage.getItem('widget:sync.daybreak:')), /night train|https?:/i);
+
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByRole('button', { name: 'Remove Daybreak' }).click();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByText('Home saved').waitFor();
+  assert.equal(await page.locator('.home').getByText('Daybreak').count(), 0);
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByRole('button', { name: 'Add Daybreak' }).click();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await tile.getByText(`${before - 1} to flip`).waitFor();
+  assert.equal((await homeWidgets(page)).at(-1), 'sync.daybreak');
+});
+
 test('Daybreak keeps the news when video loading fails', async t => {
   const page = await openApp(t, {path:'/morning', viewport:WIDE, fail:['MorningVideos']});
   await page.getByText(/YouTube unavailable/).waitFor();
@@ -1405,7 +1434,7 @@ test('Daybreak rolls over at 08:00 in Budapest on a short phone', async (t) => {
   const page = await openApp(t, { path: '/apps', viewport: { width: 375, height: 667 } });
   await page.clock.install({ time: new Date('2026-03-29T05:59:49.000Z') });
   await page.getByRole('link', { name: 'Home', exact: true }).click();
-  await page.getByRole('button', { name: /Daybreak/ }).click();
+  await page.locator('.home [data-widget="sync.daybreak"]').click();
   await page.locator('.db-story').waitFor();
   assert.equal(await page.locator('.db-date time').getAttribute('datetime'), '2026-03-28');
   await page.clock.fastForward(14000);
@@ -1416,7 +1445,7 @@ test('Daybreak rolls over at 08:00 in Budapest on a short phone', async (t) => {
   assert.ok(controls.y + controls.height <= 667);
   assert.ok(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight));
   await page.getByRole('button', {name:'Close Daybreak'}).click();
-  await page.getByRole('button', {name:/Daybreak/}).waitFor();
+  await page.locator('.home [data-widget="sync.daybreak"]').waitFor();
   await page.locator('.tabs').waitFor();
 });
 

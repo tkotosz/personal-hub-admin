@@ -121,9 +121,11 @@ Tested in `src/serviceWorker.test.ts` against a fake worker global.
 
 ## Daybreak
 
-Home prepares a morning pile on the first visit and at 08:00 Europe/Budapest while
-open. Opening `/morning` directly also builds it. A sleeping tab catches up when it
-becomes visible. Sync's workers already collect the items while the browser is closed.
+The Home widget `sync.daybreak` gathers the morning pile when it loads and shows how many
+stories are left; opening `/morning` takes that pile over, or builds it. A new edition is due at
+08:00 Europe/Budapest: an open Home then drops the count until its next refresh, and the
+reader changes to the new edition. A sleeping tab catches up when it becomes visible.
+Sync's workers already collect the items while the browser is closed.
 There is no new scheduled server job, notification, or permanent copy of the feed.
 
 The seven date choices use half-open intervals between consecutive local 08:00 cutoffs.
@@ -136,10 +138,10 @@ retains, so previous editions can thin out as items expire.
 
 Deck Kit supplies gestures, arrow keys, the reducer and undo. On this device
 `daybreak.v1` stores decisions by date and item ID, pruned to the last seven editions
-on write. Titles, URLs and subscription data stay in memory. The illustrated covers are
-local SVGs. Only following an external link contacts the publisher.
+on write. The widget's kept answer is the edition's date and item IDs. Titles, URLs and
+subscription data stay in memory. The illustrated covers are local SVGs. Only following an external link contacts the publisher.
 
-Home's centered Daybreak button opens `/morning` outside the Hub navigation.
+The widget and the tile in Apps open `/morning` outside the Hub navigation.
 Close returns to Home, including when opening a direct link. Mark as read
 removes a saved item from Saved and keeps it completed. Edition can save it
 again. These choices stay local to Daybreak and leave the source unchanged.
