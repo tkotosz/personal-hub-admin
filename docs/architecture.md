@@ -241,6 +241,11 @@ and Close returns to Home. Everything it shows is made up so far (`demo.ts`); th
   around it is the type `Tower`.
 - **A room that is not in the tower** gets no light and sends none: events for it end at the core, its own ones start there.
   What needs attention in it is still listed.
+- **Edit rooms** (the pencil, `EditRooms.tsx`) adds, removes and moves rooms on a draft; Save writes it, Cancel drops it. The
+  arrangement is a list of room keys, one for all devices, saved through the `preferences` API under `base.rooms`
+  (`arrangement.ts`) and kept on the device too, so the tower is drawn at once. Without a saved one the tower has every room, in
+  the order of `rooms.ts`; unknown rooms in it are dropped. If it cannot be read, Save stays off, so nothing is overwritten unread.
+  Rows are dragged with `useDragSort` (`src/ui/dragSort.ts`), as in Edit Home.
 - **The drawing uses seeded random numbers** (`svg.ts`), so it is the same picture every time. Each room starts from its own
   `seed`, so it looks the same wherever it stands; another call to `rand` or `pick` in it changes its random details drawn after that.
 - **Text goes into HTML unescaped.** That is fine for the made-up data only: escape real names and titles before they get there.
