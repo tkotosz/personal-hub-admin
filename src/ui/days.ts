@@ -20,6 +20,11 @@ export function addDays(day: string, days: number): string {
   return utc(day, days).toISOString().slice(0, 10);
 }
 
+/** The Monday of a day's week. */
+export function mondayOf(day: string): string {
+  return addDays(day, -((utc(day).getUTCDay() + 6) % 7));
+}
+
 /** Whole days from one day to another (negative when the other is earlier). */
 export function daysBetween(from: string, to: string): number {
   return Math.round((utc(to).getTime() - utc(from).getTime()) / DAY_MS);
