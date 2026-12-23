@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DailyWeather } from './api.ts';
-import { age, clock, compass, dayAt, dayName, degrees, skySign, warning, windWords } from './words.ts';
+import { age, clock, compass, dayAt, dayName, degrees, skySign, temperatures, warning, windWords } from './words.ts';
 
 const day = (changed: Partial<DailyWeather> = {}): DailyWeather => ({
   day: '2026-12-24', highCelsius: 6, lowCelsius: 1, sky: 'OVERCAST', precipitationChancePercent: 10, precipitationMillimeters: 0,
@@ -10,6 +10,10 @@ const day = (changed: Partial<DailyWeather> = {}): DailyWeather => ({
 describe('the weather in words', () => {
   it('rounds degrees, without a minus zero', () => {
     expect([degrees(6.5), degrees(-0.4), degrees(-3.2)]).toEqual(['7°', '0°', '−3°']);
+  });
+
+  it('gives both ends of a temperature that changed a lot', () => {
+    expect([temperatures(7.2, 5, 9.9), temperatures(7.5, 4, 11.2), temperatures(-1, -3.4, 2)]).toEqual(['7°', '4 to 11°', '−3 to 2°']);
   });
 
   it('names the wind by where it comes from, and gusts only when they stand out', () => {

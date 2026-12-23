@@ -454,6 +454,12 @@ function mockSchema(): GraphQLSchema {
         ...food.queries,
         ...weatherQueries,
       },
+      Activity: {
+        weather: () => ({
+          temperatureCelsius: 7.4, lowestCelsius: 3.8, highestCelsius: 10.9, feelsLikeCelsius: 4.1,
+          wind: { metersPerSecond: 3.6, gustsMetersPerSecond: 8.4, directionDegrees: 325 },
+        }),
+      },
       Mutation: {
         answerAutomationDecision: (_: unknown, { input }: { input: { id: string; choice: number; comment?: string; buttonKey?: string } }, { session }: Context) => {
           const asked = decisionsOf(session).get(input.id);
