@@ -1,7 +1,7 @@
-import { TREND_POINT, type TrendPoint } from '../../health/api.ts';
-import { isRange, kilograms, monthChange, RANGES, rangeStart, signed, type Range } from '../../health/chart.ts';
+import { HEART_DAY, TREND_POINT, type HeartDay, type TrendPoint } from '../../health/api.ts';
+import { isRange, kilograms, minutes, monthChange, RANGES, rangeStart, signed, type Range } from '../../health/chart.ts';
 import { WeightLine } from '../../health/WeightLine.tsx';
-import { shortDay } from '../../ui/days.ts';
+import { shortDay, today } from '../../ui/days.ts';
 import { Tile } from '../../ui/parts.tsx';
 import { defineWidget } from '../widget.ts';
 
@@ -23,6 +23,23 @@ export const healthWidgets = [
       return <Tile big={kilograms(latest.weightKilograms)} sub={change === null ? shortDay(latest.day) : `${signed(change)} kg in 4 weeks`} />;
     },
     link: () => '/weight',
+  }),
+  defineWidget<{ nights: { nodes: { day: string; asleepMinutes: number; score: number | null }[] }; heartDays: { nodes: HeartDay[] } }>({
+    id: 'health.rest',
+    service: 'health',
+    title: 'Sleep and heart',
+    description: 'How long you slept last night, and the resting heart rate',
+    shape: 'tile',
+    query: `query Rest { nights(first: 1) { nodes { day asleepMinutes score } } heartDays(first: 1) { nodes { ${HEART_DAY} } } }`,
+    draw: ({ nights, heartDays }) => {
+      const [night, day] = [nights.nodes[0], heartDays.nodes[0]];
+      if (night === undefined) return <Tile big="–" sub="no nights yet" />;
+      const resting = day === undefined || day.resting === null ? null : `${day.resting} bpm resting`;
+      // the watch may not have sent last night's yet
+      const when = night.day === today() ? null : shortDay(night.day);
+      return <Tile big={minutes(night.asleepMinutes)} sub={[when, resting].filter((part) => part !== null).join(' · ') || 'last night'} />;
+    },
+    link: () => '/sleep',
   }),
   defineWidget<{ weightTrend: TrendPoint[] }>({
     id: 'health.trend',

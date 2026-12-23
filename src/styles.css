@@ -256,9 +256,9 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; margin:
 .photos a > .muted { font-size: 11px; padding: 6px; overflow-wrap: anywhere; }
 .photos .length { position: absolute; right: 5px; bottom: 5px; font-size: 11px; padding: 1px 6px; border-radius: 6px; background: #000a; color: #fff; }
 
-/* Weight: the latest weigh-in, and a line over time with the point picked on it */
-.latest-weight { display: flex; flex-wrap: wrap; gap: 12px 32px; align-items: center; }
-.latest-weight .number { font-size: 34px; font-weight: 700; letter-spacing: -0.5px; line-height: 1.15; }
+/* Health: the latest record, and a line over time with the point picked on it */
+.latest-health { display: flex; flex-wrap: wrap; gap: 12px 32px; align-items: center; }
+.latest-health .number { font-size: 34px; font-weight: 700; letter-spacing: -0.5px; line-height: 1.15; }
 .chart-choices { display: flex; flex-wrap: wrap; gap: 0 20px; }
 .chart { position: relative; }
 .chart svg { display: block; touch-action: pan-y; overflow: visible; }

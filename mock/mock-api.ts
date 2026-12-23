@@ -214,6 +214,47 @@ function weightTrend(_: unknown, { by, from }: { by: string; from?: string }) {
       bodyFatPercent: average(all.map((w) => w.bodyFatPercent)), muscleMassKilograms: average(all.map((w) => w.muscleMassKilograms)) };
   });
 }
+/** 120 made-up nights and heart rates, up to today; one night without phases, one day without the watch at night. */
+const pastDay = (back: number) => new Date(Date.now() - back * DAY).toISOString().slice(0, 10);
+const nights = () => Array.from({ length: 120 }, (_, back) => {
+  const wave = Math.round(Math.sin(back / 9) * 40 + Math.sin(back * 1.7) * 25);
+  const known = <T>(value: T) => (back === 7 ? null : value);
+  return { id: pastDay(back), day: pastDay(back), startedAt: NOW(), endedAt: NOW(), bedtime: '22:50', wakeTime: '06:35', asleepMinutes: 430 + wave, napMinutes: back === 3 ? 25 : 0,
+    deepMinutes: known(80 + Math.round(wave / 4)), lightMinutes: known(250 + Math.round(wave / 2)), remMinutes: known(100 + Math.round(wave / 4)), awakeMinutes: known(15), score: known(78 + Math.round(wave / 6)), averageHeartRate: known(52) };
+});
+const heartDays = () => Array.from({ length: 120 }, (_, back) => {
+  const wave = Math.round(Math.sin(back / 11) * 3 + Math.sin(back * 1.3));
+  return { id: pastDay(back), day: pastDay(back), resting: 53 + wave, lowest: 45 + wave, highest: 138 + wave * 4,
+    hrv: back === 7 ? null : { lastNight: 58 - wave * 2, weekly: 57 - wave, usualFrom: 48, usualTo: 66, status: 'BALANCED' } };
+});
+/** Records of days by the first day of their period, the oldest first. */
+function byPeriod<T extends { day: string }>(records: T[], by: string, from?: string): [string, T[]][] {
+  const starts = new Map<string, T[]>();
+  for (const r of records.toReversed()) {
+    if (from && r.day < from) continue;
+    const day = new Date(r.day);
+    const start = by === 'MONTH' ? `${r.day.slice(0, 7)}-01` : by === 'WEEK' ? new Date(day.getTime() - ((day.getUTCDay() + 6) % 7) * DAY).toISOString().slice(0, 10) : r.day;
+    starts.set(start, [...(starts.get(start) ?? []), r]);
+  }
+  return [...starts];
+}
+const averageOf = (values: (number | null | undefined)[]) => {
+  const known = values.filter((v) => v !== null && v !== undefined);
+  return known.length === 0 ? null : known.reduce((sum, v) => sum + v, 0) / known.length;
+};
+const minutesOf = (values: (number | null)[]) => { const average = averageOf(values); return average === null ? null : Math.round(average); };
+const sleepTrend = (_: unknown, { by, from }: { by: string; from?: string }) => byPeriod(nights(), by, from).map(([startsOn, all]) => ({
+  startsOn, count: all.length, averageMinutes: minutesOf(all.map((n) => n.asleepMinutes)), shortestMinutes: Math.min(...all.map((n) => n.asleepMinutes)), longestMinutes: Math.max(...all.map((n) => n.asleepMinutes)),
+  deepMinutes: minutesOf(all.map((n) => n.deepMinutes)), lightMinutes: minutesOf(all.map((n) => n.lightMinutes)), remMinutes: minutesOf(all.map((n) => n.remMinutes)), awakeMinutes: minutesOf(all.map((n) => n.awakeMinutes)),
+  score: averageOf(all.map((n) => n.score)), averageHeartRate: averageOf(all.map((n) => n.averageHeartRate)) }));
+const heartTrend = (_: unknown, { by, from }: { by: string; from?: string }) => byPeriod(heartDays().slice(1), by, from).map(([startsOn, all]) => ({
+  startsOn, count: all.length, averageResting: averageOf(all.map((d) => d.resting)), lowestResting: Math.min(...all.map((d) => d.resting)), highestResting: Math.max(...all.map((d) => d.resting)),
+  averageHrv: averageOf(all.map((d) => d.hrv?.lastNight)) }));
+/** A page of made-up records; the cursor is where the next one starts. */
+const paged = <T>(all: T[], first: number, after?: string) => {
+  const offset = Number(after ?? 0);
+  return { nodes: all.slice(offset, offset + first), totalCount: all.length, pageInfo: { hasNextPage: offset + first < all.length, endCursor: String(offset + first) } };
+};
 const healthStatus = () => ({ lastSyncAt: NOW(), lastSuccessAt: NOW(), failingSince: null, problem: null, historyRead: true, syncAsked: false });
 
 /** The snapshot with made-up answers; every mutation succeeds (no user errors). */
@@ -271,11 +312,11 @@ function mockSchema(): GraphQLSchema {
         photos,
         photoMonths: () => [['2026-07', 412], ['2026-06', 70], ['2025-12', 1204]].map(([month, count]) => ({ month, count })),
         photoImports,
-        weighIns: (_: unknown, { first, after }: { first: number; after?: string }) => {
-          const [all, offset] = [weighIns(), Number(after ?? 0)];
-          return { nodes: all.slice(offset, offset + first), totalCount: all.length,
-            pageInfo: { hasNextPage: offset + first < all.length, endCursor: String(offset + first) } };
-        },
+        weighIns: (_: unknown, { first, after }: { first: number; after?: string }) => paged(weighIns(), first, after),
+        nights: (_: unknown, { first, after }: { first: number; after?: string }) => paged(nights(), first, after),
+        heartDays: (_: unknown, { first, after }: { first: number; after?: string }) => paged(heartDays(), first, after),
+        sleepTrend,
+        heartTrend,
         weightTrend,
         healthStatus,
         journalEvents,

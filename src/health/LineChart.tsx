@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
-import type { Period, TrendPoint } from './api.ts';
-import { dots, gridValues, MEASURES, monthTicks, periodName, place, type Measure } from './chart.ts';
+import type { Period } from './api.ts';
+import { dots, gridValues, monthTicks, periodName, place, type MeasureOf } from './chart.ts';
 
 const HEIGHT = 220;
 const LEFT = 34;
@@ -22,13 +22,12 @@ function useWidth(): [React.RefObject<HTMLDivElement | null>, number] {
 }
 
 /**
- * One measure over time as a line, with its own scale (it does not start at zero: a weight's
- * changes would not show). A finger, the mouse or the arrow keys pick a point and read it.
+ * One measure over time as a line, with its own scale (it does not start at zero: the changes would
+ * not show). A finger, the mouse or the arrow keys pick a point and read it.
  */
-export function WeightChart({ points, by, measure }: { points: TrendPoint[]; by: Period; measure: Measure }) {
+export function LineChart<P extends { startsOn: string }>({ points, by, measure }: { points: P[]; by: Period; measure: MeasureOf<P> }) {
   const [box, width] = useWidth();
   const [picked, setPicked] = useState<number | null>(null);
-  const { label, unit } = MEASURES[measure];
   const all = dots(points, measure);
   useEffect(() => setPicked(null), [points, measure]);
   if (all.length === 0) return <p className="muted empty">Nothing measured in this time.</p>;
@@ -60,7 +59,7 @@ export function WeightChart({ points, by, measure }: { points: TrendPoint[]; by:
         height={HEIGHT}
         role="img"
         tabIndex={0}
-        aria-label={`${label} from ${periodName(first, by)} to ${periodName(last, by)}: ${values[0].toFixed(1)} to ${values[values.length - 1].toFixed(1)} ${unit}`}
+        aria-label={`${measure.label} from ${periodName(first, by)} to ${periodName(last, by)}: ${measure.text(values[0])} to ${measure.text(values[values.length - 1])}`}
         onPointerDown={pick}
         onPointerMove={pick}
         onPointerLeave={(event) => event.pointerType === 'mouse' && setPicked(null)}
@@ -92,15 +91,9 @@ export function WeightChart({ points, by, measure }: { points: TrendPoint[]; by:
       {at !== null && (
         // on the side of the chart the point is not on, so that a finger does not hide it
         <div className="tip" role="status" style={x(at.day) < width / 2 ? { right: RIGHT } : { left: LEFT }}>
-          <b>
-            {at.value.toFixed(1)} {unit}
-          </b>
+          <b>{measure.text(at.value)}</b>
           <span>{periodName(at.day, by)}</span>
-          {measure === 'weight' && at.point.count > 1 && (
-            <span>
-              {at.point.lowestKilograms.toFixed(1)} to {at.point.highestKilograms.toFixed(1)}, {at.point.count} times
-            </span>
-          )}
+          {measure.more?.(at.point) && <span>{measure.more(at.point)}</span>}
         </div>
       )}
     </div>
