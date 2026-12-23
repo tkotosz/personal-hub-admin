@@ -124,7 +124,7 @@ export async function importOnTeletal(): Promise<void> {
         body: JSON.stringify({ adagok: { [address]: { [year]: { [week]: changes } } } }),
         signal: AbortSignal.timeout?.(12_000),
       });
-      if (!response.ok) throw new CartError('A Teletál nem tudta frissíteni a kosarat. Próbáld újra a könyvjelzővel.');
+      if (!response.ok) throw new CartError('A Teletál nem tudta frissíteni a kosarat. Próbáld újra.');
     }
 
     const updated = await getCart();
