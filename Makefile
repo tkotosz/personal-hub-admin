@@ -16,8 +16,10 @@ lint: ## TypeScript (strict, no emit)
 test: ## Unit tests (Vitest)
 	$(NODE) node:26.15.0-alpine sh -c 'npm ci -s --no-audit --no-fund && npm run -s test'
 
+# shard=2/5 runs one part of the test files, as CI does; jobs=4 runs that many files at a time (needs idle cores: under
+# load tests time out).
 test-browser: ## Browser tests: Chromium against the mock API (mock/mock-api.ts), no platform needed
-	$(NODE) -e HOME=/tmp $(PLAYWRIGHT) sh -c 'npm ci -s --no-audit --no-fund || exit 1; npx vite --mode mock --logLevel warn & server=$$!; npm run -s test:browser; status=$$?; kill $$server; exit $$status'
+	$(NODE) -e HOME=/tmp -e SHARD=$(or $(shard),1/1) -e JOBS=$(or $(jobs),1) $(PLAYWRIGHT) sh -c 'npm ci -s --no-audit --no-fund || exit 1; npx vite --mode mock --logLevel warn & server=$$!; npm run -s test:browser; status=$$?; kill $$server; exit $$status'
 
 check: lint test test-browser ## Everything above
 

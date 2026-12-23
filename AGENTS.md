@@ -12,7 +12,9 @@ Everything runs in containers (Node from the pinned image; the browser tests in 
 - `make test` — unit tests (Vitest, `src/**/*.test.{ts,tsx}`); among them every widget's query
   run against the schema snapshot (`src/home/catalog.test.tsx`).
 - `make test-browser` — Chromium against the mock API (`tests/browser/`): Home, Edit Home, the
-  widgets' links, failing and missing services, Quick add, every page. No platform needed.
+  widgets' links, failing and missing services, Quick add, every page. No platform needed. One file per topic, what they
+  share in `app.mjs`; a new `*.test.mjs` is picked up by itself. `shard=2/5` runs one part, as CI does; `jobs=4` runs four
+  files at a time, on a computer with idle cores.
 - `make check` — all three.
 - `make mock` — the app on http://localhost:5180 against the mock API, for working on pages.
   Without Docker: `npm ci && npm run mock`.
