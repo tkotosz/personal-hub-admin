@@ -5,13 +5,17 @@ const EDGE_PX = 60;
 
 /**
  * Dragging tiles of a grid to another place, by finger or mouse. The grid keeps the pointer; the tile goes to the place of the
- * tile whose middle is nearest to it, and follows it there. Near the edges the page scrolls, or `area` when that is what scrolls.
+ * tile whose middle is nearest to it, and follows it there. It passes the same tile again only after the pointer was nearer to
+ * another one: with tiles of different widths the passed one can still be the nearest, and the two would swap forever.
+ * Near the edges the page scrolls, or `area` when that is what scrolls.
  * Put `ref` and the `on…` handlers of `grid` on the grid, `data-index` on each tile, and `grab(index)` on what one drags it by.
  */
 export function useDragSort(onMove: (from: number, to: number) => void, area?: RefObject<HTMLElement | null>) {
   const [dragging, setDragging] = useState<number | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   const scroll = useRef<number | null>(null);
+  /** Where the tile is that the dragged one just passed. */
+  const passed = useRef<number | null>(null);
   useEffect(() => stopScrolling, []);
 
   function stopScrolling() {
@@ -21,6 +25,7 @@ export function useDragSort(onMove: (from: number, to: number) => void, area?: R
   const grab = (index: number) => (e: PointerEvent) => {
     e.preventDefault();
     ref.current?.setPointerCapture(e.pointerId);
+    passed.current = null;
     setDragging(index);
   };
   const onPointerMove = (e: PointerEvent) => {
@@ -35,9 +40,13 @@ export function useDragSort(onMove: (from: number, to: number) => void, area?: R
         nearest = Number(el.dataset.index);
       }
     });
-    if (nearest !== dragging) {
-      onMove(dragging, nearest);
-      setDragging(nearest);
+    if (nearest !== passed.current) {
+      passed.current = null;
+      if (nearest !== dragging) {
+        onMove(dragging, nearest);
+        setDragging(nearest);
+        passed.current = nearest > dragging ? nearest - 1 : nearest + 1;
+      }
     }
     stopScrolling();
     const { top, bottom } = area?.current?.getBoundingClientRect() ?? { top: 0, bottom: innerHeight };

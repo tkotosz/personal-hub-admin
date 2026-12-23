@@ -2389,6 +2389,32 @@ for (const [size, viewport] of [['phone', PHONE], ['desktop', WIDE]]) {
   });
 }
 
+test('Base: a half room held over a whole one stays where it went', async (t) => {
+  const page = await openApp(t, { path: '/base' });
+  page.setDefaultTimeout(5000);
+  await editRooms(page);
+  const middle = async (locator) => {
+    const { x, y, width, height } = await locator.boundingBox();
+    return [x + width / 2, y + height / 2];
+  };
+  const [x, y] = await middle(page.locator('[data-room="brain"]'));
+  await page.mouse.move(...(await middle(page.getByRole('button', { name: 'Drag Mailroom' }))));
+  await page.mouse.down();
+  await page.mouse.move(x, y, { steps: 10 });
+  const seen = [];
+  for (let i = 0; i < 6; i++) {
+    await page.mouse.move(x + (i % 2), y);
+    seen.push((await editedRooms(page)).slice(0, 3).join());
+  }
+  assert.deepEqual([...new Set(seen)], ['mail,brain,activities']);
+  // Back over its own old place and up again: the same tile can be passed again.
+  await page.mouse.move(...(await middle(page.locator('[data-room="activities"]'))), { steps: 10 });
+  assert.notEqual((await editedRooms(page))[0], 'mail');
+  await page.mouse.move(x, y, { steps: 10 });
+  assert.equal((await editedRooms(page))[0], 'mail');
+  await page.mouse.up();
+});
+
 test('Base: Cancel drops the changes, and the default tower comes back', async (t) => {
   const page = await openApp(t, { path: '/base' });
   page.setDefaultTimeout(5000);
