@@ -5,6 +5,7 @@ import { billsWidgets } from './widgets/bills.tsx';
 import { brainWidgets } from './widgets/brain.tsx';
 import { connectionsWidgets } from './widgets/connections.tsx';
 import { filesWidgets } from './widgets/files.tsx';
+import { foodWidgets } from './widgets/food.tsx';
 import { healthWidgets } from './widgets/health.tsx';
 import { inventoryWidgets } from './widgets/inventory.tsx';
 import { journalWidgets } from './widgets/journal.tsx';
@@ -21,6 +22,7 @@ import type { Widget } from './widget.ts';
 export const CATALOG: Widget[] = [
   ...activitiesWidgets,
   ...healthWidgets,
+  ...foodWidgets,
   ...videosWidgets,
   ...mediaWidgets,
   ...syncWidgets,

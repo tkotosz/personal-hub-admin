@@ -1,6 +1,6 @@
 import { graphql, type UserError } from '../api.ts';
 import { saver } from '../ui/saver.ts';
-import { publishedWeeks, weeksFields, type MenuSource, type WeeksAnswer } from './api.ts';
+import { publishedWeeks, weeksFields, type MenuStatus, type WeeksAnswer } from './api.ts';
 import { newPreferences, restorePlan, restorePreferences, type StoredPlan } from './core/planning.ts';
 import type { Dish, Plan, Preferences, PublishedWeek, WeekKey } from './core/types.ts';
 import { addDays, isoWeek, todayInBudapest } from './core/weeks.ts';
@@ -14,7 +14,7 @@ export const planKey = (week: WeekKey) => `lunch.plan.${week.toLowerCase()}`;
 
 export type Saved = { plans: Record<WeekKey, Plan>; preferences: Preferences };
 /** What the page starts with: what was saved, and the weeks the hub has a menu for. */
-export type Start = Saved & { weeks: PublishedWeek[]; source: MenuSource };
+export type Start = Saved & { weeks: PublishedWeek[]; status: MenuStatus };
 
 export type Kept = { document: unknown } | null;
 
@@ -47,7 +47,7 @@ export async function loadStart(token: string, now = new Date()): Promise<Start>
   return {
     // A week whose plan was not read cannot be planned: that would save over it.
     weeks: publishedWeeks(answer).filter(({ key }) => weeks.includes(key)),
-    source: answer.syncTeletalWeeks.source,
+    status: answer.foodTeletalWeeks.status,
     plans: Object.fromEntries(plans.map(plan => [plan.week, plan])),
     preferences: readPreferences(answer.settings),
   };
@@ -126,7 +126,7 @@ export function planStore(start: Saved, send: (key: string, document: object) =>
       }
       return {
         weeks: fresh.weeks,
-        source: fresh.source,
+        status: fresh.status,
         plans: Object.fromEntries(Object.entries(fresh.plans).filter(([week]) => changed.has(planKey(week)))),
         preferences: changed.has(settingsKey) ? fresh.preferences : null,
       };

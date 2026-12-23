@@ -205,10 +205,10 @@ trailer lead here, and so do the trailers in the list of movies waited for.
 `/lunch` (`src/lunch/`) plans a week from Teletál's menu by swiping, day by day, up to a link that fills Teletál's cart.
 It fills the screen, in Hungarian and in its own light colors, and Close returns to Home.
 
-- **Menus.** Sync's source `teletal` reads the weekly menus once a day; the page only asks sync. A week is offered while
+- **Menus.** The food service reads the weekly menus once a day; the page only asks food. A week is offered while
   one of its days can still be ordered for. The menu loads when its week is chosen.
 - **Details.** Calories, photos, allergens and ingredients come one dish at a time (`details-queue.ts`), for the card on
-  the screen, the next three, then the plan: sync asks Teletál for those it does not have, which takes seconds. A dish
+  the screen, the next three, then the plan: food asks Teletál for those it does not have, which takes seconds. A dish
   without its details can still be picked. The photos come from Teletál itself, so the app's security policy names it
   (`nginx/security-headers.inc.template`).
 - **Saving.** Each week's plan is a preferences document (`lunch.plan.2027-w01`), the settings another
@@ -223,7 +223,10 @@ It fills the screen, in Hungarian and in its own light colors, and Close returns
   which Vite writes to `/teletal-kosar.user.js`: Tampermonkey starts it on the weekly menu when the address carries a
   plan, and updates it from there, so its version is the time of the build. The dialog's links open Firefox by an intent.
 - **`core/`** holds the rules (days, trays, limits, ideas) without React, with their tests.
-- **The widget** `sync.lunch` counts the planned days of the week the page opens on. Only the count is kept on the device.
+- **The widget** `sync.lunch` (sync had the menus once, and saved layouts keep an id) counts the planned days of the week
+  the page opens on. Only the count is kept on the device.
+- **The widget `food.lunch`** ("Lunch") shows what is ordered, which is not the plan: the dishes of Teletál's confirmed
+  orders, today's until 14:00, then the next lunch within two weeks.
 - The dishes, prices and photos are Teletál's: the tests and the mock use invented ones (`mock/lunch-dishes.ts`).
 
 ## Base: the hub as a tower

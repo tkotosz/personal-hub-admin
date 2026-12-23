@@ -1,6 +1,6 @@
 import { CalendarDays, Check, ChevronDown, SlidersHorizontal, Soup, Utensils } from 'lucide-react';
 import { activeFilters } from '../core/filters.ts';
-import type { MenuSource } from '../api.ts';
+import type { MenuStatus } from '../api.ts';
 import type { PlannerAction, PlannerView } from '../core/planner.ts';
 import type { Preferences, PublishedWeek } from '../core/types.ts';
 import { weekOptionLabel } from '../core/weeks.ts';
@@ -12,14 +12,14 @@ import { useMediaQuery } from '../useMediaQuery.ts';
 export function WeekScreen({
   view,
   weeks,
-  source,
+  status,
   dispatch,
   preferences,
   onOpenSettings,
 }: {
   view: PlannerView;
   weeks: PublishedWeek[];
-  source: MenuSource;
+  status: MenuStatus;
   dispatch(action: PlannerAction): void;
   preferences: Preferences;
   onOpenSettings(): void;
@@ -105,7 +105,7 @@ export function WeekScreen({
               )}
             </>
           )}
-          <MenuStatus source={source} none={!week} />
+          <MenuNews status={status} none={!week} />
         </form>
       </div>
       <p className="unofficial-notice">
@@ -116,14 +116,12 @@ export function WeekScreen({
 }
 
 /** When the hub last had the menus from Teletál, and what is wrong when it does not get them. */
-function MenuStatus({ source: { enabled, status }, none }: { source: MenuSource; none: boolean }) {
+function MenuNews({ status, none }: { status: MenuStatus; none: boolean }) {
   const updated = status.lastSuccessAt && `Étlap frissítve: ${sinceLabel(status.lastSuccessAt)}.`;
-  const problem = !enabled
-    ? 'Az étlap letöltése ki van kapcsolva a hubban (Sources → teletal).'
-    : status.failingSince && 'Az étlapot most nem sikerül letölteni a Teletáltól.';
+  const problem = status.failingSince && 'Az étlapot most nem sikerül letölteni a Teletáltól.';
   return (
     <p className="menu-updated" role={none || problem ? 'status' : undefined}>
-      {none && (status.lastSuccessAt ? 'Most nincs olyan hét, amelyre rendelhetsz. ' : enabled ? 'Az étlap még nem érkezett meg. ' : '')}
+      {none && (status.lastSuccessAt ? 'Most nincs olyan hét, amelyre rendelhetsz. ' : 'Az étlap még nem érkezett meg. ')}
       {[problem, updated].filter(Boolean).join(' ')}
     </p>
   );

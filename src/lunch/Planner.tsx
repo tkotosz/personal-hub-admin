@@ -42,14 +42,14 @@ export function Planner({
   onNotice(message: string): void;
 }) {
   const [state, setPlanner] = useState(() => initialPlanner(start.plans, start.preferences));
-  const [{ weeks: published, source }, setPublished] = useState<Pick<Start, 'weeks' | 'source'>>(start);
+  const [{ weeks: published, status }, setPublished] = useState<Pick<Start, 'weeks' | 'status'>>(start);
   const [calendarNow, setCalendarNow] = useState(() => new Date());
   const [dialog, setDialog] = useState<Dialog | null>(null);
 
   const weeks = upcomingWeeks(published, calendarNow);
   // The catalog depends on the active week, which does not depend on the catalog.
   const { week } = plannerView(state, { weeks, catalog: null, now: calendarNow });
-  const menu = useMenu(week, source.status.lastSuccessAt, ofWeek => askHub(token => loadMenu(token, ofWeek)));
+  const menu = useMenu(week, status.lastSuccessAt, ofWeek => askHub(token => loadMenu(token, ofWeek)));
   const { dishes } = menu;
   const details = useDetails(week, (ofWeek, id) => askHub(token => loadDetails(token, ofWeek, id)));
   const { detailsOf } = details;
@@ -167,7 +167,7 @@ export function Planner({
         <WeekScreen
           view={view}
           weeks={weeks}
-          source={source}
+          status={status}
           dispatch={dispatch}
           preferences={preferences}
           onOpenSettings={() => setDialog('preferences')}
