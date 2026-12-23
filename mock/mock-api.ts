@@ -106,6 +106,31 @@ function openings(_: unknown, { region, first, after, from, through }: {
     refreshedAt: new Date(Date.parse(today)).toISOString(), stale: false, failed: false };
 }
 
+const animeSource = () => ({ ...tmdb(), id: 'anime', name: 'anime', kind: 'ANIME', connection: null, announcing: true, keep: 200, itemCount: 1 });
+
+/** The sessions that chose a name for the anime not found. */
+const namedAnime = new Set<string>();
+
+function upcomingAnime(_: unknown, { from, through, list, first, after }: {
+  from: string; through: string; list?: string; first: number; after?: string;
+}) {
+  const { today } = releaseWindow(new Date());
+  const day = (n: number) => new Date(Date.parse(today) + n * 86400000).toISOString().slice(0, 10);
+  const anime = ([['Harbor Stars', 'Hoshi no Minato', 'tv', 1, 'PLANNED'], ['Kumo no Fune', 'Kumo no Fune', 'ona', 1, null],
+    ['Glass Comet Season 2', 'Garasu no Suisei 2nd Season', 'tv', 3, 'WATCHING'], ['Snow Town', 'Yuki Machi', 'movie', 4, null],
+    ['Tea and Lanterns', 'Ocha to Chouchin', 'tv', 5, null], ['Paper Garden', 'Kami no Niwa', 'tv', 6, null],
+    ['Night Ferry', 'Yoru no Ferry', 'tv', 20, 'PLANNED']] as [string, string, string, number, string | null][]).map(([title, originalTitle, format, start, list], i) => ({
+      malId: String(900 + i), title, originalTitle, format, startsOn: day(start), list, url: 'https://myanimelist.net/anime/' + (900 + i),
+    }));
+  // known to the month only
+  anime.push({ malId: '950', title: 'Lost Lighthouse', originalTitle: 'Maigo no Toudai', format: 'tv', startsOn: day(30).slice(0, 7), list: 'PLANNED', url: 'https://myanimelist.net/anime/950' });
+  const nodes = anime.filter(a => a.startsOn >= from.slice(0, a.startsOn.length) && a.startsOn <= through && (!list || a.list === list));
+  const offset = Number(after ?? 0);
+  const end = offset + Math.min(first, 100);
+  return { nodes: nodes.slice(offset, end), totalCount: nodes.length, pageInfo: { hasNextPage: end < nodes.length, endCursor: String(end) },
+    source: { ...tmdb(), id: 'myanimelist', name: 'myanimelist', kind: 'MYANIMELIST', connection: 'myanimelist' } };
+}
+
 function discoveries() {
   const year = new Date().getFullYear();
   return [
@@ -260,9 +285,14 @@ function mockSchema(): GraphQLSchema {
         connectionsStatus: () => ({ credentials: [{ provider: 'youtube', status: 'CONNECTED', grants: [{ service: 'sync' }] }, { provider: 'tmdb', status: 'CONNECTED', grants: [{ service: 'sync' }] }] }),
         syncYouTubeUploads: uploads,
         syncReleases: openings,
+        syncUpcomingAnime: upcomingAnime,
+        syncUnmatchedAnime: (_: unknown, _arguments: unknown, { session }: Context) => ({
+          anime: namedAnime.has(session) ? [] : [{ malId: '990', title: 'Starport', originalTitle: 'Hoshi no Eki' }],
+          releaseNames: namedAnime.has(session) ? ['Another Show'] : ['Another Show', 'Hoshi Eki'],
+        }),
         syncExports: () => ({ nodes: [{ id: 'library', source: 'goodreads', export: 'library', fileId: 'csv',
           path: 'sync/goodreads/exports/example-library.csv', rows: 4, receivedAt: NOW() }] }),
-        syncSources: () => ({ pageInfo: {hasNextPage:false, endCursor:null}, nodes: [tmdb(), hucinema(), goodreads(), youtube(),
+        syncSources: () => ({ pageInfo: {hasNextPage:false, endCursor:null}, nodes: [tmdb(), hucinema(), animeSource(), goodreads(), youtube(),
           ...articleFeeds.map(name => ({...tmdb(), id: name, name, kind:'FEED', feedUrl:'https://example.com/feed', connection:null})), { id: 's1', name: 'ncore', kind: 'NCORE', enabled: true },
           { ...tmdb(), id: 'discovery', name: 'imdbdiscovery', kind: 'IMDBDISCOVERY', enabled: true }] }),
         syncItems: (_: unknown, { source, since }: { source: string; since?: string }) => since && articleFeeds.includes(source)
@@ -279,7 +309,7 @@ function mockSchema(): GraphQLSchema {
           return { nodes, totalCount: nodes.length, pageInfo: { hasNextPage: false, endCursor: null }, userErrors: [] };
         },
         automationRules: () => ({ nodes: [], pageInfo: { hasNextPage: false, endCursor: null }, totalCount: 0 }),
-        syncSource: (_: unknown, { id }: { id: string }) => id === youtube().id ? youtube() : id === 'tmdb' ? tmdb() : id === 'hucinema' ? hucinema() : id === 'goodreads' ? goodreads() : ({
+        syncSource: (_: unknown, { id }: { id: string }) => id === youtube().id ? youtube() : id === 'tmdb' ? tmdb() : id === 'hucinema' ? hucinema() : id === 'anime' ? animeSource() : id === 'goodreads' ? goodreads() : ({
           id, kind: id === 'discovery' ? 'IMDBDISCOVERY' : 'NCORE', name: id === 'discovery' ? 'imdbdiscovery' : 'ncore',
           enabled: true, connection: id === 'discovery' ? null : 'ncore', givesExports: false,
           fetchEverySeconds: 900, keep: 200, itemLink: 'LINK', feedUrl: null, announcing: true, fetchAsked: false,
@@ -387,8 +417,12 @@ function mockSchema(): GraphQLSchema {
           guidanceOf(session).delete(input.memoryId);
           return { memoryId: input.memoryId, userErrors: [] };
         },
-        fetchSyncSource: (_: unknown, { id }: { id: string }) => id === 'goodreads' || id === 'hucinema' || id === youtube().id ? {
-          source: { ...(id === 'goodreads' ? goodreads() : id === 'hucinema' ? hucinema() : youtube()), fetchAsked: true }, newItems: [], newExports: [], queued: true,
+        chooseSyncReleaseName: (_: unknown, { input }: { input: { malId: string } }, { session }: Context) => {
+          namedAnime.add(session);
+          return { anime: { malId: input.malId }, userErrors: [] };
+        },
+        fetchSyncSource: (_: unknown, { id }: { id: string }) => id === 'goodreads' || id === 'hucinema' || id === 'anime' || id === youtube().id ? {
+          source: { ...(id === 'goodreads' ? goodreads() : id === 'hucinema' ? hucinema() : id === 'anime' ? animeSource() : youtube()), fetchAsked: true }, newItems: [], newExports: [], queued: true,
           announced: false, problem: null, userErrors: [],
         } : null,
         savePreferences: (_: unknown, { key, document }: { key: string; document: unknown }, { session }: Context) => {

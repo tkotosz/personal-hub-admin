@@ -454,6 +454,7 @@ test("Apps opens the pages beside a service's main one", async (t) => {
     ['YouTube', /\/sources\?youtube=1$/, page.getByRole('heading', { name: 'YouTube' })],
     ['Movie discoveries', /\/sources\?movies=1$/, page.getByRole('heading', { name: 'Movie discoveries' })],
     ['Upcoming releases', /\/sources\?releases=HU$/, page.getByRole('heading', { name: 'Upcoming releases' })],
+    ['Upcoming anime', /\/sources\?anime=all$/, page.getByRole('heading', { name: 'Upcoming anime' })],
     ['Daybreak', /\/morning$/, page.getByRole('button', { name: 'Close Daybreak' })],
   ]) {
     await page.goto(APP + '/apps');
@@ -1271,6 +1272,48 @@ for (const viewport of [PHONE, WIDE]) {
     await page.goto(APP + '/sources?source=tmdb');
     await page.getByText('US calendar').click();
     await page.getByText('River Song US', { exact: true }).waitFor();
+  });
+}
+
+for (const viewport of [PHONE, WIDE]) {
+  test('Anime: the widgets, the page and a name chosen at ' + viewport.width, async t => {
+    const page = await openApp(t, { viewport });
+    page.setDefaultTimeout(5000);
+    await page.getByRole('button', { name: 'Edit', exact: true }).click();
+    await page.getByRole('button', { name: 'Add Planned anime' }).click();
+    await page.getByRole('button', { name: 'Add New anime' }).click();
+    await page.getByRole('button', { name: 'Save' }).click();
+    const planned = page.locator('.home [data-widget="sync.plannedAnime"]');
+    const fresh = page.locator('.home [data-widget="sync.newAnime"]');
+    await planned.getByText('Harbor Stars', { exact: true }).waitFor();
+    // one known to the month only is on the page, not in the widget
+    assert.deepEqual(await planned.locator('.r b').allTextContents(), ['Harbor Stars', 'Night Ferry']);
+    await fresh.getByText('Harbor Stars', { exact: true }).waitFor();
+    assert.deepEqual(await fresh.locator('.r b').allTextContents(),
+      ['Harbor Stars', 'Kumo no Fune', 'Glass Comet Season 2', 'Snow Town', 'Tea and Lanterns']);
+    await fresh.getByText(/· Planned · TV · Hoshi no Minato$/).waitFor();
+    assert.equal(await fresh.getByRole('link', { name: /Kumo no Fune/ }).getAttribute('href'), 'https://myanimelist.net/anime/901');
+
+    await planned.locator('.wh').click();
+    await page.getByRole('heading', { name: 'Upcoming anime' }).waitFor();
+    await page.getByRole('region', { name: /^Some time in/ }).getByText('Lost Lighthouse').waitFor();
+    assert.equal(await page.getByText('Snow Town', { exact: true }).count(), 0);
+    await page.getByLabel('Which anime').selectOption('all');
+    await page.getByText('Snow Town', { exact: true }).waitFor();
+    assert.equal(new URL(page.url()).search, '?anime=all');
+
+    const lost = page.getByRole('region', { name: 'Not found on nyaa' });
+    await lost.getByLabel(/^Starport/).selectOption('Hoshi Eki');
+    const sent = page.waitForRequest(r => r.postDataJSON()?.query?.includes('mutation ChooseSyncReleaseName'));
+    await lost.getByRole('button', { name: 'Save the name of Starport' }).click();
+    assert.deepEqual((await sent).postDataJSON().variables.input, { malId: '990', releaseName: 'Hoshi Eki' });
+    await page.getByText('Starport is “Hoshi Eki” on nyaa from now on.').waitFor();
+    assert.equal(await lost.count(), 0);
+
+    await page.goto(APP + '/sources?source=anime');
+    await page.getByText('Your anime on nyaa').waitFor();
+    await page.getByRole('button', { name: 'Fetch now', exact: true }).click();
+    await page.getByText('Look-up queued.').waitFor();
   });
 }
 

@@ -1,5 +1,7 @@
 import { latestMorning, type Morning } from '../../morning/daily.ts';
 import { DaybreakTile } from '../../morning/DaybreakTile.tsx';
+import { NextAnime } from '../../sync/AnimePage.tsx';
+import { animeWindow, upcomingAnimeQuery, type UpcomingAnime } from '../../sync/anime.ts';
 import { uploadsQuery, UploadRows, type Uploads } from '../../sync/UploadsPage.tsx';
 import { OpeningRows, ReleaseNotice } from '../../sync/ReleasesPage.tsx';
 import { country, releasesQuery, releaseWindow, type Releases } from '../../sync/releases.ts';
@@ -71,5 +73,29 @@ export const syncWidgets = [
       </>;
     },
     link: option => '/sources?releases=' + country(option),
+  }),
+  defineWidget<UpcomingAnime>({
+    id: 'sync.plannedAnime',
+    service: 'sync',
+    title: 'Planned anime',
+    description: 'The next five of your planned anime to start within 30 days',
+    shape: 'list',
+    query: upcomingAnimeQuery,
+    persist: false,
+    variables: (_option, now) => ({ ...animeWindow(now, 30), list: 'PLANNED' }),
+    draw: data => <NextAnime data={data} none="None of your planned anime start in the next 30 days." />,
+    link: () => '/sources?anime=planned',
+  }),
+  defineWidget<UpcomingAnime>({
+    id: 'sync.newAnime',
+    service: 'sync',
+    title: 'New anime',
+    description: 'Five anime that start within a week, to find new ones',
+    shape: 'list',
+    query: upcomingAnimeQuery,
+    persist: false,
+    variables: (_option, now) => animeWindow(now, 7),
+    draw: data => <NextAnime data={data} marked none="No anime start in the next 7 days." />,
+    link: () => '/sources?anime=all',
   }),
 ];
