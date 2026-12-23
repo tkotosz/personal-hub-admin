@@ -500,6 +500,7 @@ test('health: from weight to sleep and to the heart, each with its latest, its l
   await chart.getByRole('img', { name: /^Asleep from .* \dh \d\dm$/ }).waitFor();
   await page.getByRole('button', { name: '1 year' }).click();
   await page.waitForURL(/\/sleep\?range=1y$/);
+  await chart.getByRole('heading', { name: /average of each week$/ }).waitFor();
   await chart.locator('svg').press('ArrowLeft');
   await chart.getByRole('status').getByText(/ nights$/).waitFor();
   await page.getByRole('heading', { name: 'Every night (120)' }).waitFor();
@@ -513,6 +514,33 @@ test('health: from weight to sleep and to the heart, each with its latest, its l
   await page.getByRole('button', { name: 'Variability (HRV)' }).click();
   await chart.getByRole('heading', { name: 'Variability (HRV), ms, by day' }).waitFor();
   await page.getByRole('region', { name: 'Every day' }).getByText(/variability \d+ ms$/).first().waitFor();
+});
+
+test('health: the line keeps its heading until the next one is here, and a late answer does not replace a newer one', async (t) => {
+  const page = await openApp(t, { path: '/sleep' });
+  const chart = page.getByRole('region', { name: 'Over time' });
+  const heading = (name) => chart.getByRole('heading', { name });
+  await heading(/by day$/).waitFor();
+  let answerYear;
+  const yearMayCome = new Promise((resolve) => (answerYear = resolve));
+  await page.route('**/graphql**', async (route) => {
+    const body = route.request().postDataJSON();
+    if (body?.variables?.by === 'WEEK') await yearMayCome;
+    await route.continue();
+  });
+
+  const yearAsked = page.waitForRequest((request) => request.postDataJSON()?.variables?.by === 'WEEK');
+  await page.getByRole('button', { name: '1 year' }).click();
+  await yearAsked;
+  assert.ok(await heading(/by day$/).isVisible(), 'the old line still has its own heading');
+
+  await page.getByRole('button', { name: 'All', exact: true }).click();
+  await heading(/average of each month$/).waitFor();
+  const yearCame = page.waitForResponse((response) => response.request().postDataJSON()?.variables?.by === 'WEEK');
+  answerYear();
+  await (await yearCame).finished();
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  assert.ok(await heading(/average of each month$/).isVisible(), 'the late answer is left out');
 });
 
 test('weight: a sync asked for is sent once', async (t) => {

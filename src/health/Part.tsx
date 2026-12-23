@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { PageProps } from '../shell/Shell.tsx';
 import { count } from '../ui/format.ts';
 import { Chips, ErrorNote, Rows } from '../ui/parts.tsx';
@@ -36,11 +36,13 @@ export function PartView<N, P extends { startsOn: string }>({ part, token, searc
   const { busy, error, run } = useApi(onSessionExpired);
   const [page, setPage] = useState<Page<N> | null>(null);
   const [recent, setRecent] = useState<P[]>([]);
-  const [trend, setTrend] = useState<P[] | null>(null);
+  // with the period it was read by: the last line stays until the next one is here, and its heading with it
+  const [trend, setTrend] = useState<{ by: Period; points: P[] } | null>(null);
   const [measure, setMeasure] = useState(Object.keys(part.measures)[0]);
   const asked = search.get('range');
   const range: Range = isRange(asked) ? asked : '3m';
-  const { by } = RANGES[range];
+  const wanted = useRef(range);
+  wanted.current = range;
 
   const reload = useCallback(
     () =>
@@ -51,7 +53,16 @@ export function PartView<N, P extends { startsOn: string }>({ part, token, searc
       }),
     [run, token, part],
   );
-  const reloadTrend = useCallback(() => run(async () => setTrend(await part.trend(token, by, rangeDay(range, new Date())))), [run, token, part, range, by]);
+  const reloadTrend = useCallback(
+    () =>
+      run(async () => {
+        const { by } = RANGES[range];
+        const points = await part.trend(token, by, rangeDay(range, new Date()));
+        // another time may have been chosen while this one was read
+        if (wanted.current === range) setTrend({ by, points });
+      }),
+    [run, token, part, range],
+  );
   useEffect(() => void reload(), [reload, reads]);
   useEffect(() => void reloadTrend(), [reloadTrend, reads]);
 
@@ -80,9 +91,9 @@ export function PartView<N, P extends { startsOn: string }>({ part, token, searc
           </div>
           <section className="card" aria-label="Over time">
             <h3 style={{ marginTop: 0 }}>
-              {drawn.label}, {drawn.unit}, {{ DAY: 'by day', WEEK: 'average of each week', MONTH: 'average of each month' }[by]}
+              {drawn.label}, {drawn.unit}, {{ DAY: 'by day', WEEK: 'average of each week', MONTH: 'average of each month' }[trend?.by ?? RANGES[range].by]}
             </h3>
-            {trend === null ? <p className="muted empty">Loading…</p> : <LineChart points={trend} by={by} measure={drawn} />}
+            {trend === null ? <p className="muted empty">Loading…</p> : <LineChart points={trend.points} by={trend.by} measure={drawn} />}
           </section>
 
           <h3>
