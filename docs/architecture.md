@@ -202,7 +202,8 @@ trailer lead here, and so do the trailers in the list of movies waited for.
 
 ## Food: what was eaten
 
-`/food` (`src/food/`) shows a day (`?day=2027-01-04`) with its meals and their calories, `/food/table` the owner's own
+`/food` (`src/food/`) shows a day (`?day=2027-01-04`) with its meals and their calories, `/food/weeks` a week with the
+12 up to it (what lunch cost, and the average of the days with every meal entered: `weeks.ts`), `/food/table` the owner's own
 table of foods and the usual meals made of them, `/food/goal` how much they want to eat. A day to come shows only what is ordered for it.
 
 - **An ordered lunch counts by itself**, one portion of each dish, until the owner tells otherwise. What nobody told of

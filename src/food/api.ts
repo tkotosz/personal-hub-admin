@@ -12,6 +12,9 @@ export type Meal = { kind: MealKind; ordered: boolean; lines: MealLine[]; kcal: 
 /** What was eaten on a day; `missing` are the meals nobody told of yet; `goal` the calories the owner wants to eat more (below zero: fewer) than they burn. */
 export type FoodDay = { day: string; meals: Meal[]; missing: MealKind[]; values: FoodValues; complete: boolean; goal: number };
 
+/** A day without what its meals were. */
+export type DaySum = Omit<FoodDay, 'meals'> & { meals: Pick<Meal, 'kind' | 'ordered'>[] };
+
 /** The calories burned on a day, from the watch: today's are as far as it was last read. `usual` is a day's average in the four weeks before the day's week. Null is not known. */
 export type Burned = { day: string; total: number | null; usual: number | null };
 
@@ -52,6 +55,16 @@ export async function getBurned(token: string, from: string, through: string): P
     if (error instanceof SessionExpired) throw error;
     return [];
   }
+}
+
+/** Many days: what each came to, and what the lunches ordered for them cost, in forints. */
+export async function getDays(token: string, from: string, through: string): Promise<{ eaten: DaySum[]; ordered: { day: string; price: number }[] }> {
+  const data = await graphql<{ foodDays: DaySum[]; foodOrderedDays: { day: string; price: number }[] }>(
+    token,
+    `query FoodWeeks($from: String!, $through: String!) { foodDays(from: $from, through: $through) { day missing complete goal ${VALUES} meals { kind ordered } } foodOrderedDays(from: $from, through: $through) { day price } }`,
+    { from, through },
+  );
+  return { eaten: data.foodDays, ordered: data.foodOrderedDays };
 }
 
 /** Every food and usual meal: the owner's table is small, so it is searched here. */

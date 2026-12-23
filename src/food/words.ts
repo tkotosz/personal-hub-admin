@@ -6,6 +6,9 @@ export const MEAL_NAMES: Record<MealKind, string> = { BREAKFAST: 'Breakfast', LU
 
 export const kcalText = (kcal: number): string => `${Math.round(kcal).toLocaleString('en-US')} kcal`;
 
+/** `12,450 Ft` */
+export const forintsText = (forints: number): string => `${Math.round(forints).toLocaleString('en-US')} Ft`;
+
 /** At most one decimal, none when it is whole. */
 export const plain = (value: number): string => String(Math.round(value * 10) / 10);
 

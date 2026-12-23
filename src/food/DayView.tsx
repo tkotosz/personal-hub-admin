@@ -9,7 +9,7 @@ import { leftOf, leftText, targetOf } from './balance.ts';
 import { MealSheet } from './MealSheet.tsx';
 import { amountText, kcalText, MEAL_NAMES, MEALS, missingText, plain } from './words.ts';
 
-const isDay = (text: string | null): text is string => text !== null && /^\d{4}-\d{2}-\d{2}$/.test(text) && !Number.isNaN(Date.parse(text));
+export const isDay = (text: string | null): text is string => text !== null && /^\d{4}-\d{2}-\d{2}$/.test(text) && !Number.isNaN(Date.parse(text));
 
 /** One day (`?day=2027-01-04`, today without it): its meals with their calories, each to be told or changed. */
 export function DayView({ token, search, navigate, onSessionExpired }: PageProps) {

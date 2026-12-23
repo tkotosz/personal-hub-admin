@@ -86,6 +86,21 @@ test('the goal moves the target, on its page and on the day', async (t) => {
   await noScreenError(page, 'goal');
 });
 
+test('a week: its days, what lunch cost, and the way to a day', async (t) => {
+  const page = await openApp(t, { path: '/food/weeks' });
+  await region(page, 'Week').getByText(/lunch(es)? ordered$/).waitFor();
+  assert.equal(await region(page, 'Days').getByRole('button').count(), 7);
+  await region(page, 'Weeks before').getByText(/Ft in all$/).waitFor();
+  await page.getByRole('button', { name: 'Calories a day' }).click();
+  await region(page, 'Weeks before').getByText('Of the days with every meal entered').waitFor();
+  await page.getByRole('button', { name: 'The week before' }).click();
+  await page.waitForURL(/\/food\/weeks\?week=\d{4}-\d\d-\d\d$/);
+  await region(page, 'Days').getByRole('button').last().click();
+  await page.waitForURL(/\/food\?day=\d{4}-\d\d-\d\d$/);
+  await region(page, 'Eaten').waitFor();
+  await noScreenError(page, 'weeks');
+});
+
 test('a food is added, corrected and removed, and made part of a usual meal', async (t) => {
   const page = await openApp(t, { path: '/food/table' });
   await page.getByRole('button', { name: 'New food' }).click();
