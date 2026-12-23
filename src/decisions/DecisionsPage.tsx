@@ -1,23 +1,53 @@
-import { useCallback, useEffect, useState } from 'react';
-import { graphql } from '../api.ts';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { graphql, SessionExpired } from '../api.ts';
 import { useAvailable } from '../available.ts';
-import { memoryPath, referenceView } from '../brain/memories.ts';
 import type { PageProps } from '../shell/Shell.tsx';
 import { InnerLink } from '../ui/ActOnOpen.tsx';
 import { when } from '../ui/format.ts';
-import { Chips, ErrorNote, PageHead, ServiceIcon } from '../ui/parts.tsx';
+import { Chips, ErrorNote, PageHead } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
-import { answerProposal, decisionLink, listDecided, outcome, type Decision } from './api.ts';
-import { Answering, DecisionAbout } from './DecisionCard.tsx';
-import { failedText, gather, type Proposal, type Waiting } from './waiting.ts';
+import { decisionLink, listDecided, outcome, type Decision } from './api.ts';
+import { DeckCard } from './Deck.tsx';
+import { holding, type Held, type Holding } from './holding.ts';
+import { cardsOf, failedText, gather, type Waiting } from './waiting.ts';
+
+/** An answer that did not work, for a card that waits again. */
+type Problem = { key: string; message: string };
 
 /**
- * `/decisions`: everything that waits for the owner, from every service. A question's choices and a
- * proposal's are answered here; what has to be read first opens on its own page. `?show=decided`
- * lists the questions that are over.
+ * `/decisions`: everything that waits for the owner, from every service, as a deck: one card at a time,
+ * with all there is to read on it, swiped or answered with its buttons (`Deck.tsx`). An answer can be
+ * undone for a moment before it is sent. `?card=<key>` starts with that card; `?show=decided` lists the
+ * questions that are over.
  */
-export function DecisionsPage(props: PageProps) {
-  const decided = props.search.get('show') === 'decided';
+export default function DecisionsPage(props: PageProps) {
+  const { search, navigate, onSessionExpired } = props;
+  const decided = search.get('show') === 'decided';
+  const [held, setHeld] = useState<Held | null>(null);
+  const [problem, setProblem] = useState<Problem | null>(null);
+  const expired = useRef(onSessionExpired);
+  expired.current = onSessionExpired;
+  const [answers] = useState<Holding>(() =>
+    holding({
+      changed: setHeld,
+      failed: ({ key, title }, error) => {
+        if (error instanceof SessionExpired) expired.current();
+        else setProblem({ key, message: `Not done: ${title}. ${error instanceof Error ? error.message : String(error)}` });
+      },
+    }),
+  );
+  useEffect(() => {
+    // Leaving the page or the app sends what is still held.
+    const onHide = () => {
+      if (document.visibilityState === 'hidden') void answers.flush();
+    };
+    document.addEventListener('visibilitychange', onHide);
+    return () => {
+      document.removeEventListener('visibilitychange', onHide);
+      void answers.flush();
+    };
+  }, [answers]);
+
   return (
     <>
       <PageHead title="To decide" sub="What waits for you, from every service" />
@@ -28,153 +58,108 @@ export function DecisionsPage(props: PageProps) {
           { value: 'waiting', label: 'Waiting' },
           { value: 'decided', label: 'Decided' },
         ]}
-        onChange={(show) => props.navigate(show === 'decided' ? '/decisions?show=decided' : '/decisions')}
+        onChange={(show) => navigate(show === 'decided' ? '/decisions?show=decided' : '/decisions')}
       />
-      {decided ? <Decided {...props} /> : <WaitingList {...props} />}
+      <ErrorNote message={problem?.message ?? null} />
+      {decided ? <Decided {...props} settle={answers.flush} /> : <Deck {...props} answers={answers} held={held} problem={problem} onAnswer={() => setProblem(null)} />}
     </>
   );
 }
 
-function WaitingList({ token, navigate, onSessionExpired }: PageProps) {
+function Deck({ token, navigate, search, onSessionExpired, answers, held, problem, onAnswer }: PageProps & { answers: Holding; held: Held | null; problem: Problem | null; onAnswer: () => void }) {
   const { queries } = useAvailable();
   const { busy, error, run } = useApi(onSessionExpired);
   const [waiting, setWaiting] = useState<Waiting | null>(null);
-  /** What was answered on this visit, by id: its card says so and stays where it was. */
-  const [answered, setAnswered] = useState<Record<string, string>>({});
-  const load = useCallback(
-    () =>
-      run(async () => {
-        const found = await gather((query, variables) => graphql(token, query, variables), queries);
-        setWaiting(found);
-        setAnswered({});
-      }),
-    [run, token, queries],
-  );
-  useEffect(() => void load(), [load]);
+  /** The keys of the cards still in the deck, the top one first. */
+  const [order, setOrder] = useState<string[]>([]);
+  /** Goes up with every move, so a card that comes back starts in the middle again. */
+  const [turn, setTurn] = useState(0);
+  // The deck must not be dealt again when a token is renewed.
+  const latest = useRef(token);
+  latest.current = token;
+  const wanted = useRef(search.get('card'));
 
-  if (waiting === null) return error === null ? <p className="muted">Loading…</p> : <ErrorNote message={error} onRetry={() => void load()} />;
-  const { decisions, proposals, looks, total, failed } = waiting;
-  const shown = decisions.length + proposals.length + looks.length;
-  const done = (id: string, words: string) => setAnswered((all) => ({ ...all, [id]: words }));
+  const load = useCallback(
+    (first: string | null) =>
+      run(async () => {
+        const found = await gather((query, variables) => graphql(latest.current, query, variables), queries);
+        const pending = answers.pending();
+        const keys = cardsOf(found).map((card) => card.key).filter((key) => !pending.has(key));
+        setWaiting(found);
+        setOrder(first !== null && keys.includes(first) ? [first, ...keys.filter((key) => key !== first)] : keys);
+        setTurn((n) => n + 1);
+      }),
+    [run, queries, answers],
+  );
+  // An answer that did not work: what still waits is read again, with that card on top.
+  useEffect(() => void load(problem?.key ?? wanted.current), [load, problem]);
+
+  if (waiting === null) return error === null ? <p className="muted">Loading…</p> : <ErrorNote message={error} onRetry={() => void load(wanted.current)} />;
+  const cards = cardsOf(waiting);
+  const top = cards.find((card) => card.key === order[0]);
+  const more = waiting.total > cards.length;
+  const move = (next: string[]) => {
+    setOrder(next);
+    setTurn((n) => n + 1);
+    scrollTo(0, 0);
+  };
   return (
     <>
-      <ErrorNote message={error ?? (failed.length === 0 ? null : failedText(failed))} onRetry={() => void load()} />
-      {shown === 0 && failed.length === 0 && <p className="muted">Nothing waits for you.</p>}
-      {decisions.map((d) => (
-        <article key={d.id} className="card decision" aria-label={d.question}>
-          <h2>
-            <InnerLink to={decisionLink(d.id)} navigate={navigate}>
-              {d.question}
-            </InnerLink>
-          </h2>
-          {answered[d.id] !== undefined ? (
-            <Said words={answered[d.id]!} />
-          ) : (
-            <>
-              <DecisionAbout decision={d} navigate={navigate} />
-              <Answering token={token} decision={d} onAnswered={(now) => done(d.id, `Answered: ${outcome(now)}.`)} onStale={() => void load()} onSessionExpired={onSessionExpired} />
-            </>
-          )}
-        </article>
-      ))}
-      {proposals.map((p) =>
-        answered[p.proposalId] !== undefined ? (
-          <article key={p.proposalId} className="card decision" aria-label={p.title}>
-            <h2>{p.title}</h2>
-            <Said words={answered[p.proposalId]!} />
-          </article>
-        ) : (
-          <ProposalCard key={p.proposalId} token={token} proposal={p} navigate={navigate} onAnswered={(words) => done(p.proposalId, words)} onSessionExpired={onSessionExpired} />
-        ),
+      <ErrorNote message={error ?? (waiting.failed.length === 0 ? null : failedText(waiting.failed))} onRetry={() => void load(order[0] ?? null)} />
+      {top === undefined ? (
+        waiting.failed.length === 0 && !more && <p className="muted">Nothing waits for you.</p>
+      ) : (
+        <div className="deck">
+          <p className="muted deck-count" aria-live="polite">
+            {order.length + waiting.total - cards.length} to decide
+          </p>
+          <DeckCard
+            key={`${top.key}:${turn}`}
+            card={top}
+            token={token}
+            navigate={navigate}
+            onSessionExpired={onSessionExpired}
+            onDecide={(said, send) => {
+              onAnswer();
+              answers.hold({ key: top.key, title: top.title, said, send });
+              move(order.filter((key) => key !== top.key));
+            }}
+            onLater={order.length > 1 ? () => move([...order.slice(1), top.key]) : null}
+          />
+        </div>
       )}
-      {looks.length > 0 && (
-        <section>
-          <h2>To look at</h2>
-          <div className="card list" aria-label="To look at">
-            {looks.map((l) => (
-              <InnerLink key={l.key} to={l.to} navigate={navigate} className="r link">
-                <ServiceIcon id={l.service} />
-                <div className="t wrap">
-                  <b>{l.title}</b>
-                  <span>{l.sub}</span>
-                </div>
-                <div className="end">›</div>
-              </InnerLink>
-            ))}
-          </div>
-        </section>
+      {top === undefined && more && (
+        <button className="btn" disabled={busy} onClick={() => void answers.flush().then(() => load(null))}>
+          Show the rest
+        </button>
       )}
-      {total > shown && (
-        <p className="muted">
-          {shown} of {total}: decide some, then{' '}
-          <button className="btn small" disabled={busy} onClick={() => void load()}>
-            load again
+      {held !== null && (
+        <div className="toast deck-held" role="status">
+          <span>{held.said}</span>
+          <button
+            className="btn small"
+            onClick={() => {
+              const back = answers.undo();
+              if (back !== null) move([back.key, ...order.filter((key) => key !== back.key)]);
+            }}
+          >
+            Undo
           </button>
-        </p>
+        </div>
       )}
     </>
   );
 }
 
-const Said = ({ words }: { words: string }) => (
-  <p className="ok" role="status">
-    {words}
-  </p>
-);
-
-const OUTCOME: Record<string, string> = { KEEP: 'Keep it as a new memory', UPDATE: 'Update the memory', MARK_GONE: 'Mark it gone on the memory', FORGET: 'Leave it out' };
-const outcomeText = (name: string) => OUTCOME[name] ?? name.toLowerCase().replaceAll('_', ' ');
-
-/** Something the brain was offered and could not decide by itself. */
-function ProposalCard({ token, proposal, navigate, onAnswered, onSessionExpired }: { token: string; proposal: Proposal; navigate: (to: string) => void; onAnswered: (words: string) => void; onSessionExpired: () => void }) {
-  const { busy, error, run, succeeded } = useApi(onSessionExpired);
-  const record = referenceView({ address: proposal.address, smallCopy: null, goneAt: null, brokenAt: null }).to;
-  return (
-    <article className="card decision" aria-label={proposal.title}>
-      <h2>{proposal.title}</h2>
-      <p className="muted about">
-        Brain, from {proposal.service}
-        {proposal.sender !== null && ` · ${proposal.sender}`} · {when(proposal.arrivedAt)}
-      </p>
-      {proposal.reasons.length > 0 && <p>{proposal.reasons.join(' ')}</p>}
-      {record !== null && (
-        <p>
-          <InnerLink to={record} navigate={navigate}>
-            See what it is about
-          </InnerLink>
-        </p>
-      )}
-      <ErrorNote message={error} />
-      {proposal.choices.map((choice) => (
-        <div key={choice.index} className="choice">
-          <button
-            className="btn"
-            disabled={busy}
-            onClick={async () => {
-              if (succeeded(await run(() => answerProposal(token, proposal.proposalId, choice.index)))) onAnswered(`Answered: ${outcomeText(choice.outcome)}.`);
-            }}
-          >
-            {outcomeText(choice.outcome)}
-          </button>
-          <p className="muted does">
-            {choice.reasons.join(' ')}{' '}
-            {choice.memoryId !== null && (
-              <InnerLink to={memoryPath(choice.memoryId)} navigate={navigate}>
-                Open the memory
-              </InnerLink>
-            )}
-          </p>
-        </div>
-      ))}
-    </article>
-  );
-}
-
-function Decided({ token, navigate, onSessionExpired }: PageProps) {
+/** The questions that are over. `settle`: an answer still on its way has to arrive first. */
+function Decided({ token, navigate, onSessionExpired, settle }: PageProps & { settle: () => Promise<void> }) {
   const { error, run } = useApi(onSessionExpired);
   const available = useAvailable().queries.has('automationDecisions');
   const [decided, setDecided] = useState<Decision[] | null>(null);
-  const load = useCallback(() => run(async () => setDecided(available ? await listDecided(token) : [])), [run, token, available]);
+  const load = useCallback(() => run(async () => {
+    await settle();
+    setDecided(available ? await listDecided(token) : []);
+  }), [run, token, available, settle]);
   useEffect(() => void load(), [load]);
   return (
     <>

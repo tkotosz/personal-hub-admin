@@ -112,6 +112,27 @@ ol.does { padding-left: 1.4em; }
 .does li + li { margin-top: 6px; }
 .given { white-space: pre-wrap; overflow-wrap: anywhere; }
 
+/* the deck of what waits: a card as long as its text, its buttons always in reach */
+.deck { max-width: 640px; margin: 0 auto; }
+.deck-count { margin: 0 0 8px; font-size: 13px; text-align: center; }
+.deck-cards { position: relative; overflow-x: clip; margin: 0 -14px; padding: 0 14px 8px; }
+.deck-cards.several::after { content: ''; position: absolute; inset: 12px 26px 0; border: 1px solid var(--line); border-radius: 16px; background: var(--card2); z-index: 0; }
+.deck-top { position: relative; z-index: 1; margin: 0; min-height: 40vh; animation: deal .18s ease-out; }
+.deck-top a { -webkit-user-drag: none; }
+.deck-top h2 { overflow-wrap: anywhere; }
+.deck-top > h2 { font-size: 18px; }
+.deck-top .diff { user-select: text; }
+.deck-top summary { color: var(--accent); cursor: pointer; padding: 6px 0; }
+.deck-look { display: flex; gap: 8px; align-items: center; }
+.deck-intent { position: absolute; top: 14px; max-width: 80%; padding: 6px 12px; border: 2px solid currentColor; border-radius: 10px; background: var(--card); font-weight: 650; }
+.deck-intent.right { left: 14px; color: var(--ok); } .deck-intent.left { right: 14px; color: var(--bad); }
+.deck-bar { justify-content: center; position: sticky; bottom: calc(var(--tabbar-height) + 8px); z-index: 3; display: flex; gap: 8px; margin-top: 8px; padding: 8px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
+.deck-bar .btn { flex: 1; justify-content: center; min-height: 44px; }
+.deck-bar .btn.quiet { flex: none; }
+.deck-held { bottom: calc(var(--tabbar-height) + 86px); display: flex; gap: 12px; align-items: center; max-width: calc(100vw - 28px); }
+@keyframes deal { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .deck-top { animation: none; } }
+
 /* the journal */
 .journal-filter { flex-wrap: wrap; }
 .journal-filter .chips { margin: 0; padding: 0; }

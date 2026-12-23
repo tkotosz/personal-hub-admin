@@ -5,8 +5,6 @@ import { Back, Chips, ErrorNote, Facts, PageHead, Pill, Sheet } from '../ui/part
 import { useApi } from '../useApi.ts';
 import {
   approveGuidance,
-  diffLines,
-  guidanceLines,
   loadCore,
   loadGuidance,
   points,
@@ -15,9 +13,9 @@ import {
   type Core,
   type CoreMemory,
   type Guidance,
-  type GuidanceText,
   type Vote,
 } from './api.ts';
+import { Changes, WholeText } from './GuidanceText.tsx';
 import { AGENTS, agentName, makerName, type Agent } from './makers.ts';
 import { memoryPath } from './memories.ts';
 
@@ -210,17 +208,11 @@ function GuidanceView({ token, id, navigate, onSessionExpired }: PageProps & { i
       {waits && inForce !== null && (
         <>
           <h2>What changes</h2>
-          <pre className="card code diff" aria-label="What changes">
-            {diffLines(guidanceLines(inForce), guidanceLines(current)).map((line, i) => (
-              <span key={i} className={line.kind}>
-                {{ same: '  ', added: '+ ', removed: '- ' }[line.kind] + line.text + '\n'}
-              </span>
-            ))}
-          </pre>
+          <Changes before={inForce} after={current} />
         </>
       )}
-      {waits && <Text title={inForce === null ? 'The text to approve' : 'The new text'} text={current} />}
-      {inForce !== null && <Text title="In force now" text={inForce} />}
+      {waits && <WholeText title={inForce === null ? 'The text to approve' : 'The new text'} text={current} />}
+      {inForce !== null && <WholeText title="In force now" text={inForce} />}
       {removing && (
         <Sheet title={inForce === null ? 'Refuse it?' : 'Remove it?'} onClose={() => setRemoving(false)}>
           <p>
@@ -330,18 +322,6 @@ function CoreMemoryView({ token, search, id, navigate, onSessionExpired }: PageP
           </div>
         ))}
       </div>
-    </>
-  );
-}
-
-/** A text as it is written, nothing rendered away: what is read is what an agent gets. */
-function Text({ title, text }: { title: string; text: GuidanceText }) {
-  return (
-    <>
-      <h2>{title}</h2>
-      <pre className="card code" aria-label={title}>
-        {guidanceLines(text).join('\n')}
-      </pre>
     </>
   );
 }
