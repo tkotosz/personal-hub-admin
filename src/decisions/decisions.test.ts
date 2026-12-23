@@ -59,8 +59,8 @@ describe('what waits', () => {
     }), every);
     expect(waiting.looks.map((l) => [l.title, l.to])).toEqual([
       ['Did it work? Tidy up', '/automations?run=x1'],
-      ['New skill: tea', '/mind?memory=owner%2Fa'],
-      ['Changed rule: Short answers', '/mind?memory=owner%2Fb'],
+      ['New skill: tea', '/agents?memory=owner%2Fa'],
+      ['Changed rule: Short answers', '/agents?memory=owner%2Fb'],
       ['Whose bill: Example Water', '/bills?tab=bills&bill=b1'],
       ['Draft statement: Lake House, 2026-12', '/bills?statement=s1'],
       ['2 anime not found on nyaa', '/sources?anime=all'],
@@ -82,7 +82,7 @@ describe('what waits', () => {
   it('says which service could not be asked, and leaves out one that does not run', async () => {
     const waiting = await gather(answers({ WaitingGuidance: new Error('down'), HeldProposals: new Error('down'), WaitingBills: new Error('never asked') }), new Set(['brainGuidance', 'brainReviewPile', 'automationDecisions']));
     expect(waiting).toEqual({ decisions: [], proposals: [], looks: [], total: 0, failed: ['brain'] });
-    expect(failedText(waiting.failed)).toBe('Could not ask Mind: something may wait there too.');
+    expect(failedText(waiting.failed)).toBe('Could not ask Agents: something may wait there too.');
   });
 
   it('counts all that wait, also what is not listed', async () => {

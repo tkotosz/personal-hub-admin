@@ -389,12 +389,15 @@ const PAGES = [
   '/videos?new',
   '/mail',
   '/mail?message=m1',
-  '/mind',
+  '/agents',
+  '/agents?memory=owner%2Fg2',
+  '/agents?of=chatgpt',
+  '/agents?core=owner%2Fboat',
   '/mind?memory=owner%2Fg2',
-  '/mind?of=chatgpt',
-  '/mind?core=owner%2Fboat',
   '/brain/memories',
   '/brain/memories?kind=PERSON',
+  '/brain/memories?mind=claude',
+  '/brain/memories?mind=gemini',
   '/brain/memories?q=tea',
   '/brain/memories?new',
   '/brain/memories/owner/internet',
@@ -628,6 +631,49 @@ test('brain: found by words, narrowed to a kind, then the page of a memory', asy
   await page.getByLabel('Linked').getByText('with it · contract').waitFor();
 });
 
+test('brain: four minds, each with its own memories, the highest score first', async (t) => {
+  const page = await openApp(t, { path: '/brain/memories' });
+  const list = page.getByLabel('Memories', { exact: true });
+  const whose = page.getByLabel('Whose memories');
+  await list.getByRole('link').first().waitFor();
+  assert.match(await list.getByRole('link').first().innerText(), /The model boat\s+topic · 2 links\s+Alex\s+2\.5/);
+  await whose.getByRole('button', { name: 'Claude' }).click();
+  await page.waitForURL(/\?mind=claude$/);
+  await list.getByText('Which varnish dries clear').waitFor();
+  assert.equal(await list.getByRole('link').count(), 1);
+  assert.equal(await page.getByRole('button', { name: 'New note' }).count(), 0);
+  await page.getByLabel('Search memories').fill('the');
+  await page.getByRole('search').getByRole('button', { name: 'Search' }).click();
+  await page.waitForURL(/\?mind=claude&q=the$/);
+  await page.getByText('Nothing found.').waitFor();
+  await whose.getByRole('button', { name: 'ChatGPT' }).click();
+  await page.waitForURL(/\?mind=chatgpt&q=the$/);
+  await page.getByLabel('Found').getByRole('link', { name: /How the knots are drawn\s*note · in title\s*ChatGPT/ }).waitFor();
+  await page.goto(APP + '/brain/memories?mind=gemini');
+  await page.getByText('None yet.').waitFor();
+});
+
+test('agents: a core memory says whose it is, and what it is linked to from either end', async (t) => {
+  const page = await openApp(t, { path: '/mind?core=owner%2Fboat&of=chatgpt' });
+  const linked = page.getByLabel('Linked');
+  await linked.getByRole('link', { name: /Which varnish dries clear/ }).waitFor();
+  assert.equal(await page.locator('.page-head .mind').innerText(), 'Alex');
+  assert.match(await linked.innerText(), /Which varnish dries clear\s+about it · note\s+Claude\s+The color of the living room\s+related · note\s+Alex/);
+  await linked.getByRole('link', { name: /Which varnish dries clear/ }).click();
+  await page.waitForURL(/\/brain\/memories\/claude\/varnish$/);
+  assert.equal(await page.locator('.page-head .mind').innerText(), 'Claude');
+  await linked.getByText('about · topic').waitFor();
+});
+
+test('agents: links that could not be read cost only their part of the page', async (t) => {
+  const page = await openApp(t, { fail: ['MemoryLinks'], path: '/agents?core=owner%2Fboat' });
+  await page.getByRole('button', { name: 'Retry' }).waitFor();
+  await page.getByLabel('Votes').waitFor();
+  await page.context().clearCookies({ name: 'mock-fail' });
+  await page.getByRole('button', { name: 'Retry' }).click();
+  await page.getByLabel('Linked').getByText('Which varnish dries clear').waitFor();
+});
+
 test('a memory: a note added, changed and removed, a file attached, deleted and restored', async (t) => {
   const page = await openApp(t, { path: '/brain/memories/owner/robin' });
   const sent = recordMutations(page);
@@ -853,10 +899,10 @@ test('coupons: a failed stop of the alerts is said, and can be tried again', asy
   await page.getByRole('button', { name: 'Used', exact: true }).waitFor();
 });
 
-test('mind: a changed skill shows what changes, and is approved with the text that was shown', async (t) => {
+test('agents: a changed skill shows what changes, and is approved with the text that was shown', async (t) => {
   const page = await openApp(t);
   const sent = recordMutations(page);
-  await page.goto(APP + '/mind');
+  await page.goto(APP + '/agents');
   await page.getByLabel('Waiting for you').getByRole('link', { name: /tea/ }).click();
   await page.waitForURL(/memory=owner%2Fg2$/);
   const changes = page.getByLabel('What changes');
@@ -870,7 +916,7 @@ test('mind: a changed skill shows what changes, and is approved with the text th
   assert.equal(await page.getByRole('button', { name: 'Approve' }).count(), 0);
 });
 
-test('mind: a text that changed since it was shown is not approved, and is read again', async (t) => {
+test('agents: a text that changed since it was shown is not approved, and is read again', async (t) => {
   const page = await openApp(t);
   await page.route('**/graphql', async (route) => {
     const body = route.request().postDataJSON();
@@ -878,7 +924,7 @@ test('mind: a text that changed since it was shown is not approved, and is read 
     body.variables.input.digest = 'older';
     await route.continue({ postData: JSON.stringify(body) });
   });
-  await page.goto(APP + '/mind?memory=owner%2Fg3');
+  await page.goto(APP + '/agents?memory=owner%2Fg3');
   await page.getByRole('button', { name: 'Approve' }).click();
   await page.getByRole('alert').getByText(/says something else by now/).waitFor();
   assert.equal(await page.getByText(/^Approved:/).count(), 0);
@@ -887,26 +933,26 @@ test('mind: a text that changed since it was shown is not approved, and is read 
   await page.getByLabel('The text to approve').waitFor();
 });
 
-test('mind: a new skill is refused only after asking', async (t) => {
+test('agents: a new skill is refused only after asking', async (t) => {
   const page = await openApp(t);
   const sent = recordMutations(page);
-  await page.goto(APP + '/mind?memory=owner%2Fg3');
+  await page.goto(APP + '/agents?memory=owner%2Fg3');
   await page.getByRole('button', { name: 'Refuse' }).click();
   assert.equal(sent.length, 0);
   await page.getByRole('dialog').getByRole('button', { name: 'Refuse it' }).click();
-  await page.waitForURL(/\/mind$/);
+  await page.waitForURL(/\/agents$/);
   await page.getByLabel('Waiting for you').getByText('tea').waitFor();
   assert.equal(await page.getByText('packing').count(), 0);
   assert.deepEqual(sent, [{ name: 'RemoveBrainGuidance', variables: { input: { memoryId: 'owner/g3' } } }]);
 });
 
-test('mind: the core shows scores and votes, and the owner votes with a reason', async (t) => {
+test('agents: the core shows scores and votes, and the owner votes with a reason', async (t) => {
   const page = await openApp(t);
   const sent = recordMutations(page);
-  await page.goto(APP + '/mind');
+  await page.goto(APP + '/agents');
   await page.getByLabel('Rules', { exact: true }).getByText('Short answers').waitFor();
   await page.getByText(/1.240 of 10.000 characters used/).waitFor();
-  assert.deepEqual(await page.getByLabel('Core memories').locator('.end').allTextContents(), ['2.5', '0.9']);
+  assert.deepEqual(await page.getByLabel('Core memories').locator('.end').allTextContents(), ['Alex2.5', 'Alex0.9']);
   await page.getByLabel('Next in line').getByRole('link', { name: /The red kite/ }).click();
   await page.waitForURL(/core=owner%2Fkite&of=claude$/);
   await page.getByText("Next in line for Claude's core").waitFor();
@@ -921,33 +967,33 @@ test('mind: the core shows scores and votes, and the owner votes with a reason',
   await page.waitForURL(/\/brain\/memories\/owner(\/|%2F)kite$/);
 });
 
-test('mind: a vote down takes a memory out of the core, and says so', async (t) => {
+test('agents: a vote down takes a memory out of the core, and says so', async (t) => {
   const page = await openApp(t);
   const sent = recordMutations(page);
-  await page.goto(APP + '/mind');
+  await page.goto(APP + '/agents');
   await page.getByLabel('Core memories').getByRole('link', { name: /Prefers green tea/ }).click();
   await page.getByRole('button', { name: 'Vote down' }).click();
   await page.getByText(/Its score is .2\.1 now: not in the core\./).waitFor();
   await page.getByText("This memory is neither in Claude's core nor next in line.").waitFor();
   assert.deepEqual(sent, [{ name: 'VoteOnBrainMemories', variables: { input: { votes: [{ memoryId: 'owner/tea', up: false }] } } }]);
-  await page.getByRole('link', { name: 'Mind' }).first().click();
+  await page.getByRole('link', { name: 'Agents' }).first().click();
   await page.getByLabel('Core memories').getByRole('link', { name: /The model boat/ }).waitFor();
   assert.equal(await page.getByText('Prefers green tea').count(), 0);
 });
 
-test('mind: each agent has a core of its own', async (t) => {
-  const page = await openApp(t, { path: '/mind' });
+test('agents: each agent has a core of its own', async (t) => {
+  const page = await openApp(t, { path: '/agents' });
   const core = page.getByLabel('Core memories');
   await core.getByRole('link', { name: /The model boat/ }).waitFor();
   assert.equal(await core.getByText('How the knots are drawn').count(), 0);
   await page.getByLabel('Whose core').getByRole('button', { name: 'ChatGPT' }).click();
-  await page.waitForURL(/\/mind\?of=chatgpt$/);
+  await page.waitForURL(/\/agents\?of=chatgpt$/);
   await core.getByRole('link', { name: /How the knots are drawn/ }).click();
   await page.waitForURL(/core=chatgpt%2Fknots&of=chatgpt$/);
   await page.getByText('Core memory: ChatGPT knows it at the start of every conversation').waitFor();
   await page.getByLabel('Votes').getByText('ChatGPT: up').waitFor();
-  await page.getByRole('link', { name: 'Mind' }).first().click();
-  await page.waitForURL(/\/mind\?of=chatgpt$/);
+  await page.getByRole('link', { name: 'Agents' }).first().click();
+  await page.waitForURL(/\/agents\?of=chatgpt$/);
   await page.getByLabel('Whose core').getByRole('button', { name: 'Gemini' }).click();
   await core.getByRole('link', { name: /The model boat/ }).waitFor();
   assert.equal(await core.getByText('How the knots are drawn').count(), 0);
@@ -1071,7 +1117,7 @@ test('to decide: a changed skill shows what changes; keeping the old one leaves 
   // Looking at what is decided sends it first.
   await page.getByRole('button', { name: 'Decided' }).click();
   await page.getByLabel('Decided').waitFor();
-  await page.goto(APP + '/mind');
+  await page.goto(APP + '/agents');
   // Nothing of it waits, and it still guides.
   await page.getByLabel('Skills').getByRole('link', { name: /tea/ }).waitFor();
   assert.equal(await page.getByLabel('Waiting for you').getByText('tea').count(), 0);
@@ -1571,7 +1617,7 @@ for (const viewport of [PHONE, WIDE]) {
     await lost.getByRole('button', { name: 'Save the name of Starport' }).click();
     assert.deepEqual((await sent).postDataJSON().variables.input, { malId: '990', releaseName: 'Hoshi Eki' });
     await page.getByText('Starport is “Hoshi Eki” on nyaa from now on.').waitFor();
-    assert.equal(await lost.count(), 0);
+    await lost.waitFor({ state: 'detached' }); // the list loads again after the message
 
     await page.goto(APP + '/sources?source=anime');
     await page.getByText('Your anime on nyaa').waitFor();
@@ -1610,7 +1656,7 @@ for (const viewport of [PHONE, WIDE]) {
     await unsure.getByRole('combobox').selectOption('Hoshi to Umi (Manga, 2021)');
     await unsure.getByRole('button', { name: 'Save the choice for Star Sea' }).click();
     await page.getByText('Star Sea is chosen. Its next new chapter is told.').waitFor();
-    assert.equal(await unsure.count(), 0);
+    await unsure.waitFor({ state: 'detached' }); // the list loads again after the message
     await page.getByRole('button', { name: 'Fetch now', exact: true }).click();
     await page.getByText('Look-up queued.').waitFor();
   });

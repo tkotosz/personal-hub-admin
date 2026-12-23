@@ -80,7 +80,7 @@ export const SOURCES: Source[] = [
     query: 'query WaitingGuidance { brainGuidance { memoryId role waits current { name } inForce { name } } }',
     read: ({ brainGuidance }) => ({
       looks: brainGuidance.filter((g) => g.waits).map((g) => ({
-        key: `guidance:${g.memoryId}`, service: 'brain', to: `/mind?memory=${encodeURIComponent(g.memoryId)}`,
+        key: `guidance:${g.memoryId}`, service: 'brain', to: `/agents?memory=${encodeURIComponent(g.memoryId)}`,
         title: `${g.inForce === null ? 'New' : 'Changed'} ${g.role.toLowerCase()}: ${g.current.name}`, sub: 'Read it, then approve or refuse it', guidance: g.memoryId,
       })),
     }),

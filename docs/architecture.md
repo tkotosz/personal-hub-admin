@@ -97,16 +97,18 @@ question, and `/decisions/<id>/answer?choice=<n>&key=<key>` the address of a not
 answers on opening; without the key, which only the notification has, it does nothing. A new kind of thing to
 decide is one more entry in `SOURCES`; a rule or an agent needs none, it asks a question.
 
-The brain's memories are at `/brain/memories` (found by words and by meaning, or listed by kind) and
+The brain's memories are at `/brain/memories`: one mind at a time (the owner's, or `?mind=<agent>`), the highest
+score first, of every kind or one, or found by words and by meaning. Each has its page at
 `/brain/memories/<mind>/<uuid>`, the address search results give. A memory's page shows its notes, files,
-records at other services, links and the open reminders whose `context` is `brain:<memory id>`; notes and
-files are changed there, each change with its Undo. Links, kinds and properties are only shown.
+records at other services, links from either end and the open reminders whose `context` is `brain:<memory id>`; notes and
+files are changed there, each change with its Undo. Links, kinds and properties are only shown. Wherever a
+memory is shown, `MindLabel` says whose it is, by the mind its id starts with; the owner's name comes from the login.
 
-`/mind` shows what the brain service gives the agents (Claude, ChatGPT, Gemini) at the start of every
+`/agents` (earlier `/mind`, which still leads there) shows what the brain service gives the agents (Claude, ChatGPT, Gemini) at the start of every
 conversation. Rules and skills are the same for all and followed, and only with the owner's approval of the exact text (`?memory=<id>`). The core is knowledge: the
 memories with the most votes that fit in its length, with those next in line. Each agent has its own, from
 the owner's mind and its own (`?of=<agent>`). `?core=<id>` opens one with
-its votes, and the owner votes there; the brain weighs the votes and decides what is in.
+its votes and links, and the owner votes there; the brain weighs the votes and decides what is in.
 
 What is shared to the installed app from the phone waits in the browser's cache until `/share/<id>` keeps
 it in the brain: a link as a bookmark, anything else as a note, or on a memory found by typing; files go to

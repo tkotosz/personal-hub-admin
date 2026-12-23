@@ -1,6 +1,7 @@
 import { graphql, type UserError } from '../api.ts';
 import { AlreadyThere, directoryOf, nameOf, uploadFile, type UploadedFile } from '../files/api.ts';
 import { adminRoute } from '../search/api.ts';
+import type { Mind } from './makers.ts';
 
 /** The brain's memories: what one holds, finding them, and the changes its page makes. */
 export type Kind = 'NOTE' | 'BOOKMARK' | 'PERSON' | 'CONTRACT' | 'ORGANIZATION' | 'PLACE' | 'TOPIC' | 'COUPON' | 'ACTIVITY' | 'MAIL' | 'CONTEXT';
@@ -30,7 +31,7 @@ export type Memory = {
   happenedHere: Summary[];
   happenedHereCount: number;
 };
-export type Listed = { id: string; kind: Kind; title: string; happenedFrom: string | null; properties: unknown };
+export type Listed = { id: string; kind: Kind; title: string; happenedFrom: string | null; properties: unknown; score: number; linkCount: number };
 export type ListPage = { nodes: Listed[]; totalCount: number; pageInfo: { hasNextPage: boolean; endCursor: string | null } };
 export type Found = { hits: { memory: Summary; matchedIn: string[] }[]; total: number; meaningSkipped: boolean };
 /** What a change gave: `actionId` undoes it. */
@@ -74,7 +75,7 @@ export async function getMemory(token: string, id: string): Promise<Memory | nul
       notes { id text madeBy writtenAt }
       references { id address smallCopy goneAt brokenAt }
       aliases { id name }
-      links { id type status outgoing other { ${SUMMARY} } }
+      ${LINKS}
       happenedHere { ${SUMMARY} } happenedHereCount
     } }`,
     { id },
@@ -82,24 +83,32 @@ export async function getMemory(token: string, id: string): Promise<Memory | nul
   return data.brainMemory;
 }
 
-/** A kind's memories, the latest first. */
-export async function listMemories(token: string, kind: Kind, after: string | null): Promise<ListPage> {
+const LINKS = `links { id type status outgoing other { ${SUMMARY} } }`;
+
+/** Only what a memory is linked to, from either end; nothing for one that is not there. */
+export async function linksOf(token: string, id: string): Promise<Link[]> {
+  const data = await graphql<{ brainMemory: { links: Link[] } | null }>(token, `query MemoryLinks($id: ID!) { brainMemory(id: $id) { ${LINKS} } }`, { id });
+  return data.brainMemory?.links ?? [];
+}
+
+/** A mind's memories, of one kind or of all: the highest score first, then the newest. */
+export async function listMemories(token: string, mind: Mind, kind: Kind | null, after: string | null): Promise<ListPage> {
   const data = await graphql<{ brainMemories: ListPage }>(
     token,
-    `query Memories($kind: BrainKind!, $after: String) { brainMemories(kind: $kind, first: 50, after: $after) {
-      nodes { id kind title happenedFrom properties } totalCount pageInfo { hasNextPage endCursor }
+    `query Memories($mind: BrainMind!, $kind: BrainKind, $after: String) { brainMemories(mind: $mind, kind: $kind, order: SCORE, first: 50, after: $after) {
+      nodes { id kind title happenedFrom properties score linkCount } totalCount pageInfo { hasNextPage endCursor }
     } }`,
-    { kind, after },
+    { mind, kind, after },
   );
   return data.brainMemories;
 }
 
-/** Memories by words and by meaning, best first: of one kind, or of any. */
-export async function searchMemories(token: string, words: string, kind: Kind | null): Promise<Found> {
+/** A mind's memories by words and by meaning, best first: of one kind, or of any. */
+export async function searchMemories(token: string, words: string, kind: Kind | null, mind: Mind = 'OWNER'): Promise<Found> {
   const data = await graphql<{ brainSearch: Found }>(
     token,
-    `query SearchMemories($words: String!, $kind: BrainKind) { brainSearch(words: $words, kind: $kind, first: 50) { hits { memory { ${SUMMARY} } matchedIn } total meaningSkipped } }`,
-    { words, kind },
+    `query SearchMemories($words: String!, $kind: BrainKind, $mind: BrainSearchMind) { brainSearch(words: $words, kind: $kind, mind: $mind, first: 50) { hits { memory { ${SUMMARY} } matchedIn } total meaningSkipped } }`,
+    { words, kind, mind },
   );
   return data.brainSearch;
 }
@@ -254,8 +263,11 @@ function moment(iso: string): string {
   return time === '00:00' || time === '23:59' ? day : `${day}, ${time}`;
 }
 
-/** The line under a memory in a kind's list: what tells it from the others. */
-export function listLine({ kind, properties, happenedFrom }: Listed): string {
+/** `3 links`, or nothing for none. */
+const linksText = (n: number): string | null => (n === 0 ? null : `${n} link${n === 1 ? '' : 's'}`);
+
+/** The line under a memory in a list: what tells it from the others (its kind too, among every kind), and how many links it has. */
+export function listLine({ kind, properties, happenedFrom, linkCount }: Pick<Listed, 'kind' | 'properties' | 'happenedFrom' | 'linkCount'>, amongAll = false): string {
   const p = (properties ?? {}) as Record<string, unknown>;
   const text = (name: string) => (typeof p[name] === 'string' ? (p[name] as string) : null);
   const birthday = /^(\d\d)-(\d\d)$/.exec(text('birthday') ?? '');
@@ -263,5 +275,5 @@ export function listLine({ kind, properties, happenedFrom }: Listed): string {
     kind === 'PERSON' && birthday !== null
       ? `born ${new Date(2000, Number(birthday[1]) - 1, Number(birthday[2])).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}`
       : kind === 'MAIL' ? text('from') : kind === 'CONTRACT' ? text('number') : kind === 'ACTIVITY' ? text('sport') : kind === 'BOOKMARK' ? text('site') : null;
-  return [own ?? kindName(kind), happenedFrom === null ? null : moment(happenedFrom)].filter((part) => part !== null).join(' · ');
+  return [amongAll || own === null ? kindName(kind) : null, own, happenedFrom === null ? null : moment(happenedFrom), linksText(linkCount)].filter((part) => part !== null).join(' · ');
 }

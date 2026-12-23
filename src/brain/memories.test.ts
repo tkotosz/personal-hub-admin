@@ -75,10 +75,14 @@ it('says when it happened, the hour only when there is one', () => {
 });
 
 it('tells the memories of a kind apart', () => {
-  const listed = { id: 'owner/m1', title: 'M', happenedFrom: null };
+  const listed = { id: 'owner/m1', title: 'M', happenedFrom: null, linkCount: 0 };
   expect(listLine({ ...listed, kind: 'PERSON', properties: { birthday: '03-15' } })).toBe('born 15 March');
   expect(listLine({ ...listed, kind: 'CONTRACT', properties: { number: 'EX-1' }, happenedFrom: new Date(2031, 4, 1).toISOString() })).toBe('EX-1 · 1 May 2031');
+  expect(listLine({ ...listed, kind: 'CONTRACT', properties: { number: 'EX-1' } }, true)).toBe('contract · EX-1');
+  expect(listLine({ ...listed, kind: 'NOTE', properties: null }, true)).toBe('note');
   expect(listLine({ ...listed, kind: 'NOTE', properties: null })).toBe('note');
+  expect(listLine({ ...listed, kind: 'NOTE', properties: null, linkCount: 1 })).toBe('note · 1 link');
+  expect(listLine({ ...listed, kind: 'NOTE', properties: null, linkCount: 3 })).toBe('note · 3 links');
   expect(listLine({ ...listed, kind: 'BOOKMARK', properties: { site: 'example.com' } })).toBe('example.com');
 });
 
