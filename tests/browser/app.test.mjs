@@ -2415,6 +2415,34 @@ test('Base: a half room held over a whole one stays where it went', async (t) =>
   await page.mouse.up();
 });
 
+test('Base: a whole room dragged up past half ones moves floor by floor, and nothing else wobbles', async (t) => {
+  const page = await openApp(t, { path: '/base' });
+  page.setDefaultTimeout(5000);
+  await editRooms(page);
+  const middle = async (locator) => {
+    const { x, y, width, height } = await locator.boundingBox();
+    return [x + width / 2, y + height / 2];
+  };
+  const [x, start] = await middle(page.getByRole('button', { name: 'Drag Activities' }));
+  const [, bottom] = await middle(page.locator('[data-room="inventory"]'));
+  const [, top] = await middle(page.locator('[data-room="brain"]'));
+  await page.mouse.move(x, start);
+  await page.mouse.down();
+  await page.mouse.move(x, bottom, { steps: 20 });
+  assert.equal((await editedRooms(page)).at(-1), 'activities');
+  const orders = [];
+  for (let y = bottom; y >= top; y -= 6) {
+    await page.mouse.move(x, y);
+    const order = (await editedRooms(page)).join();
+    if (order !== orders.at(-1)) orders.push(order);
+  }
+  await page.mouse.move(x, top);
+  await page.mouse.up();
+  assert.equal(new Set(orders).size, orders.length, 'no order comes back');
+  assert.ok(orders.length <= 6, `${orders.length - 1} moves for five floors`);
+  assert.deepEqual(await editedRooms(page), ['activities', ...ROOMS.filter((room) => room !== 'activities')]);
+});
+
 test('Base: Cancel drops the changes, and the default tower comes back', async (t) => {
   const page = await openApp(t, { path: '/base' });
   page.setDefaultTimeout(5000);
