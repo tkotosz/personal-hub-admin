@@ -3,9 +3,9 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 
 /**
- * The map under an opened activity: OpenFreeMap's dark vector tiles (no key; MapLibre shows the
- * attribution), fitted to the track. This module is loaded only when an activity opens, so the
- * rest of the app does not carry MapLibre.
+ * The app's maps: OpenFreeMap's dark vector tiles (no key; MapLibre shows the attribution), fitted
+ * to what is on them. This module is loaded only when a map is shown (ui/MapBox.tsx), so the rest of
+ * the app does not carry MapLibre.
  */
 const STYLE = 'https://tiles.openfreemap.org/styles/dark';
 
@@ -13,34 +13,41 @@ const STYLE = 'https://tiles.openfreemap.org/styles/dark';
 setWorkerUrl(workerUrl);
 
 export type Coordinate = [longitude: number, latitude: number];
+/** A summit on a map. */
+export type Place = { id: string; name: string; latitude: number; longitude: number };
 
-/**
- * Draws the track on a map in the container. `onFailed` is called when the map can't be shown
- * (no WebGL, the style not loading). Gives what removes the map.
- */
-export function showTrack(container: HTMLElement, track: Coordinate[], onFailed: () => void): () => void {
-  const bounds = track.reduce((b, c) => b.extend(c), new LngLatBounds(track[0], track[0]));
-  const color = getComputedStyle(container).getPropertyValue('--activities').trim() || '#f97316';
-
+/** A map fitted to the coordinates; null (after calling `onFailed`) when it can't be shown: no WebGL, or the style not loading. */
+function mapOf(container: HTMLElement, coordinates: Coordinate[], onFailed: () => void): Map | null {
   let map: Map;
   try {
     map = new Map({
       container,
       style: STYLE,
-      bounds,
-      fitBoundsOptions: { padding: 28 },
+      bounds: coordinates.reduce((b, c) => b.extend(c), new LngLatBounds(coordinates[0], coordinates[0])),
+      // a single summit is a point: not closer than its surroundings
+      fitBoundsOptions: { padding: { top: 28, left: 36, right: 36, bottom: 48 }, maxZoom: 14 },
       // One finger (or the mouse wheel) still scrolls the page; two fingers (or Ctrl) move the map.
       cooperativeGestures: true,
       attributionControl: { compact: true },
     });
   } catch {
     onFailed();
-    return () => {};
+    return null;
   }
-
   map.on('error', () => {
     if (!map.isStyleLoaded()) onFailed();
   });
+  return map;
+}
+
+const colorOf = (container: HTMLElement) => getComputedStyle(container).getPropertyValue('--activities').trim() || '#f97316';
+
+/** Draws the track, and the summits it reached, on a map in the container. Gives what removes the map. */
+export function showTrack(container: HTMLElement, track: Coordinate[], summits: Place[], onFailed: () => void): () => void {
+  const color = colorOf(container);
+  const map = mapOf(container, track, onFailed);
+  if (map === null) return () => {};
+
   map.on('load', () => {
     map.addSource('track', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: track } } });
     map.addLayer({
@@ -51,15 +58,63 @@ export function showTrack(container: HTMLElement, track: Coordinate[], onFailed:
       paint: { 'line-color': color, 'line-width': 4 },
     });
   });
+  for (const s of summits) new Marker({ element: marker('summit', s.name), anchor: 'bottom' }).setLngLat([s.longitude, s.latitude]).addTo(map);
   new Marker({ element: marker('finish') }).setLngLat(track[track.length - 1]).addTo(map);
   new Marker({ element: marker('start') }).setLngLat(track[0]).addTo(map);
 
   return () => map.remove();
 }
 
-function marker(kind: 'start' | 'finish'): HTMLElement {
+/** Draws the summits as dots with their names; a tap on one opens it. Gives what removes the map. */
+export function showSummits(container: HTMLElement, summits: Place[], onOpen: (id: string) => void, onFailed: () => void): () => void {
+  const color = colorOf(container);
+  const map = mapOf(container, summits.map((s) => [s.longitude, s.latitude]), onFailed);
+  if (map === null) return () => {};
+
+  map.on('load', () => {
+    map.addSource('summits', {
+      type: 'geojson',
+      data: {
+        type: 'FeatureCollection',
+        features: summits.map((s) => ({ type: 'Feature', properties: { id: s.id, name: s.name }, geometry: { type: 'Point', coordinates: [s.longitude, s.latitude] } })),
+      },
+    });
+    map.addLayer({ id: 'summits', type: 'circle', source: 'summits', paint: { 'circle-color': color, 'circle-radius': 6, 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5 } });
+    // Names need the style's fonts; those that don't fit are left out until zoomed in.
+    if (map.getGlyphs() !== null) {
+      map.addLayer({
+        id: 'summit-names',
+        type: 'symbol',
+        source: 'summits',
+        layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Regular'], 'text-size': 12, 'text-offset': [0, 0.8], 'text-anchor': 'top', 'text-optional': true },
+        paint: { 'text-color': '#fff', 'text-halo-color': '#111', 'text-halo-width': 1.5 },
+      });
+    }
+  });
+  // A finger is wider than a dot: the nearest one around the tap.
+  map.on('click', (e) => {
+    if (map.getLayer('summits') === undefined) return;
+    const { x, y } = e.point;
+    const near = map.queryRenderedFeatures([[x - 14, y - 14], [x + 14, y + 14]], { layers: ['summits'] });
+    const away = (s: Place) => {
+      const at = map.project([s.longitude, s.latitude]);
+      return Math.hypot(at.x - x, at.y - y);
+    };
+    const ids = new Set(near.map((f) => f.properties.id));
+    const nearest = summits.filter((s) => ids.has(s.id)).sort((a, b) => away(a) - away(b))[0];
+    if (nearest !== undefined) onOpen(nearest.id);
+  });
+  map.on('mouseenter', 'summits', () => void (map.getCanvas().style.cursor = 'pointer'));
+  map.on('mouseleave', 'summits', () => void (map.getCanvas().style.cursor = ''));
+
+  return () => map.remove();
+}
+
+const TITLES = { start: 'Start', finish: 'Finish', summit: 'Summit' };
+
+function marker(kind: keyof typeof TITLES, title: string = TITLES[kind]): HTMLElement {
   const element = document.createElement('span');
   element.className = `track-marker ${kind}`;
-  element.title = kind === 'start' ? 'Start' : 'Finish';
+  element.title = title;
   return element;
 }

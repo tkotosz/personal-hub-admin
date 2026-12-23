@@ -15,6 +15,9 @@ import { chromium } from 'playwright-core';
 export const APP = process.env.APP_URL ?? 'http://localhost:5180';
 export const PHONE = { width: 390, height: 844 };
 export const WIDE = { width: 1440, height: 900 };
+/** The maps' tiles come from OpenFreeMap; the tests never reach it: maps draw an empty style. */
+export const TILES = 'https://tiles.openfreemap.org/**';
+const EMPTY_STYLE = JSON.stringify({ version: 8, sources: {}, layers: [{ id: 'ground', type: 'background', paint: { 'background-color': '#111' } }] });
 /** The pages outside the shell: they have a close button instead of the account's. */
 const FULL_SCREEN = { '/morning': 'Close Daybreak', '/mail/sort': 'Close nilmail', '/lunch': 'Tálválogató bezárása', '/base': 'Close Base' };
 
@@ -52,6 +55,7 @@ export async function openApp(t, { viewport = PHONE, session = randomUUID(), fai
   if (fail.length > 0) cookies.push({ name: 'mock-fail', value: fail.join(',') });
   if (missing.length > 0) cookies.push({ name: 'mock-missing', value: missing.join(',') });
   await context.addCookies(cookies.map((c) => ({ ...c, url: APP })));
+  await context.route(TILES, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: EMPTY_STYLE }));
   const page = await context.newPage();
   const problems = [];
   page.on('console', (message) => {

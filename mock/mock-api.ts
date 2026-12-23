@@ -29,6 +29,7 @@ import { lunchQueries, ordered } from './lunch.ts';
 import { mailMutations, mailQueries } from './mail.ts';
 import { weatherMutations, weatherQueries } from './weather.ts';
 import { journalActivity, journalEvents, pastServiceProblems, serviceStates } from './journal.ts';
+import { activitySummits, summits, summitsStatus } from './summits.ts';
 import { releaseWindow } from '../src/sync/releases.ts';
 
 const OWNER = 'owner@example.com';
@@ -453,8 +454,11 @@ function mockSchema(): GraphQLSchema {
         ...lunchQueries,
         ...food.queries,
         ...weatherQueries,
+        summits,
+        summitsStatus,
       },
       Activity: {
+        summits: activitySummits,
         weather: () => ({
           temperatureCelsius: 7.4, lowestCelsius: 3.8, highestCelsius: 10.9, feelsLikeCelsius: 4.1,
           wind: { metersPerSecond: 3.6, gustsMetersPerSecond: 8.4, directionDegrees: 325 },
