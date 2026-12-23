@@ -3,6 +3,7 @@ import { ReleasesPage, ReleaseStats } from './ReleasesPage.tsx';
 import { MoviesPage } from './MoviesPage.tsx';
 import { Discovery, DiscoveryAlert, credit } from './Discovery.tsx';
 import { movieRule, orderedWords } from './alerts.ts';
+import { AnimePage } from './AnimePage.tsx';
 import { CinemaAlert, cinemaChange } from './CinemaAlert.tsx';
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import type { PageProps } from '../shell/Shell.tsx';
@@ -42,6 +43,7 @@ const at = (iso: string | null) => (iso === null ? null : new Date(iso).toLocale
 export function SourcesPage(props: PageProps) {
   if (props.search.has('youtube')) return <UploadsPage {...props} />;
   if (props.search.has('releases')) return <ReleasesPage {...props} />;
+  if (props.search.has('anime')) return <AnimePage {...props} />;
   const discovery = props.search.get('discovery');
   if (discovery !== null) return <Discovery key={discovery} {...props} id={discovery} />;
   if (props.search.has('movies')) return <MoviesPage {...props} />;
@@ -93,6 +95,7 @@ const sourceLabels = {
   IMDBDISCOVERY: 'IMDb Discovery',
   TAKEOUT: 'Google Takeouts, for Photos',
   HUCINEMA: 'Hungarian cinema openings',
+  ANIME: 'Your anime on nyaa',
 };
 
 function Sources({ token, search, navigate, onSessionExpired }: PageProps) {
@@ -181,7 +184,7 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
 
   const back = <Back to="/sources" label="Sources" navigate={navigate} />;
   useEffect(() => {
-    if ((source?.kind !== 'IMDBDISCOVERY' && source?.kind !== 'YOUTUBE' && source?.kind !== 'TMDB' && source?.kind !== 'GOODREADS' && source?.kind !== 'HUCINEMA') || busy || error) return;
+    if ((source?.kind !== 'IMDBDISCOVERY' && source?.kind !== 'YOUTUBE' && source?.kind !== 'TMDB' && source?.kind !== 'GOODREADS' && source?.kind !== 'HUCINEMA' && source?.kind !== 'ANIME') || busy || error) return;
     const scanning = source.kind === 'YOUTUBE' && source.enabled && source.status.failingSince === null
       && (source.youtubeStatus?.incomplete ?? 0) > 0;
     if (!source.fetchAsked && !scanning && (!source.enabled || source.status.lastFetchAt !== null)) return;
@@ -208,6 +211,7 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
       result.queued
         ? source.kind === 'YOUTUBE' ? 'YouTube check queued.'
         : source.kind === 'TMDB' || source.kind === 'HUCINEMA' ? 'Calendar refresh queued.'
+        : source.kind === 'ANIME' ? 'Look-up queued.'
         : source.kind === 'IMDBDISCOVERY' ? 'Scan queued. The first successful scan quietly sets the baseline.'
         : source.kind === 'GOODREADS' ? 'Library export queued. Check Latest exports after it finishes.'
         : 'Asked: the fetch runs within a minute. IMDb prepares an export for a few minutes, so come back later.'
@@ -251,6 +255,7 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
       source.kind === 'YOUTUBE' ? 'Up to 28 days' : source.kind === 'TMDB' ? '30 days from Monday · US cinema' : source.givesExports
         ? `the last ${source.keep} exports`
         : source.kind === 'HUCINEMA' ? `the whole calendar, and its newest ${source.keep} changes`
+        : source.kind === 'ANIME' ? `the newest ${source.keep} episodes`
         : source.kind === 'FEED' || source.kind === 'NCORE'
           ? `the newest ${source.keep} items, and those the feed still lists`
           : `the newest ${source.keep} versions of its entries`,
@@ -319,6 +324,10 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
           {available.mutations.has('createAutomationRule')
             ? <button className="btn primary" onClick={() => setAlertOpen(true)}>Add cinema alert</button>
             : <p>Alerts need <a href="/automations">Automations</a>.</p>}
+        </>}
+        {source.kind === 'ANIME' && <>
+          <p>Looks through what nyaa brought in: every new episode of an anime you are watching, and the first one of an anime you planned.</p>
+          <button className="btn" onClick={() => navigate('/sources?anime=all')}>Upcoming anime</button>
         </>}
         {source.kind === 'IMDBDISCOVERY' && <>
           <button className="btn" onClick={() => navigate('/sources?movies=1')}>Browse movie discoveries</button>
