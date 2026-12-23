@@ -7,7 +7,7 @@
   --activities: #fb923c; --wornways: #f97362; --media: #f472b6; --photos: #4fd1c5;
   --inventory: #34d399; --bills: #facc15; --mail: #60a5fa; --files: #38bdf8; --shares: #fdba74;
   --notifications: #c084fc; --automations: #2dd4bf; --connections: #94a3b8; --search: #e5e7eb;
-  --sync: #a3e635; --brain: #e879f9; --journal: #a5b4fc;
+  --sync: #a3e635; --brain: #e879f9; --journal: #a5b4fc; --health: #8f7cf7;
   --tabbar-height: 66px;
   color-scheme: dark;
 }
@@ -122,6 +122,7 @@ h2 { font-size: 17px; } h3 { font-size: 12px; text-transform: uppercase; letter-
 .svc-mail { --svc: var(--mail); } .svc-files { --svc: var(--files); } .svc-shares { --svc: var(--shares); }
 .svc-notifications { --svc: var(--notifications); } .svc-automations { --svc: var(--automations); }
 .svc-connections { --svc: var(--connections); } .svc-search { --svc: var(--search); } .svc-sync { --svc: var(--sync); }
+.svc-health { --svc: var(--health); }
 .svc-brain { --svc: var(--brain); } .svc-journal { --svc: var(--journal); }
 .ic[class*='svc-'] { background: color-mix(in srgb, var(--svc) 18%, transparent); color: var(--svc); }
 .bar[class*='svc-'] { background: var(--svc); }
@@ -254,3 +255,21 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; margin:
 .photos img { width: 100%; height: 100%; object-fit: cover; }
 .photos a > .muted { font-size: 11px; padding: 6px; overflow-wrap: anywhere; }
 .photos .length { position: absolute; right: 5px; bottom: 5px; font-size: 11px; padding: 1px 6px; border-radius: 6px; background: #000a; color: #fff; }
+
+/* Weight: the latest weigh-in, and a line over time with the point picked on it */
+.latest-weight { display: flex; flex-wrap: wrap; gap: 12px 32px; align-items: center; }
+.latest-weight .number { font-size: 34px; font-weight: 700; letter-spacing: -0.5px; line-height: 1.15; }
+.chart-choices { display: flex; flex-wrap: wrap; gap: 0 20px; }
+.chart { position: relative; }
+.chart svg { display: block; touch-action: pan-y; overflow: visible; }
+.chart svg:focus { outline: none; }
+.chart svg:focus-visible { outline: 1.5px solid var(--accent); border-radius: 8px; }
+.chart text { fill: var(--muted); font-size: 11px; }
+.chart .gridline { stroke: var(--line); }
+.chart .crosshair { stroke: var(--muted); }
+.chart .line { fill: none; stroke: var(--health); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart .dot { fill: var(--health); stroke: var(--card); stroke-width: 2; }
+.chart .tip { position: absolute; top: 8px; display: grid; gap: 1px; padding: 7px 10px; font-size: 12px; background: var(--card2); border: 1px solid var(--line); border-radius: 10px; pointer-events: none; }
+.chart .tip b { font-size: 15px; } .chart .tip span { color: var(--muted); }
+.chart .ends { display: flex; justify-content: space-between; margin-top: 4px; font-size: 12px; color: var(--muted); }
+.chart .ends b { color: var(--text); font-size: 15px; }

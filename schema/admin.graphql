@@ -360,6 +360,15 @@ type Query {
   deletedFiles(first: Int = 20, after: String): FileConnection!
   drive: DriveStatus!
   """
+  Newest first; `from` a time, `to` before another.
+  """
+  weighIns(first: Int = 20, after: String, from: DateTime, to: DateTime): WeighInConnection!
+  """
+  The weight summed up, oldest first; a period without a weigh-in is left out. `from` a time, `to` before another.
+  """
+  weightTrend(by: WeightTrendPeriod! = WEEK, from: DateTime, to: DateTime): [WeightTrendPoint!]!
+  healthStatus: HealthStatus!
+  """
   Newest first. Deleted greetings are left out.
   """
   greetings(first: Int = 20, after: String): GreetingConnection!
@@ -872,6 +881,10 @@ type Mutation {
   Owner only: scans the hub's Drive folder now for what was changed there by hand (the worker does it every hour): new files registered, moved ones moved, trashed or removed ones deleted, ones taken out of Drive's trash restored. Nothing for the local stand-in.
   """
   scanDrive: ScanDrivePayload!
+  """
+  Asks Garmin again within seconds instead of within the hour: for the last 30 days, or for the whole history (which finds older weigh-ins corrected or deleted in Garmin).
+  """
+  syncHealth(wholeHistory: Boolean = false): SyncHealthPayload!
   createGreeting(input: CreateGreetingInput!): GreetingPayload!
   updateGreeting(input: UpdateGreetingInput!): GreetingPayload!
   """
@@ -2596,6 +2609,99 @@ type ScanDrivePayload {
   Left out: Google Docs files (no file to keep), files directly in the root folder, names that are not valid paths, paths another file holds.
   """
   skipped: Int!
+  userErrors: [UserError!]!
+}
+
+"""
+One time on the scale, from Garmin. What the scale did not measure is null; a weight entered by hand has only the weight.
+"""
+type WeighIn {
+  id: ID!
+  measuredAt: DateTime!
+  """
+  The day where the owner was, such as 2026-12-21.
+  """
+  day: String!
+  weightKilograms: Float!
+  bmi: Float
+  bodyFatPercent: Float
+  bodyWaterPercent: Float
+  muscleMassKilograms: Float
+  boneMassKilograms: Float
+}
+
+type WeighInConnection {
+  nodes: [WeighIn!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+enum WeightTrendPeriod {
+  DAY
+  """
+  From Monday.
+  """
+  WEEK
+  MONTH
+}
+
+"""
+A day, a week or a month with a weigh-in in it.
+"""
+type WeightTrendPoint {
+  """
+  The period's first day, such as 2026-12-21.
+  """
+  startsOn: String!
+  """
+  How many weigh-ins it has.
+  """
+  count: Int!
+  averageKilograms: Float!
+  lowestKilograms: Float!
+  highestKilograms: Float!
+  """
+  The average of the weigh-ins that have it.
+  """
+  bodyFatPercent: Float
+  """
+  The average of the weigh-ins that have it.
+  """
+  muscleMassKilograms: Float
+}
+
+"""
+Why Garmin gave nothing the last time.
+"""
+type HealthSyncProblem {
+  message: String!
+  whatToDo: String!
+  """
+  Only the owner can solve it (such as granting the Garmin connection); otherwise it may pass by itself.
+  """
+  ownerMustAct: Boolean!
+}
+
+"""
+How following Garmin goes.
+"""
+type HealthStatus {
+  lastSyncAt: DateTime
+  lastSuccessAt: DateTime
+  failingSince: DateTime
+  problem: HealthSyncProblem
+  """
+  Whether everything Garmin has came in once.
+  """
+  historyRead: Boolean!
+  """
+  A sync was asked for and has not run yet.
+  """
+  syncAsked: Boolean!
+}
+
+type SyncHealthPayload {
+  status: HealthStatus
   userErrors: [UserError!]!
 }
 
