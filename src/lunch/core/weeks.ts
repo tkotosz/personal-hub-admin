@@ -63,10 +63,11 @@ export function upcomingWeeks(weeks: PublishedWeek[], now = new Date()): Publish
   return weeks.filter(week => eligibleDays(week.key, now, publishedDays(week)).length > 0).sort((a, b) => a.key.localeCompare(b.key));
 }
 
+/** The week to plan first: the next one with a menu, or this one while there is no later one. Empty when there is none. */
 export function defaultWeek(weeks: PublishedWeek[], now = new Date()): WeekKey {
   const next = isoWeek(addDays(todayInBudapest(now), 7));
   const upcoming = upcomingWeeks(weeks, now);
-  return upcoming.find(week => week.key === next)?.key ?? upcoming[0]?.key ?? '';
+  return upcoming.find(week => week.key >= next)?.key ?? upcoming[0]?.key ?? '';
 }
 
 const shortDate = new Intl.DateTimeFormat('hu-HU', { day: 'numeric', month: 'short', timeZone: 'UTC' });

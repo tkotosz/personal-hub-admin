@@ -21,6 +21,11 @@ describe('the Home widget of Tálválogató', () => {
     expect(text).toMatch(/Week 1 · Jan 4\s*–\s*10/);
   });
 
+  it('passes over a next week without a menu', async () => {
+    const data = weeks(['2026-W52', [1, 2, 3, 4, 5]], ['2027-W02', [1, 2, 3, 4, 5]]);
+    expect(await drawn(data, saved(null, { defaultDays: [5] }), now)).toMatch(/Week 2 /);
+  });
+
   it('takes the days of the settings before a plan is started', async () => {
     expect(await drawn(weeks(['2027-W01', [1, 2, 3, 4, 5]]), saved(null, { defaultDays: [1, 5] }), now)).toContain('0 of 2 days');
   });

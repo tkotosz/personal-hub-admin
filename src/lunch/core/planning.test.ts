@@ -238,13 +238,9 @@ test('the next Budapest delivery week handles an ISO-year boundary and falls bac
     ['2026-W53', '2027-W01', '2027-W02'],
   );
   assert.equal(defaultWeek(weeks, now), '2027-W01');
-  assert.equal(
-    defaultWeek(
-      weeks.filter(({ key }) => key !== '2027-W01'),
-      now,
-    ),
-    '2026-W53',
-  );
+  const without = (...keys: string[]) => weeks.filter(({ key }) => !keys.includes(key));
+  assert.equal(defaultWeek(without('2027-W01'), now), '2027-W02', 'a later week before what is left of this one');
+  assert.equal(defaultWeek(without('2027-W01', '2027-W02'), now), '2026-W53');
   assert.equal(mondayOfWeek('2027-W01')?.toISOString(), '2027-01-04T00:00:00.000Z');
   assert.equal(mondayOfWeek('2027-W53'), null);
 });
