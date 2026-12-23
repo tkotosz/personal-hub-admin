@@ -1,3 +1,4 @@
+import { countPlanned, LunchTile, weeksQuery, type LunchAnswer } from '../../lunch/LunchTile.tsx';
 import { latestMorning, type Morning } from '../../morning/daily.ts';
 import { DaybreakTile } from '../../morning/DaybreakTile.tsx';
 import { NextAnime } from '../../sync/AnimePage.tsx';
@@ -23,6 +24,17 @@ export const syncWidgets = [
     more: (_data, ask) => latestMorning(ask),
     draw: (morning) => <DaybreakTile {...morning} />,
     link: () => '/morning',
+  }),
+  defineWidget<LunchAnswer>({
+    id: 'sync.lunch',
+    service: 'sync',
+    title: 'Tálválogató',
+    description: 'Days planned from the next weekly lunch menu',
+    shape: 'tile',
+    query: weeksQuery,
+    more: (data, ask) => countPlanned(data, ask),
+    draw: (answer) => <LunchTile {...answer} />,
+    link: () => '/lunch',
   }),
   defineWidget<Uploads>({
     id: 'sync.youtube',

@@ -10,7 +10,8 @@
 //   does not exist, a wrong variable type) is refused here too, so the pages and widgets are
 //   checked against the real types. What `savePreferences` saves is kept in memory,
 //   per `mock-session` cookie (the browser tests give each test its own).
-//   So is the made-up mailbox of the sorting page (mock/mail.ts).
+//   So is the made-up mailbox of the sorting page (mock/mail.ts). The weekly lunch menus are in
+//   mock/lunch.ts.
 // - Two cookies for the browser tests: `mock-fail=<operation>,…` answers those operations with an
 //   error (a failing service); `mock-missing=<field>,…` leaves those root fields out of the
 //   composition (a service that is not running).
@@ -23,6 +24,7 @@ import { graphql, isObjectType, type GraphQLSchema } from 'graphql';
 import type { Plugin } from 'vite';
 
 import { cutoff, editionDay } from '../src/morning/edition.ts';
+import { lunchQueries, teletalSource } from './lunch.ts';
 import { mailMutations, mailQueries } from './mail.ts';
 import { journalActivity, journalEvents, pastServiceProblems, serviceStates } from './journal.ts';
 import { releaseWindow } from '../src/sync/releases.ts';
@@ -348,7 +350,7 @@ function mockSchema(): GraphQLSchema {
         }),
         syncExports: () => ({ nodes: [{ id: 'library', source: 'goodreads', export: 'library', fileId: 'csv',
           path: 'sync/goodreads/exports/example-library.csv', rows: 4, receivedAt: NOW() }] }),
-        syncSources: () => ({ pageInfo: {hasNextPage:false, endCursor:null}, nodes: [tmdb(), hucinema(), animeSource(), moviesSource(), goodreads(), youtube(),
+        syncSources: () => ({ pageInfo: {hasNextPage:false, endCursor:null}, nodes: [tmdb(), hucinema(), animeSource(), moviesSource(), goodreads(), youtube(), teletalSource(),
           ...articleFeeds.map(name => ({...tmdb(), id: name, name, kind:'FEED', feedUrl:'https://example.com/feed', connection:null})), { id: 's1', name: 'ncore', kind: 'NCORE', enabled: true },
           { ...tmdb(), id: 'discovery', name: 'imdbdiscovery', kind: 'IMDBDISCOVERY', enabled: true }] }),
         syncItems: (_: unknown, { source, since }: { source: string; since?: string }) => since && articleFeeds.includes(source)
@@ -365,7 +367,7 @@ function mockSchema(): GraphQLSchema {
           return { nodes, totalCount: nodes.length, pageInfo: { hasNextPage: false, endCursor: null }, userErrors: [] };
         },
         automationRules: () => ({ nodes: [], pageInfo: { hasNextPage: false, endCursor: null }, totalCount: 0 }),
-        syncSource: (_: unknown, { id }: { id: string }) => id === youtube().id ? youtube() : id === 'tmdb' ? tmdb() : id === 'hucinema' ? hucinema() : id === 'anime' ? animeSource() : id === 'movies' ? moviesSource() : id === 'goodreads' ? goodreads() : ({
+        syncSource: (_: unknown, { id }: { id: string }) => id === teletalSource().id ? teletalSource() : id === youtube().id ? youtube() : id === 'tmdb' ? tmdb() : id === 'hucinema' ? hucinema() : id === 'anime' ? animeSource() : id === 'movies' ? moviesSource() : id === 'goodreads' ? goodreads() : ({
           id, kind: id === 'discovery' ? 'IMDBDISCOVERY' : 'NCORE', name: id === 'discovery' ? 'imdbdiscovery' : 'ncore',
           enabled: true, connection: id === 'discovery' ? null : 'ncore', givesExports: false,
           fetchEverySeconds: 900, keep: 200, itemLink: 'LINK', feedUrl: null, announcing: true, fetchAsked: false,
@@ -398,6 +400,7 @@ function mockSchema(): GraphQLSchema {
         },
         preferences: (_: unknown, { key }: { key: string }, { session }: Context) => saved.get(`${session}:${key}`) ?? null,
         ...mailQueries,
+        ...lunchQueries,
       },
       Mutation: {
         createAutomationReminder: (_: unknown, { definition, key }: { definition: Definition; key: string }, { session }: Context) => {
