@@ -4,6 +4,7 @@ import { MoviesPage } from './MoviesPage.tsx';
 import { Discovery, DiscoveryAlert, credit } from './Discovery.tsx';
 import { movieRule, orderedWords } from './alerts.ts';
 import { AnimePage } from './AnimePage.tsx';
+import { WaitedMovies } from './WaitedMovies.tsx';
 import { CinemaAlert, cinemaChange } from './CinemaAlert.tsx';
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import type { PageProps } from '../shell/Shell.tsx';
@@ -73,6 +74,7 @@ function ItemView({ token, id, navigate, onSessionExpired }: PageProps & { id: s
         ['Change', cinemaChange(item)],
         ['Opens', field(item, 'day')],
         ['Original title', field(item, 'originalTitle')],
+        ['Upload', field(item, 'release')],
         ['Genres', field(item, 'genreText') || null],
         ['Distributor', field(item, 'distributor')],
         ['Age rating', field(item, 'ageRating')],
@@ -96,6 +98,7 @@ const sourceLabels = {
   TAKEOUT: 'Google Takeouts, for Photos',
   HUCINEMA: 'Hungarian cinema openings',
   ANIME: 'Your anime on nyaa',
+  MOVIES: 'Your movies in cinemas and on nCore',
 };
 
 function Sources({ token, search, navigate, onSessionExpired }: PageProps) {
@@ -184,7 +187,7 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
 
   const back = <Back to="/sources" label="Sources" navigate={navigate} />;
   useEffect(() => {
-    if ((source?.kind !== 'IMDBDISCOVERY' && source?.kind !== 'YOUTUBE' && source?.kind !== 'TMDB' && source?.kind !== 'GOODREADS' && source?.kind !== 'HUCINEMA' && source?.kind !== 'ANIME') || busy || error) return;
+    if ((source?.kind !== 'IMDBDISCOVERY' && source?.kind !== 'YOUTUBE' && source?.kind !== 'TMDB' && source?.kind !== 'GOODREADS' && source?.kind !== 'HUCINEMA' && source?.kind !== 'ANIME' && source?.kind !== 'MOVIES') || busy || error) return;
     const scanning = source.kind === 'YOUTUBE' && source.enabled && source.status.failingSince === null
       && (source.youtubeStatus?.incomplete ?? 0) > 0;
     if (!source.fetchAsked && !scanning && (!source.enabled || source.status.lastFetchAt !== null)) return;
@@ -211,7 +214,7 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
       result.queued
         ? source.kind === 'YOUTUBE' ? 'YouTube check queued.'
         : source.kind === 'TMDB' || source.kind === 'HUCINEMA' ? 'Calendar refresh queued.'
-        : source.kind === 'ANIME' ? 'Look-up queued.'
+        : source.kind === 'ANIME' || source.kind === 'MOVIES' ? 'Look-up queued.'
         : source.kind === 'IMDBDISCOVERY' ? 'Scan queued. The first successful scan quietly sets the baseline.'
         : source.kind === 'GOODREADS' ? 'Library export queued. Check Latest exports after it finishes.'
         : 'Asked: the fetch runs within a minute. IMDb prepares an export for a few minutes, so come back later.'
@@ -256,6 +259,7 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
         ? `the last ${source.keep} exports`
         : source.kind === 'HUCINEMA' ? `the whole calendar, and its newest ${source.keep} changes`
         : source.kind === 'ANIME' ? `the newest ${source.keep} episodes`
+        : source.kind === 'MOVIES' ? `the movies on your watchlist, and the newest ${source.keep} things found`
         : source.kind === 'FEED' || source.kind === 'NCORE'
           ? `the newest ${source.keep} items, and those the feed still lists`
           : `the newest ${source.keep} versions of its entries`,
@@ -329,6 +333,7 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
           <p>Looks through what nyaa brought in: every new episode of an anime you are watching, and the first one of an anime you planned.</p>
           <button className="btn" onClick={() => navigate('/sources?anime=all')}>Upcoming anime</button>
         </>}
+        {source.kind === 'MOVIES' && <p>Looks for the movies on your IMDb watchlist: 7 days before one opens in Hungary, on the day, and at its first Hungarian HD upload to nCore.</p>}
         {source.kind === 'IMDBDISCOVERY' && <>
           <button className="btn" onClick={() => navigate('/sources?movies=1')}>Browse movie discoveries</button>
           <p>Movies first seen by the Hub in IMDb’s daily dataset. Older movies can appear too.</p>
@@ -367,6 +372,7 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
           </button>
         </div>
       )}
+      {source.kind === 'MOVIES' && <WaitedMovies key={source.status.lastFetchAt} token={token} onSessionExpired={onSessionExpired} />}
       {source.givesExports && (
         <>
           <h2>Latest exports</h2>

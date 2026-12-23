@@ -110,6 +110,18 @@ function openings(_: unknown, { region, first, after, from, through }: {
 
 const animeSource = () => ({ ...tmdb(), id: 'anime', name: 'anime', kind: 'ANIME', connection: null, announcing: true, keep: 200, itemCount: 1 });
 
+const moviesSource = () => ({ ...tmdb(), id: 'movies', name: 'movies', kind: 'MOVIES', announcing: true, keep: 200, itemCount: 1 });
+
+const waitedMovies = () => ([
+  ['A folyó dala', 'River Song', 2027, ['A folyó dala', 'River Song'], '2027-01-28', null],
+  ['Blue Sky', 'Blue Sky', null, [], null, null],
+  ['Papírsárkányok', 'Paper Kites', 2026, ['Papírsárkányok'], '2026-11-05', 'Paper.Kites.2026.1080p.WEB-DL.H.264.HuN-GROUP'],
+] as [string, string, number | null, string[], string | null, string | null][]).map(([title, originalTitle, year, own, opensOn, release], i) => ({
+  imdbId: 'tt900000' + i, title, originalTitle, year, opensOn, release, releaseUrl: release && 'https://ncore.example/' + i,
+  names: [...new Set([title, originalTitle])].map(name => ({ title: name, needsYear: !own.includes(name) })),
+  url: `https://www.imdb.com/title/tt900000${i}/`,
+}));
+
 /** The sessions that chose a name for the anime not found. */
 const namedAnime = new Set<string>();
 
@@ -329,13 +341,14 @@ function mockSchema(): GraphQLSchema {
         syncYouTubeUploads: uploads,
         syncReleases: openings,
         syncUpcomingAnime: upcomingAnime,
+        syncWaitedMovies: waitedMovies,
         syncUnmatchedAnime: (_: unknown, _arguments: unknown, { session }: Context) => ({
           anime: namedAnime.has(session) ? [] : [{ malId: '990', title: 'Starport', originalTitle: 'Hoshi no Eki' }],
           releaseNames: namedAnime.has(session) ? ['Another Show'] : ['Another Show', 'Hoshi Eki'],
         }),
         syncExports: () => ({ nodes: [{ id: 'library', source: 'goodreads', export: 'library', fileId: 'csv',
           path: 'sync/goodreads/exports/example-library.csv', rows: 4, receivedAt: NOW() }] }),
-        syncSources: () => ({ pageInfo: {hasNextPage:false, endCursor:null}, nodes: [tmdb(), hucinema(), animeSource(), goodreads(), youtube(),
+        syncSources: () => ({ pageInfo: {hasNextPage:false, endCursor:null}, nodes: [tmdb(), hucinema(), animeSource(), moviesSource(), goodreads(), youtube(),
           ...articleFeeds.map(name => ({...tmdb(), id: name, name, kind:'FEED', feedUrl:'https://example.com/feed', connection:null})), { id: 's1', name: 'ncore', kind: 'NCORE', enabled: true },
           { ...tmdb(), id: 'discovery', name: 'imdbdiscovery', kind: 'IMDBDISCOVERY', enabled: true }] }),
         syncItems: (_: unknown, { source, since }: { source: string; since?: string }) => since && articleFeeds.includes(source)
@@ -352,7 +365,7 @@ function mockSchema(): GraphQLSchema {
           return { nodes, totalCount: nodes.length, pageInfo: { hasNextPage: false, endCursor: null }, userErrors: [] };
         },
         automationRules: () => ({ nodes: [], pageInfo: { hasNextPage: false, endCursor: null }, totalCount: 0 }),
-        syncSource: (_: unknown, { id }: { id: string }) => id === youtube().id ? youtube() : id === 'tmdb' ? tmdb() : id === 'hucinema' ? hucinema() : id === 'anime' ? animeSource() : id === 'goodreads' ? goodreads() : ({
+        syncSource: (_: unknown, { id }: { id: string }) => id === youtube().id ? youtube() : id === 'tmdb' ? tmdb() : id === 'hucinema' ? hucinema() : id === 'anime' ? animeSource() : id === 'movies' ? moviesSource() : id === 'goodreads' ? goodreads() : ({
           id, kind: id === 'discovery' ? 'IMDBDISCOVERY' : 'NCORE', name: id === 'discovery' ? 'imdbdiscovery' : 'ncore',
           enabled: true, connection: id === 'discovery' ? null : 'ncore', givesExports: false,
           fetchEverySeconds: 900, keep: 200, itemLink: 'LINK', feedUrl: null, announcing: true, fetchAsked: false,
@@ -465,8 +478,8 @@ function mockSchema(): GraphQLSchema {
           namedAnime.add(session);
           return { anime: { malId: input.malId }, userErrors: [] };
         },
-        fetchSyncSource: (_: unknown, { id }: { id: string }) => id === 'goodreads' || id === 'hucinema' || id === 'anime' || id === youtube().id ? {
-          source: { ...(id === 'goodreads' ? goodreads() : id === 'hucinema' ? hucinema() : id === 'anime' ? animeSource() : youtube()), fetchAsked: true }, newItems: [], newExports: [], queued: true,
+        fetchSyncSource: (_: unknown, { id }: { id: string }) => id === 'goodreads' || id === 'hucinema' || id === 'anime' || id === 'movies' || id === youtube().id ? {
+          source: { ...(id === 'goodreads' ? goodreads() : id === 'hucinema' ? hucinema() : id === 'anime' ? animeSource() : id === 'movies' ? moviesSource() : youtube()), fetchAsked: true }, newItems: [], newExports: [], queued: true,
           announced: false, problem: null, userErrors: [],
         } : null,
         savePreferences: (_: unknown, { key, document }: { key: string; document: unknown }, { session }: Context) => {
