@@ -95,16 +95,16 @@ test('the cart link carries a versioned base64url payload under the Tálválogat
 });
 
 test('the bookmark adds weekday and weekend lines on top of the current cart and opens it', async () => {
-  const page = teletalPage(teletalWeekUrl(plan, lines([3, 'PN', 1], [5, 'W1', 3], [6, 'Z10', 1], [7, 'Z10', 1])), { '3:PN': 1 });
+  const page = teletalPage(teletalWeekUrl(plan, lines([3, 'PN', 1], [5, 'W1', 9], [6, 'Z10', 1], [7, 'Z10', 1])), { '3:PN': 1 });
   await importOnTeletal();
   assert.deepEqual(page.alerts, []);
   assert.deepEqual(page.posted, [
-    { adagok: { [address]: { 2026: { 48: { PN: { 3: '2' }, W1: { 5: '3' }, Z10: { 6: '1', 7: '1' } } } } } },
+    { adagok: { [address]: { 2026: { 48: { PN: { 3: '2' }, W1: { 5: '9' }, Z10: { 6: '1', 7: '1' } } } } } },
   ]);
   assert.equal(page.opened(), true);
   assert.deepEqual(JSON.parse(page.storage.get('talvalogato.cart-import')!).targets, {
     '3:PN': 2,
-    '5:W1': 3,
+    '5:W1': 9,
     '6:Z10': 1,
     '7:Z10': 1,
   });
