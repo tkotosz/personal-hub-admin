@@ -40,7 +40,8 @@ function kept(widget: Widget, option: string | null): Kept | null {
  * drawn at once on the next open, then refreshed.
  */
 export function WidgetCard({ widget, option, token, refresh, now, navigate, onSessionExpired }: Props) {
-  const available = isAvailable(widget, useAvailable());
+  const { queries, mutations } = useAvailable();
+  const available = isAvailable(widget, { queries, mutations });
   const [answer, setAnswer] = useState<Kept | null>(() => (widget.query === undefined ? { data: null, at: 0 } : kept(widget, option)));
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [retry, setRetry] = useState(0);
@@ -54,7 +55,7 @@ export function WidgetCard({ widget, option, token, refresh, now, navigate, onSe
     setState('loading');
     const ask = (query: string, variables: Record<string, unknown>) => graphql(token, query, variables);
     ask(widget.query, widget.variables?.(option, new Date()) ?? {})
-      .then((data) => (widget.more === undefined ? data : widget.more(data, ask, option)))
+      .then((data) => (widget.more === undefined ? data : widget.more(data, ask, option, queries)))
       .then((data) => {
         if (!current) return;
         const fresh = { data, at: Date.now() };
@@ -75,7 +76,7 @@ export function WidgetCard({ widget, option, token, refresh, now, navigate, onSe
     return () => {
       current = false;
     };
-  }, [widget, option, token, refresh, retry, available, onSessionExpired]);
+  }, [widget, option, token, refresh, retry, available, queries, onSessionExpired]);
 
   const label = optionLabel(widget, option);
   const title = label === null ? widget.title : `${widget.title} · ${label}`;

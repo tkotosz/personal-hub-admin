@@ -6,7 +6,7 @@ import { graphql, type UserError } from '../api.ts';
  * rule's document is JSON ({ trigger, steps }); this app shows and edits it as YAML.
  */
 export type TriggerKind = 'EVENT' | 'SCHEDULE' | 'MANUAL';
-export type RunStatus = 'RUNNING' | 'WAITING' | 'SUCCEEDED' | 'STOPPED' | 'FAILED' | 'CANCELLED' | 'TIMED_OUT';
+export type RunStatus = 'UNCERTAIN' | 'RUNNING' | 'WAITING' | 'SUCCEEDED' | 'STOPPED' | 'FAILED' | 'CANCELLED' | 'TIMED_OUT';
 export type StepStatus = 'DONE' | 'SKIPPED' | 'WAITING' | 'STOPPED' | 'FAILED';
 
 export type RuleSummary = {
@@ -114,6 +114,26 @@ export async function getCatalog(token: string): Promise<Catalog> {
 
 export type RulePayload = { rule: RuleSummary | null; userErrors: UserError[] };
 export type RunPayload = { run: RunSummary | null; userErrors: UserError[] };
+
+/**
+ * For a run whose last step may or may not have been done: the owner looked, and says it was
+ * (ACCEPT: the run goes on after it) or was not (RETRY: the step runs again).
+ */
+export async function resolveRun(token: string, id: string, decision: 'ACCEPT' | 'RETRY'): Promise<RunPayload> {
+  return (
+    await graphql<{ resolveAutomationRun: RunPayload }>(
+      token,
+      `mutation ResolveAutomationRun($id: ID!, $decision: AutomationResolution!) { resolveAutomationRun(id: $id, decision: $decision) { run { ${RUN} } userErrors { path code message } } }`,
+      { id, decision },
+    )
+  ).resolveAutomationRun;
+}
+
+/** The question whose answer a run carries out; null for a run of a rule. */
+export function decisionOf(trigger: unknown): string | null {
+  const { kind, decisionId } = (trigger ?? {}) as { kind?: unknown; decisionId?: unknown };
+  return kind === 'decision' && typeof decisionId === 'string' ? decisionId : null;
+}
 
 export type RuleInput = { name: string; document: Record<string, unknown>; notifyOnFailure: boolean };
 
@@ -234,6 +254,7 @@ export function prettyJson(value: unknown): string {
 }
 
 export const STATUS_TEXT: Record<RunStatus, string> = {
+  UNCERTAIN: 'not known',
   RUNNING: 'running',
   WAITING: 'waiting',
   SUCCEEDED: 'succeeded',

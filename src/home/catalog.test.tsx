@@ -59,7 +59,7 @@ describe.each(CATALOG.flatMap((w) => (w.options ?? [{ key: null }]).map((o) => [
         const more = await graphql({ schema, source: query, variableValues: variables });
         expect(more.errors ?? [], JSON.stringify(more.errors)).toEqual([]);
         return more.data;
-      }, option);
+      }, option, new Set(Object.keys(schema.getQueryType()!.getFields())));
     }
     expect(renderToStaticMarkup(<>{widget.draw(data, option, now)}</>)).not.toBe('');
     expect(widget.link(option, data as never)).toMatch(/^\//);

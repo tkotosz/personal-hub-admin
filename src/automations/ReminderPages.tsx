@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { SessionExpired, type UserError } from '../api.ts';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { UserError } from '../api.ts';
 import { contextMemory, memoryPath } from '../brain/memories.ts';
 import type { PageProps } from '../shell/Shell.tsx';
+import { InnerLink as Link, OutcomeView, useOnce } from '../ui/ActOnOpen.tsx';
 import { ErrorNote, Facts, PageHead, Pill, Sheet } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
 import { ageText, repeatText } from './agenda.ts';
@@ -39,21 +40,6 @@ export function ReminderPages(props: PageProps & { route: ReminderRoute }) {
   return <ReminderView key={route.id} {...props} id={route.id} />;
 }
 
-function Link({ to, navigate, className, children }: { to: string; navigate: (to: string) => void; className?: string; children: ReactNode }) {
-  return (
-    <a
-      className={className}
-      href={to}
-      onClick={(e) => {
-        e.preventDefault();
-        navigate(to);
-      }}
-    >
-      {children}
-    </a>
-  );
-}
-
 /** What the service said when it refused, in words, and that nothing was changed. */
 function refusal(errors: UserError[]): string {
   const said = errors.map((e) => e.message).join(' ');
@@ -61,46 +47,25 @@ function refusal(errors: UserError[]): string {
   return stale ? `Nothing was changed. ${said} The reminder may be done already, or a newer occurrence has replaced this one.` : `Nothing was changed. ${said}`;
 }
 
-type Outcome = { state: 'working' } | { state: 'ok'; reminder: Reminder } | { state: 'refused'; message: string } | { state: 'failed'; message: string } | { state: 'invalid'; message: string };
-
-/**
- * Runs `act` once when the page opens. React's StrictMode runs an effect twice in development: the
- * mutation must not, so the first run is remembered.
- */
-function useOnce(onSessionExpired: () => void, act: (() => Promise<ReminderPayload>) | null, problem: string | null): Outcome {
-  const started = useRef(false);
-  const [outcome, setOutcome] = useState<Outcome>(problem !== null ? { state: 'invalid', message: problem } : { state: 'working' });
-  useEffect(() => {
-    if (started.current || act === null) return;
-    started.current = true;
-    act().then(
-      (result) =>
-        setOutcome(result.userErrors.length > 0 || result.reminder === null ? { state: 'refused', message: refusal(result.userErrors) } : { state: 'ok', reminder: result.reminder }),
-      (e: unknown) => {
-        if (e instanceof SessionExpired) onSessionExpired();
-        else setOutcome({ state: 'failed', message: e instanceof Error ? e.message : String(e) });
-      },
-    );
-  });
-  return outcome;
-}
+const reminderIn = ({ reminder, userErrors }: ReminderPayload) => ({ value: reminder, userErrors });
 
 function DoneNow({ token, navigate, onSessionExpired, id, occurrence }: PageProps & { id: string; occurrence: string | null }) {
   const outcome = useOnce(
     onSessionExpired,
-    occurrence === null ? null : () => doneReminder(token, id, occurrence, true),
+    occurrence === null ? null : () => doneReminder(token, id, occurrence, true).then(reminderIn),
     occurrence === null ? 'This link has no occurrence, so nothing was marked done.' : null,
+    refusal,
   );
   return (
     <>
       <PageHead title="Done" />
-      <Outcome outcome={outcome} id={id} navigate={navigate}>
+      <OutcomeView outcome={outcome} what="reminder" to={reminderLink(id)} navigate={navigate}>
         {(reminder) => (
           <p className="ok" role="status">
             Marked done: {reminder.title}.{reminder.status === 'OPEN' && ` Next: ${reminder.date}.`}
           </p>
         )}
-      </Outcome>
+      </OutcomeView>
     </>
   );
 }
@@ -120,48 +85,21 @@ function SnoozeNow({ token, navigate, onSessionExpired, id, occurrence, duration
       ? null
       : () => {
           until.current = snoozeEnd(seconds);
-          return snoozeReminder(token, id, occurrence, until.current, true);
+          return snoozeReminder(token, id, occurrence, until.current, true).then(reminderIn);
         },
     problem,
+    refusal,
   );
   return (
     <>
       <PageHead title="Snooze" />
-      <Outcome outcome={outcome} id={id} navigate={navigate} other="Snooze for another time">
+      <OutcomeView outcome={outcome} what="reminder" to={reminderLink(id)} open="Snooze for another time" navigate={navigate}>
         {(reminder) => (
           <p className="ok" role="status">
             Snoozed: {reminder.title}, until {localTime(reminder.snoozedUntil ?? until.current ?? new Date())}.
           </p>
         )}
-      </Outcome>
-    </>
-  );
-}
-
-/** What an action page says, with the way to the reminder's own page under it. */
-function Outcome({ outcome, id, navigate, other, children }: { outcome: Outcome; id: string; navigate: (to: string) => void; other?: string; children: (reminder: Reminder) => ReactNode }) {
-  return (
-    <>
-      {outcome.state === 'working' && <p className="muted">Working…</p>}
-      {outcome.state === 'ok' && children(outcome.reminder)}
-      {outcome.state === 'refused' && (
-        <p className="error" role="alert">
-          {outcome.message}
-        </p>
-      )}
-      {outcome.state === 'failed' && <ErrorNote message={`Could not reach the reminder: ${outcome.message}`} />}
-      {outcome.state === 'invalid' && (
-        <p className="error" role="alert">
-          {outcome.message}
-        </p>
-      )}
-      {outcome.state !== 'working' && (
-        <p>
-          <Link to={reminderLink(id)} navigate={navigate}>
-            {other ?? 'Open the reminder'}
-          </Link>
-        </p>
-      )}
+      </OutcomeView>
     </>
   );
 }

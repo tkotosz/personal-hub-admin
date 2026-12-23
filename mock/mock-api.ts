@@ -339,7 +339,7 @@ function mockSchema(): GraphQLSchema {
         journalActivity,
         serviceStates,
         pastServiceProblems,
-        connectionsStatus: () => ({ credentials: [{ provider: 'youtube', status: 'CONNECTED', grants: [{ service: 'sync' }] }, { provider: 'tmdb', status: 'CONNECTED', grants: [{ service: 'sync' }] }] }),
+        connectionsStatus: () => ({ providers: [{ key: 'youtube', name: 'YouTube', state: 'READY', needs: [] }, { key: 'calendar', name: 'Calendar', state: 'DEFINITION_CHANGED', needs: [] }], credentials: [{ provider: 'youtube', status: 'CONNECTED', grants: [{ service: 'sync' }] }, { provider: 'tmdb', status: 'CONNECTED', grants: [{ service: 'sync' }] }] }),
         syncYouTubeUploads: uploads,
         syncReleases: openings,
         syncUpcomingAnime: upcomingAnime,
@@ -365,6 +365,15 @@ function mockSchema(): GraphQLSchema {
         automationAgenda: (_: unknown, { from, to }: { from: string; to: string }, { session }: Context) => {
           const nodes = [...remindersOf(session).values()].flatMap((r) => daysOf(r, from, to)).sort((a, b) => a.date.localeCompare(b.date));
           return { nodes, totalCount: nodes.length, pageInfo: { hasNextPage: false, endCursor: null }, userErrors: [] };
+        },
+        automationDecisions: (_: unknown, { status }: { status?: string }, { session }: Context) => {
+          const nodes = [...decisionsOf(session).values()].filter((d) => status === undefined || d.status === status);
+          return { nodes, totalCount: nodes.length, pageInfo: { hasNextPage: false, endCursor: null } };
+        },
+        automationDecision: (_: unknown, { id }: { id: string }, { session }: Context) => decisionsOf(session).get(id) ?? null,
+        brainReviewPile: (_: unknown, _arguments: unknown, { session }: Context) => {
+          const nodes = answeredProposals.has(session) ? [] : [heldProposal()];
+          return { nodes, totalCount: nodes.length, pageInfo: { hasNextPage: false, endCursor: null } };
         },
         automationRules: () => ({ nodes: [], pageInfo: { hasNextPage: false, endCursor: null }, totalCount: 0 }),
         syncSource: (_: unknown, { id }: { id: string }) => id === teletalSource().id ? teletalSource() : id === youtube().id ? youtube() : id === 'tmdb' ? tmdb() : id === 'hucinema' ? hucinema() : id === 'anime' ? animeSource() : id === 'movies' ? moviesSource() : id === 'goodreads' ? goodreads() : ({
@@ -403,6 +412,21 @@ function mockSchema(): GraphQLSchema {
         ...lunchQueries,
       },
       Mutation: {
+        answerAutomationDecision: (_: unknown, { input }: { input: { id: string; choice: number; comment?: string; buttonKey?: string } }, { session }: Context) => {
+          const asked = decisionsOf(session).get(input.id);
+          const refused = (code: string, message: string) => ({ decision: null, userErrors: [{ path: ['input'], code, message }] });
+          if (asked === undefined) return refused('NOT_FOUND', 'There is no such decision.');
+          if (asked.status !== 'OPEN') return refused('NOT_OPEN', 'It was decided already.');
+          if (input.buttonKey !== undefined && input.buttonKey !== 'k1') return refused('FORBIDDEN', 'This button no longer answers it.');
+          const does = asked.choices[input.choice]!.actions.length > 0;
+          const decision = { ...asked, status: 'ANSWERED', choice: input.choice, comment: input.comment ?? null, runId: does ? 'x1' : null, error: null, endedAt: NOW() };
+          decisionsOf(session).set(input.id, decision);
+          return { decision, userErrors: [] };
+        },
+        answerBrainProposal: (_: unknown, _arguments: unknown, { session }: Context) => {
+          answeredProposals.add(session);
+          return { userErrors: [] };
+        },
         createAutomationReminder: (_: unknown, { definition, key }: { definition: Definition; key: string }, { session }: Context) => {
           const made = reminderOf(`made-${key}`, definition, 1);
           remindersOf(session).set(made.id, made);
@@ -495,6 +519,44 @@ function mockSchema(): GraphQLSchema {
     }),
   });
 }
+
+type MockAction = { kind: string; tool: string | null; destructive: boolean; details: unknown; conditions: unknown };
+type MockDecision = {
+  id: string; question: string; text: string | null; link: string | null; askedBy: string; ruleId: string | null; status: string;
+  choices: { index: number; label: string; actions: MockAction[] }[]; choice: number | null; comment: string | null; runId: string | null;
+  error: string | null; askedAt: string; expiresAt: string | null; endedAt: string | null;
+};
+const decisions = new Map<string, Map<string, MockDecision>>();
+
+/** Questions for the owner, per session: one of a rule, one of an agent open again after a failure, one that is over. */
+function decisionsOf(session: string): Map<string, MockDecision> {
+  const kept = decisions.get(session);
+  if (kept !== undefined) return kept;
+  const does = (kind: string, tool: string | null, details: unknown, destructive = false): MockAction => ({ kind, tool, destructive, details, conditions: null });
+  const choices = (...all: [string, MockAction[]][]) => all.map(([label, actions], index) => ({ index, label, actions }));
+  const asked = { link: null, ruleId: null, status: 'OPEN', choice: null, comment: null, runId: null, error: null, askedAt: NOW(), expiresAt: null, endedAt: null };
+  const made = new Map<string, MockDecision>([
+    { ...asked, id: 'd1', question: 'The water bill is not the usual amount. What now?', text: 'Your water bill has arrived.', link: '/mail?message=m1', askedBy: 'Water bills', ruleId: 'r1',
+      choices: choices(
+        ['Archive the mail', [does('call', 'mail_update', { id: 'm1', inbox: false, read: true })]],
+        ['Remind me tomorrow', [does('reminder', null, { title: 'Look at the water bill', date: dayFromNow(1) })]],
+        ['Leave it', []],
+      ) },
+    { ...asked, id: 'd2', question: 'Two bookmarks are the same page. Delete the older one?', text: null, askedBy: 'claude', runId: 'x0', error: 'The brain did not answer.',
+      choices: choices(['Delete it', [does('call', 'delete_memory', { memoryId: 'owner/maps' }, true)]], ['Keep both', []]) },
+    { ...asked, id: 'd0', question: 'Move the old photos?', text: null, askedBy: 'claude', status: 'ANSWERED', choice: 1, comment: 'Next year', endedAt: NOW(), choices: choices(['Move them', []], ['Leave them', []]) },
+  ].map((d) => [d.id, d]));
+  decisions.set(session, made);
+  return made;
+}
+
+/** The sessions that answered the mail the brain could not decide. */
+const answeredProposals = new Set<string>();
+const heldProposal = () => ({
+  proposalId: 'p1', address: 'hub://mail/m7', service: 'mail', recordId: 'm7', change: 'OBSERVED', kind: 'MAIL', title: 'Your library card', sender: 'hello@library.example', status: 'HELD', outcome: null,
+  reasons: ['No rule knows this sender.'], memoryId: null, arrivedAt: NOW(), decidedAt: null, error: null,
+  choices: [{ index: 0, outcome: 'KEEP', memoryId: null, reasons: ['It names a card number.'] }, { index: 1, outcome: 'FORGET', memoryId: null, reasons: ['It stays in the mail.'] }],
+});
 
 /** A made-up sticky reminder: an event tomorrow, with its own one-hour snooze. */
 function reminder(id: string, revision: number) {
@@ -747,8 +809,8 @@ function withoutFailures<T>(value: T): T {
   if (value === null || typeof value !== 'object') return value;
   return Object.fromEntries(
     Object.entries(value).map(([key, field]) =>
-      // A memory comes from the mock's own store: deleted there means deleted.
-      key === 'brainMemory' || key === 'brainMemoryAt' ? [key, field] : key !== 'errors' && (/(^e|E)rror$/.test(key) || key === 'deletedAt' || key === 'pausedReason') && typeof field === 'string'
+      // A memory and a decision come from the mock's own store: deleted or failed there means it.
+      key === 'automationDecisions' || key === 'automationDecision' || key === 'brainMemory' || key === 'brainMemoryAt' ? [key, field] : key !== 'errors' && (/(^e|E)rror$/.test(key) || key === 'deletedAt' || key === 'pausedReason') && typeof field === 'string'
         ? [key, null]
         : [key, withoutFailures(field)],
     ),

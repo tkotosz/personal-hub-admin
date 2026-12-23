@@ -1,4 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { decisionRoute } from '../decisions/api.ts';
+import { DecisionPages } from '../decisions/DecisionPages.tsx';
+import { DecisionsPage } from '../decisions/DecisionsPage.tsx';
 import { graphql, SessionExpired } from '../api.ts';
 import { AvailableContext, loadAvailable, type Available } from '../available.ts';
 import { ActivitiesPage } from '../activities/ActivitiesPage.tsx';
@@ -273,6 +276,9 @@ function Page({ page, name, onEditing }: { page: PageProps; name: string | null;
   if (path === '/reminders') return <RemindersPage {...page} />;
   const reminder = reminderRoute(path);
   if (reminder !== null) return <ReminderPages key={path} {...page} route={reminder} />;
+  if (path === '/decisions') return <DecisionsPage {...page} />;
+  const decision = decisionRoute(path);
+  if (decision !== null) return <DecisionPages {...page} route={decision} />;
   if (path === '/connections') return <ConnectionsPage {...page} />;
   if (path === '/journal') return <JournalPage key={page.search.toString()} {...page} />;
   if (path === '/sources') return <SourcesPage {...page} />;
