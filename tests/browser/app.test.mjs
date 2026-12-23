@@ -2141,6 +2141,31 @@ for (const viewport of [PHONE, WIDE]) {
   });
 }
 
+test('Tálválogató: on an Android phone the cart is filled in Firefox, by the script this app serves', async (t) => {
+  const { page } = await openLunch(t);
+  await page.evaluate(() => Object.defineProperty(navigator, 'userAgent', { get: () => 'Mozilla/5.0 (Linux; Android 16) Chrome/150' }));
+  await page.getByRole('button', { name: 'Válogatás indítása' }).click();
+  await planLunchDay(page);
+  await lunchStep(page, 'Áttekintés');
+  await page.getByRole('button', { name: 'Kosárhoz adás' }).click();
+  const dialog = page.locator('dialog[open]');
+  /** What a link opens, which must be Firefox. */
+  const inFirefox = async (name) => {
+    const [, url, target] = (await dialog.getByRole('link', { name }).getAttribute('href')).match(/^intent:\/\/open\?url=([^#]+)#Intent;(.+);end$/);
+    assert.equal(target, 'scheme=fenix;package=org.mozilla.firefox');
+    return new URL(decodeURIComponent(url));
+  };
+  const menu = await inFirefox('Megnyitás Firefoxban');
+  assert.equal(menu.origin, 'https://www.teletal.hu');
+  assert.equal(JSON.parse(Buffer.from(menu.hash.split('=')[1], 'base64url').toString()).lines.length, 1);
+  assert.equal(await dialog.locator('.bookmark-chip').count(), 0, 'no bookmark, which the phone cannot run');
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+
+  const script = await page.request.get((await inFirefox('Telepítsd a kosárszkriptet')).href);
+  assert.match(script.headers()['content-type'], /javascript/);
+  assert.match(await script.text(), /^\/\/ ==UserScript==/);
+});
+
 test('Tálválogató: a plan is kept in the hub without the details, for the next visit and other devices', async (t) => {
   const session = randomUUID();
   const { page, sent } = await openLunch(t, { session });

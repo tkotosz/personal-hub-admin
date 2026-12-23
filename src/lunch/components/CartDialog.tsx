@@ -4,15 +4,15 @@ import { deliveryDays } from '../core/planner.ts';
 import { orderSummary } from '../core/planning.ts';
 import type { CartLine, Dish, Plan, Preferences } from '../core/types.ts';
 import { eligibleDays } from '../core/weeks.ts';
+import { cartScriptPath, firefoxUrl, isAndroid, tampermonkeyUrl } from '../cart-script.ts';
 import { maxCartLines, shortcutUrl, teletalWeekUrl } from '../cart-shortcut.ts';
 import { appName, copyText, shareLink } from '../format.ts';
 import { OrderReminder } from './FilterNotes.tsx';
 
-function CartInstructions({ plan, lines }: { plan: Plan; lines: CartLine[] }) {
-  const url = teletalWeekUrl(plan, lines);
+/** On a computer: a bookmark, clicked on Teletál's menu. */
+function BookmarkInstructions({ url }: { url: string }) {
   const shortcut = shortcutUrl();
   const [copyStatus, setCopyStatus] = useState('');
-  const [shareStatus, setShareStatus] = useState('');
   return (
     <>
       <p>A választásaidat egy könyvjelző teszi a Teletál-kosárba. A könyvjelzőt csak egyszer kell elmentened.</p>
@@ -36,19 +36,7 @@ function CartInstructions({ plan, lines }: { plan: Plan; lines: CartLine[] }) {
         <Bookmark size={16} aria-hidden="true" /> Teletál-kosár
       </a>
       {copyStatus && <p role="status">{copyStatus}</p>}
-      <ul className="instructions">
-        <li>
-          <strong>Számítógépen</strong>
-          <p>Húzd a „Teletál-kosár” gombot a böngésző könyvjelzősávjára.</p>
-        </li>
-        <li>
-          <strong>Telefonon</strong>
-          <p>
-            A telefonos Chrome-ban nem lehet ilyen könyvjelzőt létrehozni. Mentsd el számítógépen, a telefonoddal azonos
-            Google-fiókba bejelentkezett Chrome-ban, és a szinkronizálás átviszi a telefonodra.
-          </p>
-        </li>
-      </ul>
+      <p>Húzd a „Teletál-kosár” gombot a böngésző könyvjelzősávjára.</p>
       <p>
         Ha a könyvjelző egyszer hibát jelez, mentsd el újra ugyanígy: a Tálválogató frissítései néha új könyvjelzőt igényelnek.
       </p>
@@ -63,10 +51,6 @@ function CartInstructions({ plan, lines }: { plan: Plan; lines: CartLine[] }) {
             Amikor az étlap betöltődött, egyszerűen kattints a „Teletál-kosár” könyvjelzőre, hogy automatikusan hozzáadd az
             ételeket a kosárhoz.
           </p>
-          <p>
-            Telefonon a könyvjelzők listájából nem indul el. Koppints a címsorba, kezdd el beírni, hogy „Teletál-kosár”, és
-            válaszd a csillaggal jelölt találatot. Ez gyakran a javaslatok alján van.
-          </p>
         </li>
         <li>
           <p>Hagyd jóvá a tételeket. Utána megnyílik a Teletál-kosár, ahol ellenőrizheted és leadhatod a rendelést.</p>
@@ -76,12 +60,59 @@ function CartInstructions({ plan, lines }: { plan: Plan; lines: CartLine[] }) {
       <a className="button primary wide" href={url} target="_blank" rel="noreferrer">
         <ShoppingBasket size={19} /> Heti étlap megnyitása a Teletálon
       </a>
+    </>
+  );
+}
+
+/** On an Android phone: Firefox with the cart script, because Chrome there cannot run the bookmark. */
+function FirefoxInstructions({ url }: { url: string }) {
+  return (
+    <>
+      <p>A választásaidat a Firefox teszi a Teletál-kosárba, a Chrome telefonon erre nem képes.</p>
+      <OrderReminder />
+      <a className="button primary wide" href={firefoxUrl(url)}>
+        <ShoppingBasket size={19} aria-hidden="true" /> Megnyitás Firefoxban
+      </a>
+      <p>
+        Ha a telefon kérdezi, válaszd a Firefoxot. Az étlap betöltése után hagyd jóvá a tételeket: megnyílik a Teletál-kosár,
+        ahol ellenőrizheted és leadhatod a rendelést.
+      </p>
+
+      <h3 className="instructions-heading">Egyszeri beállítás</h3>
+      <ol className="instructions">
+        <li>
+          <p>
+            <a href={firefoxUrl(tampermonkeyUrl)}>Add hozzá a Tampermonkey kiegészítőt a Firefoxhoz.</a> Ha még nincs Firefoxod,
+            a Play Áruház nyílik meg: telepítsd, és koppints ide újra.
+          </p>
+        </li>
+        <li>
+          <p>
+            <a href={firefoxUrl(location.origin + cartScriptPath)}>Telepítsd a kosárszkriptet</a> az „Install” gombbal. Később
+            magától frissül.
+          </p>
+        </li>
+        <li>
+          <p>
+            <a href={firefoxUrl('https://www.teletal.hu/bejelentkezes')}>Jelentkezz be a Teletálra</a> a Firefoxban.
+          </p>
+        </li>
+      </ol>
+    </>
+  );
+}
+
+function CartInstructions({ plan, lines }: { plan: Plan; lines: CartLine[] }) {
+  const url = teletalWeekUrl(plan, lines);
+  const [shareStatus, setShareStatus] = useState('');
+  return (
+    <>
+      {isAndroid() ? <FirefoxInstructions url={url} /> : <BookmarkInstructions url={url} />}
 
       <h3 className="instructions-heading">Rendelés másik eszközön</h3>
       <p>
-        Küldd el magadnak a heti étlap linkjét, például Messengeren. A link a választásaidat is viszi: nyisd meg ott, ahol a
-        „Teletál-kosár” könyvjelződ van, például számítógépen, és kattints a könyvjelzőre. Ha később módosítod a választásaidat,
-        küldd el újra.
+        A heti terved a többi eszközödön is ott van a Tálválogatóban. Ha ott nem vagy bejelentkezve, küldd el magadnak a heti
+        étlap linkjét: a választásaidat is viszi.
       </p>
       <button
         type="button"

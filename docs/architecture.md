@@ -217,6 +217,9 @@ It fills the screen, in Hungarian and in its own light colors, and Close returns
   (`importOnTeletal` in `cart-shortcut.ts`) must stay in one function that uses nothing around it. A
   saved bookmark never updates itself, so a link says which version of the bookmark it needs, and asks for a newer one
   only when the cart does (more than three portions of a dish).
+  On an Android phone the bookmark cannot run, so the same code is also a userscript for Firefox (`cart-script.ts`),
+  which Vite writes to `/teletal-kosar.user.js`: Tampermonkey starts it on the weekly menu when the address carries a
+  plan, and updates it from there, so its version is the time of the build. The dialog's links open Firefox by an intent.
 - **`core/`** holds the rules (days, trays, limits, ideas) without React, with their tests.
 - **The widget** `sync.lunch` counts the planned days of the week the page opens on. Only the count is kept on the device.
 - The dishes, prices and photos are Teletál's: the tests and the mock use invented ones (`mock/lunch-dishes.ts`).
