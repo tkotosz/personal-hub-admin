@@ -53,6 +53,7 @@ export function setOption(layout: Layout, index: number, option: string): Layout
 /** The default layouts, until the owner saves one: built from phase 1's widgets. */
 const DEFAULTS: Record<DeviceKind, [string, string | null][]> = {
   phone: [
+    ['sync.daybreak', null],
     ['automations.due', 'today'],
     ['activities.totals', 'week'],
     ['automations.failed', null],
@@ -64,6 +65,7 @@ const DEFAULTS: Record<DeviceKind, [string, string | null][]> = {
     ['activities.recent', null],
   ],
   wide: [
+    ['sync.daybreak', null],
     ['automations.due', 'week'],
     ['activities.latest', null],
     ['activities.totals', 'week'],
