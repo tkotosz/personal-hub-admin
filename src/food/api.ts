@@ -1,4 +1,4 @@
-import { graphql, type UserError } from '../api.ts';
+import { graphql, SessionExpired, type UserError } from '../api.ts';
 
 export type MealKind = 'BREAKFAST' | 'LUNCH' | 'DINNER' | 'SNACK';
 export type FoodUnit = 'GRAM' | 'PIECE' | 'PORTION';
@@ -9,8 +9,11 @@ export type FoodValues = { kcal: number; protein: number | null; carbohydrate: n
 export type MealLine = { name: string; amount: number | null; unit: FoodUnit | null; values: FoodValues | null; foodId: string | null; dishCode: string | null; dishDay: string | null };
 /** `ordered`: a lunch as it was ordered, nobody told anything else. */
 export type Meal = { kind: MealKind; ordered: boolean; lines: MealLine[]; kcal: number | null };
-/** What was eaten on a day; `missing` are the meals nobody told of yet. */
-export type FoodDay = { day: string; meals: Meal[]; missing: MealKind[]; values: FoodValues; complete: boolean };
+/** What was eaten on a day; `missing` are the meals nobody told of yet; `goal` the calories the owner wants to eat more (below zero: fewer) than they burn. */
+export type FoodDay = { day: string; meals: Meal[]; missing: MealKind[]; values: FoodValues; complete: boolean; goal: number };
+
+/** The calories burned on a day, from the watch: today's are as far as it was last read. `usual` is a day's average in the four weeks before the day's week. Null is not known. */
+export type Burned = { day: string; total: number | null; usual: number | null };
 
 /** A food of the owner's own table; its values are for 100 grams, a piece or a portion. */
 export type Food = { id: string; name: string; otherNames: string[]; unit: FoodUnit; values: FoodValues; source: string };
@@ -24,7 +27,7 @@ export type DayDish = { code: string; name: string; quantity: number; kcal: numb
 export type LineInput = { foodId?: string; dishCode?: string; dishDay?: string; amount?: number; name?: string; values?: Partial<FoodValues> & { kcal: number } };
 
 const VALUES = 'values { kcal protein carbohydrate fat }';
-const DAY = `day missing complete ${VALUES} meals { kind ordered kcal lines { name amount unit foodId dishCode dishDay ${VALUES} } }`;
+const DAY = `day missing complete goal ${VALUES} meals { kind ordered kcal lines { name amount unit foodId dishCode dishDay ${VALUES} } }`;
 const FOOD = `id name otherNames unit source ${VALUES}`;
 const USUAL_MEAL = `id name kcal foods { amount food { ${FOOD} } }`;
 const ERRORS = 'userErrors { path code message }';
@@ -37,6 +40,18 @@ export async function getDay(token: string, day: string): Promise<{ eaten: FoodD
     { day },
   );
   return { eaten: data.foodDays[0], ordered: data.foodOrderedDays[0]?.dishes ?? [] };
+}
+
+export const BURNED = 'day total usual';
+
+/** From health, asked on its own: without it the meals are shown all the same. */
+export async function getBurned(token: string, from: string, through: string): Promise<Burned[]> {
+  try {
+    return (await graphql<{ burnedDays: Burned[] }>(token, `query BurnedDays($from: String!, $through: String!) { burnedDays(from: $from, through: $through) { ${BURNED} } }`, { from, through })).burnedDays;
+  } catch (error) {
+    if (error instanceof SessionExpired) throw error;
+    return [];
+  }
 }
 
 /** Every food and usual meal: the owner's table is small, so it is searched here. */
@@ -54,6 +69,11 @@ export async function saveMeal(token: string, day: string, kind: MealKind, lines
 export async function removeMeal(token: string, day: string, kind: MealKind): Promise<DayAnswer> {
   const query = `mutation RemoveFoodMeal($day: String!, $kind: FoodMealKind!) { removeFoodMeal(day: $day, kind: $kind) { day { ${DAY} } ${ERRORS} } }`;
   return (await graphql<{ removeFoodMeal: DayAnswer }>(token, query, { day, kind })).removeFoodMeal;
+}
+
+export async function saveGoal(token: string, calories: number): Promise<DayAnswer> {
+  const query = `mutation SaveFoodGoal($calories: Int!) { saveFoodGoal(calories: $calories) { day { ${DAY} } ${ERRORS} } }`;
+  return (await graphql<{ saveFoodGoal: DayAnswer }>(token, query, { calories })).saveFoodGoal;
 }
 
 export type FoodInput = { id?: string; name: string; otherNames: string[]; unit: FoodUnit; values: Partial<FoodValues> & { kcal: number }; source: string };

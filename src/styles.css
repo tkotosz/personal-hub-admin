@@ -317,6 +317,12 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; margin:
 .meal-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
 .meal-head h2 { margin: 0; }
 .meal-head .btn { margin-left: auto; }
+.goal .number { font-size: 34px; font-weight: 700; letter-spacing: -0.5px; line-height: 1.15; }
+.goal label { display: block; margin-bottom: 12px; }
+.goal input { display: block; width: 100%; margin-top: 8px; accent-color: var(--accent); }
+.eaten-bar { height: 8px; border-radius: 4px; background: var(--card2); overflow: hidden; margin: 8px 0; }
+.eaten-bar div { height: 100%; border-radius: 4px; background: var(--accent); }
+.eaten-bar.over div { background: var(--warn); }
 .meal-lines .amount { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 12px; }
 .meal-lines .amount input { width: 64px; text-align: right; }
 .picks { margin-top: 6px; }

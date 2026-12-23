@@ -425,6 +425,10 @@ type Query {
   The resting heart rate and its variability summed up, oldest first. `from` a day, `to` before another.
   """
   heartTrend(by: WeightTrendPeriod! = WEEK, from: String, to: String): [HeartTrendPoint!]!
+  """
+  The calories burned on every day from one through another, oldest first; at most 400 days.
+  """
+  burnedDays(from: String!, through: String!): [BurnedDay!]!
   healthStatus: HealthStatus!
   """
   An item (a deleted one too, to restore it).
@@ -1029,7 +1033,11 @@ type Mutation {
   """
   removeFoodMeal(day: String!, kind: FoodMealKind!): FoodMealPayload!
   """
-  Asks Garmin again within seconds instead of within the hour: for the last 30 days, or for the whole history (which finds older weigh-ins, nights and heart rates corrected in Garmin).
+  The owner's goal from today on, in calories a day more than they burn: below zero to lose weight, -500 to 500. The days before keep theirs.
+  """
+  saveFoodGoal(calories: Int!): SaveFoodGoalPayload!
+  """
+  Asks Garmin again within seconds instead of within the hour: for the last 30 days, or for the whole history (which finds older weigh-ins, nights, heart rates and calories corrected in Garmin).
   """
   syncHealth(wholeHistory: Boolean = false): SyncHealthPayload!
   """
@@ -3174,6 +3182,10 @@ type FoodDay {
   Whether the calories of every line are known.
   """
   complete: Boolean!
+  """
+  How many calories more (below zero: fewer) than they burn the owner wanted to eat; 0 until a goal is set.
+  """
+  goal: Int!
 }
 
 type SaveFoodPayload {
@@ -3196,6 +3208,17 @@ type SaveFoodUsualMealPayload {
   usualMeal: FoodUsualMeal
   """
   NOT_FOUND, TAKEN, INVALID
+  """
+  userErrors: [UserError!]!
+}
+
+type SaveFoodGoalPayload {
+  """
+  Today.
+  """
+  day: FoodDay
+  """
+  INVALID
   """
   userErrors: [UserError!]!
 }
@@ -3416,6 +3439,29 @@ type HeartTrendPoint {
   The average heart rate variability of the nights, in milliseconds.
   """
   averageHrv: Float
+}
+
+"""
+The calories (kcal) burned on a day, from Garmin. Today's grow until midnight, with each time the watch is read.
+"""
+type BurnedDay {
+  """
+  The day where the owner was, such as 2026-12-21.
+  """
+  day: String!
+  """
+  All of them, at rest and by moving; null when Garmin does not know the day.
+  """
+  total: Int
+  resting: Int
+  """
+  By moving, activities included.
+  """
+  active: Int
+  """
+  The average of a day in the four full weeks before this day's week, so the same from Monday to Sunday; null when fewer than seven of those days are known.
+  """
+  usual: Int
 }
 
 """

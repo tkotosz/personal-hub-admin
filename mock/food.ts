@@ -11,7 +11,7 @@ type Line = { name: string; amount: number | null; unit: Unit | null; values: Va
 type LineInput = Partial<Omit<Line, 'values'>> & { usualMealId?: string; values?: Partial<Values> & { kcal: number } };
 type UsualMeal = { id: string; name: string; foods: { foodId: string; amount: number }[] };
 type Kind = 'BREAKFAST' | 'LUNCH' | 'DINNER' | 'SNACK';
-type Kitchen = { foods: Food[]; usualMeals: UsualMeal[]; meals: Map<string, Line[]> };
+type Kitchen = { foods: Food[]; usualMeals: UsualMeal[]; meals: Map<string, Line[]>; goal: number };
 type Dish = { code: string; name: string; kcal: number | null };
 type Context = { session: string };
 
@@ -33,6 +33,7 @@ function kitchenOf(session: string): Kitchen {
     foods,
     usualMeals: [{ id: 'usual', name: 'Usual breakfast', foods: [{ foodId: 'oats', amount: 60 }, { foodId: 'milk', amount: 200 }] }],
     meals: new Map(),
+    goal: 0,
   };
   const yesterday = addDays(today(), -1);
   kitchen.meals.set(`${yesterday}/BREAKFAST`, [lineOf(foods[0], 60), lineOf(foods[1], 200)]);
@@ -67,6 +68,7 @@ export function foodMock(ordered: (day: string) => { dishes: Dish[] }) {
       missing: day > today() ? [] : KINDS.filter((kind) => kind !== 'SNACK' && !meals.some((meal) => meal.kind === kind)),
       values: { kcal: sum('kcal') ?? 0, protein: sum('protein'), carbohydrate: sum('carbohydrate'), fat: sum('fat') },
       complete: known.length === lines.length,
+      goal: kitchen.goal,
     };
   };
   const usualMealOf = (kitchen: Kitchen, meal: UsualMeal) => {
@@ -92,12 +94,27 @@ export function foodMock(ordered: (day: string) => { dishes: Dish[] }) {
         for (let day = from; day <= through; day = addDays(day, 1)) days.push(dayOf(kitchenOf(session), day));
         return days;
       },
+      /** Yesterday the watch was off; what is usual is known all the same. */
+      burnedDays: (_: unknown, { from, through }: { from: string; through: string }) => {
+        const days = [];
+        for (let day = from; day <= through; day = addDays(day, 1)) {
+          const known = day <= today() && day !== addDays(today(), -1);
+          const active = 200 + (Number(day.slice(8)) % 7) * 90;
+          days.push({ day, resting: known ? 1900 : null, active: known ? active : null, total: known ? 1900 + active : null, usual: 2350 });
+        }
+        return days;
+      },
       foodTable: (_: unknown, __: unknown, { session }: Context) => {
         const kitchen = kitchenOf(session);
         return { foods: [...kitchen.foods].sort((a, b) => a.name.localeCompare(b.name)), usualMeals: kitchen.usualMeals.map((meal) => usualMealOf(kitchen, meal)) };
       },
     },
     mutations: {
+      saveFoodGoal: (_: unknown, { calories }: { calories: number }, { session }: Context) => {
+        const kitchen = kitchenOf(session);
+        kitchen.goal = calories;
+        return { day: dayOf(kitchen, today()), userErrors: [] };
+      },
       saveFoodMeal: (_: unknown, { input }: { input: { day: string; kind: Kind; lines: LineInput[] } }, { session }: Context) => {
         const kitchen = kitchenOf(session);
         const lines = input.lines.map((line) => understood(kitchen, input.day, line));

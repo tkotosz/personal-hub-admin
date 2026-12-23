@@ -66,6 +66,26 @@ test('the days before and after: a day to come has only its order', async (t) =>
   assert.equal(await region(page, 'Eaten').getByText(/not entered/).count(), 0);
 });
 
+test('the goal moves the target, on its page and on the day', async (t) => {
+  const page = await openApp(t, { path: '/food/goal' });
+  await region(page, 'Target').getByText('2,350 kcal', { exact: true }).waitFor();
+  await region(page, 'Weight').getByText(/kg in 4 weeks$/).waitFor();
+  await page.getByLabel(/^Goal/).fill('-300');
+  await region(page, 'Target').getByText('2,050 kcal', { exact: true }).waitFor();
+  await region(page, 'Target').getByText('300 fewer than you burn: about 0.3 kg a week less').waitFor();
+  await page.getByRole('button', { name: 'Save the goal' }).click();
+  await page.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => b.textContent === 'Save the goal' && b.disabled));
+
+  await page.getByRole('button', { name: 'Day', exact: true }).click();
+  await region(page, 'Eaten').getByText('2,050 kcal').waitFor();
+  await region(page, 'Eaten').getByText(/^eaten, [\d,]+ kcal (left|over)$/).waitFor();
+  await region(page, 'Eaten').getByText('burned so far').waitFor();
+  await page.getByRole('button', { name: 'The day before' }).click();
+  await region(page, 'Dinner').getByText('3 pieces').waitFor();
+  assert.equal(await region(page, 'Eaten').getByText(/burned/).count(), 0, 'the watch was off');
+  await noScreenError(page, 'goal');
+});
+
 test('a food is added, corrected and removed, and made part of a usual meal', async (t) => {
   const page = await openApp(t, { path: '/food/table' });
   await page.getByRole('button', { name: 'New food' }).click();
