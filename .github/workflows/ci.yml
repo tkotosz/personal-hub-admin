@@ -1,5 +1,6 @@
 # Checks on every pull request and push to main: the same make targets as locally (TypeScript,
-# unit tests, browser tests against the mock API: no platform needed).
+# unit tests, browser tests against the mock API: no platform needed). The browser tests are most of
+# the work, so they run in parts side by side.
 
 name: CI
 
@@ -19,12 +20,40 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
-    name: TypeScript, unit and browser tests
+  code:
+    name: TypeScript and unit tests
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - run: make lint
       - run: make test
-      - run: make test-browser
+
+  # Each part takes every fifth file of tests/browser/, in alphabetical order. Another number of parts:
+  # change the list and the 5 below.
+  browser:
+    name: Browser tests ${{ matrix.part }}/5
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v7
+      - run: make test-browser shard=${{ matrix.part }}/5
+
+  # The one check the "CI must pass" ruleset requires, by this name. It has to run when a job before it
+  # failed: GitHub takes a skipped check for a passed one.
+  check:
+    name: TypeScript, unit and browser tests
+    needs: [code, browser]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Every job passed
+        run: test "$CODE" = success && test "$BROWSER" = success
+        env:
+          CODE: ${{ needs.code.result }}
+          BROWSER: ${{ needs.browser.result }}

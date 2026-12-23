@@ -1,0 +1,98 @@
+// Browser tests against the mock API (npm run mock): the app logs in through the mock identity
+// provider, Home draws its widgets, Edit Home changes and saves the layout, and every page loads
+// its data. Every GraphQL operation runs against the snapshot of the composed admin API, so a
+// query the real API would refuse fails here.
+//
+// Each test gets its own `mock-session` cookie, so what one test saves does not reach another.
+// Two more cookies shape the mock: `mock-fail=<operation>,…` makes those operations fail, and
+// `mock-missing=<field>,…` leaves those root fields out, as if their service were not running.
+//
+// This module is what the test files share; there is one of those per topic.
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { chromium } from 'playwright-core';
+
+export const APP = process.env.APP_URL ?? 'http://localhost:5180';
+export const PHONE = { width: 390, height: 844 };
+export const WIDE = { width: 1440, height: 900 };
+/** The pages outside the shell: they have a close button instead of the account's. */
+const FULL_SCREEN = { '/morning': 'Close Daybreak', '/mail/sort': 'Close nilmail', '/lunch': 'Tálválogató bezárása', '/base': 'Close Base' };
+
+/** Waits for the mock server (started next to the tests) to answer. */
+async function serverUp() {
+  for (let tries = 0; tries < 120; tries++) {
+    try {
+      if ((await fetch(`${APP}/config.json`)).ok) return;
+    } catch {}
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  throw new Error(`${APP} did not answer`);
+}
+
+let browser;
+async function theBrowser(t) {
+  await serverUp();
+  browser ??= chromium.launch(); // the promise: a test may open the app twice at once
+  t.after(async () => {
+    const running = browser;
+    browser = undefined;
+    await (await running)?.close();
+  });
+  return browser;
+}
+
+/**
+ * Opens the app logged in, in a new browser context with the given cookies. Fails the test on
+ * any error in the browser console, except the made-up failures a test asks for and the pictures the
+ * frame of an email refuses.
+ */
+export async function openApp(t, { viewport = PHONE, session = randomUUID(), fail = [], missing = [], path = '/' } = {}) {
+  const context = await (await theBrowser(t)).newContext({ viewport, hasTouch: viewport === PHONE });
+  const cookies = [{ name: 'mock-session', value: session }];
+  if (fail.length > 0) cookies.push({ name: 'mock-fail', value: fail.join(',') });
+  if (missing.length > 0) cookies.push({ name: 'mock-missing', value: missing.join(',') });
+  await context.addCookies(cookies.map((c) => ({ ...c, url: APP })));
+  const page = await context.newPage();
+  const problems = [];
+  page.on('console', (message) => {
+    if (message.type() === 'error' && !/made-up failure|status of 4\d\d|"img-src data:"/.test(message.text())) problems.push(message.text());
+  });
+  page.on('pageerror', (error) => problems.push(error.message));
+  t.after(async () => {
+    await context.close();
+    assert.deepEqual(problems, [], 'no errors in the browser console');
+  });
+  await page.goto(APP + path);
+  await page.getByRole('button', { name: FULL_SCREEN[path] ?? 'Account' }).waitFor();
+  await page.waitForLoadState('networkidle');
+  return page;
+}
+
+/** The widget ids on Home, in order. */
+export const homeWidgets = (page) => page.locator('.home [data-widget]').evaluateAll((all) => all.map((w) => w.dataset.widget));
+
+export async function noScreenError(page, where) {
+  const failures = page.locator('.error[role="alert"]');
+  assert.equal(await failures.count(), 0, `${where}: ${await failures.allTextContents()}`);
+}
+
+/** The mutations (by operation name) the page sends, with their variables. */
+export function recordMutations(page) {
+  const sent = [];
+  page.on('request', (request) => {
+    const body = request.url().endsWith('/graphql') ? request.postDataJSON() : null;
+    const name = /mutation\s+(\w+)/.exec(body?.query ?? '')?.[1];
+    if (name !== undefined) sent.push({ name, variables: body.variables });
+  });
+  return sent;
+}
+
+/** How Home is styled: the same before and after a page with styles of its own. */
+export const homeLook = (page) =>
+  page.evaluate(() => {
+    const of = (selector) => {
+      const { font, color, backgroundColor, padding, display } = getComputedStyle(document.querySelector(selector));
+      return { font, color, backgroundColor, padding, display };
+    };
+    return [of('body'), of('.tabs a'), of('.home [data-widget]'), document.querySelector('meta[name="theme-color"]')?.content];
+  });
