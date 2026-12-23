@@ -65,6 +65,7 @@ const MORE_PAGES: AppPage[] = [
   { service: 'brain', name: 'Brain', sign: '❋', path: '/brain/memories', field: 'brainSearch' },
   { service: 'brain', name: 'Coupons', sign: '✂', path: '/coupons', field: 'brainMemories' },
   { service: 'sync', name: 'Daybreak', sign: '☀', path: '/morning', field: 'syncSources' },
+  { service: 'sync', name: 'Tálválogató', sign: '♨\uFE0E', path: '/lunch', field: 'syncTeletalWeeks' },
   { service: 'sync', name: 'YouTube', sign: '▷', path: '/sources?youtube=1', field: 'syncYouTubeUploads' },
   { service: 'sync', name: 'Movie discoveries', sign: '✧', path: '/sources?movies=1', field: 'syncItems' },
   { service: 'sync', name: 'Upcoming releases', sign: '◷', path: '/sources?releases=HU', field: 'syncReleases' },

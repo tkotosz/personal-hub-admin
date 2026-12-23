@@ -16,7 +16,7 @@ sends the owner back through the login (`SessionExpired` from `src/api.ts`).
 The composed API holds only the services that are running. At start the shell asks the API for
 its root query and mutation fields (introspection, `src/available.ts`) and keeps them as the
 available set. `src/services.ts` names, per service, the root field that shows it runs, and the pages
-beside a service's main one (Coupons, nilmail, Daybreak): Apps shows a tile for each. Whatever
+beside a service's main one (Coupons, nilmail, Daybreak, Tálválogató): Apps shows a tile for each. Whatever
 belongs to a service that is not running is marked so (the Apps grid) or left out (Quick add,
 Edit Home's catalog); nothing asks a field the API does not have.
 
@@ -158,7 +158,7 @@ Deck Kit. Like Daybreak it fills the screen, and Close returns to Home.
 - **Settings.** Piles, swipes and the pictures switch are one preferences document, `mail.sorting`
   (`store.ts`), so every device shares them. If the page cannot read it, it starts with the default piles and saves
   nothing, so nothing is overwritten.
-- **Styles.** Deck Kit and the app both style plain elements. While the page is open, `pageStyles.ts` switches the
+- **Styles.** Deck Kit and the app both style plain elements. While the page is open, `src/ui/pageStyles.ts` switches the
   app's stylesheets off and adds the page's own; closing puts them back.
 - **Emails in a frame.** An email's HTML is cleaned (`email-document.ts`) and put into an empty document,
   `public/mail-frame.html`, or `public/mail-frame-no-images.html` while pictures are off. The two have their own
@@ -169,3 +169,24 @@ Deck Kit. Like Daybreak it fills the screen, and Close returns to Home.
   sender offers only that.
 - **The widget** `mail.sort` counts the first pile: exactly where a label's own numbers give it, otherwise by Gmail's
   estimate, shown with `~`. Only the count is kept on the device.
+
+## Tálválogató: planning the week's lunches
+
+`/lunch` (`src/lunch/`) plans a week from Teletál's menu by swiping, day by day, up to a link that fills Teletál's cart.
+It fills the screen, in Hungarian and in its own light colors, and Close returns to Home.
+
+- **Menus.** Sync's source `teletal` reads the weekly menus once a day; the page only asks sync. A week is offered while
+  one of its days can still be ordered for. The menu loads when its week is chosen.
+- **Details.** Calories, photos, allergens and ingredients come one dish at a time (`details-queue.ts`), for the card on
+  the screen, the next three, then the plan: sync asks Teletál for those it does not have, which takes seconds. A dish
+  without its details can still be picked. The photos come from Teletál itself, so the app's security policy names it
+  (`nginx/security-headers.inc.template`).
+- **Saving.** Each week's plan is a preferences document (`lunch.plan.2027-w01`), the settings another
+  (`lunch.settings`), so a week planned on the phone can be sent to the cart on a computer (`store.ts`). Details are
+  left out. Only what changed is saved, and coming back to the page takes over what another device saved. The page does
+  not open when a plan cannot be read, so nothing is saved over it.
+- **The cart.** Teletál has no address to add dishes by, so a bookmark does it on Teletál's own page: its code
+  (`importOnTeletal` in `cart-shortcut.ts`) must stay in one function that uses nothing around it.
+- **`core/`** holds the rules (days, trays, limits, ideas) without React, with their tests.
+- **The widget** `sync.lunch` counts the planned days of the week the page opens on. Only the count is kept on the device.
+- The dishes, prices and photos are Teletál's: the tests and the mock use invented ones (`mock/lunch-dishes.ts`).

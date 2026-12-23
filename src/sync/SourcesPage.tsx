@@ -99,6 +99,7 @@ const sourceLabels = {
   HUCINEMA: 'Hungarian cinema openings',
   ANIME: 'Your anime on nyaa',
   MOVIES: 'Your movies in cinemas and on nCore',
+  TELETAL: 'Weekly lunch menus from Teletál',
 };
 
 function Sources({ token, search, navigate, onSessionExpired }: PageProps) {
@@ -187,7 +188,7 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
 
   const back = <Back to="/sources" label="Sources" navigate={navigate} />;
   useEffect(() => {
-    if ((source?.kind !== 'IMDBDISCOVERY' && source?.kind !== 'YOUTUBE' && source?.kind !== 'TMDB' && source?.kind !== 'GOODREADS' && source?.kind !== 'HUCINEMA' && source?.kind !== 'ANIME' && source?.kind !== 'MOVIES') || busy || error) return;
+    if ((source?.kind !== 'IMDBDISCOVERY' && source?.kind !== 'YOUTUBE' && source?.kind !== 'TMDB' && source?.kind !== 'GOODREADS' && source?.kind !== 'HUCINEMA' && source?.kind !== 'ANIME' && source?.kind !== 'MOVIES' && source?.kind !== 'TELETAL') || busy || error) return;
     const scanning = source.kind === 'YOUTUBE' && source.enabled && source.status.failingSince === null
       && (source.youtubeStatus?.incomplete ?? 0) > 0;
     if (!source.fetchAsked && !scanning && (!source.enabled || source.status.lastFetchAt !== null)) return;
@@ -215,6 +216,7 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
         ? source.kind === 'YOUTUBE' ? 'YouTube check queued.'
         : source.kind === 'TMDB' || source.kind === 'HUCINEMA' ? 'Calendar refresh queued.'
         : source.kind === 'ANIME' || source.kind === 'MOVIES' ? 'Look-up queued.'
+        : source.kind === 'TELETAL' ? 'Menu check queued.'
         : source.kind === 'IMDBDISCOVERY' ? 'Scan queued. The first successful scan quietly sets the baseline.'
         : source.kind === 'GOODREADS' ? 'Library export queued. Check Latest exports after it finishes.'
         : 'Asked: the fetch runs within a minute. IMDb prepares an export for a few minutes, so come back later.'
@@ -260,6 +262,7 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
         : source.kind === 'HUCINEMA' ? `the whole calendar, and its newest ${source.keep} changes`
         : source.kind === 'ANIME' ? `the newest ${source.keep} episodes`
         : source.kind === 'MOVIES' ? `the movies on your watchlist, and the newest ${source.keep} things found`
+        : source.kind === 'TELETAL' ? `the menus of this week and the next four, and its newest ${source.keep} items`
         : source.kind === 'FEED' || source.kind === 'NCORE'
           ? `the newest ${source.keep} items, and those the feed still lists`
           : `the newest ${source.keep} versions of its entries`,
@@ -334,6 +337,10 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
           <button className="btn" onClick={() => navigate('/sources?anime=all')}>Upcoming anime</button>
         </>}
         {source.kind === 'MOVIES' && <p>Looks for the movies on your IMDb watchlist: 7 days before one opens in Hungary, on the day, and at its first Hungarian HD upload to nCore.</p>}
+        {source.kind === 'TELETAL' && <>
+          <p>Reads Teletál’s weekly menus once a day. Each week is announced once, when its menu is published.</p>
+          <button className="btn" onClick={() => navigate('/lunch')}>Open Tálválogató</button>
+        </>}
         {source.kind === 'IMDBDISCOVERY' && <>
           <button className="btn" onClick={() => navigate('/sources?movies=1')}>Browse movie discoveries</button>
           <p>Movies first seen by the Hub in IMDb’s daily dataset. Older movies can appear too.</p>

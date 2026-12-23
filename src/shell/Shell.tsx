@@ -32,6 +32,7 @@ import { QuickAdd } from './QuickAdd.tsx';
 
 const MorningPage = lazy(() => import('../morning/MorningPage.tsx'));
 const SortingPage = lazy(() => import('../mail/sort/SortingPage.tsx'));
+const LunchPage = lazy(() => import('../lunch/LunchPage.tsx'));
 // on its own: it brings the barcode library
 const CouponPages = lazy(() => import('../brain/CouponPages.tsx'));
 
@@ -52,7 +53,7 @@ export type PageProps = {
 };
 
 /** Pages outside the shell, full screen, each with a close button that leads back to Home. */
-const FULL_SCREEN = ['/morning', '/mail/sort'];
+const FULL_SCREEN = ['/morning', '/mail/sort', '/lunch'];
 
 /** When the owner last opened Notifications: newer ones light the tab's dot. */
 const SEEN = 'notifications.seen';
@@ -155,6 +156,13 @@ export function Shell({ token, profile, onSignOut, onSessionExpired }: Props) {
         <Suspense fallback={<main className="centered muted">Loading nilmail…</main>}>
           <SortingPage {...page} email={profile.email ?? ''} />
         </Suspense>
+      </AvailableContext.Provider>
+    );
+  }
+  if (path === '/lunch') {
+    return (
+      <AvailableContext.Provider value={available}>
+        <Suspense fallback={<main className="centered muted">Loading Tálválogató…</main>}><LunchPage {...page} /></Suspense>
       </AvailableContext.Provider>
     );
   }

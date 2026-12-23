@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { applyChanges, changeOf, problemText } from './api.ts';
-import { saver } from './store.ts';
+import { saver } from '../../ui/saver.ts';
 
 describe('changeOf', () => {
   it("makes one change of a swipe's steps", () => {
