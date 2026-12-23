@@ -1617,7 +1617,7 @@ for (const viewport of [PHONE, WIDE]) {
     await lost.getByRole('button', { name: 'Save the name of Starport' }).click();
     assert.deepEqual((await sent).postDataJSON().variables.input, { malId: '990', releaseName: 'Hoshi Eki' });
     await page.getByText('Starport is “Hoshi Eki” on nyaa from now on.').waitFor();
-    assert.equal(await lost.count(), 0);
+    await lost.waitFor({ state: 'detached' }); // the list loads again after the message
 
     await page.goto(APP + '/sources?source=anime');
     await page.getByText('Your anime on nyaa').waitFor();
@@ -1656,7 +1656,7 @@ for (const viewport of [PHONE, WIDE]) {
     await unsure.getByRole('combobox').selectOption('Hoshi to Umi (Manga, 2021)');
     await unsure.getByRole('button', { name: 'Save the choice for Star Sea' }).click();
     await page.getByText('Star Sea is chosen. Its next new chapter is told.').waitFor();
-    assert.equal(await unsure.count(), 0);
+    await unsure.waitFor({ state: 'detached' }); // the list loads again after the message
     await page.getByRole('button', { name: 'Fetch now', exact: true }).click();
     await page.getByText('Look-up queued.').waitFor();
   });
