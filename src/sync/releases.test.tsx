@@ -1,7 +1,9 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { syncWidgets } from '../home/widgets/sync.tsx';
-import { releaseStatus, releaseWindow, type Releases } from './releases.ts';
+import { opening } from '../morning/edition.ts';
+import { OpeningRows } from './ReleasesPage.tsx';
+import { filmPage, releaseStatus, releaseWindow, type Opening, type Releases } from './releases.ts';
 
 const now = new Date('2026-12-27T23:00:00Z');
 const widget = syncWidgets.find(w => w.id === 'sync.upcomingReleases')!;
@@ -10,7 +12,7 @@ function sample(): Releases {
     connectionsStatus: { credentials: [{ provider: 'tmdb', status: 'CONNECTED', grants: [{ service: 'sync' }] }] },
     syncReleases: {
       nodes: [], totalCount: 0, missingIds: 0, failed: false, stale: false, refreshedAt: now.toISOString(),
-      source: { id: 'tmdb', enabled: true, fetchAsked: false }, pageInfo: { hasNextPage: false, endCursor: null },
+      source: { id: 'tmdb', kind: 'TMDB', enabled: true, fetchAsked: false }, pageInfo: { hasNextPage: false, endCursor: null },
     },
   };
 }
@@ -42,5 +44,27 @@ describe('Regional cinema releases', () => {
     expect(draw()).toContain('off');
     data.connectionsStatus.credentials = [];
     expect(draw()).toContain('Connect TMDB');
+  });
+
+  it('needs no connection for the Hungarian schedule, and names it when it fails', () => {
+    const data = sample();
+    data.connectionsStatus.credentials = [];
+    data.syncReleases.source.kind = 'HUCINEMA';
+    expect(releaseStatus(data)).toBeNull();
+    data.syncReleases.refreshedAt = null;
+    expect(releaseStatus(data)).toBe('Waiting for the first Hungarian cinema fetch.');
+    data.syncReleases.failed = true;
+    expect(releaseStatus(data)).toBe('Hungarian cinema fetch failed.');
+  });
+
+  it('shows a film that is on neither IMDb nor TMDB without a link', () => {
+    const film: Opening = { tmdbId: null, imdbId: null, title: 'Papírsárkányok', originalTitle: 'Paper Kites',
+      day: '2026-12-31', genres: ['Drama'], limited: false };
+    const drawn = renderToStaticMarkup(<OpeningRows films={[film, { ...film, imdbId: 'tt9000001' }]} />);
+    expect(drawn.match(/<a /g)).toHaveLength(1);
+    expect(drawn).toContain('Paper Kites · Drama');
+    expect(filmPage({ imdbId: 'javascript:1', tmdbId: null })).toBeNull();
+    expect(filmPage({ imdbId: null, tmdbId: '7' })?.url).toBe('https://www.themoviedb.org/movie/7');
+    expect(opening(film)).toMatchObject({ id: 'cinema-Papírsárkányok', url: '/sources?releases=HU' });
   });
 });

@@ -3,6 +3,7 @@ import { ReleasesPage, ReleaseStats } from './ReleasesPage.tsx';
 import { MoviesPage } from './MoviesPage.tsx';
 import { Discovery, DiscoveryAlert, credit } from './Discovery.tsx';
 import { movieRule, orderedWords } from './alerts.ts';
+import { CinemaAlert, cinemaChange } from './CinemaAlert.tsx';
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import type { PageProps } from '../shell/Shell.tsx';
 import { createRule } from '../automations/api.ts';
@@ -67,6 +68,12 @@ function ItemView({ token, id, navigate, onSessionExpired }: PageProps & { id: s
       <PageHead title={item.title || '(no title)'} sub={item.source} />
       <Facts facts={[
         ['Category', field(item, 'category')],
+        ['Change', cinemaChange(item)],
+        ['Opens', field(item, 'day')],
+        ['Original title', field(item, 'originalTitle')],
+        ['Genres', field(item, 'genreText') || null],
+        ['Distributor', field(item, 'distributor')],
+        ['Age rating', field(item, 'ageRating')],
         ['Published', at(item.publishedAt)],
         ['First seen', at(item.firstSeenAt)],
         ['Details', item.url && <a href={item.url} target="_blank" rel="noreferrer">Open on {host(item.url)}</a>],
@@ -85,6 +92,7 @@ const sourceLabels = {
   NCORE: 'nCore movies and series',
   IMDBDISCOVERY: 'IMDb Discovery',
   TAKEOUT: 'Google Takeouts, for Photos',
+  HUCINEMA: 'Hungarian cinema openings',
 };
 
 function Sources({ token, search, navigate, onSessionExpired }: PageProps) {
@@ -173,7 +181,7 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
 
   const back = <Back to="/sources" label="Sources" navigate={navigate} />;
   useEffect(() => {
-    if ((source?.kind !== 'IMDBDISCOVERY' && source?.kind !== 'YOUTUBE' && source?.kind !== 'TMDB' && source?.kind !== 'GOODREADS') || busy || error) return;
+    if ((source?.kind !== 'IMDBDISCOVERY' && source?.kind !== 'YOUTUBE' && source?.kind !== 'TMDB' && source?.kind !== 'GOODREADS' && source?.kind !== 'HUCINEMA') || busy || error) return;
     const scanning = source.kind === 'YOUTUBE' && source.enabled && source.status.failingSince === null
       && (source.youtubeStatus?.incomplete ?? 0) > 0;
     if (!source.fetchAsked && !scanning && (!source.enabled || source.status.lastFetchAt !== null)) return;
@@ -199,7 +207,7 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
     setNotice(
       result.queued
         ? source.kind === 'YOUTUBE' ? 'YouTube check queued.'
-        : source.kind === 'TMDB' ? 'Calendar refresh queued.'
+        : source.kind === 'TMDB' || source.kind === 'HUCINEMA' ? 'Calendar refresh queued.'
         : source.kind === 'IMDBDISCOVERY' ? 'Scan queued. The first successful scan quietly sets the baseline.'
         : source.kind === 'GOODREADS' ? 'Library export queued. Check Latest exports after it finishes.'
         : 'Asked: the fetch runs within a minute. IMDb prepares an export for a few minutes, so come back later.'
@@ -240,8 +248,9 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
     ['Fetched every', source.kind === 'GOODREADS' ? 'Calendar month (Europe/Budapest)' : every(source.youtubeStatus?.interval ?? source.fetchEverySeconds)],
     [
       'Keeps',
-      source.kind === 'YOUTUBE' ? 'Up to 28 days' : source.kind === 'TMDB' ? '30 days from Monday · HU and US cinema' : source.givesExports
+      source.kind === 'YOUTUBE' ? 'Up to 28 days' : source.kind === 'TMDB' ? '30 days from Monday · US cinema' : source.givesExports
         ? `the last ${source.keep} exports`
+        : source.kind === 'HUCINEMA' ? `the whole calendar, and its newest ${source.keep} changes`
         : source.kind === 'FEED' || source.kind === 'NCORE'
           ? `the newest ${source.keep} items, and those the feed still lists`
           : `the newest ${source.keep} versions of its entries`,
@@ -249,7 +258,8 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
     ['Items kept', source.kind === 'TMDB' || source.givesExports ? null : `${source.itemCount}${source.newestItemAt === null ? '' : `, newest ${when(source.newestItemAt)}`}`],
     [
       'Announces',
-      source.kind === 'YOUTUBE' ? 'New uploads after each channel’s first check' : source.kind === 'TMDB' ? 'No item announcements' : source.announcing
+      source.kind === 'YOUTUBE' ? 'New uploads after each channel’s first check' : source.kind === 'TMDB' ? 'No item announcements'
+        : source.kind === 'HUCINEMA' ? 'New films, moved dates, and films that open within 7 days' : source.announcing
         ? !source.givesExports
           ? 'each new item (sync.item.received)'
           : source.kind === 'GOODREADS' ? 'Changed library exports only'
@@ -302,7 +312,14 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
           <p>In Connections, save the full Cookie request header value from the signed-in Goodreads Import/Export page and grant Sync access. Replace it there if sign-in expires.</p>
           <p>Fetch now replaces the previous download on Goodreads. The first export is saved privately without notifying Media. Reconcile it once before enabling the automation.</p>
         </>}
-        {source.kind === 'TMDB' && <ReleaseStats key={source.status.lastFetchAt} token={token} navigate={navigate} onSessionExpired={onSessionExpired} />}
+        {source.kind === 'TMDB' && <ReleaseStats key={source.status.lastFetchAt} region="US" token={token} navigate={navigate} onSessionExpired={onSessionExpired} />}
+        {source.kind === 'HUCINEMA' && <>
+          <ReleaseStats key={source.status.lastFetchAt} region="HU" token={token} navigate={navigate} onSessionExpired={onSessionExpired} />
+          <p>The film distributors' association publishes a new schedule every Thursday.</p>
+          {available.mutations.has('createAutomationRule')
+            ? <button className="btn primary" onClick={() => setAlertOpen(true)}>Add cinema alert</button>
+            : <p>Alerts need <a href="/automations">Automations</a>.</p>}
+        </>}
         {source.kind === 'IMDBDISCOVERY' && <>
           <button className="btn" onClick={() => navigate('/sources?movies=1')}>Browse movie discoveries</button>
           <p>Movies first seen by the Hub in IMDb’s daily dataset. Older movies can appear too.</p>
@@ -369,7 +386,7 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
             <>
               <div className="t">
                 <b>{item.title === '' ? '(no title)' : item.title}</b>
-                <span>{[item.publishedAt === null ? null : when(item.publishedAt), by, field(item, 'category')].filter((s) => s !== null).join(' · ')}</span>
+                <span>{[item.publishedAt === null ? null : when(item.publishedAt), by, field(item, 'category'), cinemaChange(item), field(item, 'genreText') || null].filter((s) => s !== null).join(' · ')}</span>
               </div>
               <div className="end muted">{when(item.firstSeenAt)}</div>
             </>
@@ -392,6 +409,11 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
       {alertOpen && source.kind === 'IMDBDISCOVERY' && (
         <Sheet title="Add discovery alert" onClose={() => setAlertOpen(false)}>
           <DiscoveryAlert {...{ token, navigate, onSessionExpired }} />
+        </Sheet>
+      )}
+      {alertOpen && source.kind === 'HUCINEMA' && (
+        <Sheet title="Add cinema alert" onClose={() => setAlertOpen(false)}>
+          <CinemaAlert {...{ token, navigate, onSessionExpired }} enabled={source.enabled} />
         </Sheet>
       )}
       {alertOpen && source.kind === 'NCORE' && (

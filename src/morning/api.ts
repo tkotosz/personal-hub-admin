@@ -1,6 +1,6 @@
 import { graphql, SessionExpired } from '../api.ts';
 import type { SyncSource } from '../sync/api.ts';
-import { releasesQuery, type Releases } from '../sync/releases.ts';
+import { releasesQuery, sourceReady, type Releases } from '../sync/releases.ts';
 import { cutoff, shift, stories, opening, mix, type Item, type Story } from './edition.ts';
 
 type Source = Pick<SyncSource, 'name' | 'kind' | 'enabled' | 'itemLink'> & {
@@ -54,20 +54,16 @@ export async function loadEdition(token: string, day: string): Promise<Edition> 
   }
 
   // Put today's openings ahead of discovery updates for the same film.
-  if (enabled.some((s) => s.kind === 'TMDB'))
+  if (enabled.some((s) => s.kind === 'TMDB' || s.kind === 'HUCINEMA'))
     include('Cinema', async () => {
-      const { syncReleases: page, connectionsStatus } = await graphql<Releases>(token, releasesQuery, {
+      const releases = await graphql<Releases>(token, releasesQuery, {
         region: 'HU',
         from: day,
         through: day,
         first: 100,
       });
-      if (
-        !connectionsStatus.credentials.some(
-          (c) => c.provider === 'tmdb' && c.status === 'CONNECTED' && c.grants.some((g) => g.service === 'sync'),
-        )
-      )
-        return [];
+      if (!sourceReady(releases)) return [];
+      const page = releases.syncReleases;
       if (page.failed || page.stale) warnings.push('Cinema dates may be stale');
       return page.nodes.filter((f) => f.day === day).map(opening);
     });
