@@ -412,6 +412,11 @@ const PAGES = [
   '/automations?run=x1',
   '/reminders',
   '/reminders?new',
+  '/decisions',
+  '/decisions?show=decided',
+  '/decisions/d1',
+  '/decisions/d0',
+  '/decisions/missing',
   '/automations/reminders/r1',
   '/automations/reminders/r1/done?occurrence=2026-12-22%403',
   '/automations/reminders/r1/snooze?occurrence=2026-12-22%403&for=1h',
@@ -454,6 +459,7 @@ function recordMutations(page) {
 test("Apps opens the pages beside a service's main one", async (t) => {
   const page = await openApp(t);
   for (const [name, address, shown] of [
+    ['To decide', /\/decisions$/, page.getByRole('heading', { name: 'To decide' })],
     ['Reminders', /\/reminders$/, page.getByRole('heading', { name: 'Reminders' })],
     ['Brain', /\/brain\/memories$/, page.getByRole('heading', { name: 'Brain' })],
     ['Coupons', /\/coupons$/, page.getByRole('heading', { name: 'Coupons' })],
@@ -994,6 +1000,103 @@ test('reminders: the next day of each, by when it is; further ahead on asking', 
   await page.waitForURL(/\/automations\/reminders\/plants$/);
   await page.getByRole('link', { name: 'Reminders' }).click();
   await page.waitForURL(/\/reminders$/);
+});
+
+for (const viewport of [PHONE, WIDE]) {
+  test('to decide: a question shows what each choice does, and the answer is sent once at ' + viewport.width, async (t) => {
+    const page = await openApp(t, { viewport, path: '/decisions' });
+    const sent = recordMutations(page);
+    const bill = page.getByRole('article', { name: 'The water bill is not the usual amount. What now?' });
+    await bill.getByText('Runs mail_update').waitFor();
+    assert.match(await bill.innerText(), /inbox: false\s+read: true/);
+    await bill.getByText('Does nothing: only your answer is kept.').waitFor();
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'nothing wider than the screen');
+    await bill.getByRole('button', { name: 'Add a comment' }).click();
+    await bill.getByLabel('Comment').fill('Paid by hand');
+    await bill.getByRole('button', { name: 'Archive the mail' }).click();
+    await bill.getByText('Answered: Archive the mail.').waitFor();
+    assert.deepEqual(sent, [{ name: 'AnswerAutomationDecision', variables: { input: { id: 'd1', choice: 0, comment: 'Paid by hand' } } }]);
+    await page.getByRole('button', { name: 'Decided' }).click();
+    await page.getByLabel('Decided').getByRole('link', { name: /The water bill/ }).click();
+    await page.getByText('Paid by hand').waitFor();
+    await page.getByRole('link', { name: 'Open its run' }).waitFor();
+  });
+}
+
+test('to decide: one open again says why, and what may not be undone is asked once more', async (t) => {
+  const page = await openApp(t, { path: '/decisions' });
+  const sent = recordMutations(page);
+  const older = page.getByRole('article', { name: /Two bookmarks/ });
+  await older.getByText('Your last answer did not work: The brain did not answer.').waitFor();
+  await older.getByRole('button', { name: 'Delete it', exact: true }).click();
+  await older.getByRole('button', { name: 'Not now' }).click();
+  assert.equal(sent.length, 0, 'nothing sent before the second yes');
+  await older.getByRole('button', { name: 'Delete it', exact: true }).click();
+  await older.getByRole('button', { name: 'Do it: Delete it' }).click();
+  await older.getByText('Answered: Delete it.').waitFor();
+  assert.equal(sent.length, 1);
+});
+
+test('to decide: a mail the brain held is answered there; the rest opens on its own page', async (t) => {
+  const page = await openApp(t, { path: '/decisions' });
+  const sent = recordMutations(page);
+  const held = page.getByRole('article', { name: 'Your library card' });
+  assert.equal(await held.getByRole('link', { name: 'See what it is about' }).getAttribute('href'), '/mail?message=m7');
+  await held.getByRole('button', { name: 'Leave it out' }).click();
+  await held.getByText('Answered: Leave it out.').waitFor();
+  assert.deepEqual(sent, [{ name: 'AnswerBrainProposal', variables: { input: { proposalId: 'p1', choice: 1 } } }]);
+  const looks = page.getByLabel('To look at');
+  await looks.getByRole('link', { name: /Changed connection: Calendar/ }).waitFor();
+  await looks.getByRole('link', { name: /An anime not found on nyaa/ }).waitFor();
+  await looks.getByRole('link', { name: /New skill: packing/ }).click();
+  await page.waitForURL(/\/mind\?memory=owner%2Fg3$/);
+});
+
+test('to decide: a service that cannot be asked is named, and the others still show', async (t) => {
+  const page = await openApp(t, { path: '/decisions', fail: ['WaitingBills'] });
+  await page.getByText('Could not ask Bills: something may wait there too.').waitFor();
+  await page.getByRole('article', { name: /water bill/ }).waitFor();
+});
+
+test('to decide: nothing waits', async (t) => {
+  const page = await openApp(t, { path: '/decisions', missing: ['automationDecisions', 'automationRuns', 'brainReviewPile', 'brainGuidance', 'bills', 'statements', 'syncUnmatchedAnime', 'connectionsStatus'] });
+  await page.getByText('Nothing waits for you.').waitFor();
+});
+
+test('a notification button answers once on opening, and says what was chosen', async (t) => {
+  const page = await openApp(t);
+  const sent = recordMutations(page);
+  await page.goto(APP + '/decisions/d1/answer?choice=2&key=k1');
+  await page.getByText('Answered: Leave it.').waitFor();
+  await page.waitForLoadState('networkidle');
+  assert.deepEqual(sent, [{ name: 'AnswerAutomationDecision', variables: { input: { id: 'd1', choice: 2, buttonKey: 'k1' } } }]);
+  // pressed again on another device
+  await page.reload();
+  await page.getByText('Nothing was changed. It was decided already.').waitFor();
+  await page.getByRole('link', { name: 'Open the question' }).click();
+  await page.waitForURL(/\/decisions\/d1$/);
+});
+
+test('a link to an answer without the notification\'s key answers nothing', async (t) => {
+  const page = await openApp(t);
+  const sent = recordMutations(page);
+  await page.goto(APP + '/decisions/d1/answer?choice=0');
+  await page.getByText(/This link is not whole, so nothing was answered/).waitFor();
+  await page.goto(APP + '/decisions/d1/answer?choice=0&key=other');
+  await page.getByText(/Nothing was changed\./).waitFor();
+  assert.equal(sent.length, 1, 'only the one with a key was sent, and refused');
+});
+
+test('to decide on Home: the count and the first questions, each leading to its page', async (t) => {
+  const session = randomUUID();
+  const page = await openApp(t, { session });
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByRole('button', { name: 'Add To decide' }).click();
+  await page.getByRole('button', { name: 'Save' }).click();
+  const widget = page.locator('.home [data-widget="automations.decisions"]');
+  await widget.getByText('wait for you').waitFor();
+  await widget.getByRole('link', { name: /The water bill/ }).click();
+  await page.waitForURL(/\/decisions\/d1$/);
 });
 
 test('an old link to a matter leads to the reminders', async (t) => {

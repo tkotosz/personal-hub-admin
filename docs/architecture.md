@@ -80,6 +80,16 @@ and the two addresses a notification's buttons open, which act at once on openin
 `/automations/reminders/<id>/done?occurrence=<day>@<revision>` and `/snooze?occurrence=…&for=<duration>`
 (a number and `s`, `m`, `h` or `d`). A refusal (a stale occurrence) is shown in words and changes nothing.
 
+`/decisions` ("To decide") gathers what waits for the owner's decision from every service, and nothing
+else: no reminders, no failures (`src/decisions/waiting.ts`). Each source is asked on its own: one that
+fails is named on the page and costs only its own rows, one that does not run has nothing waiting.
+Questions (the automations service's decisions) and what the brain held are answered there; what has to be
+read first opens on its own page. A question's choices show everything their actions are given, uncut,
+since the answer runs them at once; one that may not be undone asks once more. `/decisions/<id>` is one
+question, and `/decisions/<id>/answer?choice=<n>&key=<key>` the address of a notification's button, which
+answers on opening; without the key, which only the notification has, it does nothing. A new kind of thing to
+decide is one more entry in `SOURCES`; a rule or an agent needs none, it asks a question.
+
 The brain's memories are at `/brain/memories` (found by words and by meaning, or listed by kind) and
 `/brain/memories/<mind>/<uuid>`, the address search results give. A memory's page shows its notes, files,
 records at other services, links and the open reminders whose `context` is `brain:<memory id>`; notes and

@@ -1,0 +1,154 @@
+import { SessionExpired } from '../api.ts';
+import type { Provider } from '../connections/api.ts';
+import type { Ask } from '../home/widget.ts';
+import { service, type ServiceId } from '../services.ts';
+import { DECISION, decisionLink, type Decision } from './api.ts';
+
+/**
+ * What waits for the owner's decision, gathered from every service that has such things. Each keeps
+ * its own rules for its own items: this only finds them. Reminders and failures are not decisions.
+ */
+export type Proposal = {
+  proposalId: string;
+  address: string;
+  service: string;
+  title: string;
+  sender: string | null;
+  change: string;
+  reasons: string[];
+  choices: { index: number; outcome: string; memoryId: string | null; reasons: string[] }[];
+  arrivedAt: string;
+};
+
+/** Something to read before deciding: it opens on its own page. */
+export type Look = { key: string; service: ServiceId; title: string; sub: string; to: string };
+
+/** One source's part; `total`: how many wait there, when more than it lists. */
+export type Part = { decisions: Decision[]; proposals: Proposal[]; looks: Look[]; total: number };
+export type Waiting = Part & {
+  /** The services that run but could not be asked: what waits there is not known. */
+  failed: ServiceId[];
+};
+
+type Source<T = never> = {
+  service: ServiceId;
+  /** The root query field it needs: a service that does not run has nothing waiting. */
+  field: string;
+  query: string;
+  read: (data: T) => Partial<Omit<Part, 'total'>> & { total?: number };
+};
+const source = <T>(s: Source<T>): Source => s as unknown as Source;
+
+type Named = { totalCount: number };
+type BillRow = { id: string; provider: string | null; label: string | null; reason: string | null; document: { name: string } | null };
+const billLook = (title: string) => (b: BillRow): Look => ({
+  key: `bill:${b.id}`, service: 'bills', to: `/bills?tab=bills&bill=${encodeURIComponent(b.id)}`,
+  title: `${title}: ${b.label ?? b.provider ?? b.document?.name ?? 'a bill'}`, sub: b.reason ?? 'Open it to correct it',
+});
+
+const BILL = 'nodes { id provider label reason document { name } } totalCount';
+
+export const SOURCES: Source[] = [
+  source<{ automationDecisions: { nodes: Decision[] } & Named }>({
+    service: 'automations', field: 'automationDecisions',
+    query: `query OpenDecisions { automationDecisions(status: OPEN, first: 50) { nodes { ${DECISION} } totalCount } }`,
+    read: ({ automationDecisions: { nodes, totalCount } }) => ({ decisions: nodes, total: totalCount }),
+  }),
+  source<{ automationRuns: { nodes: { id: string; ruleName: string; error: string | null }[] } & Named }>({
+    service: 'automations', field: 'automationRuns',
+    query: 'query UncertainRuns { automationRuns(status: UNCERTAIN, first: 50) { nodes { id ruleName error } totalCount } }',
+    read: ({ automationRuns: { nodes, totalCount } }) => ({
+      total: totalCount,
+      looks: nodes.map((r) => ({ key: `run:${r.id}`, service: 'automations', title: `Did it work? ${r.ruleName}`, sub: r.error ?? 'A step may or may not have been done', to: `/automations?run=${encodeURIComponent(r.id)}` })),
+    }),
+  }),
+  source<{ brainReviewPile: { nodes: Proposal[] } & Named }>({
+    service: 'brain', field: 'brainReviewPile',
+    query: 'query HeldProposals { brainReviewPile(first: 50) { nodes { proposalId address service title sender change reasons choices { index outcome memoryId reasons } arrivedAt } totalCount } }',
+    read: ({ brainReviewPile: { nodes, totalCount } }) => ({ proposals: nodes, total: totalCount }),
+  }),
+  source<{ brainGuidance: { memoryId: string; role: string; waits: boolean; current: { name: string }; inForce: { name: string } | null }[] }>({
+    service: 'brain', field: 'brainGuidance',
+    query: 'query WaitingGuidance { brainGuidance { memoryId role waits current { name } inForce { name } } }',
+    read: ({ brainGuidance }) => ({
+      looks: brainGuidance.filter((g) => g.waits).map((g) => ({
+        key: `guidance:${g.memoryId}`, service: 'brain', to: `/mind?memory=${encodeURIComponent(g.memoryId)}`,
+        title: `${g.inForce === null ? 'New' : 'Changed'} ${g.role.toLowerCase()}: ${g.current.name}`, sub: 'Read it, then approve or refuse it',
+      })),
+    }),
+  }),
+  source<{ unassigned: { nodes: BillRow[] } & Named; unreadable: { nodes: BillRow[] } & Named }>({
+    service: 'bills', field: 'bills',
+    query: `query WaitingBills { unassigned: bills(filter: { state: UNASSIGNED }, first: 50) { ${BILL} } unreadable: bills(filter: { state: UNREADABLE }, first: 50) { ${BILL} } }`,
+    read: ({ unassigned, unreadable }) => ({
+      looks: [...unassigned.nodes.map(billLook('Whose bill')), ...unreadable.nodes.map(billLook('Could not be read'))],
+      total: unassigned.totalCount + unreadable.totalCount,
+    }),
+  }),
+  source<{ statements: { nodes: { id: string; month: string; propertyName: string | null }[] } & Named }>({
+    service: 'bills', field: 'statements',
+    query: 'query DraftStatements { statements(filter: { status: DRAFT }, first: 50) { nodes { id month propertyName } totalCount } }',
+    read: ({ statements: { nodes, totalCount } }) => ({
+      total: totalCount,
+      looks: nodes.map((s) => ({ key: `statement:${s.id}`, service: 'bills', title: `Draft statement: ${s.propertyName ?? 'a property'}, ${s.month}`, sub: 'Check it, then send it or discard it', to: `/bills?statement=${encodeURIComponent(s.id)}` })),
+    }),
+  }),
+  source<{ syncUnmatchedAnime: { anime: { title: string }[]; releaseNames: string[] } }>({
+    service: 'sync', field: 'syncUnmatchedAnime',
+    query: 'query WaitingAnime { syncUnmatchedAnime { anime { title } releaseNames } }',
+    // One row for all: they are chosen on one page. Without a name to choose there is nothing to decide yet.
+    read: ({ syncUnmatchedAnime: { anime, releaseNames } }) => ({
+      looks: anime.length === 0 || releaseNames.length === 0 ? [] : [{
+        key: 'anime', service: 'sync', title: `${anime.length === 1 ? 'An anime' : `${anime.length} anime`} not found on nyaa`, sub: anime.map((a) => a.title).join(', '), to: '/sources?anime=all',
+      }],
+    }),
+  }),
+  source<{ connectionsStatus: { providers: Pick<Provider, 'key' | 'name' | 'state'>[] } }>({
+    service: 'connections', field: 'connectionsStatus',
+    query: 'query ChangedProviders { connectionsStatus { providers { key name state } } }',
+    read: ({ connectionsStatus }) => ({
+      looks: connectionsStatus.providers.filter((p) => p.state === 'DEFINITION_CHANGED').map((p) => ({
+        key: `provider:${p.key}`, service: 'connections', title: `Changed connection: ${p.name ?? p.key}`, sub: 'A service offers a new definition: confirm it or keep the old one', to: '/connections',
+      })),
+    }),
+  }),
+];
+
+/**
+ * Asks every source that runs, each on its own: one that fails costs only its own part, and is
+ * named, so an empty list never hides that something could not be asked.
+ */
+export async function gather(ask: Ask, queries: ReadonlySet<string>, sources: Source[] = SOURCES): Promise<Waiting> {
+  const failed = new Set<ServiceId>();
+  const parts = await Promise.all(
+    sources.filter((s) => queries.has(s.field)).map(async (s) => {
+      try {
+        const { decisions = [], proposals = [], looks = [], total } = s.read((await ask(s.query, {})) as never);
+        return { decisions, proposals, looks, total: total ?? decisions.length + proposals.length + looks.length };
+      } catch (error) {
+        if (error instanceof SessionExpired) throw error;
+        failed.add(s.service);
+        return { decisions: [], proposals: [], looks: [], total: 0 };
+      }
+    }),
+  );
+  const decisions = parts.flatMap((p) => p.decisions);
+  // A run that carried out an answer: its question is open again and says so, once is enough.
+  const asked = new Set(decisions.flatMap((d) => (d.runId === null ? [] : [`run:${d.runId}`])));
+  const all = parts.flatMap((p) => p.looks);
+  const looks = all.filter((l) => !asked.has(l.key));
+  return {
+    decisions, proposals: parts.flatMap((p) => p.proposals), looks,
+    total: parts.reduce((sum, p) => sum + p.total, 0) - (all.length - looks.length),
+    failed: [...failed],
+  };
+}
+
+export const failedText = (failed: ServiceId[]): string => `Could not ask ${failed.map((id) => service(id).name).join(', ')}: something may wait there too.`;
+
+/** What waits, as short rows for the Home widget: questions first. */
+export const waitingRows = ({ decisions, proposals, looks }: Waiting): { key: string; title: string; sub: string; to: string }[] => [
+  ...decisions.map((d) => ({ key: d.id, title: d.question, sub: d.error ?? `asked by ${d.askedBy}`, to: decisionLink(d.id) })),
+  ...proposals.map((p) => ({ key: p.proposalId, title: p.title, sub: 'Keep it in the brain?', to: '/decisions' })),
+  ...looks.map(({ key, title, sub, to }) => ({ key, title, sub, to })),
+];

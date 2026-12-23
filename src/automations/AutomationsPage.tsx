@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { UserError } from '../api.ts';
+import { decisionLink } from '../decisions/api.ts';
 import type { PageProps } from '../shell/Shell.tsx';
 import { when } from '../ui/format.ts';
 import { Back, Chips, ErrorNote, Facts, PageHead, Pill } from '../ui/parts.tsx';
@@ -21,6 +22,8 @@ import {
   prettyJson,
   runRule,
   STATUS_TEXT,
+  decisionOf,
+  resolveRun,
   triggerText,
   updateRule,
   type Catalog,
@@ -37,6 +40,7 @@ const runLink = (id: string) => `/automations?run=${encodeURIComponent(id)}`;
 const at = (iso: string | null) => (iso === null ? null : new Date(iso).toLocaleString('en-GB'));
 
 const TONE: Record<RunStatus, 'ok' | 'warn' | 'bad' | 'plain'> = {
+  UNCERTAIN: 'warn',
   RUNNING: 'warn',
   WAITING: 'warn',
   SUCCEEDED: 'ok',
@@ -439,7 +443,7 @@ function Json({ label, value, open = false }: { label: string; value: unknown; o
 }
 
 function RunView({ token, id, navigate, onSessionExpired }: PageProps & { id: string }) {
-  const { busy, error, run } = useApi(onSessionExpired);
+  const { busy, error, run, succeeded } = useApi(onSessionExpired);
   const [shown, setShown] = useState<Run | null | undefined>(undefined);
 
   const load = useCallback(() => run(async () => setShown(await getRun(token, id))), [id, run, token]);
@@ -457,10 +461,15 @@ function RunView({ token, id, navigate, onSessionExpired }: PageProps & { id: st
     return () => clearInterval(timer);
   }, [id, running, token]);
 
+  const resolve = async (decision: 'ACCEPT' | 'RETRY') => {
+    if (succeeded(await run(() => resolveRun(token, id, decision)))) await load();
+  };
+
   const back = <Back to="/automations?tab=runs" label="Runs" navigate={navigate} />;
   if (shown === undefined) return <>{back}{error === null ? <p className="muted">Loading…</p> : <ErrorNote message={error} onRetry={() => void load()} />}</>;
   if (shown === null) return <>{back}<p className="muted">No run with this id: runs are kept 30 days after they end.</p></>;
 
+  const decision = decisionOf(shown.trigger);
   return (
     <>
       {back}
@@ -475,8 +484,12 @@ function RunView({ token, id, navigate, onSessionExpired }: PageProps & { id: st
           facts={[
             ['Status', <Pill tone={TONE[shown.status]}>{STATUS_TEXT[shown.status]}</Pill>],
             [
-              'Rule',
-              shown.rule !== null ? (
+              decision === null ? 'Rule' : 'Question',
+              decision !== null ? (
+                <Go to={decisionLink(decision)} navigate={navigate}>
+                  {shown.ruleName}
+                </Go>
+              ) : shown.rule !== null ? (
                 <Go to={ruleLink(shown.rule.id)} navigate={navigate}>
                   {shown.rule.name}
                 </Go>
@@ -490,6 +503,19 @@ function RunView({ token, id, navigate, onSessionExpired }: PageProps & { id: st
             ['Goes on', shown.status === 'WAITING' ? (at(shown.resumeAt) ?? 'when an event comes') : null],
           ]}
         />
+        {shown.status === 'UNCERTAIN' && (
+          <>
+            <p>The last step was sent, but no clear answer came back. Look whether it was done, then say so:</p>
+            <div className="opts">
+              <button className="btn" disabled={busy} onClick={() => void resolve('ACCEPT')}>
+                It was done: go on
+              </button>
+              <button className="btn" disabled={busy} onClick={() => void resolve('RETRY')}>
+                It was not: do it again
+              </button>
+            </div>
+          </>
+        )}
         {shown.status === 'WAITING' && <Json label="Waiting for" value={shown.waitingFor} open />}
         <Json label="Trigger" value={shown.trigger} />
       </div>

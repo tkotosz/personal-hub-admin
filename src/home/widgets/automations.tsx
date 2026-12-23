@@ -4,10 +4,12 @@ import { reminderLink } from '../../automations/reminders.ts';
 import { addDays, today } from '../../ui/days.ts';
 import { Pill, Rows, Tile } from '../../ui/parts.tsx';
 import { when } from '../../ui/format.ts';
+import { failedText, gather, waitingRows, type Waiting } from '../../decisions/waiting.ts';
 import { defineWidget } from '../widget.ts';
 
 const WEEK_MS = 7 * 86_400_000;
 const TONE: Record<RunStatus, 'ok' | 'warn' | 'bad' | 'plain'> = {
+  UNCERTAIN: 'warn',
   RUNNING: 'plain',
   WAITING: 'plain',
   SUCCEEDED: 'ok',
@@ -21,6 +23,27 @@ type Runs = { nodes: { startedAt: string }[] };
 type Agenda = { automationAgenda: { nodes: AgendaEntry[] } };
 
 export const automationsWidgets = [
+  defineWidget<Waiting>({
+    id: 'automations.decisions',
+    service: 'automations',
+    title: 'To decide',
+    description: 'How many things wait for your decision, and the first of them',
+    shape: 'list',
+    // Every service that has something to decide is asked in the second step, each on its own.
+    query: 'query DecisionsWaiting { automationDecisions(status: OPEN, first: 1) { totalCount } }',
+    more: (_data, ask, _option, queries) => gather(ask, queries),
+    draw: (waiting) => {
+      const rows = waitingRows(waiting);
+      return (
+        <>
+          {waiting.total > 0 && <Tile big={waiting.total} sub={waiting.total === 1 ? 'waits for you' : 'wait for you'} />}
+          {(rows.length > 0 || waiting.failed.length === 0) && <Rows empty="Nothing waits for you" rows={rows.slice(0, 3)} />}
+          {waiting.failed.length > 0 && <p className="muted empty">{failedText(waiting.failed)}</p>}
+        </>
+      );
+    },
+    link: () => '/decisions',
+  }),
   defineWidget<Agenda>({
     id: 'automations.due',
     service: 'automations',

@@ -34,9 +34,10 @@ export type Widget<T = unknown> = {
   variables?: (option: string | null, now: Date) => Record<string, unknown>;
   /**
    * A second step after the query, for a widget that must read each row it listed (a message's
-   * subject): `ask` runs one more query against the admin API. Its answer is what `draw` gets.
+   * subject): `ask` runs one more query against the admin API, `queries` are the root fields it answers now.
+   * Its answer is what `draw` gets.
    */
-  more?: (data: T, ask: Ask, option: string | null) => Promise<T>;
+  more?: (data: T, ask: Ask, option: string | null, queries: ReadonlySet<string>) => Promise<T>;
   draw: (data: T, option: string | null, now: Date) => ReactNode;
   /** The page (and the part of it) the widget opens; the answer, when there is one, for a widget showing one thing. */
   link: (option: string | null, data: T | null) => string;
