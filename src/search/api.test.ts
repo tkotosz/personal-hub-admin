@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adminRoute } from './api.ts';
+import { adminRoute, byMeaningOnly } from './api.ts';
 
 describe('search', () => {
   it("opens a link in the contract's short form at the screen's own address", () => {
@@ -11,6 +11,11 @@ describe('search', () => {
     // the automations' own links (run failed, rule paused) are already the screen's address
     expect(adminRoute('/automations?run=r1')).toBe('/automations?run=r1');
     expect(adminRoute('/automations?rule=a1')).toBe('/automations?rule=a1');
+  });
+  it('tells a hit without any of the words from the others', () => {
+    expect(byMeaningOnly({ foundBy: ['MEANING'] })).toBe(true);
+    expect(byMeaningOnly({ foundBy: ['WORDS', 'MEANING'] })).toBe(false);
+    expect(byMeaningOnly({ foundBy: ['WORDS'] })).toBe(false);
   });
   it('opens the start page for anything that is not a path of the app', () => {
     expect(adminRoute('https://evil.example/x')).toBe('/');

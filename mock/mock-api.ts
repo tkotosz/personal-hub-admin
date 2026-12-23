@@ -434,6 +434,17 @@ function mockSchema(): GraphQLSchema {
           });
           return { hits, total: hits.length, meaningSkipped: false };
         },
+        // `loop` finds a ride with a memory about it and a note by its meaning; `offline` only words
+        search: (_: unknown, { query }: { query: string }) => {
+          const hit = (service: string, type: string, documentId: string, title: string, link: string, more: object = {}) => ({
+            service, type, documentId, title, titleParts: [{ text: title, match: false }], snippet: [], link, date: NOW(),
+            foundBy: ['WORDS'], memoryLink: null, ...more });
+          const nodes = [
+            hit('activities', 'activity', 'a1', 'Morning loop', '/activities/a1', { foundBy: ['WORDS', 'MEANING'], memoryLink: '/brain/memories/owner/boat' }),
+            hit('brain', 'memory', 'owner/internet', 'The way home', '/brain/memories/owner/internet', { foundBy: ['MEANING'] }),
+          ];
+          return { nodes, totalCount: nodes.length, meaningSkipped: query === 'offline', pageInfo: { hasNextPage: false, endCursor: null } };
+        },
         preferences: (_: unknown, { key }: { key: string }, { session }: Context) => saved.get(`${session}:${key}`) ?? null,
         ...mailQueries,
         ...lunchQueries,

@@ -13,12 +13,17 @@ export type SearchHit = {
   snippet: TextPart[];
   link: string;
   date: string | null;
+  foundBy: ('WORDS' | 'MEANING')[];
+  /** The memory about this thing, when the search found that too. */
+  memoryLink: string | null;
 };
 
 export type HitPage = {
   nodes: SearchHit[];
   pageInfo: { hasNextPage: boolean; endCursor: string | null };
   totalCount: number;
+  /** Only the words were looked for: the meaning could not be used just now. */
+  meaningSkipped: boolean;
 };
 
 export type SearchStatus = {
@@ -27,7 +32,7 @@ export type SearchStatus = {
   lastReindex: { reindexId: string; requestedAt: string; services: string[] | null; completed: string[] } | null;
 };
 
-const HIT = 'service type documentId title titleParts { text match } snippet { text match } link date';
+const HIT = 'service type documentId title titleParts { text match } snippet { text match } link date foundBy memoryLink';
 
 /** The things matching the words, best first (or newest first), only the services given when some are. */
 export async function search(
@@ -41,7 +46,7 @@ export async function search(
     token,
     `query Search($query: String!, $services: [String!], $order: SearchOrder, $after: String) {
       search(query: $query, services: $services, order: $order, first: 20, after: $after) {
-        nodes { ${HIT} } pageInfo { hasNextPage endCursor } totalCount
+        nodes { ${HIT} } pageInfo { hasNextPage endCursor } totalCount meaningSkipped
       }
     }`,
     { query, services, order, after },
@@ -81,6 +86,11 @@ export function adminRoute(link: string): string {
   const [, screen, id] = short;
   const parameter = { activities: 'activity', videos: 'video', media: 'entry' }[screen as 'activities' | 'videos' | 'media'];
   return `/${screen}?${parameter}=${id}`;
+}
+
+/** Whether a hit has none of the words searched for: it is there for its meaning. */
+export function byMeaningOnly(hit: Pick<SearchHit, 'foundBy'>): boolean {
+  return !hit.foundBy.includes('WORDS');
 }
 
 /** The names of the things a hit can be, for the screen: the service's own word, readable. */
