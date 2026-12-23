@@ -126,6 +126,22 @@ const waitedMovies = () => ([
     .map(([video, name, language, day]) => ({ video, name, language, publishedAt: day + 'T14:00:00.000Z', url: 'https://www.youtube.com/watch?v=' + video })),
 }));
 
+const mangaSource = () => ({ ...tmdb(), id: 'manga', name: 'manga', kind: 'MANGA', connection: null, announcing: true, keep: 200, itemCount: 1 });
+
+/** The sessions that chose which manga the one not found surely is. */
+const chosenManga = new Set<string>();
+const mangaSeries = (id: string, title: string, type: string, year: number) => ({ id, title, type, year, url: 'https://www.mangaupdates.com/series/' + id });
+const manga = (session: string) => {
+  const own = { chaptersRead: 40, candidates: [], searchedAt: NOW(), latestRelease: null };
+  const starSea = mangaSeries('105', 'Hoshi to Umi', 'Manga', 2021);
+  return [
+    { ...own, malId: '1', title: 'Iron Garden', originalTitle: 'Tetsu no Niwa', url: 'https://myanimelist.net/manga/1',
+      series: mangaSeries('101', 'Iron Garden', 'Manhwa', 2022), latestRelease: { chapter: '51', groups: ['Example Scans'], addedAt: '2026-12-22T10:00:00.000Z' } },
+    { ...own, malId: '3', title: 'Star Sea', originalTitle: 'Hoshi Umi', url: 'https://myanimelist.net/manga/3',
+      ...(chosenManga.has(session) ? { series: starSea } : { series: null, candidates: [starSea, mangaSeries('106', 'Hoshi', 'Manhua', 2019)] }) },
+  ];
+};
+
 /** The sessions that chose a name for the anime not found. */
 const namedAnime = new Set<string>();
 
@@ -346,13 +362,14 @@ function mockSchema(): GraphQLSchema {
         syncReleases: openings,
         syncUpcomingAnime: upcomingAnime,
         syncWaitedMovies: waitedMovies,
+        syncManga: (_: unknown, _arguments: unknown, { session }: Context) => manga(session),
         syncUnmatchedAnime: (_: unknown, _arguments: unknown, { session }: Context) => ({
           anime: namedAnime.has(session) ? [] : [{ malId: '990', title: 'Starport', originalTitle: 'Hoshi no Eki' }],
           releaseNames: namedAnime.has(session) ? ['Another Show'] : ['Another Show', 'Hoshi Eki'],
         }),
         syncExports: () => ({ nodes: [{ id: 'library', source: 'goodreads', export: 'library', fileId: 'csv',
           path: 'sync/goodreads/exports/example-library.csv', rows: 4, receivedAt: NOW() }] }),
-        syncSources: () => ({ pageInfo: {hasNextPage:false, endCursor:null}, nodes: [tmdb(), hucinema(), animeSource(), moviesSource(), goodreads(), youtube(), teletalSource(),
+        syncSources: () => ({ pageInfo: {hasNextPage:false, endCursor:null}, nodes: [tmdb(), hucinema(), animeSource(), moviesSource(), mangaSource(), goodreads(), youtube(), teletalSource(),
           ...articleFeeds.map(name => ({...tmdb(), id: name, name, kind:'FEED', feedUrl:'https://example.com/feed', connection:null})), { id: 's1', name: 'ncore', kind: 'NCORE', enabled: true },
           { ...tmdb(), id: 'discovery', name: 'imdbdiscovery', kind: 'IMDBDISCOVERY', enabled: true }] }),
         syncItems: (_: unknown, { source, since }: { source: string; since?: string }) => since && articleFeeds.includes(source)
@@ -378,7 +395,7 @@ function mockSchema(): GraphQLSchema {
           return { nodes, totalCount: nodes.length, pageInfo: { hasNextPage: false, endCursor: null } };
         },
         automationRules: () => ({ nodes: [], pageInfo: { hasNextPage: false, endCursor: null }, totalCount: 0 }),
-        syncSource: (_: unknown, { id }: { id: string }) => id === teletalSource().id ? teletalSource() : id === youtube().id ? youtube() : id === 'tmdb' ? tmdb() : id === 'hucinema' ? hucinema() : id === 'anime' ? animeSource() : id === 'movies' ? moviesSource() : id === 'goodreads' ? goodreads() : ({
+        syncSource: (_: unknown, { id }: { id: string }) => id === teletalSource().id ? teletalSource() : id === youtube().id ? youtube() : id === 'tmdb' ? tmdb() : id === 'hucinema' ? hucinema() : id === 'anime' ? animeSource() : id === 'movies' ? moviesSource() : id === 'manga' ? mangaSource() : id === 'goodreads' ? goodreads() : ({
           id, kind: id === 'discovery' ? 'IMDBDISCOVERY' : 'NCORE', name: id === 'discovery' ? 'imdbdiscovery' : 'ncore',
           enabled: true, connection: id === 'discovery' ? null : 'ncore', givesExports: false,
           fetchEverySeconds: 900, keep: 200, itemLink: 'LINK', feedUrl: null, announcing: true, fetchAsked: false,
@@ -517,8 +534,12 @@ function mockSchema(): GraphQLSchema {
           namedAnime.add(session);
           return { anime: { malId: input.malId }, userErrors: [] };
         },
-        fetchSyncSource: (_: unknown, { id }: { id: string }) => id === 'goodreads' || id === 'hucinema' || id === 'anime' || id === 'movies' || id === youtube().id ? {
-          source: { ...(id === 'goodreads' ? goodreads() : id === 'hucinema' ? hucinema() : id === 'anime' ? animeSource() : id === 'movies' ? moviesSource() : youtube()), fetchAsked: true }, newItems: [], newExports: [], queued: true,
+        chooseSyncMangaSeries: (_: unknown, { input }: { input: { malId: string } }, { session }: Context) => {
+          chosenManga.add(session);
+          return { manga: manga(session).find(one => one.malId === input.malId) ?? null, userErrors: [] };
+        },
+        fetchSyncSource: (_: unknown, { id }: { id: string }) => id === 'goodreads' || id === 'hucinema' || id === 'anime' || id === 'movies' || id === 'manga' || id === youtube().id ? {
+          source: { ...(id === 'goodreads' ? goodreads() : id === 'hucinema' ? hucinema() : id === 'anime' ? animeSource() : id === 'movies' ? moviesSource() : id === 'manga' ? mangaSource() : youtube()), fetchAsked: true }, newItems: [], newExports: [], queued: true,
           announced: false, problem: null, userErrors: [],
         } : null,
         savePreferences: (_: unknown, { key, document }: { key: string; document: unknown }, { session }: Context) => {

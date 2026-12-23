@@ -20,6 +20,7 @@ const EMPTY: Record<string, unknown> = {
   WaitingBills: { unassigned: { nodes: [], totalCount: 0 }, unreadable: { nodes: [], totalCount: 0 } },
   DraftStatements: { statements: { nodes: [], totalCount: 0 } },
   WaitingAnime: { syncUnmatchedAnime: { anime: [], releaseNames: [] } },
+  WaitingManga: { syncManga: [{ title: 'Iron Garden', series: { id: '101' }, candidates: [] }, { title: 'Unknown', series: null, candidates: [] }] },
   ChangedProviders: { connectionsStatus: { providers: [] } },
 };
 const every = new Set(SOURCES.map((s) => s.field));
@@ -53,6 +54,7 @@ describe('what waits', () => {
       WaitingBills: { unassigned: { nodes: [bill], totalCount: 1 }, unreadable: { nodes: [], totalCount: 0 } },
       DraftStatements: { statements: { nodes: [{ id: 's1', month: '2026-12', propertyName: 'Lake House', total: null, currency: 'HUF' }], totalCount: 1 } },
       WaitingAnime: { syncUnmatchedAnime: { anime: [{ title: 'Starport' }, { title: 'Moonrise' }], releaseNames: ['Hoshi Eki'] } },
+      WaitingManga: { syncManga: [{ title: 'Star Sea', series: null, candidates: [{ id: '105' }] }] },
       ChangedProviders: { connectionsStatus: { providers: [{ key: 'mail', name: 'Mail', state: 'DEFINITION_CHANGED' }, { key: 'x', name: null, state: 'READY' }] } },
     }), every);
     expect(waiting.looks.map((l) => [l.title, l.to])).toEqual([
@@ -62,12 +64,13 @@ describe('what waits', () => {
       ['Whose bill: Example Water', '/bills?tab=bills&bill=b1'],
       ['Draft statement: Lake House, 2026-12', '/bills?statement=s1'],
       ['2 anime not found on nyaa', '/sources?anime=all'],
+      ['A manga not found surely on MangaUpdates', '/sources?source=01a28000-0000-7000-8000-00000000000e'],
       ['Changed connection: Mail', '/connections'],
     ]);
-    expect(waiting).toMatchObject({ total: 8, failed: [] });
+    expect(waiting).toMatchObject({ total: 9, failed: [] });
     expect(waiting.looks.map((l) => l.sub.replaceAll('\u00a0', ' '))).toEqual(expect.arrayContaining(['5400 HUF · 2026-11-01 – 2026-11-30 · No property has this address', 'check it, then send it or discard it']));
     // What is answered on its card comes before what opens on its own page.
-    expect(cardsOf(waiting).map((c) => c.kind)).toEqual(['question', 'guidance', 'guidance', 'look', 'look', 'look', 'look', 'look']);
+    expect(cardsOf(waiting).map((c) => c.kind)).toEqual(['question', 'guidance', 'guidance', 'look', 'look', 'look', 'look', 'look', 'look']);
     expect(waitingRows(waiting).slice(0, 4).map((r) => [r.sub, r.to])).toEqual([
       ['asked by claude', '/decisions?card=d1'],
       ['Read it, then approve or refuse it', '/decisions?card=guidance%3Aowner%2Fa'],
