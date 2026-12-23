@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { graphql } from '../api.ts';
 import { useAvailable } from '../available.ts';
 import { PhotosDuring } from '../photos/PhotoGrid.tsx';
 import type { PageProps } from '../shell/Shell.tsx';
 import { count, hoursMinutes, km, sportName, when } from '../ui/format.ts';
+import { REACHED, type ReachedSummit } from '../summits/api.ts';
+import { SummitsReached } from '../summits/SummitsReached.tsx';
 import { ErrorNote, PageHead, Rows, Sheet } from '../ui/parts.tsx';
 import { WeatherCredit, WeatherStats } from '../weather/ActivityWeather.tsx';
 import { TrackMap } from './TrackMap.tsx';
@@ -25,20 +27,24 @@ import {
   type TitleTarget,
 } from './api.ts';
 
+/** What an activity's map shows: its track, and the summits it reached (in order). */
+type OnMap = { track: Track | null; summits: ReachedSummit[] };
 type Track = { points: { latitude: number | null; longitude: number | null }[] };
 
-async function track(token: string, id: string): Promise<Track | null> {
-  const data = await graphql<{ activity: { track: Track | null } | null }>(
+const NO_POINTS: Track['points'] = [];
+
+async function onMap(token: string, id: string): Promise<OnMap | null> {
+  const data = await graphql<{ activity: OnMap | null }>(
     token,
-    'query ActivityTrack($id: ID!) { activity(id: $id) { track(maxPoints: 600) { points { latitude longitude } } } }',
+    `query ActivityOnMap($id: ID!) { activity(id: $id) { track(maxPoints: 600) { points { latitude longitude } } summits { ${REACHED} } } }`,
     { id },
   );
-  return data.activity?.track ?? null;
+  return data.activity;
 }
 
 /**
  * Activities: the Garmin sync and where names are kept the same, the list with filters
- * (`?from=YYYY-MM-DD` from a widget), an opened activity (`?activity=<id>`) with its track, links
+ * (`?from=YYYY-MM-DD` from a widget), an opened activity (`?activity=<id>`) with its track, summits, links
  * and its name to change, and imports of Strava and Garmin exports.
  */
 export function ActivitiesPage({ token, search, navigate, onSessionExpired }: PageProps) {
@@ -246,7 +252,7 @@ function ImportSheet({ busy, onClose, onImport }: { busy: boolean; onClose: () =
 function OpenedActivity({ id, token, navigate, onSessionExpired, onRenamed }: { id: string; token: string; navigate: (to: string) => void; onSessionExpired: () => void; onRenamed: () => void }) {
   const { busy, error, run, succeeded } = useApi(onSessionExpired);
   const [activity, setActivity] = useState<Opened | null | undefined>(undefined);
-  const [points, setPoints] = useState<Track | null>(null);
+  const [map, setMap] = useState<OnMap | null>(null);
   const [editing, setEditing] = useState<{ name: string; description: string } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const hasPhotos = useAvailable().queries.has('photos');
@@ -254,9 +260,12 @@ function OpenedActivity({ id, token, navigate, onSessionExpired, onRenamed }: { 
   useEffect(() => {
     void run(async () => {
       setActivity(await getActivity(token, id));
-      setPoints(await track(token, id));
+      setMap(await onMap(token, id));
     });
   }, [run, token, id]);
+
+  // Kept between renders: a new list would draw the map again.
+  const places = useMemo(() => map?.summits.map((s) => s.summit), [map]);
 
   const back = (
     <a
@@ -302,7 +311,7 @@ function OpenedActivity({ id, token, navigate, onSessionExpired, onRenamed }: { 
       {notice !== null && <p className="ok" role="status">{notice}</p>}
       <ErrorNote message={error} />
       <div className="card">
-        <TrackMap points={points?.points ?? []} height={300} />
+        <TrackMap points={map?.track?.points ?? NO_POINTS} summits={places} height={300} />
         <div className="stats">
           <div>
             <b>{km(activity.distanceMeters)}</b>
@@ -323,6 +332,7 @@ function OpenedActivity({ id, token, navigate, onSessionExpired, onRenamed }: { 
         {activity.weather !== null && <WeatherCredit />}
       </div>
       {activity.description !== '' && <p className="card prose">{activity.description}</p>}
+      <SummitsReached reached={map?.summits ?? []} navigate={navigate} />
       {hasPhotos && (
         <PhotosDuring
           from={activity.startedAt}

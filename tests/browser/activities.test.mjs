@@ -1,11 +1,7 @@
 // Activities, weight, health and photos.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { openApp, recordMutations } from './app.mjs';
-
-// The map's tiles come from OpenFreeMap; the tests never reach it.
-const TILES = 'https://tiles.openfreemap.org/**';
-const EMPTY_STYLE = JSON.stringify({ version: 8, sources: {}, layers: [{ id: 'ground', type: 'background', paint: { 'background-color': '#111' } }] });
+import { openApp, recordMutations, TILES } from './app.mjs';
 
 async function openActivity(page) {
   await page.getByRole('link', { name: 'Home' }).click();
@@ -15,7 +11,6 @@ async function openActivity(page) {
 
 test('an opened activity shows its track on a map, with start and finish', async (t) => {
   const page = await openApp(t);
-  await page.context().route(TILES, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: EMPTY_STYLE }));
   await openActivity(page);
   const map = page.getByRole('region', { name: 'Map of the track' });
   await map.locator('canvas.maplibregl-canvas').waitFor();
