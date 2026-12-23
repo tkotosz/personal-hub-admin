@@ -4250,6 +4250,21 @@ type SearchHitConnection {
   May be an estimate past 1000.
   """
   totalCount: Int!
+  """
+  True: the meaning of the query could not be looked for just now, only its words.
+  """
+  meaningSkipped: Boolean!
+}
+
+enum SearchFoundBy {
+  """
+  The words of the query are in it.
+  """
+  WORDS
+  """
+  It is among the nearest in meaning, which may still be far.
+  """
+  MEANING
 }
 
 """
@@ -4265,11 +4280,17 @@ type SearchHit {
   """
   titleParts: [TextPart!]!
   """
-  A short piece of the text around the matches, in parts; empty when only the title matched.
+  A short piece of the text around the matches, in parts; empty when only the title matched, the
+  beginning of the text when only the meaning did.
   """
   snippet: [TextPart!]!
   link: String!
   date: DateTime
+  foundBy: [SearchFoundBy!]!
+  """
+  The memory about this thing, when the search found that too: it has no hit of its own then.
+  """
+  memoryLink: String
 }
 
 """

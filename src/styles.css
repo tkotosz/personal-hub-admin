@@ -83,6 +83,7 @@ h2 { font-size: 17px; } h3 { font-size: 12px; text-transform: uppercase; letter-
 .r .end:has(> .score) { display: grid; justify-items: end; gap: 3px; }
 .r .end { font-size: 12px; color: var(--muted); white-space: nowrap; }
 .r.link:hover b { color: var(--accent); }
+.r.hit > .t { color: inherit; } .r.hit > .pill:hover { color: var(--accent); }
 .empty { margin: 6px 0; font-size: 13px; }
 .pill { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--card2); white-space: nowrap; }
 .pill.mind { color: var(--mind, var(--muted)); background: color-mix(in srgb, var(--mind, var(--muted)) 16%, transparent); }
