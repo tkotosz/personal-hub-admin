@@ -2,15 +2,17 @@ import type { PageProps } from '../shell/Shell.tsx';
 import { Chips, PageHead } from '../ui/parts.tsx';
 import { DayView } from './DayView.tsx';
 import { FoodsView } from './FoodsView.tsx';
+import { GoalView } from './GoalView.tsx';
 
 const CHOICES = [
   { value: '/food', label: 'Day' },
   { value: '/food/table', label: 'Foods' },
+  { value: '/food/goal', label: 'Goal' },
 ];
 
 export const isFoodPath = (path: string): boolean => CHOICES.some(({ value }) => value === path);
 
-/** Food: what was eaten on a day (`?day=`), and the owner's own table of foods, each at an address of its own. */
+/** Food: what was eaten on a day (`?day=`), the owner's own table of foods, and how much they want to eat, each at an address of its own. */
 export function FoodPage(props: PageProps) {
   const { path, navigate } = props;
   return (
@@ -28,7 +30,9 @@ export function FoodPage(props: PageProps) {
         </a>
       </PageHead>
       <Chips label="Part" value={path} choices={CHOICES} onChange={navigate} />
-      {path === '/food' ? <DayView {...props} /> : <FoodsView {...props} />}
+      {path === '/food' && <DayView {...props} />}
+      {path === '/food/table' && <FoodsView {...props} />}
+      {path === '/food/goal' && <GoalView {...props} />}
     </>
   );
 }

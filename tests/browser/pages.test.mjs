@@ -57,6 +57,7 @@ const PAGES = [
   '/food',
   '/food?day=2027-01-04',
   '/food/table',
+  '/food/goal',
   '/photos',
   '/photos?month=2025-12',
   '/media',

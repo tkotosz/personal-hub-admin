@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useAvailable } from '../available.ts';
 import type { PageProps } from '../shell/Shell.tsx';
 import { addDays, shortDay, today } from '../ui/days.ts';
 import { ErrorNote, Rows } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
-import { getDay, getTable, removeMeal, saveMeal, type DayDish, type FoodDay, type FoodTable, type LineInput, type Meal, type MealKind } from './api.ts';
+import { getBurned, getDay, getTable, removeMeal, saveMeal, type Burned, type DayDish, type FoodDay, type FoodTable, type LineInput, type Meal, type MealKind } from './api.ts';
+import { leftOf, leftText, targetOf } from './balance.ts';
 import { MealSheet } from './MealSheet.tsx';
 import { amountText, kcalText, MEAL_NAMES, MEALS, missingText, plain } from './words.ts';
 
@@ -16,10 +18,21 @@ export function DayView({ token, search, navigate, onSessionExpired }: PageProps
   const day = isDay(asked) ? asked : now;
   const { busy, error, run, succeeded } = useApi(onSessionExpired);
   const [shown, setShown] = useState<{ eaten: FoodDay; ordered: DayDish[] } | null>(null);
+  const [burned, setBurned] = useState<Burned | undefined>(undefined);
   const [table, setTable] = useState<FoodTable | null>(null);
   const [telling, setTelling] = useState<MealKind | null>(null);
 
-  const reload = useCallback(() => run(async () => setShown(await getDay(token, day))), [run, token, day]);
+  const hasBurned = useAvailable().queries.has('burnedDays');
+
+  const reload = useCallback(
+    () =>
+      run(async () => {
+        const [read, burnedDays] = await Promise.all([getDay(token, day), hasBurned ? getBurned(token, day, day) : []]);
+        setBurned(burnedDays[0]);
+        setShown(read);
+      }),
+    [run, token, day, hasBurned],
+  );
   useEffect(() => void reload(), [reload]);
 
   const go = (to: string) => navigate(to === now ? '/food' : `/food?day=${to}`);
@@ -58,7 +71,7 @@ export function DayView({ token, search, navigate, onSessionExpired }: PageProps
       {current !== null && day > now && <Coming dishes={current.ordered} />}
       {current !== null && day <= now && (
         <>
-          <Eaten day={current.eaten} />
+          <Eaten day={current.eaten} burned={burned} now={now} />
           {MEALS.map((kind) => (
             <MealCard key={kind} kind={kind} meal={mealOf(kind)} busy={busy} onTell={() => void open(kind)} onNothing={() => void change(() => saveMeal(token, day, kind, []))} />
           ))}
@@ -82,33 +95,38 @@ export function DayView({ token, search, navigate, onSessionExpired }: PageProps
   );
 }
 
-/** What the day adds up to, and what is missing from it. */
-function Eaten({ day }: { day: FoodDay }) {
-  const missing = missingText(day.missing);
-  const stats: [number | null, string][] = [
-    [day.values.protein, 'protein'],
-    [day.values.carbohydrate, 'carbohydrate'],
-    [day.values.fat, 'fat'],
+/** What the day adds up to and what is missing from it, beside the target and what was burned. */
+function Eaten({ day, burned, now }: { day: FoodDay; burned: Burned | undefined; now: string }) {
+  const target = targetOf(day.goal, burned);
+  const left = leftOf(day, target, now);
+  const calories: [string, string][] = [
+    ...(target === null ? [] : [[kcalText(target), 'to eat'] as [string, string]]),
+    ...(burned?.total == null ? [] : [[kcalText(burned.total), day.day === now ? 'burned so far' : 'burned'] as [string, string]]),
   ];
+  const nutrients = ([[day.values.protein, 'protein'], [day.values.carbohydrate, 'carbohydrate'], [day.values.fat, 'fat']] as [number | null, string][]).flatMap(
+    ([grams, name]): [string, string][] => (grams === null || day.values.kcal === 0 ? [] : [[`${Math.round(grams)} g`, name]]),
+  );
   return (
     <section className="card latest-health" aria-label="Eaten">
       <div>
         <div className="number">{kcalText(day.values.kcal)}</div>
-        <div className="muted">{missing ?? 'eaten'}</div>
+        <div className="muted">{left === null ? 'eaten' : `eaten, ${leftText(left)}`}</div>
+        {day.missing.length > 0 && <div className="muted">{missingText(day.missing)}</div>}
         {!day.complete && <div className="warn">The calories of something are not known yet</div>}
       </div>
-      <div className="stats">
-        {day.values.kcal > 0 &&
-          stats.map(
-            ([grams, name]) =>
-              grams !== null && (
+      {[calories, nutrients].map(
+        (stats, index) =>
+          stats.length > 0 && (
+            <div className="stats" key={index}>
+              {stats.map(([value, name]) => (
                 <div key={name}>
-                  <b>{Math.round(grams)} g</b>
+                  <b>{value}</b>
                   <span>{name}</span>
                 </div>
-              ),
-          )}
-      </div>
+              ))}
+            </div>
+          ),
+      )}
     </section>
   );
 }

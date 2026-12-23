@@ -203,13 +203,17 @@ trailer lead here, and so do the trailers in the list of movies waited for.
 ## Food: what was eaten
 
 `/food` (`src/food/`) shows a day (`?day=2027-01-04`) with its meals and their calories, `/food/table` the owner's own
-table of foods and the usual meals made of them. A day to come shows only what is ordered for it.
+table of foods and the usual meals made of them, `/food/goal` how much they want to eat. A day to come shows only what is ordered for it.
 
 - **An ordered lunch counts by itself**, one portion of each dish, until the owner tells otherwise. What nobody told of
   is named, so a day half entered does not look like a day of eating little.
 - **A meal keeps the calories it was entered with.** The sheet sends a meal as a whole, so a line whose food was
   corrected or removed since goes back with values of its own (`draftOf` in `draft.ts`), not with the new ones.
-- `draft.ts` and `words.ts` are pure and hold the rules; the mock keeps a kitchen per session (`mock/food.ts`).
+- **The target** is what the owner usually burns (health's `burnedDays`: the average of the four full weeks before) and
+  their goal, set at `/food/goal` beside the course of the weight. What is left is not told of a past day with a meal
+  nobody told of. Health is asked on its own: without it, or without the watch's numbers, the meals show all the same.
+- **The widget `food.calories`** ("Calories") says the same of today.
+- `balance.ts`, `draft.ts` and `words.ts` are pure and hold the rules; the mock keeps a kitchen per session (`mock/food.ts`).
 
 ## Tálválogató: planning the week's lunches
 
