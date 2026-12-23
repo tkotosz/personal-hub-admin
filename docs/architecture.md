@@ -200,6 +200,17 @@ trailer lead here, and so do the trailers in the list of movies waited for.
 - **Only an id is taken** from the address, eleven letters, digits, `-` or `_`.
 - **The video plays without sync's answer,** which only adds the names and the movie's other trailers.
 
+## Food: what was eaten
+
+`/food` (`src/food/`) shows a day (`?day=2027-01-04`) with its meals and their calories, `/food/table` the owner's own
+table of foods and the usual meals made of them. A day to come shows only what is ordered for it.
+
+- **An ordered lunch counts by itself**, one portion of each dish, until the owner tells otherwise. What nobody told of
+  is named, so a day half entered does not look like a day of eating little.
+- **A meal keeps the calories it was entered with.** The sheet sends a meal as a whole, so a line whose food was
+  corrected or removed since goes back with values of its own (`draftOf` in `draft.ts`), not with the new ones.
+- `draft.ts` and `words.ts` are pure and hold the rules; the mock keeps a kitchen per session (`mock/food.ts`).
+
 ## Tálválogató: planning the week's lunches
 
 `/lunch` (`src/lunch/`) plans a week from Teletál's menu by swiping, day by day, up to a link that fills Teletál's cart.

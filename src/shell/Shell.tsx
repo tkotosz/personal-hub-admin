@@ -17,6 +17,7 @@ import { ConnectionsPage } from '../connections/ConnectionsPage.tsx';
 import { SourcesPage } from '../sync/SourcesPage.tsx';
 import { JournalPage } from '../journal/JournalPage.tsx';
 import { FilesPage } from '../files/FilesPage.tsx';
+import { FoodPage, isFoodPath } from '../food/FoodPage.tsx';
 import { HealthPage, isHealthPath } from '../health/HealthPage.tsx';
 import { Home } from '../home/Home.tsx';
 import { InventoryPage } from '../inventory/InventoryPage.tsx';
@@ -268,6 +269,7 @@ function Page({ page, name, onEditing }: { page: PageProps; name: string | null;
   if (path === '/notifications') return <NotificationsPage {...page} />;
   if (path === '/activities') return <ActivitiesPage {...page} />;
   if (isHealthPath(path)) return <HealthPage {...page} />;
+  if (isFoodPath(path)) return <FoodPage {...page} />;
   if (path === '/weather') return <WeatherPage {...page} />;
   if (path === '/browse') return <FilesPage {...page} />;
   // A link with a filter (`?status=`, `?kind=`, `?order=`) starts the list afresh with it.

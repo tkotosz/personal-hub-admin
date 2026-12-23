@@ -18,18 +18,8 @@ const PHOTO = 'https://www.teletal.hu/invented.webp';
 /** The sessions that already asked for each dish that fails once. */
 const asked = new Set<string>();
 
-export function teletalSource() {
-  const now = new Date().toISOString();
-  return {
-    id: '01a28000-0000-7000-8000-00000000000d', kind: 'TELETAL', name: 'teletal', enabled: true, connection: null, givesExports: false, youtubeStatus: null,
-    fetchEverySeconds: 86400, keep: 200, itemLink: 'LINK', feedUrl: null, announcing: true, fetchAsked: false,
-    createdAt: now, itemCount: 2, newestItemAt: now,
-    status: { lastFetchAt: now, lastSuccessAt: now, failingSince: null, lastProblem: null },
-  };
-}
-
 /** Every day a whole-day menu and two portions of something else, whose calories nobody knows on Mondays. */
-function ordered(date: string) {
+export function ordered(date: string) {
   const at = new Date(`${date}T00:00:00Z`);
   const day = (at.getUTCDay() || 7) as Day;
   const dishes = inventedDishes(isoWeek(at)).filter((d) => d.day === day && ['Z10', 'Z11'].includes(d.code)).map((dish, index) => {
@@ -52,7 +42,7 @@ export const lunchQueries = {
       const dishes = inventedDishes(week);
       return { week, dishCount: dishes.length, days: [...new Set(dishes.map((d) => d.day))].sort() };
     }),
-    status: { ...teletalSource().status, problem: null, asked: false },
+    status: { lastFetchAt: new Date().toISOString(), lastSuccessAt: new Date().toISOString(), failingSince: null, problem: null, asked: false },
   }),
   foodTeletalMenu: (_: unknown, { week }: { week: string }) =>
     menuOf(week)?.map(({ day, code, name, price, category, menuName, course }) => ({

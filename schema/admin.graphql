@@ -394,6 +394,14 @@ type Query {
   """
   foodOrderedDays(from: String!, through: String!): [FoodOrderedDay!]!
   """
+  What was eaten on each day, from one day to another (inclusive, YYYY-MM-DD, at most 400 days).
+  """
+  foodDays(from: String!, through: String!): [FoodDay!]!
+  """
+  The foods whose names have all of these words, small letters and accents aside (blank: every food), and the usual meals.
+  """
+  foodTable(words: String = ""): FoodTable!
+  """
   Newest first; `from` a time, `to` before another.
   """
   weighIns(first: Int = 20, after: String, from: DateTime, to: DateTime): WeighInConnection!
@@ -608,18 +616,6 @@ type Query {
   """
   shares(first: Int = 20, after: String, fileId: ID, activeOnly: Boolean = false): ShareConnection!
   share(id: ID!): Share
-  """
-  The weeks Teletál's menu is known for.
-  """
-  syncTeletalWeeks: SyncTeletalWeeks!
-  """
-  What can be ordered in a week (2027-W01), by day; null when its menu is not known.
-  """
-  syncTeletalMenu(week: String!): [SyncTeletalDish!]
-  """
-  The details of one dish on the menu (day 1: Monday); null when it is not on it. The first time Teletál is asked, one dish at a time: that takes 2 to 10 seconds.
-  """
-  syncTeletalDetails(week: String!, day: Int!, code: String!): SyncTeletalDetails
   """
   The movies waited for: those on the owner's IMDb watchlist, by title.
   """
@@ -1008,6 +1004,30 @@ type Mutation {
   Has Teletál's menus read within seconds.
   """
   fetchFoodMenus: FetchFoodMenusPayload!
+  """
+  Adds a food to the table, or corrects one. Meals already told keep the values they have.
+  """
+  saveFood(input: SaveFoodInput!): SaveFoodPayload!
+  """
+  Takes a food out of the table. Meals already told keep it.
+  """
+  removeFood(id: ID!): RemoveFoodPayload!
+  """
+  Gives foods often eaten together a name, or changes a usual meal.
+  """
+  saveFoodUsualMeal(input: SaveFoodUsualMealInput!): SaveFoodUsualMealPayload!
+  """
+  Forgets a usual meal; its foods stay.
+  """
+  removeFoodUsualMeal(id: ID!): RemoveFoodPayload!
+  """
+  Tells what a meal of a day was.
+  """
+  saveFoodMeal(input: SaveFoodMealInput!): FoodMealPayload!
+  """
+  Forgets what was told of a meal: nobody told of it yet, and a lunch is what was ordered again.
+  """
+  removeFoodMeal(day: String!, kind: FoodMealKind!): FoodMealPayload!
   """
   Asks Garmin again within seconds instead of within the hour: for the last 30 days, or for the whole history (which finds older weigh-ins, nights and heart rates corrected in Garmin).
   """
@@ -3026,6 +3046,171 @@ type FoodOrderedDish {
   courses: [FoodCourse!]!
 }
 
+"""
+What an amount holds. Grams are null when they are not known, never zero.
+"""
+type FoodValues {
+  kcal: Float!
+  protein: Float
+  carbohydrate: Float
+  fat: Float
+}
+
+"""
+Something the owner eats, in the owner's own table.
+"""
+type Food {
+  id: ID!
+  name: String!
+  """
+  What the owner calls it too.
+  """
+  otherNames: [String!]!
+  unit: FoodUnit!
+  """
+  For 100 grams, a piece or a portion, as `unit` says.
+  """
+  values: FoodValues!
+  """
+  Where the values come from, such as the label.
+  """
+  source: String!
+}
+
+type FoodUsualMealFood {
+  food: Food!
+  """
+  Grams, pieces or portions, as the food is measured.
+  """
+  amount: Float!
+}
+
+"""
+Foods often eaten together, under one name.
+"""
+type FoodUsualMeal {
+  id: ID!
+  name: String!
+  foods: [FoodUsualMealFood!]!
+  """
+  With the foods' values as they are now.
+  """
+  kcal: Float!
+}
+
+type FoodTable {
+  """
+  By name.
+  """
+  foods: [Food!]!
+  """
+  All of them, by name, whatever was looked for.
+  """
+  usualMeals: [FoodUsualMeal!]!
+}
+
+"""
+Something eaten. It keeps the values it was entered with; those of a dish from Teletál are Teletál's.
+"""
+type FoodMealLine {
+  name: String!
+  """
+  Grams, pieces or portions (`unit`); null when only the values were told.
+  """
+  amount: Float
+  unit: FoodUnit
+  """
+  Of the whole amount; null when they are not known (yet).
+  """
+  values: FoodValues
+  """
+  The food in the table it was entered as; it may be gone since.
+  """
+  foodId: ID
+  """
+  The code of the dish ordered from Teletál.
+  """
+  dishCode: String
+  """
+  The day that dish came for.
+  """
+  dishDay: String
+}
+
+type FoodMeal {
+  kind: FoodMealKind!
+  """
+  True for a lunch as it was ordered, one portion of each dish: nobody told anything else.
+  """
+  ordered: Boolean!
+  """
+  Empty when nothing was eaten.
+  """
+  lines: [FoodMealLine!]!
+  """
+  Null when the calories of a line are not known.
+  """
+  kcal: Float
+}
+
+"""
+What was eaten on a day.
+"""
+type FoodDay {
+  """
+  Such as 2027-01-04.
+  """
+  day: String!
+  meals: [FoodMeal!]!
+  """
+  Breakfast, lunch and dinner nobody told of yet: with one of them missing the day had more than `values` says. None on days to come.
+  """
+  missing: [FoodMealKind!]!
+  """
+  All the lines known. The grams are null when they are not known of one.
+  """
+  values: FoodValues!
+  """
+  Whether the calories of every line are known.
+  """
+  complete: Boolean!
+}
+
+type SaveFoodPayload {
+  food: Food
+  """
+  NOT_FOUND, TAKEN (another food has the name; the message has its id), INVALID
+  """
+  userErrors: [UserError!]!
+}
+
+type RemoveFoodPayload {
+  removedId: ID
+  """
+  NOT_FOUND, IN_USE (it is part of a usual meal)
+  """
+  userErrors: [UserError!]!
+}
+
+type SaveFoodUsualMealPayload {
+  usualMeal: FoodUsualMeal
+  """
+  NOT_FOUND, TAKEN, INVALID
+  """
+  userErrors: [UserError!]!
+}
+
+type FoodMealPayload {
+  """
+  The day as it is now.
+  """
+  day: FoodDay
+  """
+  NOT_FOUND (a food or a usual meal), NOT_ORDERED (no such dish that day), INVALID
+  """
+  userErrors: [UserError!]!
+}
+
 type RecordFoodOrderPayload {
   """
   The weeks the order is for (2027-W01); null when it was not kept.
@@ -5027,88 +5212,6 @@ type SyncMangaPayload {
   userErrors: [UserError!]!
 }
 
-type SyncTeletalWeeks {
-  """
-  The weeks with a menu, the first one first: this one and the later ones.
-  """
-  weeks: [SyncTeletalWeek!]!
-  """
-  The source the menus come from: whether it is on, and how its fetches go.
-  """
-  source: SyncSource!
-}
-
-type SyncTeletalWeek {
-  """
-  An ISO week: 2027-W01.
-  """
-  week: String!
-  """
-  How many lines can be ordered in it, each day's counted.
-  """
-  dishCount: Int!
-  """
-  The days its menu has something for, in order. 1: Monday, 7: Sunday.
-  """
-  days: [Int!]!
-}
-
-"""
-A line of Teletál's menu that can be ordered on a day.
-"""
-type SyncTeletalDish {
-  """
-  1: Monday, 7: Sunday.
-  """
-  day: Int!
-  code: String!
-  """
-  The dish; of a set menu its courses, joined with " / ".
-  """
-  name: String!
-  """
-  False when the menu gives no name (weekends): then `name` is the menu's.
-  """
-  named: Boolean!
-  """
-  Forints.
-  """
-  price: Int!
-  category: String!
-  menuName: String!
-  type: SyncTeletalDishType
-}
-
-type SyncTeletalCourse {
-  name: String!
-  kcal: Float!
-  kind: SyncTeletalCourseKind
-  """
-  Its photo at Teletál.
-  """
-  photo: String
-  """
-  Null when they are not known for sure; empty only when it has none.
-  """
-  allergens: [SyncAllergen!]
-  ingredients: String
-}
-
-"""
-What Teletál's page for a dish says.
-"""
-type SyncTeletalDetails {
-  """
-  Of the whole dish; null when it is not known.
-  """
-  kcal: Float
-  courses: [SyncTeletalCourse!]!
-  """
-  Why Teletál gave no details now; null when it did. Asking again may work.
-  """
-  problem: String
-}
-
 type SyncDiscoveryStats {
   movies: Int!
   changes: Int!
@@ -5782,6 +5885,28 @@ enum FoodDetailsState {
 }
 
 """
+What a food is measured in, and what its values are for.
+"""
+enum FoodUnit {
+  """
+  Its values are for 100 grams, its amounts in grams.
+  """
+  GRAM
+  PIECE
+  PORTION
+}
+
+enum FoodMealKind {
+  BREAKFAST
+  LUNCH
+  DINNER
+  """
+  All the snacks of the day.
+  """
+  SNACK
+}
+
+"""
 How long a trend's periods are, of weight, sleep and heart rate alike.
 """
 enum WeightTrendPeriod {
@@ -6166,7 +6291,6 @@ enum SyncSourceKind {
   """
   The weekly menus of Teletál, a meal delivery (coded; no connection): this week's and the next four, each an item once it is published.
   """
-  TELETAL
   IMDBDISCOVERY
   YOUTUBE
 }
@@ -6193,44 +6317,6 @@ enum SyncRegion {
 enum SyncAnimeList {
   WATCHING
   PLANNED
-}
-
-"""
-What a line of the menu is; a set menu has none.
-"""
-enum SyncTeletalDishType {
-  SOUP
-  BREAKFAST
-  COLD
-  MAIN
-  PICKLE
-  BREAD
-  DESSERT
-  DRINK
-}
-
-enum SyncTeletalCourseKind {
-  SOUP
-  MAIN
-  SIDE
-  DESSERT
-}
-
-enum SyncAllergen {
-  GLUTEN
-  CRUSTACEANS
-  EGG
-  FISH
-  PEANUT
-  SOY
-  MILK
-  NUTS
-  CELERY
-  MUSTARD
-  SESAME
-  SULFITES
-  LUPIN
-  MOLLUSKS
 }
 
 enum RenderJobState {
@@ -7081,6 +7167,89 @@ input GrantCredentialInput {
 input RevokeCredentialGrantInput {
   id: ID!
   service: String!
+}
+
+input FoodValuesInput {
+  kcal: Float!
+  """
+  Leave out what is not known.
+  """
+  protein: Float
+  carbohydrate: Float
+  fat: Float
+}
+
+input SaveFoodInput {
+  """
+  Of the food to correct; leave it out for a new one.
+  """
+  id: ID
+  name: String!
+  otherNames: [String!] = []
+  unit: FoodUnit!
+  """
+  For 100 grams, a piece or a portion, as `unit` says.
+  """
+  values: FoodValuesInput!
+  """
+  Where the values come from: the label, a food table, the owner's estimate.
+  """
+  source: String!
+}
+
+input FoodAmountInput {
+  foodId: ID!
+  """
+  Grams, pieces or portions, as the food is measured.
+  """
+  amount: Float!
+}
+
+input SaveFoodUsualMealInput {
+  """
+  Of the usual meal to change; leave it out for a new one.
+  """
+  id: ID
+  name: String!
+  foods: [FoodAmountInput!]!
+}
+
+"""
+One thing eaten: a food of the table (`foodId`), a usual meal (`usualMealId`), a dish ordered from Teletál (`dishCode`), or a `name` with its `values` for something eaten once.
+"""
+input FoodMealLineInput {
+  """
+  Of a food grams, pieces or portions, as it is measured; of a usual meal and a dish portions. One when left out, but a food in grams needs it.
+  """
+  amount: Float
+  foodId: ID
+  usualMealId: ID
+  dishCode: String
+  """
+  The day the dish came for; the meal's own day when left out.
+  """
+  dishDay: String
+  name: String
+  """
+  Of all that was eaten of it.
+  """
+  values: FoodValuesInput
+}
+
+input SaveFoodMealInput {
+  """
+  The day (2027-01-04); none to come.
+  """
+  day: String!
+  kind: FoodMealKind!
+  """
+  Empty: nothing was eaten.
+  """
+  lines: [FoodMealLineInput!]!
+  """
+  True adds the lines to what is there, also to a lunch as it was ordered; otherwise they take its place.
+  """
+  add: Boolean = false
 }
 
 input RecordFoodOrderInput {
