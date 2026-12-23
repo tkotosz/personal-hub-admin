@@ -16,34 +16,36 @@ import {
   type Vote,
 } from './api.ts';
 import { Changes, WholeText } from './GuidanceText.tsx';
+import { Linked } from './Linked.tsx';
 import { AGENTS, agentName, makerName, type Agent } from './makers.ts';
-import { memoryPath } from './memories.ts';
+import { linksOf, memoryPath, type Link } from './memories.ts';
+import { MindLabel } from './MindLabel.tsx';
 
 const ROLE = { RULE: 'rule', SKILL: 'skill' } as const;
 const at = (iso: string | null) => (iso === null ? null : new Date(iso).toLocaleString('en-GB'));
-const pageOf = (g: Guidance) => `/mind?memory=${encodeURIComponent(g.memoryId)}`;
-const corePageOf = (m: CoreMemory, of: Agent) => `/mind?core=${encodeURIComponent(m.memoryId)}&of=${of.toLowerCase()}`;
-const mindOf = (of: Agent) => `/mind?of=${of.toLowerCase()}`;
+const pageOf = (g: Guidance) => `/agents?memory=${encodeURIComponent(g.memoryId)}`;
+const corePageOf = (m: CoreMemory, of: Agent) => `/agents?core=${encodeURIComponent(m.memoryId)}&of=${of.toLowerCase()}`;
+const agentPageOf = (of: Agent) => `/agents?of=${of.toLowerCase()}`;
 /** The agent whose core is looked at (`?of=chatgpt`); Claude when none is named. */
 const agentIn = (search: URLSearchParams): Agent => AGENTS.find((a) => a.value.toLowerCase() === search.get('of'))?.value ?? 'CLAUDE';
 
 /**
- * Mind: what guides the agents in every conversation (rules), how they do recurring work (skills),
+ * Agents: what guides the agents in every conversation (rules), how they do recurring work (skills),
  * the same for all of them, and what each knows from the start (its core: the memories with the most
  * votes, of the owner's mind and its own). An agent can save rules and skills; only what the owner
  * approves here is followed. The core is knowledge, never followed. `?of=<agent>` says whose core.
  * `?memory=<id>` opens a rule or skill: what waits, with what it changes, and what is in force.
  * `?core=<id>` opens a memory of the core, or one next in line: its votes, and the owner's own.
  */
-export function MindPage(props: PageProps) {
+export function AgentsPage(props: PageProps) {
   const memory = props.search.get('memory');
   if (memory !== null) return <GuidanceView key={memory} {...props} id={memory} />;
   const core = props.search.get('core');
   if (core !== null) return <CoreMemoryView key={core} {...props} id={core} />;
-  return <Mind {...props} />;
+  return <Agents {...props} />;
 }
 
-function Mind({ token, search, navigate, onSessionExpired }: PageProps) {
+function Agents({ token, search, navigate, onSessionExpired }: PageProps) {
   const of = agentIn(search);
   const { error, run } = useApi(onSessionExpired);
   const [all, setAll] = useState<Guidance[] | null>(null);
@@ -110,7 +112,10 @@ function Mind({ token, search, navigate, onSessionExpired }: PageProps) {
               <b>{m.title}</b>
               <span>{m.appliesWhen ?? m.text ?? ''}</span>
             </div>
-            <div className="end">{points(m.score)}</div>
+            <div className="end">
+              <MindLabel id={m.memoryId} />
+              <span className="score">{points(m.score)}</span>
+            </div>
           </a>
         ))}
       </div>
@@ -119,7 +124,7 @@ function Mind({ token, search, navigate, onSessionExpired }: PageProps) {
 
   return (
     <>
-      <PageHead title="Mind" sub="What guides your agents, and what each knows from the start. They follow only what you approved here." />
+      <PageHead title="Agents" sub="What guides your agents, and what each knows from the start. They follow only what you approved here." />
       <ErrorNote message={error} onRetry={() => void reload()} />
       {all === null && error === null && <p className="muted">Loading…</p>}
       {all !== null && (
@@ -128,7 +133,7 @@ function Mind({ token, search, navigate, onSessionExpired }: PageProps) {
           {list('Rules', 'None in force. Every agent reads these at the start of every conversation.', all.filter((g) => g.role === 'RULE' && g.inForce !== null))}
           {list('Skills', 'None in force. An agent reads a skill before the work it is for.', all.filter((g) => g.role === 'SKILL' && g.inForce !== null))}
           <h2>What each knows</h2>
-          <Chips label="Whose core" value={of} choices={AGENTS} onChange={(agent) => navigate(mindOf(agent))} />
+          <Chips label="Whose core" value={of} choices={AGENTS} onChange={(agent) => navigate(agentPageOf(agent))} />
           {core !== null &&
             memories(
               'Core memories',
@@ -154,7 +159,7 @@ function GuidanceView({ token, id, navigate, onSessionExpired }: PageProps & { i
   );
   useEffect(() => void reload(), [reload]);
 
-  const back = <Back to="/mind" label="Mind" navigate={navigate} />;
+  const back = <Back to="/agents" label="Agents" navigate={navigate} />;
   if (guidance === undefined) return <>{back}{error === null ? <p className="muted">Loading…</p> : <ErrorNote message={error} onRetry={() => void reload()} />}</>;
   if (guidance === null) return <>{back}<p className="muted">This memory does not guide your agents.</p></>;
 
@@ -171,7 +176,7 @@ function GuidanceView({ token, id, navigate, onSessionExpired }: PageProps & { i
   const remove = async () => {
     const result = await run(() => removeGuidance(token, guidance.memoryId));
     setRemoving(false);
-    if (succeeded(result)) navigate('/mind');
+    if (succeeded(result)) navigate('/agents');
   };
 
   return (
@@ -227,6 +232,16 @@ function GuidanceView({ token, id, navigate, onSessionExpired }: PageProps & { i
   );
 }
 
+/** What a memory of the core is linked to; failing to read it costs only this part of the page. */
+function LinksOf({ token, id, navigate, onSessionExpired }: Pick<PageProps, 'token' | 'navigate' | 'onSessionExpired'> & { id: string }) {
+  const { error, run } = useApi(onSessionExpired);
+  const [links, setLinks] = useState<Link[] | null>(null);
+  const load = useCallback(() => run(async () => setLinks(await linksOf(token, id))), [run, token, id]);
+  useEffect(() => void load(), [load]);
+  if (links === null) return error === null ? null : <ErrorNote message={error} onRetry={() => void load()} />;
+  return <Linked links={links} navigate={navigate} />;
+}
+
 const VOTE = { VOTE: 'vote', STARTING: 'starting votes', OPENED: 'opened it' } as const;
 const voteLabel = (v: Vote) => `${v.by === 'OWNER' ? 'You' : makerName(v.by)}: ${v.kind === 'VOTE' ? (v.points < 0 ? 'down' : 'up') : VOTE[v.kind]}`;
 
@@ -252,7 +267,7 @@ function CoreMemoryView({ token, search, id, navigate, onSessionExpired }: PageP
     });
   };
 
-  const back = <Back to={mindOf(of)} label="Mind" navigate={navigate} />;
+  const back = <Back to={agentPageOf(of)} label="Agents" navigate={navigate} />;
   const said = notice !== null && (
     <p className="ok" role="status">
       {notice}
@@ -266,7 +281,7 @@ function CoreMemoryView({ token, search, id, navigate, onSessionExpired }: PageP
   return (
     <>
       {back}
-      <PageHead title={memory.title} sub={inCore ? `Core memory: ${agentName(of)} knows it at the start of every conversation` : `Next in line for ${agentName(of)}'s core`} />
+      <PageHead title={memory.title} sub={<><MindLabel id={id} /> {inCore ? `Core memory: ${agentName(of)} knows it at the start of every conversation` : `Next in line for ${agentName(of)}'s core`}</>} />
       <ErrorNote message={error} onRetry={() => void reload()} />
       {said}
       <div className="card">
@@ -310,6 +325,7 @@ function CoreMemoryView({ token, search, id, navigate, onSessionExpired }: PageP
           Open the memory
         </a>
       </p>
+      <LinksOf id={id} token={token} navigate={navigate} onSessionExpired={onSessionExpired} />
       <h2>Votes</h2>
       <div className="card list" aria-label="Votes">
         {memory.votes.map((v, i) => (

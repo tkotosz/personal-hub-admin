@@ -413,15 +413,22 @@ function mockSchema(): GraphQLSchema {
           id, name: 'notes.txt', path: id === 'moved' ? 'brain/note/new/notes.txt' : 'inbox/notes.txt', size: 21, mediaType: 'text/plain', updatedAt: NOW(), deletedAt: null, restorable: true }),
         brainGuidance: (_: unknown, _arguments: unknown, { session }: Context) => [...guidanceOf(session).values()],
         brainCore: (_: unknown, { mind }: { mind?: string }, { session }: Context) => coreOf(session, mind ?? 'OWNER'),
-        brainMemories: (_: unknown, { kind }: { kind: string }, { session }: Context) => {
-          const nodes = kind === 'COUPON' ? [...couponsOf(session).values()] : [...memoriesOf(session).values()].filter((m) => m.kind === kind && m.deletedAt === null);
+        brainMemories: (_: unknown, { mind = 'OWNER', kind, order }: { mind?: string; kind?: string; order?: string }, { session }: Context) => {
+          const listed = (m: { id: string; links: object[] }) => {
+            const votes = votedOf(session).get(m.id);
+            return { ...m, score: votes === undefined ? 0 : scoreOf(votes), linkCount: m.links.length };
+          };
+          const nodes = kind === 'COUPON'
+            ? [...couponsOf(session).values()].map(listed)
+            : [...memoriesOf(session).values()].filter((m) => m.mind === mind && (!kind || m.kind === kind) && m.deletedAt === null).map(listed);
+          if (order === 'SCORE') nodes.sort((a, b) => b.score - a.score);
           return { nodes, totalCount: nodes.length, pageInfo: { hasNextPage: false, endCursor: null } };
         },
         brainMemory: (_: unknown, { id }: { id: string }, { session }: Context) => couponsOf(session).get(id) ?? memoriesOf(session).get(id) ?? null,
         brainMemoryAt: (_: unknown, { address }: { address: string }, { session }: Context) => [...memoriesOf(session).values()].find((m) => m.references.some((r) => r.address === address)) ?? null,
-        brainSearch: (_: unknown, { words, kind }: { words: string; kind?: string }, { session }: Context) => {
+        brainSearch: (_: unknown, { words, kind, mind = 'OWNER' }: { words: string; kind?: string; mind?: string }, { session }: Context) => {
           const has = (text: string) => text.toLowerCase().includes(words.toLowerCase());
-          const hits = [...memoriesOf(session).values()].filter((m) => m.deletedAt === null && (!kind || m.kind === kind)).flatMap((m) => {
+          const hits = [...memoriesOf(session).values()].filter((m) => m.mind === mind && m.deletedAt === null && (!kind || m.kind === kind)).flatMap((m) => {
             const matchedIn = [...(has(m.title) ? ['title'] : []), ...(m.notes.some((n) => has(n.text)) ? ['a note'] : [])];
             return matchedIn.length === 0 ? [] : [{ memory: { ...m, deleted: false }, matchedIn }];
           });
@@ -735,7 +742,7 @@ function couponsOf(session: string): Map<string, Coupon> {
 const memoryNote = (id: string, text: string) => ({ id, text, madeBy: 'OWNER', writtenAt: NOW() });
 const memoryReference = (address: string, smallCopy: object) => ({ id: `owner/${address}`, address, smallCopy, goneAt: null, brokenAt: null, madeBy: 'OWNER', addedAt: NOW() });
 const memory = (id: string, fields: Partial<{ kind: string; title: string; origin: string; properties: object }> = {}) => ({
-  id, mind: 'OWNER', kind: 'NOTE', title: id, why: null, appliesWhen: null, origin: 'the owner said so', evidence: null as string | null,
+  id, mind: id.slice(0, id.indexOf('/')).toUpperCase(), kind: 'NOTE', title: id, why: null, appliesWhen: null, origin: 'the owner said so', evidence: null as string | null,
   happenedFrom: null as string | null, happenedTo: null, happenedIn: null, recordedAt: NOW(), properties: {}, madeBy: 'CLAUDE', deletedAt: null as string | null,
   notes: [] as ReturnType<typeof memoryNote>[], references: [] as ReturnType<typeof memoryReference>[], aliases: [] as { id: string; name: string; madeBy: string }[],
   links: [] as object[], happenedHere: [], happenedHereCount: 0, ...fields,
@@ -745,12 +752,12 @@ const memories = new Map<string, Map<string, MockMemory>>();
 /** The memory as it was before each change, by the change's action: undoing puts it back. */
 const memoryActions = new Map<string, MockMemory>();
 
-/** The brain's memories, per session: a person, a contract with its provider, and a note. */
+/** The brain's memories, per session: a person, a contract with its provider, a note, a topic, and one in each of two agents' minds. */
 function memoriesOf(session: string): Map<string, MockMemory> {
   const kept = memories.get(session);
   if (kept !== undefined) return kept;
   const link = (type: string, outgoing: boolean, id: string, kind: string, title: string) => ({
-    id: `owner/${type}-${id}`, type, status: 'CONFIRMED', outgoing, other: { id: `owner/${id}`, kind, title, happenedFrom: null, deleted: false }, madeBy: 'CLAUDE', madeAt: NOW(),
+    id: `owner/${type}-${id}`, type, status: 'CONFIRMED', outgoing, other: { id: id.includes('/') ? id : `owner/${id}`, kind, title, happenedFrom: null, deleted: false }, madeBy: 'CLAUDE', madeAt: NOW(),
   });
   const made = new Map([
     { ...memory('owner/robin', { kind: 'PERSON', title: 'Robin Field', properties: { birthday: '03-15', birth_year: 1990 } }), notes: [memoryNote('owner/n1', 'Likes green tea.\nAllergic to nuts.')] },
@@ -765,6 +772,12 @@ function memoriesOf(session: string): Map<string, MockMemory> {
     },
     { ...memory('owner/example-net', { kind: 'ORGANIZATION', title: 'Example Net' }), links: [link('WITH', false, 'internet', 'CONTRACT', 'Home internet')] },
     { ...memory('owner/maps', { kind: 'BOOKMARK', title: 'Maps for cyclists', properties: { site: 'example.com' } }), references: [memoryReference('https://example.com/maps', { title: 'Maps for cyclists' })] },
+    {
+      ...memory('owner/boat', { kind: 'TOPIC', title: 'The model boat' }), notes: [memoryNote('owner/n3', 'The hull is glued. Next: the mast.')],
+      links: [link('ABOUT', false, 'claude/varnish', 'NOTE', 'Which varnish dries clear'), link('RELATED', true, 'paint', 'NOTE', 'The color of the living room')],
+    },
+    { ...memory('claude/varnish', { title: 'Which varnish dries clear' }), links: [link('ABOUT', true, 'boat', 'TOPIC', 'The model boat')] },
+    { ...memory('chatgpt/knots', { title: 'How the knots are drawn' }), notes: [memoryNote('chatgpt/n4', 'Three steps to a picture.')] },
     { ...memory('owner/paint', { title: 'The color of the living room' }), notes: [memoryNote('owner/n2', 'Warm white, number 12.')] },
   ].map((m) => [m.id, m]));
   memories.set(session, made);
@@ -808,7 +821,7 @@ const base64url = (value: object) => Buffer.from(JSON.stringify(value)).toString
 /** An unsigned token with the owner's claims (the app does not check signatures; the gateway would). */
 function idToken(issuer: string): string {
   const now = Math.floor(Date.now() / 1000);
-  const claims = { iss: issuer, aud: 'admin', sub: 'mock-owner', email: OWNER, email_verified: true, iat: now, exp: now + 3600 };
+  const claims = { iss: issuer, aud: 'admin', sub: 'mock-owner', name: 'Alex Stone', email: OWNER, email_verified: true, iat: now, exp: now + 3600 };
   return `${base64url({ alg: 'none', typ: 'JWT' })}.${base64url(claims)}.`;
 }
 

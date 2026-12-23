@@ -299,15 +299,18 @@ type Query {
   """
   brainMemoryAt(address: String!): BrainMemory
   """
-  The owner's memories of a kind, without searching for words: the one that started latest first,
-  those without a time last, never a deleted one. `happenedFrom` and `happenedTo` (either end open)
-  keep the memories whose time meets that span: `happenedFrom` now gives those not over yet. `first`
-  20 when left out, at most 100; `after` is the previous page's `endCursor`.
+  A mind's memories (the owner's when left out; another agent's is refused), without searching for
+  words, never a deleted one: of one `kind`, or of every kind; the one that started latest first
+  unless `order` says otherwise. `happenedFrom` and `happenedTo` (either end open) keep the memories
+  whose time meets that span: `happenedFrom` now gives those not over yet. `first` 20 when left out,
+  at most 100; `after` is the previous page's `endCursor`.
   """
   brainMemories(
-    kind: BrainKind!
+    mind: BrainMind
+    kind: BrainKind
     happenedFrom: DateTime
     happenedTo: DateTime
+    order: BrainMemoryOrder
     first: Int
     after: String
   ): BrainMemoryConnection!
@@ -1190,7 +1193,7 @@ type JobPayload {
 
 """
 A rule of the owner's: "when this happens, do that". Its document has a `trigger` (an event type,
-a schedule, or by hand only) and `steps` (call, check, wait, delay, notify, reminder, stop); see the automations
+a schedule, or by hand only) and `steps` (call, check, wait, delay, notify, reminder, ask, stop); see the automations
 service's README for the document's shape.
 """
 type AutomationRule {
@@ -1285,7 +1288,7 @@ type AutomationRunStep {
   """
   stepId: String!
   """
-  call, check, wait, delay, notify, reminder or stop.
+  call, check, wait, delay, notify, reminder, ask or stop.
   """
   kind: String!
   status: AutomationStepStatus!
@@ -1354,6 +1357,35 @@ type AutomationToolInput {
 type AutomationPreview {
   times: [DateTime!]!
   decisions: JSON!
+  userErrors: [UserError!]!
+}
+
+type AutomationReminder {
+  id: ID!
+  title: String!
+  date: String!
+  occurrence: String!
+  dueAt: DateTime!
+  status: String!
+  link: String
+  source: String!
+  key: String!
+  revision: Int!
+  sourceRevision: Int!
+  nextAlert: DateTime
+  snoozedUntil: DateTime
+  definition: JSON!
+}
+
+type AutomationReminderPayload {
+  reminder: AutomationReminder
+  userErrors: [UserError!]!
+}
+
+type AutomationAgenda {
+  nodes: [AutomationReminder!]!
+  totalCount: Int!
+  pageInfo: PageInfo!
   userErrors: [UserError!]!
 }
 
@@ -1450,35 +1482,6 @@ type AutomationDecisionConnection {
 
 type AutomationDecisionPayload {
   decision: AutomationDecision
-  userErrors: [UserError!]!
-}
-
-type AutomationReminder {
-  id: ID!
-  title: String!
-  date: String!
-  occurrence: String!
-  dueAt: DateTime!
-  status: String!
-  link: String
-  source: String!
-  key: String!
-  revision: Int!
-  sourceRevision: Int!
-  nextAlert: DateTime
-  snoozedUntil: DateTime
-  definition: JSON!
-}
-
-type AutomationReminderPayload {
-  reminder: AutomationReminder
-  userErrors: [UserError!]!
-}
-
-type AutomationAgenda {
-  nodes: [AutomationReminder!]!
-  totalCount: Int!
-  pageInfo: PageInfo!
   userErrors: [UserError!]!
 }
 
@@ -2094,6 +2097,14 @@ type BrainListedMemory {
   happenedFrom: DateTime
   happenedTo: DateTime
   properties: JSON!
+  """
+  What its votes count together now, as in the core; 0 without votes, below it when voted down.
+  """
+  score: Float!
+  """
+  Its links, both ways, to memories that are not deleted.
+  """
+  linkCount: Int!
 }
 
 type BrainActionConnection {
@@ -4543,7 +4554,7 @@ type FetchSyncSourcePayload {
   """
   announced: Boolean!
   """
-  Goodreads and IMDb exports, discovery scans, YouTube checks, TMDB refreshes and the Hungarian cinema schedule run in the background.
+  Goodreads and IMDb exports, discovery scans, YouTube checks, TMDB refreshes, the Hungarian cinema schedule and Teletál's menus run in the background.
   """
   queued: Boolean!
   """
@@ -5027,22 +5038,6 @@ enum TotalsGroup {
   ALL
 }
 
-enum AutomationDecisionStatus {
-  """
-  It waits for the owner.
-  """
-  OPEN
-  ANSWERED
-  """
-  Nobody answered in time.
-  """
-  EXPIRED
-  """
-  Taken back: it no longer mattered.
-  """
-  WITHDRAWN
-}
-
 enum AutomationTriggerKind {
   EVENT
   SCHEDULE
@@ -5071,6 +5066,22 @@ enum AutomationStepStatus {
 enum AutomationResolution {
   ACCEPT
   RETRY
+}
+
+enum AutomationDecisionStatus {
+  """
+  It waits for the owner.
+  """
+  OPEN
+  ANSWERED
+  """
+  Nobody answered in time.
+  """
+  EXPIRED
+  """
+  Taken back: it no longer mattered.
+  """
+  WITHDRAWN
 }
 
 """
@@ -5293,6 +5304,20 @@ enum BrainReferenceMark {
   The record is there but no longer opens.
   """
   BROKEN
+}
+
+"""
+What a list of memories starts with.
+"""
+enum BrainMemoryOrder {
+  """
+  The one that started latest; those without a time last, the latest recorded first.
+  """
+  LATEST
+  """
+  The highest score; alike, or without votes, the newest: when it started, or else was recorded.
+  """
+  SCORE
 }
 
 """
@@ -5856,6 +5881,16 @@ enum SyncItemLink {
   GUID
 }
 
+enum SyncRegion {
+  HU
+  US
+}
+
+enum SyncAnimeList {
+  WATCHING
+  PLANNED
+}
+
 """
 What a line of the menu is; a set menu has none.
 """
@@ -5894,16 +5929,6 @@ enum SyncAllergen {
   MOLLUSKS
 }
 
-enum SyncRegion {
-  HU
-  US
-}
-
-enum SyncAnimeList {
-  WATCHING
-  PLANNED
-}
-
 enum RenderJobState {
   QUEUED
   RUNNING
@@ -5919,6 +5944,34 @@ input RenameActivityInput {
   Left out: the description stays as it is.
   """
   description: String
+}
+
+input CreateAutomationRuleInput {
+  name: String!
+  document: JSON!
+  """
+  Default true.
+  """
+  notifyOnFailure: Boolean
+}
+
+input UpdateAutomationRuleInput {
+  id: ID!
+  name: String!
+  document: JSON!
+  """
+  Kept as it was when left out.
+  """
+  notifyOnFailure: Boolean
+}
+
+input RunAutomationRuleInput {
+  requestId: ID
+  id: ID!
+  """
+  The run's inputs (`trigger.inputs`; for an event rule also `trigger.data`, so it can be tried with made-up data).
+  """
+  inputs: JSON
 }
 
 """
@@ -5961,34 +6014,6 @@ input AnswerAutomationDecisionInput {
   From a button of the notification: the key its link carries.
   """
   buttonKey: String
-}
-
-input CreateAutomationRuleInput {
-  name: String!
-  document: JSON!
-  """
-  Default true.
-  """
-  notifyOnFailure: Boolean
-}
-
-input UpdateAutomationRuleInput {
-  id: ID!
-  name: String!
-  document: JSON!
-  """
-  Kept as it was when left out.
-  """
-  notifyOnFailure: Boolean
-}
-
-input RunAutomationRuleInput {
-  requestId: ID
-  id: ID!
-  """
-  The run's inputs (`trigger.inputs`; for an event rule also `trigger.data`, so it can be tried with made-up data).
-  """
-  inputs: JSON
 }
 
 """
@@ -7358,20 +7383,20 @@ input UpdateSyncSourceInput {
   itemLink: SyncItemLink
 }
 
-input ChooseSyncMangaSeriesInput {
-  malId: ID!
-  """
-  One of the manga's candidates.
-  """
-  seriesId: ID!
-}
-
 input ChooseSyncReleaseNameInput {
   malId: ID!
   """
   One of the names seen among the uploads.
   """
   releaseName: String!
+}
+
+input ChooseSyncMangaSeriesInput {
+  malId: ID!
+  """
+  One of the manga's candidates.
+  """
+  seriesId: ID!
 }
 
 input RenderSettingInput {

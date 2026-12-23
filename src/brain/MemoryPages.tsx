@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState, type FormEvent } from 'react';
 import { loadReminders, whenText, type AgendaEntry } from '../automations/agenda.ts';
 import { reminderLink } from '../automations/reminders.ts';
 import { useAvailable } from '../available.ts';
@@ -7,8 +7,11 @@ import type { PageProps } from '../shell/Shell.tsx';
 import { count, when } from '../ui/format.ts';
 import { Back, Chips, ErrorNote, Facts, PageHead, Pill, Sheet, WithLinks } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
+import { points } from './api.ts';
 import { couponPath } from './coupons.ts';
-import { makerName } from './makers.ts';
+import { Linked, LinkRow } from './Linked.tsx';
+import { AGENTS, makerName, type Mind } from './makers.ts';
+import { MindLabel, OwnerName } from './MindLabel.tsx';
 import {
   addNote,
   attachFile,
@@ -27,7 +30,6 @@ import {
   memoryPath,
   propertyFacts,
   referenceView,
-  relation,
   removeNote,
   restoreMemory,
   searchMemories,
@@ -50,33 +52,20 @@ export function MemoryPages(props: PageProps) {
   return <Memories {...props} />;
 }
 
-type RowProps = { to: string; navigate: (to: string) => void; title: ReactNode; sub: ReactNode; end?: ReactNode };
+const WHOSE = (owner: string): { value: Mind; label: string }[] => [{ value: 'OWNER', label: owner }, ...AGENTS];
 
-function LinkRow({ to, navigate, title, sub, end }: RowProps) {
-  return (
-    <a
-      className="r link"
-      href={to}
-      onClick={(e) => {
-        e.preventDefault();
-        navigate(to);
-      }}
-    >
-      <div className="t">
-        <b>{title}</b>
-        <span>{sub}</span>
-      </div>
-      {end !== undefined && <div className="end">{end}</div>}
-    </a>
-  );
-}
-
+/**
+ * The four minds, one at a time (`?mind=claude`, the owner's when none is named): its memories, the
+ * highest score first, of every kind or of one (`?kind=`), or those found by words (`?q=`).
+ */
 function Memories(props: PageProps) {
   const { token, search, navigate, onSessionExpired } = props;
   const { busy, error, run } = useApi(onSessionExpired);
   const words = (search.get('q') ?? '').trim();
-  const asked = KINDS.find((k) => k.kind === search.get('kind'))?.kind ?? null;
-  const kind: Kind | null = asked ?? (words === '' ? 'NOTE' : null);
+  const owner = useContext(OwnerName);
+  const minds = WHOSE(owner);
+  const mind: Mind = minds.find((m) => m.value.toLowerCase() === search.get('mind'))?.value ?? 'OWNER';
+  const kind: Kind | null = KINDS.find((k) => k.kind === search.get('kind'))?.kind ?? null;
   const [typed, setTyped] = useState(words);
   const [list, setList] = useState<ListPage | null>(null);
   const [found, setFound] = useState<Found | null>(null);
@@ -86,16 +75,16 @@ function Memories(props: PageProps) {
       run(async () => {
         setList(null);
         setFound(null);
-        if (words !== '') setFound(await searchMemories(token, words, kind));
-        else if (kind !== null) setList(await listMemories(token, kind, null));
+        if (words !== '') setFound(await searchMemories(token, words, kind, mind));
+        else setList(await listMemories(token, mind, kind, null));
       }),
-    [run, token, words, kind],
+    [run, token, words, kind, mind],
   );
   useEffect(() => void load(), [load]);
   useEffect(() => setTyped(words), [words]);
 
-  const address = (q: string, k: Kind | null) => {
-    const query = new URLSearchParams({ ...(q === '' ? {} : { q }), ...(k === null ? {} : { kind: k }) }).toString();
+  const address = (q: string, k: Kind | null, m: Mind = mind) => {
+    const query = new URLSearchParams({ ...(m === 'OWNER' ? {} : { mind: m.toLowerCase() }), ...(q === '' ? {} : { q }), ...(k === null ? {} : { kind: k }) }).toString();
     return query === '' ? LIST : `${LIST}?${query}`;
   };
   const submit = (e: FormEvent) => {
@@ -104,19 +93,22 @@ function Memories(props: PageProps) {
   };
   const more = () =>
     run(async () => {
-      if (list === null || kind === null) return;
-      const next = await listMemories(token, kind, list.pageInfo.endCursor);
+      if (list === null) return;
+      const next = await listMemories(token, mind, kind, list.pageInfo.endCursor);
       setList({ ...next, nodes: [...list.nodes, ...next.nodes] });
     });
-  const choices: { value: Kind | null; label: string }[] = [...(words === '' ? [] : [{ value: null, label: 'Everything' }]), ...KINDS.map((k) => ({ value: k.kind, label: k.many }))];
+  const choices: { value: Kind | null; label: string }[] = [{ value: null, label: 'Everything' }, ...KINDS.map((k) => ({ value: k.kind, label: k.many }))];
 
   return (
     <>
       <PageHead title="Brain" sub="What the hub remembers.">
-        <button className="btn primary" onClick={() => navigate(`${LIST}?new`)}>
-          New note
-        </button>
+        {mind === 'OWNER' && (
+          <button className="btn primary" onClick={() => navigate(`${LIST}?new`)}>
+            New note
+          </button>
+        )}
       </PageHead>
+      <Chips label="Whose memories" value={mind} choices={minds} onChange={(m) => navigate(address(words, kind, m))} />
       <form className="searchbar" role="search" onSubmit={submit}>
         <input type="search" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Words, or what it was about…" aria-label="Search memories" />
         <button className="btn primary">Search</button>
@@ -129,7 +121,7 @@ function Memories(props: PageProps) {
         <div className="card list" aria-label="Found">
           {found.hits.length === 0 && <p className="muted empty">Nothing found.</p>}
           {found.hits.map(({ memory, matchedIn }) => (
-            <LinkRow key={memory.id} to={memoryPath(memory.id)} navigate={navigate} title={memory.title} sub={[kindName(memory.kind), matchedIn.length === 0 ? null : `in ${matchedIn.join(', ')}`].filter((s) => s !== null).join(' · ')} end={memory.happenedFrom === null ? undefined : when(memory.happenedFrom)} />
+            <LinkRow key={memory.id} to={memoryPath(memory.id)} navigate={navigate} title={memory.title} sub={[kindName(memory.kind), memory.happenedFrom === null ? null : when(memory.happenedFrom), matchedIn.length === 0 ? null : `in ${matchedIn.join(', ')}`].filter((s) => s !== null).join(' · ')} end={<MindLabel id={memory.id} />} />
           ))}
         </div>
       )}
@@ -139,7 +131,7 @@ function Memories(props: PageProps) {
           <div className="card list" aria-label="Memories">
             {list.nodes.length === 0 && <p className="muted empty">None yet.</p>}
             {list.nodes.map((m) => (
-              <LinkRow key={m.id} to={memoryPath(m.id)} navigate={navigate} title={m.title} sub={listLine(m)} />
+              <LinkRow key={m.id} to={memoryPath(m.id)} navigate={navigate} title={m.title} sub={listLine(m, kind === null)} end={<><MindLabel id={m.id} />{m.score !== 0 && <span className="score">{points(m.score)}</span>}</>} />
             ))}
             {list.pageInfo.hasNextPage && (
               <button className="btn more" disabled={busy} onClick={() => void more()}>
@@ -230,7 +222,6 @@ function MemoryView({ token, id, navigate, onSessionExpired }: PageProps & { id:
   if (memory === null) return <>{back}<p className="muted">There is no such memory.</p></>;
 
   const deleted = memory.deletedAt !== null;
-  const links = memory.links.filter((l) => !l.other.deleted);
   const place = memory.happenedIn;
   const page = bookmarked(memory);
   const write = (note: Note | 'new') => {
@@ -255,7 +246,7 @@ function MemoryView({ token, id, navigate, onSessionExpired }: PageProps & { id:
   return (
     <>
       {back}
-      <PageHead title={memory.title} sub={[kindName(memory.kind), happenedText(memory.happenedFrom, memory.happenedTo)].filter((s) => s !== null).join(' · ')}>
+      <PageHead title={memory.title} sub={<><MindLabel id={id} /> {[kindName(memory.kind), happenedText(memory.happenedFrom, memory.happenedTo)].filter((s) => s !== null).join(' · ')}</>}>
         {memory.kind === 'COUPON' && !deleted && (
           <button className="btn primary" onClick={() => navigate(couponPath(id))}>
             Show the barcode
@@ -383,23 +374,14 @@ function MemoryView({ token, id, navigate, onSessionExpired }: PageProps & { id:
         </>
       )}
 
-      {links.length > 0 && (
-        <>
-          <h2>Linked</h2>
-          <div className="card list" aria-label="Linked">
-            {links.map((l) => (
-              <LinkRow key={l.id} to={memoryPath(l.other.id)} navigate={navigate} title={l.other.title} sub={`${relation(l)} · ${kindName(l.other.kind)}`} />
-            ))}
-          </div>
-        </>
-      )}
+      <Linked links={memory.links} navigate={navigate} />
 
       {memory.happenedHereCount > 0 && (
         <>
           <h2>Happened here ({count(memory.happenedHereCount)})</h2>
           <div className="card list" aria-label="Happened here">
             {memory.happenedHere.map((m) => (
-              <LinkRow key={m.id} to={memoryPath(m.id)} navigate={navigate} title={m.title} sub={kindName(m.kind)} end={m.happenedFrom === null ? undefined : when(m.happenedFrom)} />
+              <LinkRow key={m.id} to={memoryPath(m.id)} navigate={navigate} title={m.title} sub={[kindName(m.kind), m.happenedFrom === null ? null : when(m.happenedFrom)].filter((s) => s !== null).join(' · ')} end={<MindLabel id={m.id} />} />
             ))}
           </div>
         </>

@@ -199,8 +199,8 @@ function GuidanceCard({ title, memoryId, token, navigate, onSessionExpired, onDe
             </>
           )}
           <p>
-            <InnerLink to={`/mind?memory=${encodeURIComponent(memoryId)}`} navigate={navigate}>
-              Open it in Mind
+            <InnerLink to={`/agents?memory=${encodeURIComponent(memoryId)}`} navigate={navigate}>
+              Open it in Agents
             </InnerLink>
           </p>
         </>

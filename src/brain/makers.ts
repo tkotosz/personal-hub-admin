@@ -10,6 +10,18 @@ export const AGENTS: { value: Agent; label: string }[] = [
   { value: 'GEMINI', label: 'Gemini' },
 ];
 
+/** One memory space of the brain: the owner's, or an agent's own. */
+export type Mind = Agent | 'OWNER';
+
+/** The mind a memory's id starts with (`claude/<uuid>`); one this app does not know as it is. */
+export const mindOf = (memoryId: string): string => memoryId.slice(0, memoryId.indexOf('/')).toUpperCase();
+
+/** The owner's first name as the login gives it. */
+export const firstName = (name: string | undefined): string => name?.trim().split(/\s+/)[0] || 'You';
+
+/** Whose mind it is, by name. */
+export const mindLabel = (mind: string, owner: string): string => (mind === 'OWNER' ? owner : (AGENTS.find((a) => a.value === mind)?.label ?? mind.toLowerCase()));
+
 export const agentName = (agent: Agent): string => AGENTS.find((a) => a.value === agent)?.label ?? agent;
 
 /** Who made it, inside a sentence: `by you`, `by Claude`; one this app does not know by its own name. */

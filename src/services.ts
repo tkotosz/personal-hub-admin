@@ -51,7 +51,7 @@ export const SERVICES: Service[] = [
   { id: 'automations', name: 'Automations', sign: '↻', path: '/automations', field: 'automationRules' },
   { id: 'connections', name: 'Connections', sign: '⚿', path: '/connections', field: 'connectionsStatus' },
   { id: 'sync', name: 'Sources', sign: '⇣', path: '/sources', field: 'syncSources' },
-  { id: 'brain', name: 'Mind', sign: '✦', path: '/mind', field: 'brainGuidance' },
+  { id: 'brain', name: 'Agents', sign: '✦', path: '/agents', field: 'brainGuidance' },
   { id: 'journal', name: 'Journal', sign: '≡', path: '/journal', field: 'journalEvents' },
   { id: 'search', name: 'Search', sign: '⌕', path: '/search', field: 'search' },
 ];

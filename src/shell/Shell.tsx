@@ -9,7 +9,9 @@ import { ReminderPages } from '../automations/ReminderPages.tsx';
 import { RemindersPage } from '../automations/RemindersPage.tsx';
 import { reminderRoute } from '../automations/reminders.ts';
 import { MemoryPages } from '../brain/MemoryPages.tsx';
-import { MindPage } from '../brain/MindPage.tsx';
+import { AgentsPage } from '../brain/AgentsPage.tsx';
+import { firstName } from '../brain/makers.ts';
+import { OwnerName } from '../brain/MindLabel.tsx';
 import { BillsPage } from '../bills/BillsPage.tsx';
 import { ConnectionsPage } from '../connections/ConnectionsPage.tsx';
 import { SourcesPage } from '../sync/SourcesPage.tsx';
@@ -215,7 +217,9 @@ export function Shell({ token, profile, onSignOut, onSessionExpired }: Props) {
         </header>
 
         <main className="content">
-          <Page page={page} name={name} onEditing={setEditing} />
+          <OwnerName.Provider value={firstName(profile.name)}>
+            <Page page={page} name={name} onEditing={setEditing} />
+          </OwnerName.Provider>
         </main>
 
         <nav className="tabs" aria-label="Main">
@@ -272,7 +276,8 @@ function Page({ page, name, onEditing }: { page: PageProps; name: string | null;
   if (path === '/photos') return <PhotosPage {...page} />;
   if (path === '/mail') return <MailPage {...page} />;
   if (path === '/brain/memories' || path.startsWith('/brain/memories/')) return <MemoryPages {...page} />;
-  if (path === '/mind') return <MindPage {...page} />;
+  // `/mind` is its earlier address: links in old notifications and the agents' connector still lead here.
+  if (path === '/agents' || /^\/mind$/.test(path)) return <AgentsPage {...page} />;
   if (path === '/coupons' || path.startsWith('/coupons/'))
     return (
       <Suspense fallback={<p className="muted">Loading…</p>}>
