@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { PageProps } from '../shell/Shell.tsx';
 import { ErrorNote } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
@@ -21,10 +21,12 @@ export function MovieList({ movies, now }: { movies: WaitedMovie[]; now: Date })
       {movie.release === null
         ? <span>Looked for as {movie.names.map(name => name.title + (name.needsYear ? ' (with the year)' : '')).join(', ')}</span>
         : <span>On nCore: {movie.releaseUrl === null ? movie.release
-          : <a href={movie.releaseUrl} target="_blank" rel="noreferrer">{movie.release}</a>}</span>}
-      {movie.trailers.length > 0 && <span>Trailers: {movie.trailers.map((trailer, i) => <Fragment key={trailer.video}>
-        {i > 0 && ', '}<a href={'/sources?trailer=' + trailer.video}>{trailer.name}</a>{trailer.language === 'hu' && ' (Hungarian)'}
-      </Fragment>)}</span>}
+          : <a className="lit" href={movie.releaseUrl} target="_blank" rel="noreferrer">{movie.release}</a>}</span>}
+      {movie.trailers.length > 0 && <div className="opts" role="group" aria-label={'Trailers of ' + movie.title}>
+        {movie.trailers.map(trailer => <a key={trailer.video} className="btn play" href={'/sources?trailer=' + trailer.video}>
+          <i aria-hidden="true">▶</i><span>{trailer.name}</span>{trailer.language === 'hu' && <small>Hungarian</small>}
+        </a>)}
+      </div>}
     </div>
   </div>);
 }

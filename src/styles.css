@@ -308,3 +308,10 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; margin:
 
 /* YouTube's player */
 .player { display: block; width: 100%; max-width: 960px; min-height: 200px; aspect-ratio: 16 / 9; border: 0; border-radius: 12px; background: #000; }
+/* a trailer to play: a long name is cut, the button stays in the row */
+.btn.play { max-width: 100%; min-height: 36px; }
+.btn.play i { color: var(--accent); font-style: normal; font-size: 11px; }
+.btn.play span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; }
+.btn.play small { color: var(--muted); }
+.btn.play:hover { border-color: var(--accent); }
+.lit { color: var(--accent); }
