@@ -309,6 +309,19 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; margin:
 .credit a { text-decoration: underline; }
 .find-place { display: flex; gap: 8px; margin-bottom: 8px; }
 
+/* Food: a day's meals, and the sheet that tells what one was */
+.day-nav { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
+.day-nav label { flex: 1; position: relative; text-align: center; padding: 7px 0; }
+.day-nav input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.day-nav label:focus-within b { color: var(--accent); }
+.meal-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.meal-head h2 { margin: 0; }
+.meal-head .btn { margin-left: auto; }
+.meal-lines .amount { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 12px; }
+.meal-lines .amount input { width: 64px; text-align: right; }
+.picks { margin-top: 6px; }
+.form.once { grid-template-columns: 1fr 90px auto; align-items: end; }
+
 /* Photos: square thumbnails, as many beside each other as fit; a video's length in the corner */
 .photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 4px; }
 .photos a { position: relative; aspect-ratio: 1; overflow: hidden; border-radius: 8px; background: var(--card2); display: grid; place-items: center; }

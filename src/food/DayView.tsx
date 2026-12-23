@@ -1,0 +1,172 @@
+import { useCallback, useEffect, useState } from 'react';
+import type { PageProps } from '../shell/Shell.tsx';
+import { addDays, shortDay, today } from '../ui/days.ts';
+import { ErrorNote, Rows } from '../ui/parts.tsx';
+import { useApi } from '../useApi.ts';
+import { getDay, getTable, removeMeal, saveMeal, type DayDish, type FoodDay, type FoodTable, type LineInput, type Meal, type MealKind } from './api.ts';
+import { MealSheet } from './MealSheet.tsx';
+import { amountText, kcalText, MEAL_NAMES, MEALS, missingText, plain } from './words.ts';
+
+const isDay = (text: string | null): text is string => text !== null && /^\d{4}-\d{2}-\d{2}$/.test(text) && !Number.isNaN(Date.parse(text));
+
+/** One day (`?day=2027-01-04`, today without it): its meals with their calories, each to be told or changed. */
+export function DayView({ token, search, navigate, onSessionExpired }: PageProps) {
+  const now = today();
+  const asked = search.get('day');
+  const day = isDay(asked) ? asked : now;
+  const { busy, error, run, succeeded } = useApi(onSessionExpired);
+  const [shown, setShown] = useState<{ eaten: FoodDay; ordered: DayDish[] } | null>(null);
+  const [table, setTable] = useState<FoodTable | null>(null);
+  const [telling, setTelling] = useState<MealKind | null>(null);
+
+  const reload = useCallback(() => run(async () => setShown(await getDay(token, day))), [run, token, day]);
+  useEffect(() => void reload(), [reload]);
+
+  const go = (to: string) => navigate(to === now ? '/food' : `/food?day=${to}`);
+  const open = async (kind: MealKind) => {
+    const foods = await run(() => getTable(token));
+    if (foods === undefined) return;
+    setTable(foods);
+    setTelling(kind);
+  };
+  const change = async (action: () => ReturnType<typeof saveMeal>) => {
+    const answer = await run(action);
+    if (!succeeded(answer) || !answer?.day || shown === null) return;
+    setShown({ ...shown, eaten: answer.day });
+    setTelling(null);
+  };
+
+  // the last day stays until the next one is here, so that its numbers are never under another day's name
+  const current = shown?.eaten.day === day ? shown : null;
+  const mealOf = (kind: MealKind) => current?.eaten.meals.find((meal) => meal.kind === kind);
+  return (
+    <>
+      <div className="day-nav">
+        <button className="btn" aria-label="The day before" onClick={() => go(addDays(day, -1))}>
+          ‹
+        </button>
+        <label>
+          <b>{day === now ? 'Today' : shortDay(day)}</b>
+          <input type="date" aria-label="Day" value={day} onChange={(e) => isDay(e.target.value) && go(e.target.value)} />
+        </label>
+        <button className="btn" aria-label="The day after" onClick={() => go(addDays(day, 1))}>
+          ›
+        </button>
+      </div>
+      <ErrorNote message={telling === null ? error : null} onRetry={() => void reload()} />
+      {current === null && error === null && <p className="muted">Loading…</p>}
+      {current !== null && day > now && <Coming dishes={current.ordered} />}
+      {current !== null && day <= now && (
+        <>
+          <Eaten day={current.eaten} />
+          {MEALS.map((kind) => (
+            <MealCard key={kind} kind={kind} meal={mealOf(kind)} busy={busy} onTell={() => void open(kind)} onNothing={() => void change(() => saveMeal(token, day, kind, []))} />
+          ))}
+        </>
+      )}
+      {telling !== null && table !== null && current !== null && (
+        <MealSheet
+          day={day}
+          kind={telling}
+          meal={mealOf(telling)}
+          dishes={current.ordered}
+          table={table}
+          busy={busy}
+          error={error}
+          onClose={() => setTelling(null)}
+          onSave={(lines: LineInput[]) => void change(() => saveMeal(token, day, telling, lines))}
+          onForget={() => void change(() => removeMeal(token, day, telling))}
+        />
+      )}
+    </>
+  );
+}
+
+/** What the day adds up to, and what is missing from it. */
+function Eaten({ day }: { day: FoodDay }) {
+  const missing = missingText(day.missing);
+  const stats: [number | null, string][] = [
+    [day.values.protein, 'protein'],
+    [day.values.carbohydrate, 'carbohydrate'],
+    [day.values.fat, 'fat'],
+  ];
+  return (
+    <section className="card latest-health" aria-label="Eaten">
+      <div>
+        <div className="number">{kcalText(day.values.kcal)}</div>
+        <div className="muted">{missing ?? 'eaten'}</div>
+        {!day.complete && <div className="warn">The calories of something are not known yet</div>}
+      </div>
+      <div className="stats">
+        {day.values.kcal > 0 &&
+          stats.map(
+            ([grams, name]) =>
+              grams !== null && (
+                <div key={name}>
+                  <b>{Math.round(grams)} g</b>
+                  <span>{name}</span>
+                </div>
+              ),
+          )}
+      </div>
+    </section>
+  );
+}
+
+/** One meal of the day: what it was, or that nobody told of it yet. */
+function MealCard({ kind, meal, busy, onTell, onNothing }: { kind: MealKind; meal: Meal | undefined; busy: boolean; onTell: () => void; onNothing: () => void }) {
+  const name = MEAL_NAMES[kind];
+  return (
+    <section className="card" aria-label={name}>
+      <div className="meal-head">
+        <h2>{name}</h2>
+        {meal !== undefined && meal.lines.length > 0 && <span className="muted">{meal.kcal === null ? 'not known yet' : kcalText(meal.kcal)}</span>}
+        <button className="btn small" disabled={busy} onClick={onTell} aria-label={meal === undefined ? `Add ${name.toLowerCase()}` : `Change ${name.toLowerCase()}`}>
+          {meal === undefined ? 'Add' : 'Change'}
+        </button>
+      </div>
+      {meal === undefined ? (
+        kind !== 'SNACK' && (
+          <p className="muted empty">
+            Not entered yet.{' '}
+            <button className="btn small quiet" disabled={busy} onClick={onNothing}>
+              Nothing eaten
+            </button>
+          </p>
+        )
+      ) : (
+        <Rows
+          empty="Nothing eaten"
+          rows={meal.lines.map((line, index) => ({
+            key: `${index}:${line.name}`,
+            wrap: true,
+            title: line.name,
+            sub: [line.dishCode, line.amount !== null && line.unit !== null ? amountText(line.amount, line.unit) : null].filter((part) => part !== null).join(' · ') || undefined,
+            end: line.values === null ? '?' : kcalText(line.values.kcal),
+          }))}
+        />
+      )}
+      {meal?.ordered && <p className="muted empty">As ordered, one portion of each. Change it if it was eaten otherwise.</p>}
+    </section>
+  );
+}
+
+/** A day to come: only what was ordered for it is known. */
+function Coming({ dishes }: { dishes: DayDish[] }) {
+  return (
+    <section className="card" aria-label="Ordered">
+      <h2>Lunch</h2>
+      <Rows
+        empty="Nothing ordered"
+        rows={dishes.map((dish) => ({
+          key: dish.code,
+          lead: dish.photo === null ? undefined : <img className="thumb" src={dish.photo} alt="" loading="lazy" />,
+          wrap: true,
+          title: dish.name,
+          sub: dish.quantity === 1 ? dish.code : `${dish.code} · ${plain(dish.quantity)} portions`,
+          end: dish.kcal === null ? undefined : kcalText(dish.kcal),
+        }))}
+      />
+    </section>
+  );
+}

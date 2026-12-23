@@ -1,8 +1,7 @@
 import { countdown, shortDay, today } from '../ui/days.ts';
 import { Rows } from '../ui/parts.tsx';
 import { nextLunch, type OrderedDays } from './ordered.ts';
-
-const kcalText = (kcal: number): string => `${Math.round(kcal).toLocaleString('en-US')} kcal`;
+import { kcalText } from './words.ts';
 
 /** "Today", "Tomorrow", or the day itself. */
 function dayName(day: string, now: Date): string {

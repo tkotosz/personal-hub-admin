@@ -2,10 +2,11 @@ import { useAvailable } from '../available.ts';
 import { service, type ServiceId } from '../services.ts';
 import { ServiceIcon, Sheet } from '../ui/parts.tsx';
 
-/** What + offers: each opens its form on the service's page (`?new`, `?upload`). */
+/** What + offers: each opens its form on the service's page (`?new`, `?upload`), or the page it is added on. */
 const ENTRIES: { service: ServiceId; title: string; description: string; to: string; sign?: string }[] = [
   { service: 'automations', title: 'Reminder', description: 'on a day, once or again and again', to: '/reminders?new', sign: '⏰\uFE0E' },
   { service: 'brain', title: 'Note', description: 'something to remember', to: '/brain/memories?new', sign: '❋' },
+  { service: 'food', title: 'Meal', description: 'what you ate today', to: '/food' },
   { service: 'inventory', title: 'Inventory item', description: 'something you own, with its purchase', to: '/inventory?new' },
   { service: 'media', title: 'Media entry', description: 'a film, book, game or series', to: '/media?new' },
   { service: 'wornways', title: 'Replay video', description: 'of an activity', to: '/videos?new' },

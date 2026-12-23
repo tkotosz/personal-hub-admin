@@ -41,7 +41,7 @@ export type Service = {
 export const SERVICES: Service[] = [
   { id: 'activities', name: 'Activities', sign: '⚲', path: '/activities', field: 'activities' },
   { id: 'health', name: 'Health', sign: '♥\uFE0E', path: '/weight', field: 'weighIns' },
-  { id: 'food', name: 'Tálválogató', sign: '♨\uFE0E', path: '/lunch', field: 'foodTeletalWeeks' },
+  { id: 'food', name: 'Food', sign: '♨\uFE0E', path: '/food', field: 'foodDays' },
   { id: 'weather', name: 'Weather', sign: '☂\uFE0E', path: '/weather', field: 'weatherPlaces' },
   { id: 'wornways', name: 'Videos', sign: '▶', path: '/videos', field: 'videos' },
   { id: 'photos', name: 'Photos', sign: '▣', path: '/photos', field: 'photos' },
@@ -64,6 +64,7 @@ export const SERVICES: Service[] = [
 export type AppPage = Pick<Service, 'name' | 'sign' | 'path' | 'field'> & { service: ServiceId };
 
 const MORE_PAGES: AppPage[] = [
+  { service: 'food', name: 'Tálválogató', sign: '☑\uFE0E', path: '/lunch', field: 'foodTeletalWeeks' },
   { service: 'automations', name: 'To decide', sign: '⚖\uFE0E', path: '/decisions', field: 'automationDecisions' },
   { service: 'automations', name: 'Reminders', sign: '⏰\uFE0E', path: '/reminders', field: 'automationAgenda' },
   { service: 'mail', name: 'nilmail', sign: '⇄', path: '/mail/sort', field: 'mailConversations' },
