@@ -1,3 +1,5 @@
+import type { RoomDefinition, RoomDrive } from './room.ts';
+import { event, link } from './routes.ts';
 import { $, set } from './dom.ts';
 import { phase } from './motion.ts';
 import { at, brassLight, cls, coral, dot, gold, grad, ivory, night, oval, paper, path, rect, repeat, steel, teal } from './svg.ts';
@@ -222,7 +224,7 @@ export function animeArt() {
   return s;
 }
 
-export function animeDrive(tower: Tower) {
+function animeDrive(tower: Tower): RoomDrive {
   const petals = document.querySelectorAll('.sakura-petal'),
     duel = duelDrive();
   const head = $('#tatami-reader .turn-head'),
@@ -261,5 +263,18 @@ export function animeDrive(tower: Tower) {
     show(id);
   }
   show('anime');
-  return { tick, replay };
+  return { tick: tower.reduced ? undefined : tick, replays: () => ({ heading: 'Preview · simulated', choices: animeModes }), replay };
 }
+
+/** A tatami room with a screen, a shelf of manga and cherry blossoms outside. */
+export const anime: RoomDefinition = {
+  key: 'anime',
+  name: 'Anime & Manga',
+  about: 'Anime and manga in the Media collection, including MyAnimeList imports.',
+  page: '/media?kind=ANIME',
+  seed: 715575438,
+  color: '#ff9ed2',
+  art: () => animeArt,
+  routes: [event('anime', 'search', 'Search index update'), link('Planned', 'Linked memories', 'anime', 'brain')],
+  drive: animeDrive,
+};

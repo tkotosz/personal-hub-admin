@@ -1,3 +1,5 @@
+import type { RoomDefinition, RoomDrive } from './room.ts';
+import { event, link } from './routes.ts';
 import { phase as ease } from './motion.ts';
 import type { HubEvent } from './demo.ts';
 import { $, find, set } from './dom.ts';
@@ -74,7 +76,7 @@ export function billingArt(w: number, h: number, F: number) {
   );
 }
 
-export function billingDrive(tower: Tower) {
+function billingDrive(tower: Tower): RoomDrive {
   const room = $('#room-bills'),
     sign = find(room, '.room-sign');
   const clerk = $('#accountant'),
@@ -255,11 +257,27 @@ export function billingDrive(tower: Tower) {
   return {
     tick,
     arrive,
+    busy: (event) => selected && event.to.includes('bills'),
+    replays: () => ({ note: `June · ${summary()}`, heading: 'Preview billing · simulated', choices: scenes() }),
     replay,
-    scenes,
-    summary,
-    get selected() {
-      return selected;
-    },
   };
 }
+
+/** An accountant who puts each bill on the pile of its flat. */
+export const bills: RoomDefinition = {
+  key: 'bills',
+  name: 'Billing Department',
+  about: 'Bills are paid automatically. Pending bills are waiting to be attached to a monthly settlement for their flat.',
+  page: '/bills',
+  seed: 715575438,
+  nameSize: 8.1,
+  color: '#9ee07f',
+  art: () => billingArt,
+  routes: [
+    event('files', 'bills', 'File created or moved'),
+    event('bills', 'search', 'Search index update'),
+    event('bills', 'notifier', 'Notification requested'),
+    link('Planned', 'Linked memories', 'bills', 'brain'),
+  ],
+  drive: billingDrive,
+};

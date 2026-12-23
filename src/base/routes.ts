@@ -1,65 +1,45 @@
 import type { RoomKey, TowerData } from './demo.ts';
 import { $, byId } from './dom.ts';
-import { accessPath, archivePath, CORE, notificationPath, PORTS, type Point } from './layout.ts';
+import { accessPath, type Building, CORE, handoverPath, notificationPath, type Point } from './layout.ts';
 import { coral, gold, lilac, night, path, teal } from './svg.ts';
 import type { Tower } from './tower.ts';
 
 type Kind = 'Credentials' | 'Events' | 'Access' | 'Planned';
-/** One way through the tower. Each step is also a place to jump to: a room, or a mast (`ext-…`). */
-type Route = { kind: Kind; description: string; steps: string[] };
+/** One way through the tower. Each step is also a place to jump to: a part, a room, or a mast (`ext-…`). */
+export type Route = { kind: Kind; description: string; steps: string[] };
 
-/** The representative links between the services: who uses whose key, and who hears what. */
-function routesOf(data: TowerData): Route[] {
-  const routes: Route[] = [];
-  const link = (kind: Kind, description: string, ...steps: string[]) => routes.push({ kind, description, steps });
-  const event = (from: RoomKey, to: RoomKey, description: string) => link('Events', description, from, 'core', to);
+export const link = (kind: Kind, description: string, ...steps: string[]): Route => ({ kind, description, steps });
+/** One that goes over the broker. */
+export const event = (from: RoomKey, to: RoomKey, description: string): Route => link('Events', description, from, 'core', to);
 
-  for (const provider of data.outside)
-    for (const room of provider.for) link('Credentials', provider.name + ' access', 'ext-' + provider.key, 'connections', room);
-  event('files', 'bills', 'File created or moved');
-  event('connections', 'mail', 'Gmail access granted');
-  event('brain', 'search', 'Memory indexed');
-  event('search', 'brain', 'Reindex requested');
-  for (const room of ['activities', 'bills', 'files', 'inventory', 'library', 'cinema', 'gaming', 'anime'] as const)
-    event(room, 'search', 'Search index update');
-  for (const room of ['bills', 'inventory', 'connections', 'sync', 'automations'] as const) event(room, 'notifier', 'Notification requested');
-  for (const room of ['mail', 'sync', 'brain'] as const) event(room, 'automations', 'Check event against rules');
-  link('Access', 'Archive mail directly', 'automations', 'mail');
-  link('Access', 'Agent tools', 'agents', 'brain');
-  link('Access', 'Owner access', 'admin', 'brain');
-  link('Access', 'Home layout', 'admin', 'preferences');
-  link('Access', 'Morning edition', 'sync', 'morning');
-  link('Access', 'Shared file', 'shares', 'files');
-  for (const room of [
-    'activities',
-    'mail',
-    'library',
-    'cinema',
-    'gaming',
-    'anime',
-    'inventory',
-    'bills',
-    'sync',
-    'morning',
-    'automations',
-    'files',
-    'journal',
-  ]) {
-    link('Planned', 'Linked memories', room, 'brain');
-  }
-  return routes;
+/** The links between the parts of the building. Those of a room are in its definition. */
+const PARTS: Route[] = [
+  event('files', 'search', 'Search index update'),
+  ...['connections', 'sync', 'automations'].map((part) => event(part, 'notifier', 'Notification requested')),
+  event('sync', 'automations', 'Check event against rules'),
+  link('Access', 'Home layout', 'admin', 'preferences'),
+  link('Access', 'Shared file', 'shares', 'files'),
+];
+
+/** The representative links between what is in the tower: who uses whose key, and who hears what. */
+export function routesOf(data: TowerData, { floors, ports }: Building): Route[] {
+  const credentials = data.outside.flatMap(({ key, name, for: users }) =>
+    users.map((user) => link('Credentials', name + ' access', 'ext-' + key, 'connections', user)),
+  );
+  const rooms = floors.flatMap((floor) => floor.rooms).flatMap(({ room }) => room.routes ?? []);
+  return [...credentials, ...rooms, ...PARTS].filter(({ steps }) => steps.every((step) => step.startsWith('ext-') || ports[step] !== undefined));
 }
 
 const line = (points: Point[]) => 'M' + points.map((p) => p.join(' ')).join('L');
 const drawn = (id: string) => byId(id).querySelector('path')!.getAttribute('d')!;
 
 /** The map of who talks to whom, and the tracing of one route through the building. */
-export function routeMap(tower: Tower) {
+export function routeMap(tower: Tower, building: Building) {
   const { data } = tower;
-  const routes = routesOf(data);
+  const routes = routesOf(data, building);
   const root = $<HTMLElement>('#base');
   const steps = $<HTMLElement>('#steps');
-  const nameOf = (step: string) => (step.startsWith('ext-') ? data.outside.find((o) => 'ext-' + o.key === step)!.name : data.rooms[step as RoomKey].name);
+  const nameOf = (step: string) => (step.startsWith('ext-') ? data.outside.find((o) => 'ext-' + o.key === step)!.name : data.rooms[step].name);
 
   /** The routes through a room or mast, or all of them, folded by kind. */
   function list(step?: string): string {
@@ -111,12 +91,12 @@ export function routeMap(tower: Tower) {
     if (kind === 'Credentials') {
       d = drawn('lead-' + from.slice(4)) + ' ' + drawn('feed-' + to);
     } else {
-      const start = from === 'automations' && kind === 'Events' ? notificationPath : PORTS[from as RoomKey];
-      const end = PORTS[to as RoomKey];
+      const start = from === 'automations' && kind === 'Events' ? notificationPath : building.ports[from]!;
+      const end = building.ports[to]!;
       if (kind === 'Events') {
         d = line(start.slice(0, -1)) + line(end.slice(0, -1));
         air = path(line([start.at(-2)!, CORE, end.at(-2)!]), 'none', teal, 1.6, 'stroke-dasharray="1 4"');
-      } else d = line(from === 'automations' && to === 'mail' ? archivePath() : accessPath(start[0], end[0]));
+      } else d = line(from === 'automations' ? handoverPath(building, to) : accessPath(start[0], [end[0]]));
     }
     const color = { Credentials: gold, Events: teal, Access: lilac, Planned: coral }[kind];
     const dashes = kind === 'Planned' ? 'stroke-dasharray="4 4"' : '';

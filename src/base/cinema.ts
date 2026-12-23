@@ -1,3 +1,5 @@
+import type { RoomDefinition, RoomDrive } from './room.ts';
+import { event, link } from './routes.ts';
 import { $, set } from './dom.ts';
 import { phase } from './motion.ts';
 import { at, brass, brassLight, cls, coral, dot, gold, grad, ivory, night, oval, path, rect, repeat, steel, steelLight, teal } from './svg.ts';
@@ -158,7 +160,7 @@ export function cinemaArt() {
   );
 }
 
-export function cinemaDrive(tower: Tower) {
+function cinemaDrive(tower: Tower): RoomDrive {
   const screen = $('#film-screen'),
     curtains = document.querySelectorAll('.cinema-drape');
   const beam = $('#projector-beam'),
@@ -223,5 +225,25 @@ export function cinemaDrive(tower: Tower) {
     change(id);
   }
   tick(0);
-  return { change, replay, tick };
+  return {
+    tick: tower.reduced ? undefined : tick,
+    happened: (event) => {
+      if (event.from === 'cinema' && event.type === 'media.searchDocument.updated') change();
+    },
+    replays: () => ({ heading: 'Choose a feature · simulated', choices: cinemaFilms }),
+    replay,
+  };
 }
+
+/** A film on the screen, and one viewer with popcorn. */
+export const cinema: RoomDefinition = {
+  key: 'cinema',
+  name: 'Cinema',
+  about: 'Movies and series in the Media collection. A newly logged movie changes the feature.',
+  page: '/media?kind=MOVIE',
+  seed: 715575438,
+  color: '#ff9ed2',
+  art: () => cinemaArt,
+  routes: [event('cinema', 'search', 'Search index update'), link('Planned', 'Linked memories', 'cinema', 'brain')],
+  drive: cinemaDrive,
+};

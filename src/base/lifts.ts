@@ -1,14 +1,10 @@
 import { byId, find, set } from './dom.ts';
 import { person } from './figures.ts';
-import { CORE_TOP, FLOORS, GROUND, ROOF } from './layout.ts';
-import { at, coral, dot, gold, lilac, night, path, rect, repeat, steel, steelLight, teal, W } from './svg.ts';
+import { type Building, ROOF } from './layout.ts';
+import { at, coral, dot, fromSeed, gold, lilac, night, path, rand, rect, repeat, steel, steelLight, teal, W } from './svg.ts';
 import type { Tower } from './tower.ts';
 
 // Both shafts use the same local coordinates. Positive x faces the tower.
-export function liftStops() {
-  return [ROOF - 2, CORE_TOP + 90, CORE_TOP + 233, ...FLOORS.slice(1).map(([y, h]) => y + h - 6), GROUND + 144];
-}
-
 // The shaft is centered at x=-9 on the left. From the outside in, the
 // column, car and service wall occupy -25..-20, -20..2 and 2..20.
 export function liftLayer(side: number, art: string, id = '') {
@@ -16,8 +12,7 @@ export function liftLayer(side: number, art: string, id = '') {
 }
 
 // Behind the signal and credential wires, an opaque wall closes the cutaway.
-export function liftStructure(side: number) {
-  const floors = liftStops();
+export function liftStructure({ stops: floors }: Building, side: number) {
   const top = floors[0] - 52,
     bottom = floors.at(-1)! + 8;
   const height = bottom - top;
@@ -91,8 +86,7 @@ export function landing(y: number) {
   );
 }
 
-export function liftShaft(side: number) {
-  const floors = liftStops();
+export function liftShaft({ stops: floors }: Building, side: number) {
   const top = floors[0] - 52;
   const accent = side ? '#ffd08b' : '#7ce6da';
   let art = rect(11.5, ROOF, 13.7, floors.at(-1)! - ROOF, '#6584b424') + rect(16, ROOF, 1.2, floors.at(-1)! - ROOF, '#ffffff18') + floors.map(landing).join('');
@@ -119,9 +113,15 @@ export function liftShaft(side: number) {
   return liftLayer(side, art, `id="lift-${side}"`);
 }
 
-export function liftDrive(tower: Tower, side: number) {
-  const stops = liftStops();
-  const route = side ? [3, 0, 2, 5, 8, 9, 7, 4, 6, 1] : [1, 3, 2, 4, 7, 9, 8, 6, 5, 0];
+/** Every stop once, in no apparent order, from `first` on; then the same again. */
+export function liftTrip(count: number, first: number): number[] {
+  const left = Array.from({ length: count }, (_, i) => i).filter((i) => i !== first);
+  const next = () => left.splice(rand(left.length), 1)[0];
+  return [first, ...fromSeed(first * 7919, () => Array.from({ length: count - 1 }, next))];
+}
+
+export function liftDrive(tower: Tower, { stops }: Building, side: number) {
+  const route = liftTrip(stops.length, side ? 3 : 1);
   const root = byId('lift-' + side);
   const car = find(root, '.lift-car'),
     cable = find(root, '.hoist');

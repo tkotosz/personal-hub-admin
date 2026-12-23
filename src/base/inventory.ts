@@ -1,3 +1,5 @@
+import type { RoomDefinition, RoomDrive } from './room.ts';
+import { event, link } from './routes.ts';
 import { $, find, set } from './dom.ts';
 import { lampFix, person } from './figures.ts';
 import { phase } from './motion.ts';
@@ -112,7 +114,7 @@ export function inventoryArt(w: number, h: number, F: number) {
   );
 }
 
-export function inventoryDrive(tower: Tower) {
+function inventoryDrive(tower: Tower): RoomDrive {
   const room = $('#room-inventory'),
     sign = find(room, '.room-sign');
   const worker = $('#storekeeper'),
@@ -225,10 +227,29 @@ export function inventoryDrive(tower: Tower) {
   start('idle');
   return {
     tick,
-    replay,
-    start,
-    get selected() {
-      return selected;
+    happened: (event) => {
+      if (event.type === 'inventory.searchDocument.updated') start('update');
     },
+    busy: (event) => selected && event.from === 'inventory',
+    replays: () => ({ heading: 'Replay inventory · simulated', choices: stockScenes }),
+    replay,
   };
 }
+
+/** A storekeeper who checks what is on the shelves. */
+export const inventory: RoomDefinition = {
+  key: 'inventory',
+  name: 'Inventory',
+  about: 'Items currently owned, with purchases, receipts and warranties. An amber tag marks an expiring warranty.',
+  page: '/inventory',
+  seed: 85641661,
+  wall: '#424158',
+  color: '#ffb07a',
+  art: () => inventoryArt,
+  routes: [
+    event('inventory', 'search', 'Search index update'),
+    event('inventory', 'notifier', 'Notification requested'),
+    link('Planned', 'Linked memories', 'inventory', 'brain'),
+  ],
+  drive: inventoryDrive,
+};

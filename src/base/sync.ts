@@ -2,7 +2,7 @@ import { $, set } from './dom.ts';
 import { ROOF } from './layout.ts';
 import { phase } from './motion.ts';
 import { at, coral, dot, gold, ivory, night, oval, path, rect, repeat, steel, steelLight, teal, txt, W } from './svg.ts';
-import { colorOf, type Tower } from './tower.ts';
+import type { Tower } from './tower.ts';
 
 // The pad shares the bell's footprint on the opposite lift.
 export const syncFlights = { crate: 'Cargo crate', video: 'Film reel', news: 'Newspaper bundle', pass: 'Fly past' };
@@ -79,7 +79,7 @@ export function flightArt() {
         '<g id="cargo-pixels" opacity="0">' +
         repeat(24, (i) => rect(-1, -1, 2, 2, i % 3 ? '#73dbff' : ivory, 0.4)) +
         '</g>' +
-        dot(0, -7, 3, colorOf('sync', teal), 'id="cargo-signal" opacity="0"'),
+        dot(0, -7, 3, '#7fc8ff', 'id="cargo-signal" opacity="0"'),
     ) +
     '</g>'
   );

@@ -1,3 +1,5 @@
+import type { RoomDefinition, RoomDrive } from './room.ts';
+import { event, link } from './routes.ts';
 import type { HubEvent } from './demo.ts';
 import { $, find, set } from './dom.ts';
 import { clockFace, lampFix, terminal, wire } from './figures.ts';
@@ -118,7 +120,7 @@ export function mailroomArt(w: number, h: number, F: number) {
 }
 
 // Use the tower clock for walking, stamping and filing so Pause freezes the room.
-export function mailroomDrive(tower: Tower) {
+function mailroomDrive(tower: Tower): RoomDrive {
   const clerk = $('#postal-clerk'),
     letter = $('#mail-letter'),
     stamp = $('#mail-stamp');
@@ -224,5 +226,35 @@ export function mailroomDrive(tower: Tower) {
       walk(63, 1, 0);
     }
   }
-  return { enqueue, reset, tick };
+  return {
+    tick,
+    happened: (event) => {
+      if (event.type === 'mail.message.received') enqueue(event);
+    },
+    arrive: enqueue,
+    reset,
+    replays: () => (tower.data.coreDown || tower.data.automationsDown ? null : { choices: { archive: 'Watch a letter arrive and get archived' } }),
+    replay: () => tower.rule('multi', true),
+  };
 }
+
+/** A clerk who sorts the letters that arrive. */
+export const mail: RoomDefinition = {
+  key: 'mail',
+  name: 'Mailroom',
+  about:
+    'Letters arrive from Gmail. Colored stickers show labels, and a red flag marks important mail. The clerk sorts letters into pigeonholes and files archived mail in the drawers.',
+  page: '/mail',
+  seed: 201015559,
+  wall: '#594154',
+  color: teal,
+  art: () => mailroomArt,
+  usesKeys: true,
+  routes: [
+    event('connections', 'mail', 'Gmail access granted'),
+    event('mail', 'automations', 'Check event against rules'),
+    link('Access', 'Archive mail directly', 'automations', 'mail'),
+    link('Planned', 'Linked memories', 'mail', 'brain'),
+  ],
+  drive: mailroomDrive,
+};

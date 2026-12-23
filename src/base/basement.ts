@@ -1,12 +1,12 @@
 import type { Entry, RoomKey, TowerData } from './demo.ts';
 import { $, set } from './dom.ts';
 import { lampFix, person } from './figures.ts';
-import { GROUND, MACHINES, machineX } from './layout.ts';
+import { MACHINES, machineX } from './layout.ts';
 import { openable } from './room.ts';
 import { at, brass, coral, dot, gold, ivory, night, oval, paper, path, rand, rect, repeat, steel, steelLight, teal, txt } from './svg.ts';
 import type { Tower } from './tower.ts';
 
-export function basementRoom(data: TowerData) {
+export function basementRoom(data: TowerData, ground: number) {
   const metal = 'url(#socketSteel)',
     bronze = 'url(#copper)';
   const room = (key: RoomKey) => openable(key, data.rooms[key].name);
@@ -154,7 +154,7 @@ export function basementRoom(data: TowerData) {
     '</g>';
   s +=
     '<g pointer-events="none">' + repeat(4, (i) => dot(0, 0, 2 + i * 0.4, '#fff9ec', `class="pipe-steam" opacity="0"`)) + `<g id="caretaker">${worker}</g></g>`;
-  return at(20, GROUND + 6, s, 'id="basement"');
+  return at(20, ground + 6, s, 'id="basement"');
 }
 
 export function basementDrive(tower: Tower) {
