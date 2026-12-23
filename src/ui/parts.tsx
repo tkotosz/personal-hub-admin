@@ -10,8 +10,8 @@ export function ServiceIcon({ id, sign = service(id).sign }: { id: ServiceId; si
   );
 }
 
-/** `to`: the admin path of the row's own item; a widget card follows it (WidgetCard). `lead`: a small picture before the title. */
-export type Row = { key: string; lead?: ReactNode; title: ReactNode; sub?: ReactNode; end?: ReactNode; to?: string };
+/** `to`: the admin path of the row's own item; a widget card follows it (WidgetCard). `lead`: a small picture before the title. `wrap`: long texts take more lines. */
+export type Row = { key: string; lead?: ReactNode; wrap?: boolean; title: ReactNode; sub?: ReactNode; end?: ReactNode; to?: string };
 
 /** A list widget's rows (or a page's): a title, a line under it, something at the end. */
 export function Rows({ rows, empty }: { rows: Row[]; empty: string }) {
@@ -22,7 +22,7 @@ export function Rows({ rows, empty }: { rows: Row[]; empty: string }) {
         const content = (
           <>
             {r.lead}
-            <div className="t">
+            <div className={r.wrap ? 't wrap' : 't'}>
               <b>{r.title}</b>
               {r.sub !== undefined && <span>{r.sub}</span>}
             </div>

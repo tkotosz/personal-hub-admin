@@ -25,6 +25,7 @@ export function LunchRows({ data, now }: { data: OrderedDays; now: Date }) {
         rows={lunch.dishes.map((dish) => ({
           key: dish.code,
           lead: dish.photo === null ? <span className="thumb" /> : <img className="thumb" src={dish.photo} alt="" loading="lazy" />,
+          wrap: true,
           title: dish.name,
           sub: dish.quantity === 1 ? dish.code : `${dish.code} · ${dish.quantity} portions`,
           end: dish.kcal === null ? undefined : kcalText(dish.kcal * dish.quantity),
