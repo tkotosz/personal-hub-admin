@@ -3,23 +3,22 @@ import { graphql } from '../api.ts';
 import type { PageProps } from '../shell/Shell.tsx';
 import { Back, ErrorNote, PageHead } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
-import { calendar, country, releaseStatus, releaseWindow, type Opening, type Releases } from './releases.ts';
+import { calendar, country, filmPage, releaseStatus, releaseWindow, type Opening, type Releases } from './releases.ts';
 
 const dateLabel = (day: string) => new Date(day + 'T00:00:00Z').toLocaleDateString('en-GB',
   { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 
 export function OpeningRows({ films, dated = false }: { films: Opening[]; dated?: boolean }) {
   return <div className="rows">{films.map(film => {
-    const imdb = film.imdbId && /^tt[0-9]+$/.test(film.imdbId) ? film.imdbId : null;
-    const site = imdb ? 'IMDb' : 'TMDB';
-    return <div className="r" key={film.tmdbId}>
+    const page = filmPage(film);
+    return <div className="r" key={film.tmdbId ?? film.imdbId + film.day + film.title}>
       <div className="t">
         <b>{film.title}</b>
-        <span>{[dated && dateLabel(film.day), film.limited && 'Limited', ...film.genres].filter(Boolean).join(' · ')}</span>
+        <span>{[dated && dateLabel(film.day), film.limited && 'Limited',
+          film.tmdbId === null && film.originalTitle !== film.title && film.originalTitle, ...film.genres].filter(Boolean).join(' · ')}</span>
       </div>
-      <a className="btn small" target="_blank" rel="noreferrer" onClick={e => e.stopPropagation()}
-        aria-label={'View ' + film.title + ' on ' + site}
-        href={imdb ? 'https://www.imdb.com/title/' + imdb + '/' : 'https://www.themoviedb.org/movie/' + film.tmdbId}>{site} ↗</a>
+      {page && <a className="btn small" target="_blank" rel="noreferrer" onClick={e => e.stopPropagation()}
+        aria-label={'View ' + film.title + ' on ' + page.site} href={page.url}>{page.site} ↗</a>}
     </div>;
   })}</div>;
 }
@@ -29,26 +28,23 @@ export function ReleaseNotice({ data }: { data: Releases }) {
   return status && <p className="muted empty">{status} <a href={'/sources?source=' + data.syncReleases.source.id}>Sources</a></p>;
 }
 
-export function ReleaseStats({ token, navigate, onSessionExpired }: Pick<PageProps, 'token' | 'navigate' | 'onSessionExpired'>) {
+export function ReleaseStats({ token, navigate, onSessionExpired, region }: Pick<PageProps, 'token' | 'navigate' | 'onSessionExpired'> & { region: 'HU' | 'US' }) {
   const { run, error } = useApi(onSessionExpired);
   type Stats = Pick<Releases['syncReleases'], 'refreshedAt' | 'totalCount' | 'missingIds' | 'stale' | 'failed'>;
-  const [stats, setStats] = useState<Record<string, Stats>>();
+  const [row, setRow] = useState<Stats>();
   const fields = '{ refreshedAt totalCount missingIds stale failed }';
-  const reload = useCallback(() => run(async () => setStats(await graphql<Record<string, Stats>>(token,
-    `query CinemaCounts { HU: syncReleases(region: HU) ${fields} US: syncReleases(region: US) ${fields} }`))), [token, run, fields]);
+  const reload = useCallback(() => run(async () => setRow((await graphql<{ syncReleases: Stats }>(token,
+    `query CinemaCounts($region: SyncRegion!) { syncReleases(region: $region) ${fields} }`, { region })).syncReleases)), [token, run, fields, region]);
   useEffect(() => void reload(), [reload]);
   return <>
     <ErrorNote message={error} onRetry={() => void reload()} />
-    {['HU', 'US'].map(region => {
-      const row = stats?.[region];
-      return <div className="r" key={region}>
-        <button className="btn" onClick={() => navigate('/sources?releases=' + region)}>{region} calendar</button>
-        {row && <div className="t">
-          <b>{row.totalCount} films · {row.missingIds} without IMDb ({row.totalCount ? Math.round(100 * row.missingIds / row.totalCount) : 0}%)</b>
-          <span>{row.failed && 'Fetch failed · '}{row.stale && 'Stale · '}{row.refreshedAt ? new Date(row.refreshedAt).toLocaleString('en-GB') : 'Never refreshed'}</span>
-        </div>}
-      </div>;
-    })}
+    <div className="r">
+      <button className="btn" onClick={() => navigate('/sources?releases=' + region)}>{region} calendar</button>
+      {row && <div className="t">
+        <b>{row.totalCount} films · {row.missingIds} without IMDb ({row.totalCount ? Math.round(100 * row.missingIds / row.totalCount) : 0}%)</b>
+        <span>{row.failed && 'Fetch failed · '}{row.stale && 'Stale · '}{row.refreshedAt ? new Date(row.refreshedAt).toLocaleString('en-GB') : 'Never refreshed'}</span>
+      </div>}
+    </div>
   </>;
 }
 
@@ -80,6 +76,7 @@ export function ReleasesPage({ token, navigate, search, onSessionExpired }: Page
 
   const { today, sunday, through } = releaseWindow(new Date());
   const films = data?.syncReleases.nodes ?? [];
+  const hungarian = region === 'HU' && data?.syncReleases.source.kind !== 'TMDB';
   const genres = [...new Set([genre, ...films.flatMap(f => f.genres)].filter(Boolean))].sort();
   const shown = films.filter(f => (!genre || f.genres.includes(genre))
     && [f.title, f.originalTitle].some(t => t.toLowerCase().includes(text.trim().toLowerCase())));
@@ -91,8 +88,8 @@ export function ReleasesPage({ token, navigate, search, onSessionExpired }: Page
 
   return <>
     <Back to="/sources" label="Sources" navigate={navigate} />
-    <PageHead title="Upcoming releases" sub="Cinema openings · 30 days from Monday">
-      <a href="#credits">TMDB credits</a>
+    <PageHead title="Upcoming releases" sub={hungarian ? 'Cinema openings · from Monday, as far as they are planned' : 'Cinema openings · 30 days from Monday'}>
+      <a href="#credits">{hungarian ? 'Credits' : 'TMDB credits'}</a>
     </PageHead>
     <div className="form">
       <input type="search" aria-label="Search releases" placeholder="Search by title" value={text} onChange={e => setText(e.target.value)} />
@@ -121,8 +118,10 @@ export function ReleasesPage({ token, navigate, search, onSessionExpired }: Page
     </>}
     <section id="credits" aria-label="Credits">
       <h2>Credits</h2>
+      {hungarian ? <p>Dates from the weekly schedule of the <a href="https://filmforgalmazok.hu/" target="_blank" rel="noreferrer">Hungarian film distributors' association</a>. They can change.</p> : <>
       <a href="https://www.themoviedb.org/" target="_blank" rel="noreferrer"><img src="/tmdb.svg" alt="TMDB" width="116" /></a>
       <p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+      </>}
     </section>
   </>;
 }

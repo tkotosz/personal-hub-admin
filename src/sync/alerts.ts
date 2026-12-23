@@ -25,6 +25,34 @@ export function discoveryRule(genres: string[], year: string): RuleInput {
   };
 }
 
+/** What an alert on the Hungarian cinema calendar is for: new films, films opening within a week, or one film. */
+export type CinemaAlertFor = { what: 'NEW' | 'OPENS'; genres: string[] } | { what: 'FILM'; imdbId: string; title: string };
+
+/** Every notification has a key of its own change, so a week with many films is no loop to Automations. */
+export function cinemaRule(alert: CinemaAlertFor): RuleInput {
+  const change = '{{ trigger.data.fields.change }}';
+  const day = '{{ trigger.data.fields.day.0 }}';
+  const check = [
+    { value: source, equals: 'hucinema' },
+    ...(alert.what === 'FILM'
+      ? [{ value: '{{ trigger.data.fields.imdbId }}', contains: alert.imdbId }, { value: change, hasAny: ['MOVED', 'OPENS'] }]
+      : [{ value: change, contains: alert.what },
+        ...(alert.genres.length ? [{ value: '{{ trigger.data.fields.genres }}', hasAny: alert.genres }] : [])]),
+  ];
+  const label = alert.what === 'FILM' ? alert.title
+    : (alert.what === 'NEW' ? 'new' : 'opening soon') + (alert.genres.length ? ' ' + alert.genres.join(' or ') : ' films');
+  return {
+    name: ('Cinema · ' + label).slice(0, 100),
+    notifyOnFailure: true,
+    document: { trigger, steps: [{ check }, { notify: {
+      oncePer: alert.what === 'NEW' ? '{{ trigger.data.fields.key.0 }}' : '{{ trigger.data.sourceItemId }}',
+      title: (alert.what === 'NEW' ? 'New in cinemas' : alert.what === 'OPENS' ? 'Opens soon' : 'Cinema date') + ' · ' + title,
+      text: day + ' · {{ trigger.data.fields.genreText.0 }}',
+      link: '/sources?item={{ trigger.data.id }}',
+    } }] },
+  };
+}
+
 type Filter = { value: string; equals?: string; matches?: string; hasPhrase?: string[]; lacksPhrase?: string[] };
 export function movieRule(name: string, filters: Filter[], imdbId?: string): RuleInput {
   return {

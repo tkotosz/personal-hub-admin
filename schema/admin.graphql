@@ -4047,13 +4047,20 @@ type FetchSyncSourcePayload {
 }
 
 type SyncOpening {
-  tmdbId: ID!
+  """
+  Null for Hungary, whose openings come from the distributors' schedule.
+  """
+  tmdbId: ID
   title: String!
   originalTitle: String!
   genres: [String!]!
   imdbId: String
   day: String!
   limited: Boolean!
+  """
+  The film's distributor, for Hungary only.
+  """
+  distributor: String
 }
 
 type SyncOpeningConnection {
@@ -4964,6 +4971,10 @@ enum SyncSourceKind {
   IMDBDISCOVERY
   YOUTUBE
   TAKEOUT
+  """
+  The Hungarian cinema calendar (coded; no connection), from the film distributors' weekly schedule: each new film, moved date and opening within 7 days is an item.
+  """
+  HUCINEMA
 }
 
 """

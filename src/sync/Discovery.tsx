@@ -9,7 +9,7 @@ import { field, loadItem, loadItems, loadSources, type SyncItem } from './api.ts
 import { discoveryRule, matchesRelease, movieRule, releaseFilters, words } from './alerts.ts';
 
 type Props = Pick<PageProps, 'token' | 'navigate' | 'onSessionExpired'>;
-const genres = 'Action Adventure Animation Biography Comedy Crime Documentary Drama Family Fantasy Film-Noir History Horror Music Musical Mystery News Reality-TV Romance Sci-Fi Sport Thriller War Western'.split(' ');
+export const genres = 'Action Adventure Animation Biography Comedy Crime Documentary Drama Family Fantasy Film-Noir History Horror Music Musical Mystery News Reality-TV Romance Sci-Fi Sport Thriller War Western'.split(' ');
 export const credit = <p className="muted">Information courtesy of IMDb (<a href="https://www.imdb.com" target="_blank" rel="noreferrer">https://www.imdb.com</a>). Used with permission.</p>;
 
 export function DiscoveryAlert({ token, navigate, onSessionExpired }: Props) {

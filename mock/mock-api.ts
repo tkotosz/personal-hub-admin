@@ -79,22 +79,30 @@ const goodreads = () => ({
   givesExports: true, enabled: false, announcing: true, keep: 30,
 });
 
+const hucinema = () => ({ ...tmdb(), id: 'hucinema', name: 'hucinema', kind: 'HUCINEMA', connection: null, announcing: true, keep: 200, itemCount: 2 });
+
+const cinemaChanges = () => [['NEW', 'Wind Rose', '2027-03-04'], ['MOVED', 'Blue Sky', '2027-02-11', '2027-01-28']].map(([change, title, day, previousDay], i) => ({
+  id: 'cinema' + i, source: 'hucinema', title, url: 'https://www.imdb.com/title/tt90' + (2 + i) + '/', publishedAt: null, firstSeenAt: NOW(),
+  fields: Object.entries({ change, day, previousDay, key: 'tt90' + (2 + i), originalTitle: title, genreText: 'Drama', genres: 'Drama', distributor: 'Example Film' })
+    .flatMap(([name, value]) => value ? [{ name, values: [value] }] : []),
+}));
+
 function openings(_: unknown, { region, first, after, from, through }: {
   region: string; first: number; after?: string; from?: string; through?: string;
 }) {
   const { today, start } = releaseWindow(new Date());
   const rows = ['River Song', 'The Day Train', 'Wind Rose', 'Blue Sky', 'Last Call', 'Late Light', 'Field Notes']
     .map((title, i) => ({
-      title: region === 'HU' ? title : title + ' US', originalTitle: title, tmdbId: String(20 + i),
+      title: region === 'HU' ? title : title + ' US', originalTitle: title, tmdbId: region === 'HU' ? null : String(20 + i),
       day: new Date(Date.parse(today) + (i === 6 ? 16 : i) * 86400000).toISOString().slice(0, 10),
       genres: [i % 2 ? 'Comedy' : 'Drama'], limited: i === 1, imdbId: i === 1 ? null : 'tt' + (900 + i),
     }));
-  if (today !== start) rows.unshift({ ...rows[0], title: 'Early Birds', tmdbId: '19', day: start });
+  if (today !== start) rows.unshift({ ...rows[0], title: 'Early Birds', originalTitle: 'Early Birds', tmdbId: region === 'HU' ? null : '19', imdbId: 'tt899', day: start });
   const films = rows.filter(f => (!from || f.day >= from) && (!through || f.day <= through));
   const offset = Number(after ?? 0);
   const end = offset + Math.min(first, 5);
   return { nodes: films.slice(offset, end), totalCount: films.length, missingIds: films.filter(f => !f.imdbId).length,
-    pageInfo: { hasNextPage: end < films.length, endCursor: String(end) }, source: tmdb(),
+    pageInfo: { hasNextPage: end < films.length, endCursor: String(end) }, source: region === 'HU' ? hucinema() : tmdb(),
     refreshedAt: new Date(Date.parse(today)).toISOString(), stale: false, failed: false };
 }
 
@@ -217,12 +225,13 @@ function mockSchema(): GraphQLSchema {
         syncReleases: openings,
         syncExports: () => ({ nodes: [{ id: 'library', source: 'goodreads', export: 'library', fileId: 'csv',
           path: 'sync/goodreads/exports/example-library.csv', rows: 4, receivedAt: NOW() }] }),
-        syncSources: () => ({ pageInfo: {hasNextPage:false, endCursor:null}, nodes: [tmdb(), goodreads(), youtube(),
+        syncSources: () => ({ pageInfo: {hasNextPage:false, endCursor:null}, nodes: [tmdb(), hucinema(), goodreads(), youtube(),
           ...articleFeeds.map(name => ({...tmdb(), id: name, name, kind:'FEED', feedUrl:'https://example.com/feed', connection:null})), { id: 's1', name: 'ncore', kind: 'NCORE', enabled: true },
           { ...tmdb(), id: 'discovery', name: 'imdbdiscovery', kind: 'IMDBDISCOVERY', enabled: true }] }),
         syncItems: (_: unknown, { source, since }: { source: string; since?: string }) => since && articleFeeds.includes(source)
           ? morningItems(source, since) : source === 'imdbdiscovery'
           ? { nodes: discoveries(), pageInfo: { hasNextPage: false, endCursor: null } }
+          : source === 'hucinema' ? { nodes: cinemaChanges(), totalCount: 2, pageInfo: { hasNextPage: false, endCursor: null } }
           : source === 'tmdb' ? { nodes: [], totalCount: 0, pageInfo: { hasNextPage: false, endCursor: null } }
           : ({ nodes: [{ id: 'release1', source: 'ncore', title: 'Paper.Kites.2026.UHD',
           firstSeenAt: NOW(), fields: [{ name: 'category', values: ['Film (HUN HD)'] }] }] }),
@@ -233,14 +242,14 @@ function mockSchema(): GraphQLSchema {
           return { nodes, totalCount: nodes.length, pageInfo: { hasNextPage: false, endCursor: null }, userErrors: [] };
         },
         automationRules: () => ({ nodes: [], pageInfo: { hasNextPage: false, endCursor: null }, totalCount: 0 }),
-        syncSource: (_: unknown, { id }: { id: string }) => id === youtube().id ? youtube() : id === 'tmdb' ? tmdb() : id === 'goodreads' ? goodreads() : ({
+        syncSource: (_: unknown, { id }: { id: string }) => id === youtube().id ? youtube() : id === 'tmdb' ? tmdb() : id === 'hucinema' ? hucinema() : id === 'goodreads' ? goodreads() : ({
           id, kind: id === 'discovery' ? 'IMDBDISCOVERY' : 'NCORE', name: id === 'discovery' ? 'imdbdiscovery' : 'ncore',
           enabled: true, connection: id === 'discovery' ? null : 'ncore', givesExports: false,
           fetchEverySeconds: 900, keep: 200, itemLink: 'LINK', feedUrl: null, announcing: true, fetchAsked: false,
           createdAt: NOW(), itemCount: 2, newestItemAt: NOW(),
           status: { lastFetchAt: NOW(), lastSuccessAt: NOW(), failingSince: null, lastProblem: null },
         }),
-        syncItem: (_: unknown, { id }: { id: string }) => id === 'expired' || id === 'tt0' ? null : id.startsWith('tt')
+        syncItem: (_: unknown, { id }: { id: string }) => id.startsWith('cinema') ? cinemaChanges().find(item => item.id === id) ?? null : id === 'expired' || id === 'tt0' ? null : id.startsWith('tt')
           ? discoveries().find(movie => movie.id === id) ?? null : ({
           id, source: 'ncore', title: 'Paper.Kites.2026.1080p', url: 'https://ncore.pro/torrents.php?action=details&id=42',
           publishedAt: NOW(), firstSeenAt: NOW(), fields: [{ name: 'category', values: ['Film (HUN HD)'] }],
@@ -341,8 +350,8 @@ function mockSchema(): GraphQLSchema {
           guidanceOf(session).delete(input.memoryId);
           return { memoryId: input.memoryId, userErrors: [] };
         },
-        fetchSyncSource: (_: unknown, { id }: { id: string }) => id === 'goodreads' || id === youtube().id ? {
-          source: { ...(id === 'goodreads' ? goodreads() : youtube()), fetchAsked: true }, newItems: [], newExports: [], queued: true,
+        fetchSyncSource: (_: unknown, { id }: { id: string }) => id === 'goodreads' || id === 'hucinema' || id === youtube().id ? {
+          source: { ...(id === 'goodreads' ? goodreads() : id === 'hucinema' ? hucinema() : youtube()), fetchAsked: true }, newItems: [], newExports: [], queued: true,
           announced: false, problem: null, userErrors: [],
         } : null,
         savePreferences: (_: unknown, { key, document }: { key: string; document: unknown }, { session }: Context) => {
