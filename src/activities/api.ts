@@ -1,4 +1,5 @@
 import { graphql, type UserError } from '../api.ts';
+import type { ActivityWeather } from '../weather/ActivityWeather.tsx';
 
 /** One of the owner's activities, from the activities service. */
 export type Activity = {
@@ -17,6 +18,9 @@ export type Activity = {
   /** The activity on Garmin Connect, Strava and Ride with GPS; null where the hub does not know it there. */
   links: { garmin: string | null; strava: string | null; ridewithgps: string | null };
 };
+
+/** An opened activity: what the list does not show, too. */
+export type OpenedActivity = Activity & { weather: ActivityWeather | null };
 
 export type ActivityPage = {
   nodes: Activity[];
@@ -43,6 +47,8 @@ type Payload<K extends string, T> = { [key in K]: T | null } & { userErrors: Use
 const FIELDS =
   'id source sport startedAt durationSeconds distanceMeters elevationGainMeters name description filePath file { id } ' +
   'pendingTitlePushes { target attempts nextAttemptAt lastError } links { garmin strava ridewithgps }';
+const OPENED =
+  `${FIELDS} weather { temperatureCelsius lowestCelsius highestCelsius feelsLikeCelsius wind { metersPerSecond gustsMetersPerSecond directionDegrees } }`;
 const GARMIN = 'keySet keyExpiresAt lastSyncAt lastSyncAdded lastSyncRenamed lastSyncError';
 const TARGET = 'name connected';
 
@@ -65,16 +71,16 @@ export async function listActivities(token: string, filter: ActivityFilter, afte
   return data.activities;
 }
 
-export async function getActivity(token: string, id: string): Promise<Activity | null> {
-  const data = await graphql<{ activity: Activity | null }>(token, `query Activity($id: ID!) { activity(id: $id) { ${FIELDS} } }`, { id });
+export async function getActivity(token: string, id: string): Promise<OpenedActivity | null> {
+  const data = await graphql<{ activity: OpenedActivity | null }>(token, `query Activity($id: ID!) { activity(id: $id) { ${OPENED} } }`, { id });
   return data.activity;
 }
 
-export async function renameActivity(token: string, id: string, name: string, description: string): Promise<Payload<'activity', Activity>> {
-  const data = await graphql<{ renameActivity: Payload<'activity', Activity> }>(
+export async function renameActivity(token: string, id: string, name: string, description: string): Promise<Payload<'activity', OpenedActivity>> {
+  const data = await graphql<{ renameActivity: Payload<'activity', OpenedActivity> }>(
     token,
     `mutation RenameActivity($id: ID!, $name: String!, $description: String) {
-      renameActivity(input: { id: $id, name: $name, description: $description }) { activity { ${FIELDS} } userErrors { path code message } }
+      renameActivity(input: { id: $id, name: $name, description: $description }) { activity { ${OPENED} } userErrors { path code message } }
     }`,
     { id, name, description },
   );

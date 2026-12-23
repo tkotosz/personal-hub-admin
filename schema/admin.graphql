@@ -60,9 +60,39 @@ type Activity {
   """
   pendingTitlePushes: [PendingTitlePush!]!
   """
+  The weather it had, looked up once soon after it came in; null for virtual rides, indoors, and until then.
+  """
+  weather: ActivityWeather
+  """
   The activity on Garmin Connect, Strava and Ride with GPS, where the hub knows its id there.
   """
   links: ActivityLinks!
+}
+
+"""
+The weather along the track: averages of its start, every half an hour and its end. The data is from Open-Meteo (CC BY 4.0): whoever shows it names 'Weather data by Open-Meteo.com'.
+"""
+type ActivityWeather {
+  temperatureCelsius: Float!
+  lowestCelsius: Float!
+  highestCelsius: Float!
+  feelsLikeCelsius: Float!
+  wind: ActivityWind!
+}
+
+"""
+The wind 10 meters above open ground: between trees and houses it is weaker.
+"""
+type ActivityWind {
+  metersPerSecond: Float!
+  """
+  The strongest gust.
+  """
+  gustsMetersPerSecond: Float!
+  """
+  Where it came from: 0 is north, 90 east.
+  """
+  directionDegrees: Int!
 }
 
 """

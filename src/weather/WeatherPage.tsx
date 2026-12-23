@@ -3,6 +3,7 @@ import type { PageProps } from '../shell/Shell.tsx';
 import { Chips, ErrorNote, Facts, PageHead, Rows, Sheet } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
 import { addPlace, findPlaces, getPlaces, promotePlace, removePlace, type FoundPlace, type PlacesAnswer, type WeatherPlace } from './api.ts';
+import { WeatherCredit } from './ActivityWeather.tsx';
 import { Days, Hours, SkySign } from './parts.tsx';
 import { age, clock, degrees, kmh, skyWords, windWords } from './words.ts';
 
@@ -52,11 +53,7 @@ export function WeatherPage({ token, search, navigate, onSessionExpired }: PageP
           </div>
         </>
       )}
-      <p className="muted credit">
-        <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
-          Weather data by Open-Meteo.com
-        </a>
-      </p>
+      <WeatherCredit />
       {adding && (
         <AddPlace
           token={token}
