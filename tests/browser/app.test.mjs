@@ -1156,7 +1156,7 @@ test('to decide: a service that cannot be asked is named, and the others still s
 });
 
 test('to decide: nothing waits', async (t) => {
-  const page = await openApp(t, { path: '/decisions', missing: ['automationDecisions', 'automationRuns', 'brainReviewPile', 'brainGuidance', 'bills', 'statements', 'syncUnmatchedAnime', 'connectionsStatus'] });
+  const page = await openApp(t, { path: '/decisions', missing: ['automationDecisions', 'automationRuns', 'brainReviewPile', 'brainGuidance', 'bills', 'statements', 'syncUnmatchedAnime', 'syncManga', 'connectionsStatus'] });
   await page.getByText('Nothing waits for you.').waitFor();
 });
 
@@ -1591,6 +1591,25 @@ for (const viewport of [PHONE, WIDE]) {
     await movies.getByText('Not in the cinema calendar').waitFor();
     await movies.getByText('Looked for as Blue Sky (with the year)').waitFor();
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.getByRole('button', { name: 'Fetch now', exact: true }).click();
+    await page.getByText('Look-up queued.').waitFor();
+  });
+}
+
+for (const viewport of [PHONE, WIDE]) {
+  test('Manga being read: the latest chapter of each, and one to choose at ' + viewport.width, async t => {
+    const page = await openApp(t, { viewport, path: '/sources?source=manga' });
+    page.setDefaultTimeout(5000);
+    await page.getByText('New chapters of your manga').waitFor();
+    const reading = page.getByRole('region', { name: 'Manga you are reading' });
+    await reading.getByText('Latest: chapter 51 by Example Scans, 22 Dec 2026').waitFor();
+    assert.equal(await reading.getByRole('link', { name: 'Iron Garden' }).getAttribute('href'), 'https://myanimelist.net/manga/1');
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    const unsure = page.getByRole('region', { name: 'Which manga is it?' });
+    await unsure.getByRole('combobox').selectOption('Hoshi to Umi (Manga, 2021)');
+    await unsure.getByRole('button', { name: 'Save the choice for Star Sea' }).click();
+    await page.getByText('Star Sea is chosen. Its next new chapter is told.').waitFor();
+    assert.equal(await unsure.count(), 0);
     await page.getByRole('button', { name: 'Fetch now', exact: true }).click();
     await page.getByText('Look-up queued.').waitFor();
   });

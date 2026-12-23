@@ -53,6 +53,9 @@ const billLook = (title: string) => (b: BillRow): Look => ({
 
 const BILL = 'nodes { id provider label reason total currency periodFrom periodTo document { name } } totalCount';
 
+/** The coded source `manga`, whose id is the same everywhere. */
+const MANGA_SOURCE = '01a28000-0000-7000-8000-00000000000e';
+
 export const SOURCES: Source[] = [
   source<{ automationDecisions: { nodes: Decision[] } & Named }>({
     service: 'automations', field: 'automationDecisions',
@@ -107,6 +110,16 @@ export const SOURCES: Source[] = [
         key: 'anime', service: 'sync', title: `${anime.length === 1 ? 'An anime' : `${anime.length} anime`} not found on nyaa`, sub: anime.map((a) => a.title).join(', '), to: '/sources?anime=all',
       }],
     }),
+  }),
+  source<{ syncManga: { title: string; series: { id: string } | null; candidates: { id: string }[] }[] }>({
+    service: 'sync', field: 'syncManga',
+    query: 'query WaitingManga { syncManga { title series { id } candidates { id } } }',
+    read: ({ syncManga }) => {
+      const unsure = syncManga.filter((m) => m.series === null && m.candidates.length > 0);
+      return { looks: unsure.length === 0 ? [] : [{
+        key: 'manga', service: 'sync', title: `${unsure.length === 1 ? 'A manga' : `${unsure.length} manga`} not found surely on MangaUpdates`, sub: unsure.map((m) => m.title).join(', '), to: `/sources?source=${MANGA_SOURCE}`,
+      }] };
+    },
   }),
   source<{ connectionsStatus: { providers: Pick<Provider, 'key' | 'name' | 'state'>[] } }>({
     service: 'connections', field: 'connectionsStatus',
