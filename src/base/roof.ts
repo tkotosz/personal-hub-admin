@@ -1,0 +1,364 @@
+import dex from './icons/dex.svg';
+import { STATES, type TowerData } from './demo.ts';
+import { $, set } from './dom.ts';
+import { clockFace } from './figures.ts';
+import { rigHeight, ROOF, transformerOffset } from './layout.ts';
+import { at, brass, brassLight, cls, dot, gold, ivory, night, oval, path, rect, repeat, steel, steelLight, teal, txt } from './svg.ts';
+import type { Tower } from './tower.ts';
+
+export function gantry(data: TowerData) {
+  // A steel truss across the roof, one mast per outside connection on it.
+  let s = '';
+  for (const x of [24, 180, 336]) s += rect(x - 2.4, 78, 4.8, ROOF - 78, '#4c5270') + rect(x - 2.4, 78, 1.4, ROOF - 78, '#ffffff1a');
+  s +=
+    rect(18, 72, 324, 4, '#5b6280', 1) +
+    rect(18, 84, 324, 3, '#5b6280', 1) +
+    repeat(27, (i) => path(`M${18 + i * 12} 76L${24 + i * 12} 84L${30 + i * 12} 76`, 'none', '#5b6280', 1.2));
+  s += rect(18, 71, 324, 15, night, 2) + rect(18, 70, 324, 2, 'url(#copper)');
+
+  data.outside.forEach((o, i) => {
+    const x = 31.5 + i * 27;
+    let m = '';
+    const tilt = o.lamp === 'fail' ? 'transform="rotate(10 0 0)"' : '';
+    const pole = o.lamp === 'off' ? '#6a6f80' : 'var(--mast)';
+    let top = rect(-1, -26, 2, 26, pole) + path('M-5 0L0 -10L5 0', 'none', pole, 1);
+    if (o.kind === 'dish')
+      top += at(
+        0,
+        -26,
+        path('M-8 -6Q0 6 8 -6', o.lamp === 'off' ? '#5a5f70' : '#d9d2f0', pole, 1) + path('M0 1L0 -8', 'none', pole, 0.8) + dot(0, -8.6, 1.3, '#fff3c4'),
+      );
+    else top += path('M-4 -18H4M-3 -22H3M-5 -14H5', 'none', pole, 0.9) + dot(0, -27, 1.3, '#fff3c4');
+    m += `<g ${tilt}>${top}</g>`;
+    if (o.lamp === 'ok' || o.lamp === 'warn')
+      m += at(
+        0,
+        -30,
+        repeat(2, (j) =>
+          cls('wave', dot(0, 0, 6, 'none', `stroke="${o.lamp === 'warn' ? gold : teal}" stroke-width=".7"`), `animation-delay:${j * 1.1 + (i % 3) * 0.4}s`),
+        ),
+      );
+    if (o.lamp === 'fail') m += `<g class="spark">${path('M2 -24l4 -3l-1 4l4 -2', 'none', gold, 0.9)}${path('M-3 -18l-4 -2l2 3', 'none', '#ffe37a', 0.8)}</g>`;
+    if (o.lamp === 'off') m += path('M0 0Q8 6 3 14', 'none', '#6a6f80', 0.9) + rect(1.6, 13, 3, 2, '#6a6f80', 0.5);
+    m += rect(-5, -8, 10, 8, night, 1.5) + dot(0, -4, 2.4, '', `class="lamp ${o.lamp}"`);
+    m +=
+      txt(0, 9, o.short, ivory, 6.5, 'middle', 700, o.short.length > 5 ? 'textLength="24" lengthAdjust="spacingAndGlyphs"' : '') + rect(13, 2, 0.6, 9, steel);
+    m += rect(-13, -42, 26, 55, 'transparent', 2, 'class="hit"');
+    s += `<g id="room-ext-${o.key}" class="room mast" data-ext="${o.key}" tabindex="0" role="button" aria-label="${o.name}, ${STATES[o.lamp]}" transform="translate(${x} 72)">${m}</g>`;
+  });
+  return s;
+}
+
+export const bushingX = (slot: number) => 136 + slot * 6.6;
+export function powerLines(data: TowerData) {
+  // One continuous path per provider, also used to trace the selected route.
+  const leads: [number, string, string][] = [
+    [3, '#52789b', 'C31 109 116 118 132 84 C148 53 89 64 118 85'],
+    [0, '#dd7155', 'C60 115 131 68 117 103 C108 126 78 87 111 85'],
+    [5, '#d39a45', 'C85 100 157 55 155 79 C151 106 120 83 145 79'],
+    [2, '#455374', 'C107 75 84 100 128 95 C169 90 132 55 125 71'],
+    [7, '#b55254', 'C129 83 144 114 172 83 C202 51 142 62 165 82'],
+    [1, '#45958e', 'C170 77 176 91 142 83 C112 76 129 50 146 68'],
+    [10, '#6b6894', 'C194 79 208 92 230 77 C259 54 210 53 213 77'],
+    [4, '#43698c', 'C220 103 166 57 173 72 C189 107 225 66 190 63'],
+    [11, '#cd8752', 'C257 86 209 70 236 91 C261 114 282 66 251 72'],
+    [6, '#484c66', 'C282 96 205 113 204 84 C203 56 246 76 214 86'],
+    [9, '#3b8c89', 'C306 99 241 96 246 86 C254 58 287 95 241 97'],
+    [8, '#ba6260', 'C327 115 256 49 230 80 C211 105 273 120 242 86'],
+  ];
+  return leads
+    .map(([slot, color, curve], i) => {
+      const x = 31.5 + i * 27,
+        jack = transformerOffset + bushingX(slot);
+      const d = `M${x} 47 ${curve} Q${jack} ${64 + (i % 4) * 7} ${jack} 106`;
+      return (
+        `<g id="lead-${data.outside[i].key}">` +
+        path(d, 'none', '#0b1021', 6.4) +
+        path(d, 'none', color, 4.2) +
+        path(d, 'none', '#ffffff40', 1, 'transform="translate(0 -1)"') +
+        rect(x - 3.6, 46, 7.2, 7, night, 1) +
+        rect(x - 3.6, 50, 7.2, 1.5, steelLight) +
+        '</g>'
+      );
+    })
+    .join('');
+}
+
+export function electrician() {
+  // Facing left, with a meter on his belt and a probe held up to the panel.
+  const yellow = '#ffda19',
+    orange = '#f58a32';
+  let s = oval(0, 0, 10, 1.3, '#0006');
+  s += path('M-2 -12L-4 -1M2 -12L4 -1', 'none', '#263752', 4) + rect(-8, -3, 7, 3, night, 1) + rect(0, -3, 7, 3, night, 1);
+  s += rect(-6, -24, 12, 14, orange, 3) + rect(-6, -16, 12, 2, '#fff5b4') + rect(-6, -12, 13, 3, '#533742', 1) + rect(3, -13, 5, 7, brass, 1);
+  s += dot(-2, -28, 5, '#f6b385') + rect(0, -29, 3, 5, '#59392e', 1) + dot(-5, -28, 0.8, night) + dot(-6.5, -26.5, 1, '#f6b385');
+  s +=
+    path('M-9 -30Q-9 -37 -2 -37Q5 -37 5 -30Z', yellow, '#b7751b', 0.7) +
+    rect(-11, -31, 17, 2.4, yellow, 1) +
+    rect(-4, -38, 3, 7, '#ffb20e', 1) +
+    path('M-8 -32Q-8 -35 -5 -35', 'none', '#fff6a1', 1.3);
+  s += rect(-9, -16, 6, 9, yellow, 1) + rect(-8, -15, 4, 3, night, 0.4) + dot(-6, -10, 1, steel);
+  s += path('M-6 -8C-13 6 -19 -15 -13 -21', 'none', '#ee624d', 1.2);
+  s += at(
+    1,
+    -21,
+    cls(
+      'inspect',
+      path('M0 0L-6 4L-14 -1', 'none', '#37537a', 4) +
+        dot(-14, -1, 2.3, '#ffe5ac') +
+        path('M-13 0L-18 -4', 'none', '#e45139', 2.5) +
+        path('M-18 -4L-21 -6', 'none', ivory, 1),
+    ),
+  );
+  return at(227, 174, s);
+}
+
+export function transformerHouse(data: TowerData) {
+  let s = rect(128, 115, 87, 59, '#394254', 2) + path('M128 117L136 106H207L216 117Z', '#535e73', night, 1.4);
+  // Porcelain bushings and a shallow copper roof.
+  s += repeat(12, (i) => at(bushingX(i), 100, rect(-1.6, 0, 3.2, 11, night) + repeat(3, (j) => rect(-2.8, j * 3, 5.6, 1.8, '#c0d0ce', 0.7))));
+  s +=
+    rect(125, 113, 93, 5, 'url(#copper)', 1) +
+    rect(130, 119, 83, 14, night, 1) +
+    txt(168, 129, 'Connections', ivory, 9.3, 'middle', 700) +
+    dot(206, 126, 3, '', `class="lamp ${data.rooms.connections.lamp}"`);
+  s += rect(131, 135, 80, 34, night, 1) + rect(126, 169, 91, 5, steel, 1);
+  // Cooling fins, exposed windings, and the inspection panel.
+  s += repeat(2, (i) => at(135 + i * 16, 139, rect(0, 0, 13, 25, '#464d59', 2) + repeat(8, (j) => rect(-1, 2 + j * 2.7, 15, 2.4, 'url(#copper)', 1))));
+  s +=
+    rect(169, 137, 19, 30, '#596479', 1) +
+    repeat(4, (i) => rect(172, 159 + i * 2, 13, 1, night)) +
+    path('M178 139L187 155H170Z', '#ffd447', night, 1) +
+    path('M178 143H181L178 148H181L176 153L177 149H175Z', night);
+  s += at(200, 143, dot(0, 0, 6, steelLight) + dot(0, 0, 5, ivory) + cls('needle', path('M0 2V-4', 'none', night, 1)) + dot(0, 1, 1, night));
+  s += repeat(5, (i) => rect(191 + i * 3.8, 153, 2.5, 9, steel, 0.6) + dot(192.2 + i * 3.8, 155, 1, i === 3 ? gold : teal, 'class="tw"'));
+  const outlet = rect(173, 168, 14, 6, night, 1) + rect(175, 169, 10, 2, gold, 1);
+  return at(transformerOffset, 0, s + electrician() + rect(125, 107, 111, 67, 'transparent', 2, 'class="hit"')) + outlet;
+}
+
+// The high and low edges of each impression follow the same light as the cloud.
+export function agentCloud(name: string, mark: string, x: number, y: number, delay: number) {
+  const mirrored = mark === 'openai';
+  const shape =
+    'M-42 6Q-40 1 -33 2Q-30 -6 -21 -5Q-16 -18 -6 -15C3 -24 17 -16 18 -8Q29 -10 32 0Q41 -1 43 6Q39 10 29 9Q22 13 10 10Q-3 14 -14 10Q-27 12 -30 9Q-41 10 -42 6Z';
+  const cloud =
+    path(shape, 'url(#cloudPearl)') +
+    path('M-33 2Q-30 -6 -21 -5Q-16 -18 -6 -15C3 -24 17 -16 18 -8', 'none', '#ffffff8a', 1.3) +
+    path('M-41 7Q-34 2 -26 5Q-21 -4 -13 0Q-19 1 -20 7Z M15 5Q23 -5 29 3Q36 1 43 6Z', '#ffffff59') +
+    oval(-28, 11, 19, 0.65, '#fff8') +
+    oval(32, 8, 18, 0.8, '#fffb') +
+    oval(41, 12, 5, 0.55, '#fff8');
+
+  const relief = (color: string) => at(0, -3, `<g mask="url(#${mark}-mask)">${rect(-12, -12, 24, 24, color)}</g>`);
+  return at(
+    x,
+    y,
+    cls(
+      'agent-cloud',
+      `<title>${name}</title><g transform="scale(${mirrored ? -1 : 1} 1)">${cloud}</g>` + at(0, 1.1, relief('#ffffffcc')) + relief('var(--cloud-shadow)'),
+      `animation-delay:-${delay}s`,
+    ),
+    `role="img" aria-label="${name}"`,
+  );
+}
+export function dexGuard() {
+  const shell = '#222332',
+    blue = 'url(#dexSteel)',
+    edge = '#0e1424';
+  // Keep the original blue glyph, replacing its fixed centre with a movable lens.
+  const head =
+    dot(0, 0, 11.1, shell, 'stroke="#101626" stroke-width=".8"') +
+    `<image href="${dex}" x="-11.207" y="-10.778" width="22.4" height="21.8"/>` +
+    dot(0, 0, 3.35, shell) +
+    cls('lens', dot(0, 0, 3.3, '#f04d5c') + dot(-1, -1, 0.6, '#ffadae'));
+  // Bevelled blue steel with a light-catching lower edge on each engraved letter.
+  const body =
+    rect(-5, -28, 10, 17, edge, 2) +
+    rect(-4, -14, 8, 2, 'url(#dexJoint)', 0.7) +
+    path('M-9 -25L-6 -27H6L9 -25L7 -16L4 -13H-4L-7 -16Z', blue, edge, 1) +
+    path('M-8 -24L-6 -25H6L8 -24M-7 -23L-6 -18', 'none', '#a8e3ff', 0.65) +
+    path('M-7 -17L-4 -14H4L7 -17L4 -16H-4Z', '#163958') +
+    repeat(2, (i) => dot(i ? 6.6 : -6.6, -23.4, 0.58, edge)) +
+    txt(0, -17.85, 'DEX', '#b8e4fc', 5.5, 'middle', 900) +
+    txt(0, -18.35, 'DEX', '#10273d', 5.5, 'middle', 900);
+  const limbs = [-1, 1]
+    .map(
+      (side) =>
+        at(
+          side * 3.6,
+          -13,
+          cls(
+            'thigh',
+            rect(-1.9, -1, 3.8, 8, edge, 1) +
+              rect(-1.7, 0, 3.4, 4, 'url(#dexJoint)', 1) +
+              at(
+                0,
+                6,
+                cls(
+                  'shin',
+                  rect(-2.4, 0, 4.8, 6, blue, 1) +
+                    dot(0, 0, 2, edge) +
+                    dot(0, 0, 0.9, '#659bc2') +
+                    at(0, 5, cls('foot', rect(-3, -0.6, 6, 2.6, edge, 1) + rect(-2, -0.7, 4, 1, blue, 0.5))),
+                ),
+              ),
+          ),
+        ) +
+        at(
+          side * 9.5,
+          -24,
+          cls(
+            'shoulder',
+            rect(-1.9, 0, 3.8, 7, 'url(#dexJoint)', 1) +
+              dot(0, 0, 3.3, blue, 'stroke="#0e1424" stroke-width=".7"') +
+              dot(0, 0, 1.3, edge) +
+              dot(0, 0, 0.7, '#91ceec') +
+              at(0, 6, cls('elbow', rect(-2.3, 0, 4.6, 6, blue, 1.5) + dot(0, 0, 1.8, shell) + dot(0, 6, 2, edge))),
+          ),
+        ),
+    )
+    .join('');
+  return (
+    '<g id="patrol" transform="translate(49 178) scale(.84)" pointer-events="none" aria-hidden="true">' +
+    oval(0, 0, 11, 1.5, '#0006') +
+    cls('chassis', limbs + body + at(0, -37.5, cls('scanner', head))) +
+    '</g>'
+  );
+}
+
+export function patrolAnimation(tower: Tower) {
+  const guard = $('#patrol');
+  const parts = Object.fromEntries(
+    ['thigh', 'shin', 'foot', 'shoulder', 'elbow', 'scanner', 'lens', 'chassis'].map((name) => [name, guard.querySelectorAll('.' + name)]),
+  );
+  const rotate = (part: string, i: number, degrees: number) => set(parts[part][i], 'transform', `rotate(${degrees})`);
+  const stops = { admin: 49, agents: 306 };
+  let x = stops.admin,
+    target = stops.agents,
+    wait = 2000,
+    phase = 0,
+    checking = false,
+    green = 0;
+
+  function signIn(key: keyof typeof stops) {
+    target = stops[key];
+    checking = true;
+    wait = green = 0;
+    if (tower.reduced) x = target;
+  }
+
+  function tick(dt: number) {
+    const speed = checking ? 0.093 : 0.032;
+    const distance = wait > 0 ? 0 : Math.min(Math.abs(target - x), speed * dt);
+    wait = Math.max(0, wait - dt);
+    green = Math.max(0, green - dt);
+    x += Math.sign(target - x) * distance;
+    phase += (distance * Math.PI) / (checking ? 13 : 10);
+    if (x === target) {
+      if (checking) green = 1150;
+      checking = false;
+      wait = 2000;
+      target = x === stops.admin ? stops.agents : stops.admin;
+    }
+    guard.classList.toggle('accepted', green > 0);
+    set(guard, 'transform', `translate(${x} 178) scale(.84)`);
+    if (tower.reduced) return;
+    const direction = Math.sign(target - x);
+    const scan = wait / 2000;
+    const gaze = direction * Math.cos(Math.PI * scan);
+    rotate('scanner', 0, gaze * 9);
+    set(parts.lens[0], 'transform', `translate(${gaze * 2.35} ${-2.2 * Math.sin(Math.PI * scan) + 0.45 * Math.sin(phase / 3)})`);
+
+    // Opposite arm and leg swings. Bend the knee on the returning step
+    // and counter-rotate the boot so its sole stays parallel to the roof.
+    const stride = wait ? 0 : Math.sin(phase);
+    set(parts.chassis[0], 'transform', `translate(0 ${Math.abs(stride) * (checking ? 1.8 : 1)})`);
+    for (let i = 0; i < 2; i++) {
+      const side = i ? 1 : -1;
+      const swing = side * stride * direction;
+      const knee = wait ? 0 : direction * Math.max(0, -side * Math.cos(phase)) * (checking ? 72 : 42);
+      const hip = swing * (checking ? 39 : 28) - knee * 0.55;
+      rotate('thigh', i, hip);
+      rotate('shin', i, knee);
+      rotate('foot', i, -hip - knee);
+      rotate('shoulder', i, side * 10 - swing * (checking ? 40 : 23));
+      rotate('elbow', i, -side * 7 - direction * (checking ? 48 : 10));
+    }
+  }
+  return { tick, signIn };
+}
+
+export function gatehouse(data: TowerData) {
+  // A low copper canopy and clock above the glazed security entrance.
+  let g =
+    rect(35, 120, 83, 54, 'url(#shell)', 2) +
+    path('M30 124L42 114H111L123 124Z', steel, night, 1.2) +
+    repeat(9, (i) => path(`M${44 + i * 8} 115L${36 + i * 10} 123`, 'none', steelLight, 0.8)) +
+    rect(30, 123, 93, 3, 'url(#copper)', 1) +
+    dot(76.5, 117, 9, brassLight) +
+    clockFace(76.5, 117, 6.5) +
+    rect(38, 127, 77, 10, night, 1) +
+    txt(76.5, 134, 'ADMINISTRATION', '#efd5a2', 5.5, 'middle', 700, 'letter-spacing="1.15"');
+  for (const x of [40, 94]) {
+    g +=
+      rect(x, 139, 19, 24, night, 1) +
+      rect(x + 1.5, 140, 16, 21, 'url(#lodgeWindow)') +
+      path(`M${x + 9.5} 140V161M${x + 1} 147H${x + 18}`, 'none', steel, 1.4) +
+      rect(x - 1, 162, 21, 2, steelLight, 0.6) +
+      repeat(3, (i) => rect(x + 2, 166 + i * 2, 15, 1, night));
+  }
+  g +=
+    rect(61, 138, 31, 34, night, 2) +
+    rect(63, 139, 27, 2, 'url(#copper)') +
+    repeat(2, (i) =>
+      at(
+        63 + i * 14,
+        142,
+        rect(0, 0, 13, 28, steel, 0.6) +
+          rect(1.4, 1, 10.2, 18, 'url(#sky)', 0.5) +
+          path('M3 13L9 4', 'none', '#ffffff42', 1.3) +
+          rect(1.5, 21, 10, 5, night, 0.5) +
+          rect(i ? 1 : 10, 14, 1.8, 6, brassLight, 1),
+      ),
+    ) +
+    rect(89, 148, 7, 11, night, 1) +
+    dot(92.5, 151.5, 2, '', `class="lamp ${data.rooms.admin.lamp}"`) +
+    rect(90.5, 156, 4, 0.9, steelLight) +
+    rect(58, 170, 37, 4, steelLight, 1) +
+    rect(56, 172, 41, 2, steel);
+  return g + rect(30, 106, 94, 68, 'transparent', 3, 'class="hit"');
+}
+
+export function roof(data: TowerData) {
+  let s = agentCloud('Claude', 'claude', 59, -19, 0) + agentCloud('ChatGPT', 'openai', 155, -21, 8) + agentCloud('Gemini', 'gemini', 251, -19, 14);
+  s += at(0, -rigHeight, gantry(data));
+  s += [24, 336].map((x) => rect(x - 2.4, ROOF - rigHeight, 4.8, rigHeight, '#4c5270')).join('');
+  s += powerLines(data);
+  s += path('M24 161H336M24 166H336', 'none', steel, 1) + repeat(26, (i) => rect(24 + i * 12, 161, 1, 14, steel));
+  s += `<g id="room-admin" class="room" data-key="admin" tabindex="0" role="button" aria-label="${data.rooms.admin.name}">${gatehouse(data)}</g>`;
+  s += `<g id="room-connections" class="room" data-key="connections" tabindex="0" role="button" aria-label="Connections transformer house">${transformerHouse(data)}</g>`;
+  // The shared MCP dish pivots at the bearing above the lattice mast.
+  let c =
+    oval(292, 174, 26, 2, '#0005') +
+    path('M274 174L292 140L310 174M280 162H304M285 153H299M280 162L303 174M304 162L281 174', 'none', night, 3) +
+    path('M274 174L292 140L310 174M280 162H304M285 153H299M280 162L303 174M304 162L281 174', 'none', steelLight, 1.5) +
+    rect(269, 171, 46, 3, 'url(#copper)', 1);
+  const bowl =
+    path('M-36 -30Q-30 -3 0 0Q30 -3 36 -30Z', 'url(#dishMetal)', night, 1.6) +
+    path('M-33 -26Q-26 -12 -16 -9M33 -26Q26 -12 16 -9', 'none', steelLight, 1.3) +
+    oval(0, -30, 36, 7, 'url(#copper)', 'stroke="#25283f" stroke-width="1.5"') +
+    oval(0, -30, 34, 5.6, 'url(#shell)', 'stroke="#dfae71" stroke-width="1.6"') +
+    path('M-25 -28L0 -47L25 -28M0 -47V-28', 'none', steelLight, 1.7) +
+    rect(-4, -50, 8, 7, night, 2) +
+    rect(-3, -48, 6, 3, 'url(#copper)', 1) +
+    dot(0, -50, 2.4, '', `class="lamp ${data.rooms.agents.lamp}"`) +
+    repeat(2, (i) => at(0, -50, cls('wave', path('M-8 -5Q0 -13 8 -5', 'none', '#fff3d4', 1.2), `animation-delay:-${i * 1.1}s`))) +
+    txt(0, -8.7, 'MCP', night, 13, 'middle', 900) +
+    txt(0, -9.6, 'MCP', '#ffe0a4', 13, 'middle', 900);
+  c += at(292, 150, cls('dish', bowl)) + dot(292, 150, 5, night) + dot(292, 150, 3, brassLight) + dot(292, 150, 1.4, steel);
+  s += `<g pointer-events="none" class="agent-dish">${c}</g>`;
+  const antennaHit = rect(245, 88, 97, 87, 'transparent', 3, 'class="hit"');
+  s += `<g id="room-agents" class="room" data-key="agents" tabindex="0" role="button" aria-label="MCP agent antenna">${antennaHit}</g>`;
+  s += rect(16, ROOF - 2, 328, 10, '#4a4f68', 2) + rect(16, ROOF - 2, 328, 2, '#7a809c') + repeat(20, (i) => dot(24 + i * 16.4, ROOF + 4, 0.8, '#ffffff33'));
+  return s + dexGuard();
+}

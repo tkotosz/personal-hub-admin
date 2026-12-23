@@ -16,7 +16,7 @@ sends the owner back through the login (`SessionExpired` from `src/api.ts`).
 The composed API holds only the services that are running. At start the shell asks the API for
 its root query and mutation fields (introspection, `src/available.ts`) and keeps them as the
 available set. `src/services.ts` names, per service, the root field that shows it runs, and the pages
-beside a service's main one (Coupons, nilmail, Daybreak, Tálválogató): Apps shows a tile for each. Whatever
+beside a service's main one (Coupons, nilmail, Daybreak, Tálválogató, Base): Apps shows a tile for each. Whatever
 belongs to a service that is not running is marked so (the Apps grid) or left out (Quick add,
 Edit Home's catalog); nothing asks a field the API does not have.
 
@@ -223,3 +223,21 @@ It fills the screen, in Hungarian and in its own light colors, and Close returns
 - **`core/`** holds the rules (days, trays, limits, ideas) without React, with their tests.
 - **The widget** `sync.lunch` counts the planned days of the week the page opens on. Only the count is kept on the device.
 - The dishes, prices and photos are Teletál's: the tests and the mock use invented ones (`mock/lunch-dishes.ts`).
+
+## Base: the hub as a tower
+
+`/base` (`src/base/`) draws the hub as a tower: a room per service, the event broker as its glowing core, masts for the
+outside connections, and lights that travel along the wires when something happens. Like Daybreak it fills the screen,
+and Close returns to Home. Everything it shows is made up so far (`demo.ts`); the footer says Demo.
+
+- **React stays outside.** `BasePage.tsx` renders the empty frame once. `startTower` (`tower.ts`) draws the tower as one SVG
+  string, moves it, and returns the function that stops it: frames, timers, listeners and observers all end with it.
+- **A file per room** holds its drawing (`…Art`) and, where something moves, its drive (`…Drive`) with a `tick(dt)` the tower
+  calls each frame. What a room reaches of the tower around it is the type `Tower`; where the rooms and wires are is in `layout.ts`.
+- **The drawing uses seeded random numbers** (`svg.ts`), so it is the same picture every time. A new call to `rand` changes
+  every random detail drawn after it.
+- **Text goes into HTML unescaped.** That is fine for the made-up data only: escape real names and titles before they get there.
+- **Trouble** can be looked at with `/base?core=down` (the broker is down) and `/base?automations=down`.
+- **Styles** are the page's own (`src/ui/pageStyles.ts`), under `#base`. Where the logos come from is in `icons/README.md`.
+- **The widget** `journal.base` is a still picture and asks for nothing. Page and widget count as Journal's: its events are what
+  the tower will show.

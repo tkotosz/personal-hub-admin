@@ -15,7 +15,7 @@ const APP = process.env.APP_URL ?? 'http://localhost:5180';
 const PHONE = { width: 390, height: 844 };
 const WIDE = { width: 1440, height: 900 };
 /** The pages outside the shell: they have a close button instead of the account's. */
-const FULL_SCREEN = { '/morning': 'Close Daybreak', '/mail/sort': 'Close nilmail', '/lunch': 'Tálválogató bezárása' };
+const FULL_SCREEN = { '/morning': 'Close Daybreak', '/mail/sort': 'Close nilmail', '/lunch': 'Tálválogató bezárása', '/base': 'Close Base' };
 
 // The default layouts, as src/home/layout.ts gives them (widget ids in order).
 const PHONE_DEFAULT = [
@@ -470,6 +470,7 @@ test("Apps opens the pages beside a service's main one", async (t) => {
     ['Daybreak', /\/morning$/, page.getByRole('button', { name: 'Close Daybreak' })],
     ['nilmail', /\/mail\/sort$/, page.getByRole('button', { name: 'Close nilmail' })],
     ['Tálválogató', /\/lunch$/, page.getByRole('button', { name: 'Tálválogató bezárása' })],
+    ['Base', /\/base$/, page.getByRole('button', { name: 'Close Base' })],
   ]) {
     await page.goto(APP + '/apps');
     await page.locator('.apps').getByRole('link', { name, exact: true }).click();
@@ -2053,6 +2054,16 @@ test('nilmail: unsubscribing asks the sender from the hub and archives, or opens
   assert.deepEqual(sent.filter((m) => m.name === 'UnsubscribeMail').map((m) => m.variables.input.conversationId), ['prints', 'stubborn']);
 });
 
+/** How Home is styled: the same before and after a page with styles of its own. */
+const homeLook = (page) =>
+  page.evaluate(() => {
+    const of = (selector) => {
+      const { font, color, backgroundColor, padding, display } = getComputedStyle(document.querySelector(selector));
+      return { font, color, backgroundColor, padding, display };
+    };
+    return [of('body'), of('.tabs a'), of('.home [data-widget]'), document.querySelector('meta[name="theme-color"]')?.content];
+  });
+
 test('nilmail: the Home widget counts what is left and opens it; closing leads back to Home as it was', async (t) => {
   const page = await openApp(t);
   page.setDefaultTimeout(5000);
@@ -2062,14 +2073,7 @@ test('nilmail: the Home widget counts what is left and opens it; closing leads b
   await page.getByText('Home saved').waitFor();
   const tile = page.locator('.home [data-widget="mail.sort"]');
   await tile.getByText('20 to sort').waitFor();
-  const look = () => page.evaluate(() => {
-    const of = (selector) => {
-      const { font, color, backgroundColor, padding, display } = getComputedStyle(document.querySelector(selector));
-      return { font, color, backgroundColor, padding, display };
-    };
-    return [of('body'), of('.tabs a'), of('.home [data-widget]'), document.querySelector('meta[name="theme-color"]')?.content];
-  });
-  const before = await look();
+  const before = await homeLook(page);
 
   await tile.click();
   await page.getByRole('button', { name: 'Got it' }).click();
@@ -2079,7 +2083,7 @@ test('nilmail: the Home widget counts what is left and opens it; closing leads b
   await page.getByRole('button', { name: 'Close nilmail' }).click();
   await page.waitForURL(APP + '/');
   await tile.getByText('19 to sort').waitFor();
-  assert.deepEqual(await look(), before);
+  assert.deepEqual(await homeLook(page), before);
 });
 
 test('nilmail says when mail is not running', async (t) => {
@@ -2253,4 +2257,86 @@ test('Tálválogató: the Home widget counts the planned days and opens it; clos
 test('Tálválogató says when it cannot run', async (t) => {
   const page = await openApp(t, { path: '/lunch', missing: ['syncTeletalWeeks'] });
   await page.getByText('Most nem érhető el', { exact: false }).waitFor();
+});
+
+for (const [size, viewport] of [['phone', PHONE], ['desktop', WIDE]]) {
+  test(`Base: every room opens and every replay starts, on the ${size}`, async (t) => {
+    const page = await openApp(t, { path: '/base', viewport });
+    await page.locator('#event').getByText('·').waitFor();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'the page fits the width');
+    assert.ok(await page.getByRole('button', { name: 'Close Base' }).evaluate((button) => button.getBoundingClientRect().right <= innerWidth));
+
+    // Clicked in the page: the rooms are under each other, and some of what is on them moves.
+    const { opened, silent, replays } = await page.evaluate(async () => {
+      const dialog = document.querySelector('#dialog');
+      const open = (part) => part.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      const parts = [...document.querySelectorAll('#svg .room, #svg .tank')];
+      const silent = [];
+      let replays = 0;
+      for (const part of parts) {
+        open(part);
+        if (!dialog.open || !dialog.querySelector('h2')?.textContent) silent.push(part.id);
+        const buttons = dialog.querySelectorAll('[data-play]').length;
+        for (let i = 0; i < buttons; i++) {
+          if (!dialog.open) open(part);
+          dialog.querySelectorAll('[data-play]')[i].click();
+          replays++;
+          await new Promise((resolve) => setTimeout(resolve, 30));
+        }
+        dialog.close();
+      }
+      return { opened: parts.length, silent, replays };
+    });
+    assert.deepEqual(silent, []);
+    assert.ok(opened > 30, `${opened} parts`);
+    assert.ok(replays > 10, `${replays} replays`);
+  });
+}
+
+test('Base: the Home widget opens it, a room leads to its page, and nothing of it stays behind', async (t) => {
+  const page = await openApp(t);
+  page.setDefaultTimeout(5000);
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByRole('button', { name: 'Add Base' }).click();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByText('Home saved').waitFor();
+  const tile = page.locator('.home [data-widget="journal.base"]');
+  await tile.getByRole('img', { name: /glowing core/ }).waitFor();
+  const before = await homeLook(page);
+  await page.evaluate(() => {
+    window.framesAsked = 0;
+    const ask = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (callback) => (window.framesAsked++, ask(callback));
+  });
+  const framesIn = async (ms) => {
+    const start = await page.evaluate(() => window.framesAsked);
+    await page.waitForTimeout(ms);
+    return (await page.evaluate(() => window.framesAsked)) - start;
+  };
+
+  await tile.click();
+  await page.waitForURL(APP + '/base');
+  await page.locator('#event').getByText('·').waitFor();
+  assert.ok((await framesIn(500)) > 2, 'the tower moves');
+  await page.getByRole('button', { name: 'Close Base' }).click();
+  await page.waitForURL(APP + '/');
+  await tile.waitFor();
+  assert.deepEqual(await homeLook(page), before);
+  assert.equal(await framesIn(500), 0, 'the tower has stopped');
+
+  await tile.click();
+  await page.locator('#room-activities').dispatchEvent('click');
+  await page.getByRole('button', { name: 'Open Activities' }).click();
+  await page.waitForURL(/\/activities$/);
+  await page.getByRole('heading', { name: 'Activities', exact: true }).waitFor();
+});
+
+test('Base: with less motion asked for, styles animate nothing and what happens still arrives', async (t) => {
+  const page = await openApp(t);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(APP + '/base');
+  await page.locator('#event').getByText('·').waitFor();
+  assert.equal(await page.evaluate(() => document.getAnimations().filter((a) => a instanceof CSSAnimation).length), 0);
+  await page.getByRole('button', { name: 'Log' }).click();
+  await page.locator('#dialog .entry').first().waitFor();
 });

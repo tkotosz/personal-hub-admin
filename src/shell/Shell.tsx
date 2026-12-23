@@ -36,6 +36,7 @@ const MorningPage = lazy(() => import('../morning/MorningPage.tsx'));
 const SortingPage = lazy(() => import('../mail/sort/SortingPage.tsx'));
 const DecisionsPage = lazy(() => import('../decisions/DecisionsPage.tsx'));
 const LunchPage = lazy(() => import('../lunch/LunchPage.tsx'));
+const BasePage = lazy(() => import('../base/BasePage.tsx'));
 // on its own: it brings the barcode library
 const CouponPages = lazy(() => import('../brain/CouponPages.tsx'));
 
@@ -56,7 +57,7 @@ export type PageProps = {
 };
 
 /** Pages outside the shell, full screen, each with a close button that leads back to Home. */
-const FULL_SCREEN = ['/morning', '/mail/sort', '/lunch'];
+const FULL_SCREEN = ['/morning', '/mail/sort', '/lunch', '/base'];
 
 /** When the owner last opened Notifications: newer ones light the tab's dot. */
 const SEEN = 'notifications.seen';
@@ -166,6 +167,13 @@ export function Shell({ token, profile, onSignOut, onSessionExpired }: Props) {
     return (
       <AvailableContext.Provider value={available}>
         <Suspense fallback={<main className="centered muted">Loading Tálválogató…</main>}><LunchPage {...page} /></Suspense>
+      </AvailableContext.Provider>
+    );
+  }
+  if (path === '/base') {
+    return (
+      <AvailableContext.Provider value={available}>
+        <Suspense fallback={<main className="centered muted">Loading Base…</main>}><BasePage {...page} /></Suspense>
       </AvailableContext.Provider>
     );
   }

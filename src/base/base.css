@@ -1,0 +1,920 @@
+* {
+  box-sizing: border-box;
+}
+/* The page while Base is open: the app's own styles are off (usePageStyles). */
+body {
+  margin: 0;
+  background: #141728;
+}
+#base {
+  background: #151225;
+  color: #f1ecf7;
+  font:
+    15px system-ui,
+    sans-serif;
+  display: grid;
+  grid-template-rows: calc(52px + env(safe-area-inset-top)) 1fr calc(44px + env(safe-area-inset-bottom));
+  grid-template-columns: minmax(0, 1fr);
+  height: 100dvh;
+  overflow: hidden;
+}
+header,
+footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  background: #141728;
+  border-bottom: 1px solid #36354b;
+  z-index: 1;
+}
+header {
+  justify-content: space-between;
+}
+footer {
+  border-top: 1px solid #36354b;
+  border-bottom: 0;
+}
+strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 19px;
+  letter-spacing: -0.4px;
+}
+nav {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 10px;
+}
+button {
+  color: inherit;
+  background: none;
+  border: 0;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  padding: 7px 11px;
+  border-radius: 7px;
+}
+button:hover,
+button.active {
+  background: #423047;
+  color: #ffbac0;
+}
+.demo {
+  color: #b6adc7;
+  font: 11px monospace;
+  white-space: nowrap;
+}
+.demo:before {
+  content: '';
+  display: inline-block;
+  background: #6be8bf;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-right: 6px;
+}
+.ticker {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: #d9d0e6;
+  background: #241e33;
+  border: 1px solid #3f3550;
+}
+main {
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+}
+#tower > svg {
+  /* Let the plane cross the gutters. The scrolling main clips at the window. */
+  overflow: visible;
+  display: block;
+  width: 100%;
+  max-width: 638px;
+  margin: 0 auto;
+  height: auto;
+  font-family: system-ui, sans-serif;
+}
+dialog {
+  background: #211c30;
+  color: inherit;
+  width: min(460px, 94vw);
+  max-height: 86dvh;
+  border: 1px solid #5e4d6d;
+  border-radius: 16px;
+  padding: 22px;
+  box-shadow: 0 15px 70px #0009;
+}
+dialog::backdrop {
+  background: #05091899;
+  backdrop-filter: blur(3px);
+}
+#close {
+  position: absolute;
+  right: 8px;
+  top: 6px;
+  font-size: 22px;
+}
+dialog h2 {
+  margin: 4px 0 8px;
+  font-size: 21px;
+}
+dialog p {
+  color: #cbc1db;
+  line-height: 1.5;
+  margin: 6px 0;
+}
+dialog h4 {
+  margin: 16px 0 6px;
+  color: #ffb6ba;
+}
+.state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+}
+.dot.ok {
+  background: #6be8bf;
+}
+.dot.warn {
+  background: #ffc46b;
+}
+.dot.fail {
+  background: #ff6f7d;
+}
+.entry {
+  border-top: 1px solid #3a3149;
+  padding: 8px 0;
+  font-size: 13px;
+  color: #ddd4ea;
+}
+.entry time {
+  color: #b6adc7;
+  font: 11px monospace;
+  margin-right: 8px;
+}
+.entry code {
+  color: #9ee9d8;
+  font-size: 12px;
+}
+.open {
+  display: block;
+  width: 100%;
+  margin-top: 14px;
+  border: 1px solid #54435b;
+  background: #302638;
+  color: #ffb6ba;
+}
+
+/* The tower: rooms */
+.room {
+  cursor: pointer;
+  outline: none;
+}
+.room .hit {
+  fill: transparent;
+}
+.room:hover .hit,
+.room:focus-visible .hit {
+  stroke: #fffddd;
+  stroke-width: 1.4;
+  fill: #fff6a30d;
+}
+.lamp.ok {
+  fill: #6be8bf;
+}
+.lamp.warn {
+  fill: #ffc46b;
+}
+.lamp.fail {
+  fill: #ff6f7d;
+  animation: blink 1.1s steps(2) infinite;
+}
+@keyframes blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+.lamp.off {
+  fill: none;
+  stroke: #9aa1b8;
+  stroke-width: 0.8;
+}
+.dot.off {
+  border: 2px solid #9aa1b8;
+}
+.spark {
+  animation: blink 0.35s steps(2) infinite;
+}
+@keyframes needle {
+  0%,
+  100% {
+    transform: rotate(-50deg);
+  }
+  40% {
+    transform: rotate(30deg);
+  }
+  70% {
+    transform: rotate(-10deg);
+  }
+}
+.needle {
+  animation: needle 5s ease-in-out infinite;
+}
+.room.active .needle {
+  animation-duration: 0.8s;
+}
+.mast.active .wave {
+  animation-duration: 0.5s;
+}
+
+/* Day and night */
+.dim,
+.nightglow,
+.stars {
+  transition: opacity 1.2s;
+}
+.dim {
+  opacity: 0;
+}
+.nightglow {
+  opacity: 0.12;
+}
+.stars {
+  opacity: 0;
+}
+#base.dusk .dim {
+  opacity: 0.18;
+}
+#base.dusk .nightglow {
+  opacity: 0.6;
+}
+#base.dusk .stars {
+  opacity: 0.35;
+}
+#base.night .dim {
+  opacity: 0.4;
+}
+#base.night .nightglow,
+#base.night .stars {
+  opacity: 1;
+}
+/* Motion. Everything turns around its own (0, 0): each moving part is drawn around its pivot. */
+@keyframes spinr {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+@keyframes sway {
+  0%,
+  100% {
+    transform: rotate(-16deg);
+  }
+  50% {
+    transform: rotate(16deg);
+  }
+}
+.arm {
+  animation: sway 2.6s ease-in-out infinite;
+}
+.room.active .arm {
+  animation-duration: 0.5s;
+}
+@keyframes bob {
+  50% {
+    transform: translateY(-2.5px);
+  }
+}
+.bob {
+  animation: bob 4s ease-in-out infinite;
+}
+@keyframes ring {
+  from {
+    transform: rotate(-24deg);
+  }
+  to {
+    transform: rotate(24deg);
+  }
+}
+.room.active .bell {
+  animation: ring 0.35s ease-in-out 10 alternate;
+}
+@keyframes drawer {
+  to {
+    transform: translateY(6px);
+  }
+}
+.room.active .drawer {
+  animation: drawer 0.5s ease-in-out 4 alternate;
+}
+@keyframes wave {
+  from {
+    transform: scale(0.4);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+.wave {
+  animation: wave 2.4s ease-out infinite;
+}
+.agent-dish:has(+ #room-agents.active) .wave,
+.room.active .wave {
+  animation-duration: 0.7s;
+}
+@keyframes twinkle {
+  50% {
+    opacity: 0.2;
+  }
+}
+.tw {
+  animation: twinkle 1.6s steps(2) infinite;
+}
+@keyframes dish {
+  from {
+    transform: rotate(-20deg);
+  }
+  to {
+    transform: rotate(-6deg);
+  }
+}
+.dish {
+  transform: rotate(-12deg);
+  animation: dish 7s ease-in-out infinite alternate;
+}
+.agent-dish:has(+ #room-agents.active) .dish {
+  animation-duration: 0.8s;
+}
+@keyframes flash {
+  50% {
+    transform: scale(1.22);
+  }
+}
+.flash {
+  animation: flash 0.5s ease-out;
+}
+@keyframes rise {
+  0% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translateY(var(--h));
+    opacity: 0;
+  }
+}
+.bub {
+  animation: rise var(--t) linear infinite;
+  animation-delay: var(--dl);
+}
+.burstb,
+.streamb {
+  display: none;
+}
+.tank.burst .burstb,
+.tank.stream .streamb {
+  display: inline;
+}
+@keyframes up {
+  to {
+    transform: translateY(-14px);
+  }
+}
+.room.active .parcel {
+  animation: up 0.8s ease-in 4;
+}
+#base.paused *,
+#base.paused *::before {
+  animation-play-state: paused !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before {
+    animation: none !important;
+  }
+}
+@media (max-width: 420px) {
+  strong {
+    font-size: 0;
+    gap: 0;
+  }
+  button {
+    padding: 6px 9px;
+  }
+}
+
+/* Budapest from the tower */
+#base {
+  --sky: #5399be, #a2d9e3 42%, #ffdfb6 68%;
+  --far: #869eb6;
+  --near: #495f83;
+  --ink: #25334e;
+  --river: #83b9cc;
+  --windows: #accad5;
+}
+#base.dusk {
+  --sky: #282950, #925b88 37%, #ff9970 61%, #ffd698 72%;
+  --far: #935d79;
+  --near: #523e61;
+  --ink: #211f38;
+  --river: #cb777b;
+  --windows: #ffd28b;
+}
+#base.night {
+  --sky: #060e25, #192e53 46%, #42618a 73%;
+  --far: #293d62;
+  --near: #182743;
+  --ink: #0c152b;
+  --river: #334769;
+  --windows: #f2bd77;
+}
+#view,
+main {
+  grid-area: 2 / 1;
+  position: relative;
+  overflow: hidden;
+}
+main {
+  background: transparent;
+  overflow-y: auto;
+}
+#view {
+  background: linear-gradient(var(--sky));
+  pointer-events: none;
+}
+#view svg {
+  position: absolute;
+  width: 100%;
+  bottom: 0;
+  height: 45%;
+}
+#view .atmosphere {
+  top: 0;
+  height: 65%;
+}
+.clouds {
+  opacity: 0.43;
+}
+.dusk .clouds {
+  opacity: 0.21;
+}
+.night .clouds {
+  opacity: 0.035;
+}
+#view .landmark {
+  width: min(25%, calc(50% - 268px), 420px);
+  height: auto;
+  bottom: 18.5%;
+  overflow: visible;
+}
+.west {
+  left: max(0px, calc(25% - 260px));
+}
+#view .east {
+  right: max(0px, calc(25% - 260px));
+  bottom: 15%;
+}
+.orb {
+  position: absolute;
+  right: 10%;
+  top: 14%;
+  width: clamp(42px, 5vw, 88px);
+  aspect-ratio: 1;
+  background: #fff6cf;
+  box-shadow:
+    0 0 0 13px #fff3bb25,
+    0 0 80px 38px #ffefae69;
+  border-radius: 50%;
+}
+.dusk .orb {
+  top: 48%;
+}
+.night .orb {
+  background: transparent;
+  box-shadow: inset 14px -9px #fff4d4;
+  transform: rotate(-15deg);
+}
+@media (max-width: 720px) {
+  #view .landmark {
+    display: none;
+  }
+  .orb {
+    right: 5%;
+    top: 3%;
+    width: 30px;
+  }
+  #view .atmosphere {
+    width: 185%;
+  }
+}
+#base {
+  --mast: #34425e;
+}
+#base:is(.night, .dusk) {
+  --mast: #b7c8e3;
+}
+#leave {
+  min-width: 36px;
+  font-size: 20px;
+  line-height: 1;
+}
+#issues {
+  color: #ffd495;
+  background: #422c36;
+}
+#issues:hover {
+  background: #643948;
+}
+.issue {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  text-align: left;
+  border-top: 1px solid #44394e;
+  width: 100%;
+  padding: 12px 4px;
+  color: #d3ccdf;
+  line-height: 1.4;
+}
+.issue b {
+  color: ivory;
+}
+.tank:focus-visible {
+  outline: 1px solid ivory;
+}
+#room-brain .hit {
+  pointer-events: none;
+}
+#room-brain:has(.tank:hover) .hit {
+  stroke: none;
+  fill: transparent;
+}
+.tank:hover {
+  outline: 1px solid #fff9;
+  outline-offset: -9px;
+}
+@media (max-width: 560px) {
+  header {
+    gap: 0;
+    padding: 0 6px;
+  }
+  nav button {
+    padding: 9px 7px;
+    font-size: 13px;
+  }
+  .orb,
+  .dusk .orb {
+    top: 7px;
+    right: 4%;
+    width: 21px;
+  }
+  .night .orb {
+    box-shadow: inset 7px -4px #fff4d4;
+  }
+}
+@media (max-width: 355px) {
+  nav button {
+    padding-inline: 5px;
+    font-size: 12px;
+  }
+}
+#tower {
+  position: relative;
+  filter: none;
+}
+#tower::before {
+  content: '';
+  position: absolute;
+  inset: var(--ground) 0 0;
+  background: linear-gradient(#3b2a2a, #21181c);
+  border-top: 3px solid #4d6b43;
+}
+#tower > svg {
+  position: relative;
+  filter: drop-shadow(0 10px 12px #09102855);
+}
+#room-core.down .broker-light {
+  opacity: 0;
+}
+#map {
+  border: 1px solid #536280;
+  padding: 5px 10px;
+  color: #a7efdf;
+}
+details {
+  border-top: 1px solid #49445a;
+  margin-top: 8px;
+}
+summary {
+  color: #ffd39e;
+  cursor: pointer;
+  padding: 10px 0;
+}
+.route {
+  text-align: left;
+  width: 100%;
+  color: #dcf8f2;
+  padding-block: 9px;
+}
+.route small {
+  display: block;
+  color: #b6adc7;
+  margin-top: 3px;
+}
+.tracing .demo {
+  display: none;
+}
+.traced .hit {
+  stroke: #fff3aa;
+  stroke-width: 1.6;
+}
+#steps:not([hidden]) {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  color: #85d9c7;
+}
+#steps button {
+  padding: 6px;
+  min-width: 0;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  color: ivory;
+}
+#steps #end-route {
+  margin-left: auto;
+  font-size: 19px;
+  flex: none;
+}
+[id^='lead-'].active path:last-of-type,
+[id^='feed-'].active path:last-of-type {
+  stroke: #fffbd4;
+  stroke-width: 2.6;
+}
+@media (max-width: 480px) {
+  footer {
+    padding-inline: 5px;
+    gap: 5px;
+  }
+  #steps button {
+    font-size: 12px;
+    padding-inline: 3px;
+  }
+  #map {
+    padding-inline: 6px;
+  }
+}
+@keyframes test-panel {
+  0%,
+  35%,
+  100% {
+    transform: rotate(0deg);
+  }
+  55%,
+  80% {
+    transform: rotate(-24deg);
+  }
+}
+.inspect {
+  animation: test-panel 4s ease-in-out infinite;
+}
+#base {
+  --cloud-top: #fffef4;
+  --cloud-mid: #f4fcff;
+  --cloud-edge: #badbea;
+}
+#base.dusk {
+  --cloud-top: #fff5ea;
+  --cloud-mid: #ffe4d7;
+  --cloud-edge: #d3b5ce;
+}
+#base.night {
+  --cloud-top: #ebebff;
+  --cloud-mid: #d1d8f8;
+  --cloud-edge: #8999c3;
+}
+@keyframes cloud-drift {
+  from {
+    transform: translateX(-8px);
+  }
+  to {
+    transform: translateX(8px);
+  }
+}
+.agent-cloud {
+  animation: cloud-drift 19s ease-in-out infinite alternate;
+}
+#patrol.accepted .lens circle:first-child {
+  fill: #44ff9e;
+  filter: drop-shadow(0 0 2px #47ff98);
+}
+#patrol.accepted .lens circle:last-child {
+  fill: #c1ffdb;
+}
+#base {
+  --cloud-shadow: #7ba1ba;
+}
+#base.dusk {
+  --cloud-shadow: #b3838b;
+}
+#base.night {
+  --cloud-shadow: #7788b5;
+}
+
+/* The pendulum keeps time even when there are no matching rules. */
+@keyframes pendulum {
+  from {
+    transform: rotate(-13deg);
+  }
+  to {
+    transform: rotate(13deg);
+  }
+}
+.pendulum {
+  animation: pendulum 1s ease-in-out infinite alternate;
+}
+.drive-glow {
+  opacity: 0.14;
+}
+.running .drive-glow {
+  opacity: 1;
+}
+
+.alarm-glow {
+  opacity: 0;
+}
+.failed .alarm-glow {
+  opacity: 1;
+  animation: blink 1.4s ease-in-out infinite;
+}
+.failed #beacon {
+  fill: #ff455c;
+}
+
+.rule-demo {
+  margin-bottom: 14px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.rule-demo .open {
+  margin: 0;
+  font-size: 13px;
+  padding: 9px 5px;
+}
+.failed .technician {
+  transform: translate(-26px, -3px) rotate(-12deg);
+}
+.technician {
+  transition: transform 0.6s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .technician {
+    transition: none;
+  }
+}
+#run-rule {
+  cursor: pointer;
+  outline: none;
+}
+#run-rule:hover .hit,
+#run-rule:focus-visible .hit {
+  stroke: #ffe4a3;
+  stroke-width: 1.2;
+}
+#room-automations.offline * {
+  animation: none !important;
+}
+#room-automations.offline .drive-glow,
+#room-automations.offline .nightglow {
+  opacity: 0;
+}
+#rule-status {
+  font-family: ui-monospace, 'DejaVu Sans Mono', monospace;
+  letter-spacing: 0.45px;
+  text-shadow: 0 0 3px #ff9b3544;
+}
+#control-room.failed ~ #workshop-board #rule-status {
+  fill: #ff9a9f;
+}
+
+@keyframes emergency {
+  from {
+    opacity: 0.4;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.emergency {
+  animation: emergency 1.1s ease-in-out infinite alternate;
+}
+.queue-table {
+  width: 100%;
+  font-size: clamp(11px, 3vw, 13px);
+  font-variant-numeric: tabular-nums;
+  border-collapse: collapse;
+}
+.queue-table :is(td, th) {
+  text-align: right;
+  padding: 5px 0;
+  border-bottom: 1px solid #ffffff14;
+}
+.queue-table :first-child:is(td, th) {
+  text-align: left;
+}
+.queue-table small {
+  display: inline-block;
+  width: 2.6em;
+  color: #b6b0ca;
+}
+@keyframes flare {
+  from {
+    transform: scale(0.71);
+    opacity: 0.35;
+  }
+  to {
+    transform: scale(1.09);
+    opacity: 1;
+  }
+}
+@keyframes simmer {
+  from {
+    opacity: 0.08;
+  }
+  to {
+    opacity: 0.73;
+  }
+}
+.sun-cell {
+  opacity: 0.28;
+  animation: simmer ease-in-out infinite alternate;
+}
+.sun-pulse {
+  animation: flare 1.5s ease-in-out infinite alternate;
+}
+@keyframes smolder {
+  0%,
+  62%,
+  100% {
+    opacity: 0.18;
+  }
+  70%,
+  84% {
+    opacity: 0.94;
+  }
+}
+.ember {
+  animation: smolder 3s ease-in-out infinite;
+}
+@keyframes terminal-signal {
+  15%,
+  50% {
+    opacity: 0.85;
+  }
+  35% {
+    opacity: 0.2;
+  }
+}
+.receiving {
+  animation: terminal-signal 0.75s ease-out;
+}
+@keyframes feed-sun {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+.plasma-feed {
+  stroke-dasharray: 6 18;
+  opacity: 0.7;
+  animation: feed-sun 1.65s linear infinite;
+}
+.solar-surface {
+  animation: spinr 29s linear infinite;
+}
+#room-core.down .tw {
+  animation: none;
+  opacity: 0.15;
+}

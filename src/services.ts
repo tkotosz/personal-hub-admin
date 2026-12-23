@@ -71,6 +71,7 @@ const MORE_PAGES: AppPage[] = [
   { service: 'sync', name: 'Movie discoveries', sign: '✧', path: '/sources?movies=1', field: 'syncItems' },
   { service: 'sync', name: 'Upcoming releases', sign: '◷', path: '/sources?releases=HU', field: 'syncReleases' },
   { service: 'sync', name: 'Upcoming anime', sign: '❀', path: '/sources?anime=all', field: 'syncUpcomingAnime' },
+  { service: 'journal', name: 'Base', sign: '♜\uFE0E', path: '/base', field: 'journalEvents' },
 ];
 
 /** What Apps shows: every service's page, its other pages right after it. Search has its own tab. */
