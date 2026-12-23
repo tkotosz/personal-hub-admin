@@ -356,6 +356,8 @@ const PAGES = [
   '/activities?from=2026-12-01',
   '/browse',
   '/browse?path=inbox',
+  '/weight',
+  '/weight?range=all',
   '/photos',
   '/photos?month=2025-12',
   '/media',
@@ -459,6 +461,38 @@ test("Apps opens the pages beside a service's main one", async (t) => {
     await page.waitForURL(address);
     await shown.waitFor();
   }
+});
+
+test('weight: the latest, the line over time with a point read from it, and all weigh-ins', async (t) => {
+  const page = await openApp(t, { path: '/weight' });
+  await page.getByText('267 weigh-ins from Garmin').waitFor();
+  await page.getByRole('region', { name: 'Latest' }).getByText('kg in 4 weeks').waitFor();
+  const chart = page.getByRole('region', { name: 'Over time' });
+  await chart.getByRole('img', { name: /^Weight from .* kg$/ }).waitFor();
+  await chart.locator('svg').hover();
+  await chart.getByRole('status').getByText(/^\d+\.\d kg$/).waitFor();
+
+  await page.getByRole('button', { name: '1 year' }).click();
+  await page.waitForURL(/\?range=1y$/);
+  await chart.getByRole('heading', { name: 'Weight, kg, average of each week' }).waitFor();
+  await page.getByRole('button', { name: 'Body fat' }).click();
+  await chart.locator('svg').press('ArrowLeft');
+  await chart.getByRole('status').getByText(/^Week of /).waitFor();
+
+  const rows = page.getByRole('region', { name: 'Weigh-ins' }).locator('.r');
+  assert.equal(await rows.count(), 20);
+  await page.getByRole('button', { name: 'Load more' }).click();
+  await rows.nth(69).waitFor();
+});
+
+test('weight: a sync asked for is sent once', async (t) => {
+  const page = await openApp(t, { path: '/weight' });
+  const sent = recordMutations(page);
+  await Promise.all([
+    page.waitForRequest((request) => request.postData()?.includes('mutation SyncHealth') ?? false),
+    page.getByRole('button', { name: 'Sync now' }).click(),
+  ]);
+  assert.deepEqual(sent, [{ name: 'SyncHealth', variables: { wholeHistory: false } }]);
 });
 
 test('photos: by month, more of them, found by words, and an import started', async (t) => {

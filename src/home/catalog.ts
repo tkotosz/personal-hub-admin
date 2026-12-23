@@ -5,6 +5,7 @@ import { billsWidgets } from './widgets/bills.tsx';
 import { brainWidgets } from './widgets/brain.tsx';
 import { connectionsWidgets } from './widgets/connections.tsx';
 import { filesWidgets } from './widgets/files.tsx';
+import { healthWidgets } from './widgets/health.tsx';
 import { inventoryWidgets } from './widgets/inventory.tsx';
 import { mailWidgets } from './widgets/mail.tsx';
 import { mediaWidgets } from './widgets/media.tsx';
@@ -18,6 +19,7 @@ import type { Widget } from './widget.ts';
 /** Every widget Home can show, by service in the Apps order. */
 export const CATALOG: Widget[] = [
   ...activitiesWidgets,
+  ...healthWidgets,
   ...videosWidgets,
   ...mediaWidgets,
   ...syncWidgets,

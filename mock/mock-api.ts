@@ -161,6 +161,36 @@ const photoImports = () => [
     failedParts: [{ path: 'photos/imports/2026-10-20/part-2.zip', problem: 'It is no ZIP file.' }], newPhotos: 12, photos: 840, withoutThumbnail: 1, leftOver: ['Photos from 2026/clip.mp'] },
 ];
 
+/** 400 days of made-up weigh-ins, two of three days, up to today; the oldest one has only the weight. */
+const DAY = 86400000;
+const weighIns = () => Array.from({ length: 400 }, (_, back) => back).filter((back) => back % 3 !== 1).map((back) => {
+  const wave = Math.sin(back / 40) * 1.5 + Math.sin(back * 1.7) * 0.4;
+  const at = new Date(Date.now() - back * DAY);
+  const known = <T>(value: T) => (back === 399 ? null : value);
+  return { id: `weigh-in-${back}`, measuredAt: at.toISOString(), day: at.toISOString().slice(0, 10),
+    weightKilograms: Number((71 + back / 100 + wave).toFixed(1)), bmi: known(22.4), bodyFatPercent: known(Number((17 + wave).toFixed(1))),
+    bodyWaterPercent: known(60.2), muscleMassKilograms: known(Number((33 + wave / 5).toFixed(1))), boneMassKilograms: known(3.4) };
+});
+function weightTrend(_: unknown, { by, from }: { by: string; from?: string }) {
+  const starts = new Map<string, ReturnType<typeof weighIns>>();
+  for (const w of weighIns().reverse()) {
+    if (from && w.measuredAt < from) continue;
+    const day = new Date(w.day);
+    const start = by === 'MONTH' ? `${w.day.slice(0, 7)}-01` : by === 'WEEK' ? new Date(day.getTime() - ((day.getUTCDay() + 6) % 7) * DAY).toISOString().slice(0, 10) : w.day;
+    starts.set(start, [...(starts.get(start) ?? []), w]);
+  }
+  const average = (values: (number | null)[]) => {
+    const known = values.filter((v) => v !== null);
+    return known.length === 0 ? null : known.reduce((sum, v) => sum + v, 0) / known.length;
+  };
+  return [...starts].map(([startsOn, all]) => {
+    const weights = all.map((w) => w.weightKilograms);
+    return { startsOn, count: all.length, averageKilograms: average(weights), lowestKilograms: Math.min(...weights), highestKilograms: Math.max(...weights),
+      bodyFatPercent: average(all.map((w) => w.bodyFatPercent)), muscleMassKilograms: average(all.map((w) => w.muscleMassKilograms)) };
+  });
+}
+const healthStatus = () => ({ lastSyncAt: NOW(), lastSuccessAt: NOW(), failingSince: null, problem: null, historyRead: true, syncAsked: false });
+
 /** The snapshot with made-up answers; every mutation succeeds (no user errors). */
 function mockSchema(): GraphQLSchema {
   const typeDefs = readFileSync(new URL('../schema/admin.graphql', import.meta.url), 'utf8');
@@ -216,6 +246,13 @@ function mockSchema(): GraphQLSchema {
         photos,
         photoMonths: () => [['2026-07', 412], ['2026-06', 70], ['2025-12', 1204]].map(([month, count]) => ({ month, count })),
         photoImports,
+        weighIns: (_: unknown, { first, after }: { first: number; after?: string }) => {
+          const [all, offset] = [weighIns(), Number(after ?? 0)];
+          return { nodes: all.slice(offset, offset + first), totalCount: all.length,
+            pageInfo: { hasNextPage: offset + first < all.length, endCursor: String(offset + first) } };
+        },
+        weightTrend,
+        healthStatus,
         journalEvents,
         journalActivity,
         serviceStates,
