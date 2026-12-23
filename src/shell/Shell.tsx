@@ -13,7 +13,7 @@ import { ConnectionsPage } from '../connections/ConnectionsPage.tsx';
 import { SourcesPage } from '../sync/SourcesPage.tsx';
 import { JournalPage } from '../journal/JournalPage.tsx';
 import { FilesPage } from '../files/FilesPage.tsx';
-import { HealthPage } from '../health/HealthPage.tsx';
+import { HealthPage, isHealthPath } from '../health/HealthPage.tsx';
 import { Home } from '../home/Home.tsx';
 import { InventoryPage } from '../inventory/InventoryPage.tsx';
 import { MailPage } from '../mail/MailPage.tsx';
@@ -230,7 +230,7 @@ function Page({ page, name, onEditing }: { page: PageProps; name: string | null;
   if (path === '/search') return <SearchPage key={page.search.get('q') ?? ''} {...page} />;
   if (path === '/notifications') return <NotificationsPage {...page} />;
   if (path === '/activities') return <ActivitiesPage {...page} />;
-  if (path === '/weight') return <HealthPage {...page} />;
+  if (isHealthPath(path)) return <HealthPage {...page} />;
   if (path === '/browse') return <FilesPage {...page} />;
   // A link with a filter (`?status=`, `?kind=`, `?order=`) starts the list afresh with it.
   if (path === '/media') return <MediaPage key={['status', 'kind', 'order'].map((k) => page.search.get(k)).join('|')} {...page} />;

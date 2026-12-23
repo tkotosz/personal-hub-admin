@@ -367,6 +367,22 @@ type Query {
   The weight summed up, oldest first; a period without a weigh-in is left out. `from` a time, `to` before another.
   """
   weightTrend(by: WeightTrendPeriod! = WEEK, from: DateTime, to: DateTime): [WeightTrendPoint!]!
+  """
+  Newest first; `from` a day, `to` before another.
+  """
+  nights(first: Int = 20, after: String, from: String, to: String): NightConnection!
+  """
+  The sleep summed up, oldest first; a period without a night is left out. `from` a day, `to` before another.
+  """
+  sleepTrend(by: WeightTrendPeriod! = WEEK, from: String, to: String): [SleepTrendPoint!]!
+  """
+  Newest first; `from` a day, `to` before another.
+  """
+  heartDays(first: Int = 20, after: String, from: String, to: String): HeartDayConnection!
+  """
+  The resting heart rate and its variability summed up, oldest first. `from` a day, `to` before another.
+  """
+  heartTrend(by: WeightTrendPeriod! = WEEK, from: String, to: String): [HeartTrendPoint!]!
   healthStatus: HealthStatus!
   """
   Newest first. Deleted greetings are left out.
@@ -882,7 +898,7 @@ type Mutation {
   """
   scanDrive: ScanDrivePayload!
   """
-  Asks Garmin again within seconds instead of within the hour: for the last 30 days, or for the whole history (which finds older weigh-ins corrected or deleted in Garmin).
+  Asks Garmin again within seconds instead of within the hour: for the last 30 days, or for the whole history (which finds older weigh-ins, nights and heart rates corrected in Garmin).
   """
   syncHealth(wholeHistory: Boolean = false): SyncHealthPayload!
   createGreeting(input: CreateGreetingInput!): GreetingPayload!
@@ -2636,6 +2652,9 @@ type WeighInConnection {
   totalCount: Int!
 }
 
+"""
+How long a trend's periods are, of weight, sleep and heart rate alike.
+"""
 enum WeightTrendPeriod {
   DAY
   """
@@ -2668,6 +2687,157 @@ type WeightTrendPoint {
   The average of the weigh-ins that have it.
   """
   muscleMassKilograms: Float
+}
+
+"""
+A night's sleep, from Garmin. What the watch did not measure is null; a night entered by hand has only its times.
+"""
+type Night {
+  """
+  The same as `day`.
+  """
+  id: ID!
+  """
+  The day of waking up where the owner was, such as 2026-12-21.
+  """
+  day: String!
+  startedAt: DateTime!
+  endedAt: DateTime!
+  """
+  The clock where the owner was, such as 23:10.
+  """
+  bedtime: String!
+  """
+  The clock where the owner was, such as 06:45.
+  """
+  wakeTime: String!
+  asleepMinutes: Int!
+  napMinutes: Int!
+  deepMinutes: Int
+  lightMinutes: Int
+  remMinutes: Int
+  awakeMinutes: Int
+  """
+  Garmin's sleep score, 0 to 100.
+  """
+  score: Int
+  """
+  Beats a minute.
+  """
+  averageHeartRate: Int
+}
+
+type NightConnection {
+  nodes: [Night!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+"""
+A day, a week or a month with a night in it.
+"""
+type SleepTrendPoint {
+  """
+  The period's first day, such as 2026-12-21.
+  """
+  startsOn: String!
+  """
+  How many nights it has.
+  """
+  count: Int!
+  averageMinutes: Int!
+  shortestMinutes: Int!
+  longestMinutes: Int!
+  """
+  These are averages of the nights that have them.
+  """
+  deepMinutes: Int
+  lightMinutes: Int
+  remMinutes: Int
+  awakeMinutes: Int
+  score: Float
+  averageHeartRate: Float
+}
+
+"""
+How the last week's heart rate variability compares to the owner's usual range, as Garmin sees it.
+"""
+enum HrvStatus {
+  BALANCED
+  UNBALANCED
+  LOW
+  POOR
+}
+
+"""
+Heart rate variability during sleep, in milliseconds.
+"""
+type Hrv {
+  """
+  The average of the night that ended on this day.
+  """
+  lastNight: Int!
+  """
+  The average of the last seven nights.
+  """
+  weekly: Int
+  """
+  The owner's usual range; null until Garmin knows enough nights.
+  """
+  usualFrom: Int
+  usualTo: Int
+  status: HrvStatus
+}
+
+"""
+The heart rate of a day, in beats a minute, from Garmin. Today's is as far as it has come.
+"""
+type HeartDay {
+  """
+  The same as `day`.
+  """
+  id: ID!
+  """
+  The day where the owner was, such as 2026-12-21.
+  """
+  day: String!
+  resting: Int
+  lowest: Int!
+  highest: Int!
+  """
+  Of the night that ended on this day.
+  """
+  hrv: Hrv
+}
+
+type HeartDayConnection {
+  nodes: [HeartDay!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+"""
+A day, a week or a month with a heart rate in it. Today is left out, as it is not over.
+"""
+type HeartTrendPoint {
+  """
+  The period's first day, such as 2026-12-21.
+  """
+  startsOn: String!
+  """
+  How many days it has.
+  """
+  count: Int!
+  """
+  The resting heart rate, of the days that have one, in beats a minute.
+  """
+  averageResting: Float
+  lowestResting: Int
+  highestResting: Int
+  """
+  The average heart rate variability of the nights, in milliseconds.
+  """
+  averageHrv: Float
 }
 
 """

@@ -358,6 +358,9 @@ const PAGES = [
   '/browse?path=inbox',
   '/weight',
   '/weight?range=all',
+  '/sleep',
+  '/sleep?range=1y',
+  '/heart',
   '/photos',
   '/photos?month=2025-12',
   '/media',
@@ -465,7 +468,7 @@ test("Apps opens the pages beside a service's main one", async (t) => {
 
 test('weight: the latest, the line over time with a point read from it, and all weigh-ins', async (t) => {
   const page = await openApp(t, { path: '/weight' });
-  await page.getByText('267 weigh-ins from Garmin').waitFor();
+  await page.getByRole('heading', { name: 'Every weigh-in (267)' }).waitFor();
   await page.getByRole('region', { name: 'Latest' }).getByText('kg in 4 weeks').waitFor();
   const chart = page.getByRole('region', { name: 'Over time' });
   await chart.getByRole('img', { name: /^Weight from .* kg$/ }).waitFor();
@@ -479,10 +482,36 @@ test('weight: the latest, the line over time with a point read from it, and all 
   await chart.locator('svg').press('ArrowLeft');
   await chart.getByRole('status').getByText(/^Week of /).waitFor();
 
-  const rows = page.getByRole('region', { name: 'Weigh-ins' }).locator('.r');
+  const rows = page.getByRole('region', { name: 'Every weigh-in' }).locator('.r');
   assert.equal(await rows.count(), 20);
   await page.getByRole('button', { name: 'Load more' }).click();
   await rows.nth(69).waitFor();
+});
+
+test('health: from weight to sleep and to the heart, each with its latest, its line and its records', async (t) => {
+  const page = await openApp(t, { path: '/weight' });
+  const latest = page.getByRole('region', { name: 'Latest' });
+  const chart = page.getByRole('region', { name: 'Over time' });
+
+  await page.getByRole('button', { name: 'Sleep' }).click();
+  await page.waitForURL(/\/sleep$/);
+  await latest.getByText(/, 22:50 to 06:35 · \dh \d\dm on average in 4 weeks$/).waitFor();
+  await chart.getByRole('img', { name: /^Asleep from .* \dh \d\dm$/ }).waitFor();
+  await page.getByRole('button', { name: '1 year' }).click();
+  await page.waitForURL(/\/sleep\?range=1y$/);
+  await chart.locator('svg').press('ArrowLeft');
+  await chart.getByRole('status').getByText(/ nights$/).waitFor();
+  await page.getByRole('heading', { name: 'Every night (120)' }).waitFor();
+  await page.getByRole('button', { name: 'Load more' }).click();
+  await page.getByRole('region', { name: 'Every night' }).locator('.r').nth(69).waitFor();
+
+  await page.getByRole('button', { name: 'Heart' }).click();
+  await page.waitForURL(/\/heart$/);
+  await latest.getByText(/^\d+ bpm$/).waitFor();
+  await latest.getByText('over the week, balanced').waitFor();
+  await page.getByRole('button', { name: 'Variability (HRV)' }).click();
+  await chart.getByRole('heading', { name: 'Variability (HRV), ms, by day' }).waitFor();
+  await page.getByRole('region', { name: 'Every day' }).getByText(/variability \d+ ms$/).first().waitFor();
 });
 
 test('weight: a sync asked for is sent once', async (t) => {
