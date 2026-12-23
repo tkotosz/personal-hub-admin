@@ -3,8 +3,87 @@ import { $, set } from './dom.ts';
 import { lampFix, person } from './figures.ts';
 import { MACHINES, machineX } from './layout.ts';
 import { openable } from './room.ts';
-import { at, brass, coral, dot, gold, ivory, night, oval, paper, path, rand, rect, repeat, steel, steelLight, teal, txt } from './svg.ts';
+import { at, brassLight, coral, dot, gold, ivory, lilac, night, oval, paper, path, rand, rect, repeat, steel, steelLight, teal, txt } from './svg.ts';
 import type { Tower } from './tower.ts';
+
+const DOOR = { x: -17, y: 18, width: 34, height: 42 };
+
+/** Files: a safe. Its door hangs on the left; behind it lie the files. */
+function vault(metal: string, bronze: string) {
+  const folder = (x: number, height: number, color: string) => rect(x, 36 - height, 4.4, height, color, 0.8) + rect(x + 1, 38.5 - height, 2.4, 3, paper, 0.4);
+  const inside =
+    rect(DOOR.x, DOOR.y, DOOR.width, DOOR.height, '#2a1f2b', 1.5) +
+    rect(DOOR.x + 1.5, DOOR.y + 1, DOOR.width - 3, DOOR.height - 2, '#ffcf7a', 1, 'opacity=".28"') +
+    [coral, teal, gold, lilac, '#7fb2f0', coral].map((color, i) => folder(-15 + i * 5, [13, 15, 12, 14, 13, 15][i], color)).join('') +
+    rect(DOOR.x, 36, DOOR.width, 2, brassLight) +
+    // a photo leaning on the wall, and a pile of papers
+    rect(-14, 43, 13, 15, ivory, 0.8) +
+    rect(-12.5, 44.5, 10, 9, '#63a9d8') +
+    path('M-12.5 53.5l3.5 -4.5 2.5 2.5 2 -2 2 4z', '#3d6d58') +
+    dot(-5.3, 46.8, 1.3, gold) +
+    repeat(5, (i) => rect(2 + (i % 2), 55.2 - i * 2.6, 12, 2.1, i % 2 ? paper : ivory, 0.4)) +
+    rect(DOOR.x + 2, 57.6, DOOR.width - 4, 1.8, brassLight);
+  const wheel =
+    dot(0, 0, 3.4, night) +
+    repeat(3, (i) => `<g transform="rotate(${120 * i})">` + rect(-1.3, -9.5, 2.6, 9.5, bronze, 1) + dot(0, -9.8, 2, gold) + '</g>') +
+    dot(0, 0, 2.6, metal);
+  const dial =
+    dot(0, 0, 1.2, coral) +
+    repeat(12, (i) => `<g transform="rotate(${30 * i})">` + rect(-0.35, -5.7, 0.7, i % 3 ? 1.3 : 2.2, night) + '</g>') +
+    path('M0 0V-3', 'none', coral, 1.2);
+  const door =
+    '<g id="vault-bolts">' +
+    repeat(3, (i) => rect(31, 7 + i * 12.5, 6, 3.6, bronze, 1)) +
+    '</g>' +
+    rect(0, 0, DOOR.width, DOOR.height, night, 2) +
+    rect(0.7, 0.7, DOOR.width - 1.4, DOOR.height - 1.4, '#8f9ab5', 1.6) +
+    rect(0.7, 0.7, DOOR.width - 1.4, 1.2, '#d8deec', 0.6) +
+    rect(3.5, 3.5, DOOR.width - 7, DOOR.height - 7, '#6f7a96', 1.4) +
+    rect(3.5, 3.5, DOOR.width - 7, 1, '#4b5470', 0.5) +
+    at(17, 11.8, dot(0, 0, 7.4, night) + dot(0, 0, 6.4, ivory) + `<g id="vault-dial">${dial}</g>`) +
+    at(17, 29.5, `<g id="vault-lock">${wheel}</g>`);
+  return (
+    rect(-20, 63, 7, 4, night, 1) +
+    rect(13, 63, 7, 4, night, 1) +
+    rect(-22.5, 13.5, 45, 51, night, 3) +
+    rect(-21.5, 14.5, 43, 49, metal, 2.5) +
+    inside +
+    at(DOOR.x, DOOR.y, `<g id="vault-door">${door}</g>`) +
+    [22, 48].map((y) => rect(-20.5, y, 4.5, 8, night, 1) + rect(-20, y + 0.6, 3.4, 6.8, bronze, 1)).join('')
+  );
+}
+
+/** A ticket with a link on it: whoever has it gets the file. */
+const ticket =
+  path('M-14 0H14V6.5a2.2 2.2 0 0 0 0 4.4V18H-14V10.9a2.2 2.2 0 0 0 0 -4.4Z', ivory, night, 0.8) +
+  `<g transform="translate(0 9) rotate(-35)" fill="none" stroke="#14907f" stroke-width="2.3">` +
+  '<rect x="-9.2" y="-3" width="10.4" height="6" rx="3"/><rect x="-1.2" y="-3" width="10.4" height="6" rx="3"/></g>';
+
+/** Shares: prints tickets for the world outside. */
+function linkMachine(metal: string, bronze: string) {
+  return (
+    rect(-21, 14, 42, 26, night, 3) +
+    rect(-19.5, 15.5, 39, 23, '#123446', 2) +
+    dot(0, 27, 10, '#1f6f8f') +
+    `<g fill="none" stroke="#8ff0e4" stroke-width="1"><circle cy="27" r="10"/>` +
+    repeat(3, (i) => `<ellipse class="meridian" cy="27" rx="${[0, 5, 8.6][i]}" ry="10"/>`) +
+    '<path d="M-10 27H10M-8.5 21.8H8.5M-8.5 32.2H8.5"/></g>' +
+    [
+      [-15, 21],
+      [15.5, 24],
+      [-14.5, 33],
+      [14.5, 34],
+    ]
+      .map(([x, y]) => dot(x, y, 1.3, gold, 'class="tw"'))
+      .join('') +
+    // the ticket shows below the slot and disappears into the tray
+    rect(-18, 43, 36, 24, '#1b2531', 2) +
+    `<svg x="-18" y="45" width="36" height="19" overflow="hidden"><g transform="translate(18 0)"><g id="share-ticket">${ticket}</g></g></svg>` +
+    rect(-20, 41, 40, 5, bronze, 1.5) +
+    rect(-16, 43.6, 32, 1.6, night, 0.8) +
+    rect(-20, 63, 40, 5.5, metal, 1.5)
+  );
+}
 
 export function basementRoom(data: TowerData, ground: number) {
   const metal = 'url(#socketSteel)',
@@ -54,31 +133,8 @@ export function basementRoom(data: TowerData, ground: number) {
     dot(0, 0, 3, metal) +
     '</g>';
   const panels: Record<(typeof MACHINES)[number], string> = {
-    files:
-      rect(-22, 14, 44, 44, metal, 4) +
-      dot(0, 36, 20, night) +
-      dot(0, 36, 18, '#808ba4') +
-      repeat(12, (i) => dot(Math.sin((i * Math.PI) / 6) * 16, 36 + Math.cos((i * Math.PI) / 6) * 16, 1, steel)) +
-      dot(0, 36, 14, steel) +
-      dot(0, 36, 11, night) +
-      at(0, 36, rotor(12, 'vault-lock')) +
-      rect(-14, 60, 28, 5, night, 1) +
-      rect(-9, 62, 18, 6, paper, 0.6) +
-      rect(-6, 64, 12, 0.8, brass),
-    shares:
-      rect(-12, 14, 24, 47, night, 5) +
-      rect(-9, 15, 18, 46, '#275364', 3) +
-      rect(-7, 16, 3, 43, '#92f3f442', 1) +
-      rect(-15, 14, 30, 6, bronze, 1) +
-      '<g id="dispatch-shell">' +
-      rect(-7, 0, 14, 20, ivory, 4) +
-      rect(-7, 2, 14, 4, coral, 1) +
-      rect(-7, 14, 14, 4, coral, 1) +
-      rect(-4, 8, 8, 4, steel, 1) +
-      '</g>' +
-      rect(-18, 53, 36, 16, metal, 2) +
-      rect(-15, 55, 30, 11, night, 1) +
-      repeat(3, (i) => path(`M${-6 + i * 7} 57l-4 3.5 4 3.5`, 'none', teal, 1.7)),
+    files: vault(metal, bronze),
+    shares: linkMachine(metal, bronze),
     search:
       rect(-23, 14, 46, 54, '#613d33', 1) +
       repeat(12, (i) =>
@@ -160,9 +216,10 @@ export function basementRoom(data: TowerData, ground: number) {
 export function basementDrive(tower: Tower) {
   const line = $<SVGTextElement>('#journal-line'),
     worker = $('#caretaker'),
-    shell = $('#dispatch-shell');
+    slip = $('#share-ticket');
   const legs = worker.querySelectorAll('.walking-leg'),
     cards = document.querySelectorAll('.index-card');
+  const meridians = document.querySelectorAll('.meridian');
   const steam = document.querySelectorAll('.pipe-steam');
   let time = 0,
     last: Entry | undefined,
@@ -191,11 +248,23 @@ export function basementDrive(tower: Tower) {
     if (tower.reduced && dt) return;
     time += dt / 1000;
     const t = time;
-    set($('#vault-lock'), 'transform', `rotate(${45 * Math.sin(t * 0.8)})`);
+    // The safe: dial, wheel, door open for a while, and the same way back.
+    const safe = t % 12;
+    const between = (from: number, to: number) => {
+      const u = Math.min(1, Math.max(0, (safe - from) / (to - from)));
+      return u * u * (3 - 2 * u);
+    };
+    const unlocked = between(3, 4) - between(9.4, 10.4);
+    const open = between(4.1, 5.2) - between(8.2, 9.2);
+    set($('#vault-dial'), 'transform', `rotate(${230 * between(1, 1.8) - 330 * between(1.9, 2.8) + 100 * between(10.5, 11.5)})`);
+    set($('#vault-lock'), 'transform', `rotate(${240 * unlocked})`);
+    set($('#vault-bolts'), 'transform', `translate(${-4 * unlocked} 0)`);
+    set($('#vault-door'), 'transform', `skewY(${9 * Math.sin(open * Math.PI * 0.5)}) scale(${1 - 0.84 * open} 1)`);
     for (const i of [0, 1]) set($('#tape-' + i), 'transform', `rotate(${t * 90})`);
-    const phase = (t + 1) % 5;
-    set(shell, 'transform', `translate(0 ${24 + Math.min(30, Math.max(0, phase - 3) * 45)})`);
-    set(shell, 'opacity', Math.min(1, phase * 4));
+    // A ticket is printed, rests, and drops through the tray into the pipe.
+    const phase = (t + 1.6) % 5;
+    set(slip, 'transform', `translate(0 ${phase < 3 ? Math.min(0, -19 + phase * 24) : Math.min(24, (phase - 3) ** 2 * 90)})`);
+    meridians.forEach((line, i) => set(line, 'rx', Math.abs(10 * Math.sin(((t * 0.35 + i / 3) % 1) * Math.PI - Math.PI / 2))));
     set($('#outbound-capsule'), 'x', 100 - (phase - 3.65) * 90);
     set($('#catalog-scan'), 'transform', `translate(0 ${41 + 24 * Math.sin(t)})`);
     cards.forEach((card, i) => set(card, 'transform', `translate(0 ${(Math.floor(t / 2) * 5) % 12 === i ? 3 * Math.sin(((t % 2) * Math.PI) / 2) : 0})`));
