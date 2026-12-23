@@ -1,5 +1,5 @@
 import { field, type SyncItem } from '../sync/api.ts';
-import type { Opening } from '../sync/releases.ts';
+import { filmPage, type Opening } from '../sync/releases.ts';
 
 export const zone = 'Europe/Budapest';
 const calendar = new Intl.DateTimeFormat('sv-SE', { timeZone: zone });
@@ -103,7 +103,7 @@ export function stories(items: Item[], day: string, kind: 'feed' | 'video' | 'mo
 
 export function opening(film: Opening): Story {
   return {
-    id: 'cinema-' + film.tmdbId,
+    id: 'cinema-' + (film.tmdbId ?? film.imdbId ?? film.title),
     title: film.title,
     time: null,
     source: 'Hungary',
@@ -111,10 +111,7 @@ export function opening(film: Opening): Story {
     section: 'Cinema',
     tag: 'In cinemas today',
     summary: film.genres.join(' · '),
-    url:
-      film.imdbId && /^tt\d+$/.test(film.imdbId)
-        ? 'https://www.imdb.com/title/' + film.imdbId + '/'
-        : 'https://www.themoviedb.org/movie/' + encodeURIComponent(film.tmdbId),
+    url: filmPage(film)?.url ?? '/sources?releases=HU',
   };
 }
 

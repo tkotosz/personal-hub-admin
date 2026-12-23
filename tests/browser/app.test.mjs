@@ -451,7 +451,7 @@ test("Apps opens the pages beside a service's main one", async (t) => {
     ['Coupons', /\/coupons$/, page.getByRole('heading', { name: 'Coupons' })],
     ['YouTube', /\/sources\?youtube=1$/, page.getByRole('heading', { name: 'YouTube' })],
     ['Movie discoveries', /\/sources\?movies=1$/, page.getByRole('heading', { name: 'Movie discoveries' })],
-    ['Upcoming releases', /\/sources\?releases=US$/, page.getByRole('heading', { name: 'Upcoming releases' })],
+    ['Upcoming releases', /\/sources\?releases=HU$/, page.getByRole('heading', { name: 'Upcoming releases' })],
     ['Daybreak', /\/morning$/, page.getByRole('button', { name: 'Close Daybreak' })],
   ]) {
     await page.goto(APP + '/apps');
@@ -1216,10 +1216,13 @@ for (const viewport of [PHONE, WIDE]) {
     await link.click();
     await (await popup).close();
     assert.equal(new URL(page.url()).pathname, '/');
-    assert.equal(await hu.getByRole('link', { name: 'View The Day Train on TMDB' }).getAttribute('href'), 'https://www.themoviedb.org/movie/21');
+    // a film of the Hungarian schedule without an IMDb link has no page to open
+    assert.equal(await hu.getByRole('link', { name: /The Day Train/ }).count(), 0);
     await cards.last().locator('.wh').click();
     await page.getByText('Field Notes US', { exact: true }).waitFor();
     assert.equal(await page.getByLabel('Cinema country').inputValue(), 'US');
+    assert.equal(await page.getByRole('link', { name: 'View The Day Train US on TMDB' }).getAttribute('href'), 'https://www.themoviedb.org/movie/21');
+    await page.getByText('This product uses the TMDB API but is not endorsed or certified by TMDB.').waitFor();
     await page.getByLabel('Cinema country').selectOption('HU');
     await page.getByText('Late Light', { exact: true }).waitFor();
     await page.getByLabel('Genre', { exact: true }).selectOption('Drama');
@@ -1230,9 +1233,42 @@ for (const viewport of [PHONE, WIDE]) {
     await page.getByText('River Song', { exact: true }).waitFor();
     assert.equal(await page.getByLabel('Genre', { exact: true }).inputValue(), 'Drama');
     assert.equal(await page.getByLabel('Search releases').inputValue(), 'river');
-    await page.getByText('This product uses the TMDB API but is not endorsed or certified by TMDB.').waitFor();
+    await page.getByText("Hungarian film distributors' association").waitFor();
     await page.goto(APP + '/sources?source=tmdb');
-    await page.getByText('HU calendar').click();
+    await page.getByText('US calendar').click();
+    await page.getByText('River Song US', { exact: true }).waitFor();
+  });
+}
+
+for (const viewport of [PHONE, WIDE]) {
+  test('Hungarian cinema: its changes, its calendar and the alerts at ' + viewport.width, async t => {
+    const page = await openApp(t, { viewport, path: '/sources?source=hucinema' });
+    page.setDefaultTimeout(5000);
+    const button = name => page.getByRole('button', { name, exact: true });
+    await page.getByText('New, opens 2027-03-04', { exact: false }).waitFor();
+    await page.getByText('Moved from 2027-01-28 to 2027-02-11', { exact: false }).waitFor();
+    await button('Fetch now').click();
+    await page.getByText('Calendar refresh queued.').waitFor();
+    const saved = async () => {
+      const sent = page.waitForRequest(r => r.postDataJSON()?.query?.includes('mutation CreateAutomationRule'));
+      await button('Save cinema alert').click();
+      return (await sent).postDataJSON().variables.input.document.steps[0].check;
+    };
+    await button('Add cinema alert').click();
+    await button('Horror').click();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    assert.deepEqual((await saved()).slice(1).map(c => c.contains ?? c.hasAny), ['NEW', ['Horror']]);
+    await page.waitForURL(/\/automations\?rule=/);
+    await page.goto(APP + '/sources?source=hucinema');
+    await button('Add cinema alert').click();
+    await button('One film').click();
+    assert.equal(await button('Save cinema alert').isDisabled(), true);
+    await page.getByRole('combobox', { name: 'Film' }).selectOption('tt902');
+    assert.equal((await saved())[1].contains, 'tt902');
+    await page.goto(APP + '/sources?item=cinema1');
+    await page.getByText('Moved from 2027-01-28 to 2027-02-11').waitFor();
+    await page.goto(APP + '/sources?source=hucinema');
+    await button('HU calendar').click();
     await page.getByText('River Song', { exact: true }).waitFor();
   });
 }
