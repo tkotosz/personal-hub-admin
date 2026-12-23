@@ -11,11 +11,11 @@ import { loadStart, type Start } from './store.ts';
 
 const theme = { light: '#f7f8f2', dark: '#f7f8f2' };
 
-/** Tálválogató: the week's meals chosen by swiping, full screen, from Teletál's menus that sync keeps. In Hungarian, as they are. */
+/** Tálválogató: the week's meals chosen by swiping, full screen, from Teletál's menus that food keeps. In Hungarian, as they are. */
 export default function LunchPage({ token: latestToken, navigate, onSessionExpired }: PageProps) {
   usePageStyles(styles, theme);
   const available = useAvailable();
-  const running = available.queries.has('syncTeletalWeeks') && canSave(available);
+  const running = available.queries.has('foodTeletalWeeks') && canSave(available);
   const [start, setStart] = useState<Start | 'failed' | null>(null);
   const [notice, setNotice] = useState('');
 
@@ -74,7 +74,7 @@ export default function LunchPage({ token: latestToken, navigate, onSessionExpir
         <div className="placeholder-card" role="status">
           <h2>
             {!running
-              ? 'Most nem érhető el: a hubban nem fut a Sync vagy a Preferences.'
+              ? 'Most nem érhető el: a hubban nem fut a Food vagy a Preferences.'
               : start === null
                 ? 'Betöltés…'
                 : 'A mentett terveidet nem sikerült betölteni.'}

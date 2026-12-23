@@ -10,8 +10,8 @@ export function ServiceIcon({ id, sign = service(id).sign }: { id: ServiceId; si
   );
 }
 
-/** `to`: the admin path of the row's own item; a widget card follows it (WidgetCard). */
-export type Row = { key: string; title: ReactNode; sub?: ReactNode; end?: ReactNode; to?: string };
+/** `to`: the admin path of the row's own item; a widget card follows it (WidgetCard). `lead`: a small picture before the title. */
+export type Row = { key: string; lead?: ReactNode; title: ReactNode; sub?: ReactNode; end?: ReactNode; to?: string };
 
 /** A list widget's rows (or a page's): a title, a line under it, something at the end. */
 export function Rows({ rows, empty }: { rows: Row[]; empty: string }) {
@@ -21,6 +21,7 @@ export function Rows({ rows, empty }: { rows: Row[]; empty: string }) {
       {rows.map((r) => {
         const content = (
           <>
+            {r.lead}
             <div className="t">
               <b>{r.title}</b>
               {r.sub !== undefined && <span>{r.sub}</span>}

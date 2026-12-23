@@ -167,7 +167,22 @@ test('Tálválogató: the Home widget counts the planned days and opens it; clos
   assert.deepEqual(await look(), before);
 });
 
+test('the Lunch widget shows the next lunch ordered, and opens Tálválogató', async (t) => {
+  const page = await openApp(t);
+  page.setDefaultTimeout(5000);
+  await page.context().route('https://www.teletal.hu/**', (route) => route.fulfill({ status: 204 }));
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByRole('button', { name: 'Add Lunch' }).click();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByText('Home saved').waitFor();
+  const widget = page.locator('.home [data-widget="food.lunch"]');
+  await widget.getByText(/^(Today|Tomorrow)/).waitFor();
+  assert.equal(await widget.locator('.r').count(), 2);
+  await widget.getByText('Z11 · 2 portions').click();
+  await page.waitForURL(APP + '/lunch');
+});
+
 test('Tálválogató says when it cannot run', async (t) => {
-  const page = await openApp(t, { path: '/lunch', missing: ['syncTeletalWeeks'] });
+  const page = await openApp(t, { path: '/lunch', missing: ['foodTeletalWeeks'] });
   await page.getByText('Most nem érhető el', { exact: false }).waitFor();
 });

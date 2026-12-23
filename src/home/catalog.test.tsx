@@ -22,7 +22,8 @@ const now = new Date();
 describe('the catalog', () => {
   it('has unique ids named after their service', () => {
     expect(new Set(CATALOG.map((w) => w.id)).size).toBe(CATALOG.length);
-    for (const w of CATALOG) expect(w.id.startsWith(`${w.service}.`)).toBe(true);
+    // Tálválogató's tile began at sync; saved layouts still name it so.
+    for (const w of CATALOG) expect(w.id.startsWith(`${w.id === 'sync.lunch' ? 'sync' : w.service}.`), w.id).toBe(true);
   });
 
   it('holds every widget of the default layouts', () => {
@@ -40,7 +41,7 @@ describe('the catalog', () => {
       if (w.query === undefined) continue;
       expect(rootFields(w.query).length, w.id).toBeGreaterThan(0);
     }
-    expect(SERVICES.length).toBe(17);
+    expect(SERVICES.length).toBe(18);
   });
 });
 

@@ -4,7 +4,7 @@ import { startPlan } from './core/planning.ts';
 import { countPlanned, LunchTile } from './LunchTile.tsx';
 
 const now = new Date('2026-12-23T12:00:00Z');
-const weeks = (...all: [string, number[]][]) => ({ syncTeletalWeeks: { weeks: all.map(([week, days]) => ({ week, days })) } });
+const weeks = (...all: [string, number[]][]) => ({ foodTeletalWeeks: { weeks: all.map(([week, days]) => ({ week, days })) } });
 const saved = (plan: object | null, settings: object | null = null) => async () => ({
   plan: plan && { document: plan },
   settings: settings && { document: settings },

@@ -1,17 +1,14 @@
 import { graphql } from '../api.ts';
 import type { Allergen, CourseKind, CustomCourse, Day, Dish, DishDetails, PublishedWeek, WeekKey } from './core/types.ts';
 
-/** The source the menus come from, as sync has it: on or off, and how its fetches go. */
-export type MenuSource = {
-  enabled: boolean;
-  status: { lastSuccessAt: string | null; failingSince: string | null };
-};
+/** How the hub's reading of the menus goes. */
+export type MenuStatus = { lastSuccessAt: string | null; failingSince: string | null };
 
-export type WeeksAnswer = { syncTeletalWeeks: { weeks: { week: WeekKey; days: Day[] }[]; source: MenuSource } };
+export type WeeksAnswer = { foodTeletalWeeks: { weeks: { week: WeekKey; days: Day[] }[]; status: MenuStatus } };
 
-export const weeksFields = 'syncTeletalWeeks { weeks { week days } source { enabled status { lastSuccessAt failingSince } } }';
+export const weeksFields = 'foodTeletalWeeks { weeks { week days } status { lastSuccessAt failingSince } }';
 
-export const publishedWeeks = ({ syncTeletalWeeks: { weeks } }: Pick<WeeksAnswer, 'syncTeletalWeeks'>): PublishedWeek[] =>
+export const publishedWeeks = ({ foodTeletalWeeks: { weeks } }: Pick<WeeksAnswer, 'foodTeletalWeeks'>): PublishedWeek[] =>
   weeks.map(({ week, days }) => ({ key: week, days }));
 
 type MenuLine = {
@@ -27,12 +24,12 @@ type MenuLine = {
 
 /** What can be ordered in a week, without the dishes' details; empty when the hub no longer has the week. */
 export async function loadMenu(token: string, week: WeekKey): Promise<Dish[]> {
-  const { syncTeletalMenu } = await graphql<{ syncTeletalMenu: MenuLine[] | null }>(
+  const { foodTeletalMenu } = await graphql<{ foodTeletalMenu: MenuLine[] | null }>(
     token,
-    'query LunchMenu($week: String!) { syncTeletalMenu(week: $week) { day code name named price category menuName type } }',
+    'query LunchMenu($week: String!) { foodTeletalMenu(week: $week) { day code name named price category menuName type } }',
     { week },
   );
-  return (syncTeletalMenu ?? []).map(({ type, named, ...line }) => ({
+  return (foodTeletalMenu ?? []).map(({ type, named, ...line }) => ({
     ...line,
     id: `${line.day}:${line.code}`,
     ...(named ? {} : { unnamed: true as const }),
@@ -57,9 +54,9 @@ type DetailsAnswer = {
 /** What Teletál's page says of a dish; the hub asks it when it does not have it yet, which takes some seconds. */
 export async function loadDetails(token: string, week: WeekKey, id: string): Promise<DishDetails> {
   const [day, code] = id.split(':');
-  const { syncTeletalDetails: details } = await graphql<{ syncTeletalDetails: DetailsAnswer | null }>(
+  const { foodTeletalDetails: details } = await graphql<{ foodTeletalDetails: DetailsAnswer | null }>(
     token,
-    'query LunchDetails($week: String!, $day: Int!, $code: String!) { syncTeletalDetails(week: $week, day: $day, code: $code) { kcal courses { name kcal kind photo allergens ingredients } problem } }',
+    'query LunchDetails($week: String!, $day: Int!, $code: String!) { foodTeletalDetails(week: $week, day: $day, code: $code) { kcal courses { name kcal kind photo allergens ingredients } problem } }',
     { week, day: Number(day), code },
   );
   if (details === null || details.problem !== null) throw new Error(details?.problem ?? 'Not on the menu.');

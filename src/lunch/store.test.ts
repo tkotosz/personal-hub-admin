@@ -14,7 +14,7 @@ const picked: Plan = {
   custom: { 2: { rows: [{ course: 'main', dish }, { course: 'soup' }], stage: 'overview', overLimit: [] } },
 };
 const start = (saved: Partial<Saved> = {}): Start => ({
-  plans: {}, preferences: newPreferences, weeks: [], source: { enabled: true, status: { lastSuccessAt: null, failingSince: null } }, ...saved,
+  plans: {}, preferences: newPreferences, weeks: [], status: { lastSuccessAt: null, failingSince: null }, ...saved,
 });
 
 beforeEach(() => void vi.useFakeTimers());

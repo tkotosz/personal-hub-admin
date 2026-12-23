@@ -5,14 +5,14 @@ import type { WeekKey } from './core/types.ts';
 import { addDays, defaultWeek, eligibleDays, mondayOfWeek, publishedDays } from './core/weeks.ts';
 import { planKey, readPlan, readPreferences, settingsKey, type Kept } from './store.ts';
 
-export const weeksQuery = 'query LunchWeeks { syncTeletalWeeks { weeks { week days } } }';
+export const weeksQuery = 'query LunchWeeks { foodTeletalWeeks { weeks { week days } } }';
 
 /** The week to order for next, how many of its days are planned, and how many can be; null when there is no such week. */
 export type LunchAnswer = { next: { week: WeekKey; planned: number; days: number } | null };
 
 /** Counts the days of the week the page opens on. Only the count stays on the device, not the plan. */
 export async function countPlanned(data: unknown, ask: Ask, now = new Date()): Promise<LunchAnswer> {
-  const weeks = publishedWeeks(data as Pick<WeeksAnswer, 'syncTeletalWeeks'>);
+  const weeks = publishedWeeks(data as Pick<WeeksAnswer, 'foodTeletalWeeks'>);
   const week = defaultWeek(weeks, now);
   if (!week) return { next: null };
   const { plan, settings } = (await ask(
