@@ -24,8 +24,9 @@ import { graphql, isObjectType, type GraphQLSchema } from 'graphql';
 import type { Plugin } from 'vite';
 
 import { cutoff, editionDay } from '../src/morning/edition.ts';
+import { connectionsStatus } from './connections.ts';
 import { foodMock } from './food.ts';
-import { lunchQueries, ordered } from './lunch.ts';
+import { lunchQueries, ordered, teletalSource } from './lunch.ts';
 import { mailMutations, mailQueries } from './mail.ts';
 import { weatherMutations, weatherQueries } from './weather.ts';
 import { journalActivity, journalEvents, pastServiceProblems, serviceStates } from './journal.ts';
@@ -362,7 +363,7 @@ function mockSchema(): GraphQLSchema {
         journalActivity,
         serviceStates,
         pastServiceProblems,
-        connectionsStatus: () => ({ providers: [{ key: 'youtube', name: 'YouTube', state: 'READY', needs: [] }, { key: 'calendar', name: 'Calendar', state: 'DEFINITION_CHANGED', needs: [] }], credentials: [{ provider: 'youtube', status: 'CONNECTED', grants: [{ service: 'sync' }] }, { provider: 'tmdb', status: 'CONNECTED', grants: [{ service: 'sync' }] }] }),
+        connectionsStatus,
         syncYouTubeUploads: uploads,
         syncReleases: openings,
         syncUpcomingAnime: upcomingAnime,
@@ -884,8 +885,8 @@ function withoutFailures<T>(value: T): T {
   if (value === null || typeof value !== 'object') return value;
   return Object.fromEntries(
     Object.entries(value).map(([key, field]) =>
-      // A memory and a decision come from the mock's own store: deleted or failed there means it.
-      key === 'automationDecisions' || key === 'automationDecision' || key === 'brainMemory' || key === 'brainMemoryAt' ? [key, field] : key !== 'errors' && (/(^e|E)rror$/.test(key) || key === 'deletedAt' || key === 'pausedReason') && typeof field === 'string'
+      // A memory, a decision and a connection come from the mock's own store: deleted or failed there means it.
+      key === 'connectionsStatus' || key === 'automationDecisions' || key === 'automationDecision' || key === 'brainMemory' || key === 'brainMemoryAt' ? [key, field] : key !== 'errors' && (/(^e|E)rror$/.test(key) || key === 'deletedAt' || key === 'pausedReason') && typeof field === 'string'
         ? [key, null]
         : [key, withoutFailures(field)],
     ),

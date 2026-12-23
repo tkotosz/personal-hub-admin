@@ -1,12 +1,21 @@
 import dex from './icons/dex.svg';
-import { STATES, type TowerData } from './demo.ts';
+import type { TowerData } from './demo.ts';
 import { $, set } from './dom.ts';
 import { clockFace } from './figures.ts';
 import { rigHeight, ROOF, transformerOffset } from './layout.ts';
 import { at, brass, brassLight, cls, dot, gold, ivory, night, oval, path, rect, repeat, steel, steelLight, teal, txt } from './svg.ts';
+import { mastOf } from './logos.ts';
+import { stateOf } from './outside.ts';
 import type { Tower } from './tower.ts';
 
-export function gantry(data: TowerData) {
+/** The masts and the plugs of their cables share the space there is, however many they are. */
+const mastWidth = (count: number) => 324 / count;
+const mastX = (i: number, count: number) => 18 + (i + 0.5) * mastWidth(count);
+
+/** A mast is drawn for the space 13 have; more of them are drawn smaller. */
+const mastScale = (count: number) => Math.min(1, mastWidth(count) / mastWidth(13));
+
+function gantry(data: TowerData) {
   // A steel truss across the roof, one mast per outside connection on it.
   let s = '';
   for (const x of [24, 180, 336]) s += rect(x - 2.4, 78, 4.8, ROOF - 78, '#4c5270') + rect(x - 2.4, 78, 1.4, ROOF - 78, '#ffffff1a');
@@ -16,65 +25,107 @@ export function gantry(data: TowerData) {
     repeat(27, (i) => path(`M${18 + i * 12} 76L${24 + i * 12} 84L${30 + i * 12} 76`, 'none', '#5b6280', 1.2));
   s += rect(18, 71, 324, 15, night, 2) + rect(18, 70, 324, 2, 'url(#copper)');
 
-  data.outside.forEach((o, i) => {
-    const x = 31.5 + i * 27;
-    let m = '';
-    const tilt = o.lamp === 'fail' ? 'transform="rotate(10 0 0)"' : '';
-    const pole = o.lamp === 'off' ? '#6a6f80' : 'var(--mast)';
-    let top = rect(-1, -26, 2, 26, pole) + path('M-5 0L0 -10L5 0', 'none', pole, 1);
-    if (o.kind === 'dish')
-      top += at(
-        0,
-        -26,
-        path('M-8 -6Q0 6 8 -6', o.lamp === 'off' ? '#5a5f70' : '#d9d2f0', pole, 1) + path('M0 1L0 -8', 'none', pole, 0.8) + dot(0, -8.6, 1.3, '#fff3c4'),
-      );
-    else top += path('M-4 -18H4M-3 -22H3M-5 -14H5', 'none', pole, 0.9) + dot(0, -27, 1.3, '#fff3c4');
-    m += `<g ${tilt}>${top}</g>`;
+  return s + `<g id="masts">${masts(data)}</g>`;
+}
+
+function masts({ outside }: TowerData) {
+  let s = '';
+  outside.forEach((o, i) => {
+    const scale = mastScale(outside.length);
+    const width = mastWidth(outside.length) / scale;
+    const { kind, plate, logo } = mastOf(o.key, o.name);
+    const off = o.lamp === 'off' || o.lamp === 'unknown';
+    const pole = off ? '#6a6f80' : 'var(--mast)';
+    const tip = (y: number) => rect(-0.7, y, 1.4, 5, pole) + dot(0, y, 1.3, '#fff3c4');
+    const carried = `<g ${off ? 'filter="saturate(0) brightness(.75)"' : ''}>`;
+    let top: string, aerial: number;
+    if (kind === 'dish') {
+      aerial = -37;
+      top =
+        path('M-5 0L0 -11L5 0', 'none', pole, 1.4) +
+        rect(-1.4, -13, 2.8, 13, pole) +
+        tip(aerial) +
+        dot(0, -21.5, 11.6, night) +
+        dot(0, -21.5, 11, 'url(#copper)') +
+        `${carried}${dot(0, -21.5, 9.9, plate)}${path('M-8.6 -24.5A9.1 9.1 0 0 1 8.6 -24.5', 'none', '#ffffff55', 0.9)}${at(0, -21.5, logo)}</g>`;
+    } else if (kind === 'pole') {
+      aerial = -41;
+      top =
+        tip(aerial) +
+        rect(-7, -36.5, 14, 36.5, night, 3) +
+        `${carried}${rect(-6, -35.5, 12, 35.5, plate, 2.2)}${rect(-6, -35.5, 1.6, 35.5, '#ffffff33', 0.8)}${at(0, -19, logo)}</g>` +
+        rect(-8.5, -3.4, 17, 3.4, 'url(#copper)', 0.8);
+    } else {
+      aerial = -38;
+      top =
+        rect(-0.9, -36, 1.8, 18, pole) +
+        path('M-5 -23H5M-4 -27.5H4M-3 -32H3', 'none', pole, 1.1) +
+        dot(0, aerial, 1.3, '#fff3c4') +
+        rect(-11.3, -19, 22.6, 19, night, 2.6) +
+        `${carried}${rect(-10.3, -18, 20.6, 17.4, plate, 1.8)}${rect(-10.3, -18, 20.6, 1.2, '#ffffff40', 0.6)}${at(0, -9, logo)}</g>`;
+    }
+    let m = `<g ${o.lamp === 'fail' ? 'transform="rotate(7)"' : ''}>${top}</g>`;
     if (o.lamp === 'ok' || o.lamp === 'warn')
       m += at(
         0,
-        -30,
+        aerial,
         repeat(2, (j) =>
           cls('wave', dot(0, 0, 6, 'none', `stroke="${o.lamp === 'warn' ? gold : teal}" stroke-width=".7"`), `animation-delay:${j * 1.1 + (i % 3) * 0.4}s`),
         ),
       );
-    if (o.lamp === 'fail') m += `<g class="spark">${path('M2 -24l4 -3l-1 4l4 -2', 'none', gold, 0.9)}${path('M-3 -18l-4 -2l2 3', 'none', '#ffe37a', 0.8)}</g>`;
-    if (o.lamp === 'off') m += path('M0 0Q8 6 3 14', 'none', '#6a6f80', 0.9) + rect(1.6, 13, 3, 2, '#6a6f80', 0.5);
-    m += rect(-5, -8, 10, 8, night, 1.5) + dot(0, -4, 2.4, '', `class="lamp ${o.lamp}"`);
-    m +=
-      txt(0, 9, o.short, ivory, 6.5, 'middle', 700, o.short.length > 5 ? 'textLength="24" lengthAdjust="spacingAndGlyphs"' : '') + rect(13, 2, 0.6, 9, steel);
-    m += rect(-13, -42, 26, 55, 'transparent', 2, 'class="hit"');
-    s += `<g id="room-ext-${o.key}" class="room mast" data-ext="${o.key}" tabindex="0" role="button" aria-label="${o.name}, ${STATES[o.lamp]}" transform="translate(${x} 72)">${m}</g>`;
+    if (o.lamp === 'fail') m += `<g class="spark">${path('M7 -34l4 -3l-1 4l4 -2', 'none', gold, 0.9)}${path('M-6 -31l-4 -2l2 3', 'none', '#ffe37a', 0.8)}</g>`;
+    m += rect(-6, 2.5, 12, 8.5, night, 2, 'stroke="#5b6280" stroke-width=".7"') + dot(0, 6.7, 2.9, '', `class="lamp ${o.lamp}"`);
+    m += rect(-width / 2 + 0.5, -42, width - 1, 55, 'transparent', 2, 'class="hit"');
+    s += `<g id="room-ext-${o.key}" class="room mast ${o.busy ? 'busy' : ''}" data-ext="${o.key}" tabindex="0" role="button" aria-label="${o.name}, ${stateOf(o)}" transform="translate(${mastX(i, outside.length)} 72) scale(${scale})">${m}</g>`;
   });
   return s;
 }
 
-export const bushingX = (slot: number) => 136 + slot * 6.6;
-export function powerLines(data: TowerData) {
-  // One continuous path per provider, also used to trace the selected route.
-  const leads: [number, string, string][] = [
-    [3, '#52789b', 'C31 109 116 118 132 84 C148 53 89 64 118 85'],
-    [0, '#dd7155', 'C60 115 131 68 117 103 C108 126 78 87 111 85'],
-    [5, '#d39a45', 'C85 100 157 55 155 79 C151 106 120 83 145 79'],
-    [2, '#455374', 'C107 75 84 100 128 95 C169 90 132 55 125 71'],
-    [7, '#b55254', 'C129 83 144 114 172 83 C202 51 142 62 165 82'],
-    [1, '#45958e', 'C170 77 176 91 142 83 C112 76 129 50 146 68'],
-    [10, '#6b6894', 'C194 79 208 92 230 77 C259 54 210 53 213 77'],
-    [4, '#43698c', 'C220 103 166 57 173 72 C189 107 225 66 190 63'],
-    [11, '#cd8752', 'C257 86 209 70 236 91 C261 114 282 66 251 72'],
-    [6, '#484c66', 'C282 96 205 113 204 84 C203 56 246 76 214 86'],
-    [9, '#3b8c89', 'C306 99 241 96 246 86 C254 58 287 95 241 97'],
-    [8, '#ba6260', 'C327 115 256 49 230 80 C211 105 273 120 242 86'],
+const bushingX = (slot: number, count: number) => (count === 1 ? 172.3 : 136 + (slot * 72.6) / (count - 1));
+/** Where the cable of each mast ends, and its way there: by hand for the 13 there are, calculated for any other number. */
+function leadsOf(count: number): [number, string][] {
+  const leads: [number, string][] = [
+    [3, 'C31 109 116 118 132 84 C148 53 89 64 118 85'],
+    [0, 'C60 115 131 68 117 103 C108 126 78 87 111 85'],
+    [5, 'C85 100 157 55 155 79 C151 106 120 83 145 79'],
+    [2, 'C107 75 84 100 128 95 C169 90 132 55 125 71'],
+    [7, 'C129 83 144 114 172 83 C202 51 142 62 165 82'],
+    [1, 'C170 77 176 91 142 83 C112 76 129 50 146 68'],
+    [10, 'C194 79 208 92 230 77 C259 54 210 53 213 77'],
+    [4, 'C220 103 166 57 173 72 C189 107 225 66 190 63'],
+    [11, 'C257 86 209 70 236 91 C261 114 282 66 251 72'],
+    [6, 'C282 96 205 113 204 84 C203 56 246 76 214 86'],
+    [9, 'C306 99 241 96 246 86 C254 58 287 95 241 97'],
+    [8, 'C327 115 256 49 230 80 C211 105 273 120 242 86'],
+    [12, 'C333 97 283 110 280 86 C278 62 304 62 300 80 C295 101 246 101 238 82'],
   ];
+  if (count === leads.length) return leads;
+  return Array.from({ length: count }, (_, i) => {
+    // Neighbors change places, so that the cables cross.
+    const slot = i % 2 === 1 ? i - 1 : Math.min(i + 1, count - 1);
+    const x = mastX(i, count),
+      jack = transformerOffset + bushingX(slot, count);
+    const middle = x + (jack - x) * 0.45,
+      sag = 98 + ((i * 5) % 4) * 5,
+      rise = 58 + ((i * 3) % 4) * 5;
+    return [
+      slot,
+      `C${x} ${sag} ${middle} ${sag + 6} ${middle} ${(sag + rise) / 2} C${middle} ${rise} ${x + (jack - x) * 0.8} ${rise} ${x + (jack - x) * 0.85} 80`,
+    ];
+  });
+}
+/** One continuous path per provider, also used to trace the selected route. */
+function powerLines(data: TowerData) {
+  const leads = leadsOf(data.outside.length);
   return leads
-    .map(([slot, color, curve], i) => {
-      const x = 31.5 + i * 27,
-        jack = transformerOffset + bushingX(slot);
+    .map(([slot, curve], i) => {
+      const x = mastX(i, leads.length),
+        jack = transformerOffset + bushingX(slot, leads.length);
       const d = `M${x} 47 ${curve} Q${jack} ${64 + (i % 4) * 7} ${jack} 106`;
       return (
         `<g id="lead-${data.outside[i].key}">` +
         path(d, 'none', '#0b1021', 6.4) +
-        path(d, 'none', color, 4.2) +
+        path(d, 'none', mastOf(data.outside[i].key, data.outside[i].name).cable, 4.2) +
         path(d, 'none', '#ffffff40', 1, 'transform="translate(0 -1)"') +
         rect(x - 3.6, 46, 7.2, 7, night, 1) +
         rect(x - 3.6, 50, 7.2, 1.5, steelLight) +
@@ -113,10 +164,24 @@ export function electrician() {
   return at(227, 174, s);
 }
 
+const bushings = ({ outside }: TowerData) =>
+  repeat(outside.length, (i) =>
+    at(bushingX(i, outside.length), 100, rect(-1.6, 0, 3.2, 11, night) + repeat(3, (j) => rect(-2.6, j * 3, 5.2, 1.8, '#c0d0ce', 0.7))),
+  );
+
+/** Draws the outside services again, once the hub has said something new about them. */
+export function redrawOutside(data: TowerData) {
+  const focused = document.activeElement?.closest('.mast')?.id;
+  $('#masts').innerHTML = masts(data);
+  $('#leads').innerHTML = powerLines(data);
+  $('#bushings').innerHTML = bushings(data);
+  if (focused !== undefined) document.getElementById(focused)?.focus({ preventScroll: true });
+}
+
 export function transformerHouse(data: TowerData) {
   let s = rect(128, 115, 87, 59, '#394254', 2) + path('M128 117L136 106H207L216 117Z', '#535e73', night, 1.4);
   // Porcelain bushings and a shallow copper roof.
-  s += repeat(12, (i) => at(bushingX(i), 100, rect(-1.6, 0, 3.2, 11, night) + repeat(3, (j) => rect(-2.8, j * 3, 5.6, 1.8, '#c0d0ce', 0.7))));
+  s += `<g id="bushings">${bushings(data)}</g>`;
   s +=
     rect(125, 113, 93, 5, 'url(#copper)', 1) +
     rect(130, 119, 83, 14, night, 1) +
@@ -330,10 +395,10 @@ export function gatehouse(data: TowerData) {
 }
 
 export function roof(data: TowerData) {
-  let s = agentCloud('Claude', 'claude', 59, -19, 0) + agentCloud('ChatGPT', 'openai', 155, -21, 8) + agentCloud('Gemini', 'gemini', 251, -19, 14);
+  let s = agentCloud('Claude', 'claude', 62, -37, 0) + agentCloud('ChatGPT', 'openai', 171, -49, 8) + agentCloud('Gemini', 'gemini', 266, -34, 14);
   s += at(0, -rigHeight, gantry(data));
   s += [24, 336].map((x) => rect(x - 2.4, ROOF - rigHeight, 4.8, rigHeight, '#4c5270')).join('');
-  s += powerLines(data);
+  s += `<g id="leads">${powerLines(data)}</g>`;
   s += path('M24 161H336M24 166H336', 'none', steel, 1) + repeat(26, (i) => rect(24 + i * 12, 161, 1, 14, steel));
   s += `<g id="room-admin" class="room" data-key="admin" tabindex="0" role="button" aria-label="${data.rooms.admin.name}">${gatehouse(data)}</g>`;
   s += `<g id="room-connections" class="room" data-key="connections" tabindex="0" role="button" aria-label="Connections transformer house">${transformerHouse(data)}</g>`;

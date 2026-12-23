@@ -1,10 +1,12 @@
+import { connectionsRoom, notKnown, type Outside } from './outside.ts';
 import type { RoomDefinition } from './room.ts';
 import { ROOMS } from './rooms.ts';
 
-// The tower's data, all of it made up. The drawings take everything they say from here, so real data only has to replace this file.
+// The tower's data. What is on the roof is real (outside.ts); the rest is made up. The drawings take everything they say from here, so
+// real data only has to replace this file.
 
-export type Lamp = 'ok' | 'warn' | 'fail' | 'off';
-export const STATES: Record<Lamp, string> = { ok: 'Running fine', warn: 'Needs you', fail: 'Something broke', off: 'Not connected' };
+export type Lamp = 'ok' | 'warn' | 'fail' | 'off' | 'unknown';
+export const STATES: Record<Lamp, string> = { ok: 'Running fine', warn: 'Needs you', fail: 'Something broke', off: 'Not connected', unknown: 'Not known' };
 
 export type Room = {
   name: string;
@@ -19,19 +21,6 @@ export type Room = {
 };
 /** A part of the building (`parts` below) or one of the rooms (rooms.ts). */
 export type RoomKey = string;
-
-/** An outside service: a mast on the roof. */
-export type Outside = {
-  key: string;
-  name: string;
-  short: string;
-  lamp: Lamp;
-  kind: 'dish' | 'whip';
-  /** The rooms that use it. */
-  for: RoomKey[];
-  seen: string;
-  why?: string;
-};
 
 export type MindKey = 'owner' | 'claude' | 'chatgpt' | 'gemini';
 export type Mind = { name: string; count: string };
@@ -140,9 +129,7 @@ const parts = (): Record<RoomKey, Room> => ({
   search: { name: 'Search', lamp: 'ok', sign: '14k', page: '/search', about: 'One search across every service.' },
   connections: {
     name: 'Connections',
-    lamp: 'warn',
-    why: 'Two outside connections need you: Garmin expires in 5 days, Ride with GPS was refused.',
-    sign: '12 providers',
+    ...connectionsRoom(notKnown()),
     page: '/connections',
     about: 'Connections: the logins and keys for outside services, granted to the services that use them. The masts on the roof are what they reach.',
   },
@@ -166,7 +153,7 @@ const parts = (): Record<RoomKey, Room> => ({
 const states: Record<RoomKey, Partial<Pick<Room, 'lamp' | 'why' | 'sign'>>> = {
   brain: { sign: '3 to review' },
   mail: { sign: '3 unread' },
-  activities: { lamp: 'warn', why: 'Ride with GPS is disconnected: names are not kept in step there.', sign: '612 activities' },
+  activities: { sign: '612 activities' },
   anime: { sign: '740 titles' },
   gaming: { sign: '216 games' },
   cinema: { sign: '846 titles' },
@@ -174,39 +161,6 @@ const states: Record<RoomKey, Partial<Pick<Room, 'lamp' | 'why' | 'sign'>>> = {
   inventory: { sign: '540 items' },
   morning: { sign: '9 stories' },
 };
-
-const outside: Outside[] = [
-  { key: 'drive', name: 'Google Drive', short: 'Drive', lamp: 'ok', kind: 'dish', for: ['files'], seen: '2 min ago' },
-  { key: 'gmail', name: 'Gmail', short: 'Gmail', lamp: 'ok', kind: 'dish', for: ['mail', 'notifier'], seen: 'just now' },
-  {
-    key: 'garmin',
-    name: 'Garmin',
-    short: 'Garmin',
-    lamp: 'warn',
-    kind: 'whip',
-    for: ['activities'],
-    seen: '6 min ago',
-    why: 'The key expires in 5 days: renew it.',
-  },
-  { key: 'strava', name: 'Strava', short: 'Strava', lamp: 'ok', kind: 'whip', for: ['activities'], seen: '6 min ago' },
-  {
-    key: 'rwgps',
-    name: 'Ride with GPS',
-    short: 'RWGPS',
-    lamp: 'fail',
-    kind: 'whip',
-    for: ['activities'],
-    seen: '06:10',
-    why: 'Refused at 06:10: sign in again.',
-  },
-  { key: 'youtube', name: 'YouTube', short: 'YouTube', lamp: 'ok', kind: 'dish', for: ['sync'], seen: '12 min ago' },
-  { key: 'imdb', name: 'IMDb', short: 'IMDb', lamp: 'ok', kind: 'whip', for: ['sync'], seen: 'today 05:00' },
-  { key: 'mal', name: 'MyAnimeList', short: 'MAL', lamp: 'ok', kind: 'whip', for: ['sync'], seen: 'today 05:00' },
-  { key: 'steam', name: 'Steam', short: 'Steam', lamp: 'ok', kind: 'whip', for: ['sync'], seen: 'today 05:00' },
-  { key: 'tmdb', name: 'TMDB', short: 'TMDB', lamp: 'ok', kind: 'dish', for: ['sync'], seen: 'today' },
-  { key: 'ncore', name: 'nCore', short: 'nCore', lamp: 'ok', kind: 'whip', for: ['sync'], seen: 'today' },
-  { key: 'goodreads', name: 'Goodreads', short: 'GR', lamp: 'off', kind: 'whip', for: ['sync'], seen: 'never', why: 'Not connected yet.' },
-];
 
 const minds: Record<MindKey, Mind> = {
   owner: { name: 'You', count: '1,248' },
@@ -257,7 +211,7 @@ const events: HubEvent[] = [
   { type: 'brain.memory.read', from: 'agents', to: ['brain'], tank: 'claude', read: true, direct: true, text: 'Claude searched memories' },
   exampleEvent('mail'),
   exampleEvent('clock'),
-  { type: 'files.file.created', from: 'files', via: 'drive', to: ['bills'], text: 'A bill arrived in the import folder' },
+  { type: 'files.file.created', from: 'files', via: 'google-drive', to: ['bills'], text: 'A bill arrived in the import folder' },
   { type: 'brain.memory.created', from: 'agents', to: ['brain'], tank: 'chatgpt', direct: true, text: 'ChatGPT saved a design note' },
   signInEvent('admin'),
   { type: 'brain.memory.created', from: 'agents', to: ['brain'], tank: 'gemini', direct: true, text: 'Gemini saved a research note' },
@@ -266,13 +220,13 @@ const events: HubEvent[] = [
   { type: 'media.searchDocument.updated', from: 'cinema', to: ['search'], text: 'Indexing a newly logged movie' },
   { type: 'media.searchDocument.updated', from: 'library', to: ['search'], text: 'Indexing a book rating' },
   { type: 'brain.memory.created', from: 'admin', to: ['brain'], tank: 'owner', direct: true, text: 'You saved a note from the phone' },
-  { type: 'connections.notification.requested', from: 'connections', via: 'garmin', to: ['notifier'], text: 'Garmin key expires in 5 days' },
+  { type: 'connections.notification.requested', from: 'connections', to: ['notifier'], text: 'A key expires in two weeks' },
 ];
 
 const earlier: Entry[] = [
   { time: '05:00', type: 'media.searchDocument.updated', from: 'library', to: ['search'], text: 'Indexing a book from the library' },
   { time: '06:02', type: 'sync.item.received', from: 'sync', to: ['automations'], text: 'New video in a followed channel' },
-  { time: '06:10', type: 'connections.notification.requested', from: 'connections', to: ['notifier'], text: 'Ride with GPS refused the key' },
+  { time: '06:10', type: 'connections.notification.requested', from: 'connections', to: ['notifier'], text: 'A key expires in two weeks' },
   { time: '06:30', type: 'activities.activity.imported', from: 'activities', to: [], text: 'Evening ride, 18 km' },
   { time: '07:55', type: 'mail.message.received', from: 'mail', to: ['automations'], text: 'A newsletter' },
   { time: '08:00', type: 'automations.notification.requested', from: 'automations', to: ['notifier'], text: 'Reminder: dentist on Friday' },
@@ -284,7 +238,7 @@ type Options = { coreDown?: boolean; automationsDown?: boolean; catalog?: RoomDe
 export function demoData({ coreDown = false, automationsDown = false, catalog = ROOMS }: Options = {}): TowerData {
   const rooms = parts();
   for (const { key, name, about, page } of catalog) rooms[key] = { name, about, page, lamp: 'ok', sign: '', ...states[key] };
-  const data: TowerData = { rooms, outside, minds, queues, events, earlier: [...earlier], coreDown, automationsDown };
+  const data: TowerData = { rooms, outside: notKnown(), minds, queues, events, earlier: [...earlier], coreDown, automationsDown };
   if (coreDown) Object.assign(data.rooms.core, { lamp: 'fail', why: 'Broker offline. Message routing has stopped.' });
   if (automationsDown) {
     Object.assign(data.rooms.automations, { lamp: 'fail', sign: '', why: 'Automations is offline. Rules and reminders are paused.' });

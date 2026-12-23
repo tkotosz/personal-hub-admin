@@ -246,13 +246,55 @@ for (const [name, rooms] of [
     assert.ok(said.size > 10, `the tower goes on: ${said.size} events`);
     assert.ok((await page.locator('#packets > g').count()) < 6, 'the lights arrive');
 
-    // Everything that needs attention opens, also when its room is not there.
+    // What needs attention opens, also when the rooms that use it are not there.
     await page.getByRole('button', { name: /issues$/ }).click();
-    await page.locator('.issue', { hasText: 'Activities' }).click();
-    await page.getByRole('button', { name: 'Open Activities' }).waitFor();
-    assert.equal(await page.getByText('This room is not in the tower.').count(), rooms.includes('activities') ? 0 : 1);
+    await page.locator('.issue', { hasText: 'Garmin' }).click();
+    await page.locator('#dialog-body').getByText('Used by: Activities, Health').waitFor();
     await page.locator('#close').click();
     const { silent } = await openAndReplayAll(page);
     assert.deepEqual(silent, []);
   });
 }
+
+test('Base: the roof shows how the connections are, and says so when the hub does not answer', async (t) => {
+  const page = await openApp(t, { path: '/base' });
+  page.setDefaultTimeout(5000);
+  const mast = (name) => page.getByRole('button', { name, exact: true });
+  await mast('Ride with GPS, Something broke').waitFor();
+  await mast('Garmin, Needs you').waitFor();
+  await mast('Goodreads, Not connected').waitFor();
+  assert.equal(await page.locator('.mast').count(), 13);
+  assert.equal(await page.locator('#issues').textContent(), '2 issues');
+  assert.equal(await page.locator('#room-connections .lamp.fail').count(), 1);
+  assert.deepEqual(await page.locator('.mast.busy').evaluateAll((all) => all.map((el) => el.dataset.ext)), ['google-drive', 'gmail', 'ncore']);
+
+  await mast('Gmail, Connected').dispatchEvent('click');
+  const details = page.locator('#dialog-body');
+  for (const text of ['Reading mail', 'Sending mail']) await details.getByText(text).waitFor();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await mast('Ride with GPS, Something broke').dispatchEvent('click');
+  await details.getByText('Refused: invalid_grant: the token was revoked').waitFor();
+
+  // The hub stops answering while the page is open: coming back to it asks again, and nothing stays green.
+  await page.context().addCookies([{ name: 'mock-fail', value: 'ConnectionsStatus', url: APP }]);
+  const back = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await back();
+  await mast('Gmail, Not known').waitFor({ state: 'attached' });
+  assert.equal(await page.locator('.mast .lamp.unknown').count(), 13);
+  assert.equal(await page.locator('.mast.busy').count(), 0);
+  assert.equal(await page.locator('#issues').textContent(), '? issues');
+  await page.context().addCookies([{ name: 'mock-fail', value: '', url: APP }]);
+  await back();
+  await mast('Garmin, Needs you').waitFor({ state: 'attached' });
+  assert.equal(await page.locator('.mast.busy').count(), 3);
+
+  await page.getByRole('button', { name: 'Fix it' }).click();
+  await page.waitForURL(/\/connections$/);
+});
+
+test('Base: without the Connections service nothing is claimed about the masts', async (t) => {
+  const page = await openApp(t, { path: '/base', missing: ['connectionsStatus'] });
+  await page.locator('#room-ext-gmail').waitFor();
+  assert.equal(await page.locator('.mast .lamp.unknown').count(), 13);
+  assert.equal(await page.locator('#issues').textContent(), '? issues');
+});

@@ -1,6 +1,6 @@
 import type { RoomKey, TowerData } from './demo.ts';
 import { $, byId } from './dom.ts';
-import { accessPath, type Building, CORE, handoverPath, notificationPath, type Point } from './layout.ts';
+import { accessPath, type Building, CORE, handoverPath, keyUsers, notificationPath, type Point } from './layout.ts';
 import { coral, gold, lilac, night, path, teal } from './svg.ts';
 import type { Tower } from './tower.ts';
 
@@ -22,13 +22,18 @@ const PARTS: Route[] = [
 ];
 
 /** The representative links between what is in the tower: who uses whose key, and who hears what. */
-export function routesOf(data: TowerData, { floors, ports }: Building): Route[] {
+export function routesOf(data: TowerData, building: Building): Route[] {
+  const { floors, ports } = building;
+  const wired = keyUsers(building);
   const credentials = data.outside.flatMap(({ key, name, for: users }) =>
-    users.map((user) => link('Credentials', name + ' access', 'ext-' + key, 'connections', user)),
+    users.filter((user) => wired.includes(user)).map((user) => link('Credentials', name + ' access', 'ext-' + key, 'connections', user)),
   );
   const rooms = floors.flatMap((floor) => floor.rooms).flatMap(({ room }) => room.routes ?? []);
   return [...credentials, ...rooms, ...PARTS].filter(({ steps }) => steps.every((step) => step.startsWith('ext-') || ports[step] !== undefined));
 }
+
+/** What a route is found by again: the list of them changes with what is on the roof. */
+const idOf = ({ kind, steps }: Route) => [kind, ...steps].join(' ');
 
 const line = (points: Point[]) => 'M' + points.map((p) => p.join(' ')).join('L');
 const drawn = (id: string) => byId(id).querySelector('path')!.getAttribute('d')!;
@@ -36,21 +41,20 @@ const drawn = (id: string) => byId(id).querySelector('path')!.getAttribute('d')!
 /** The map of who talks to whom, and the tracing of one route through the building. */
 export function routeMap(tower: Tower, building: Building) {
   const { data } = tower;
-  const routes = routesOf(data, building);
   const root = $<HTMLElement>('#base');
   const steps = $<HTMLElement>('#steps');
   const nameOf = (step: string) => (step.startsWith('ext-') ? data.outside.find((o) => 'ext-' + o.key === step)!.name : data.rooms[step].name);
 
   /** The routes through a room or mast, or all of them, folded by kind. */
   function list(step?: string): string {
-    const relevant = routes.filter((route) => step === undefined || route.steps.includes(step));
+    const relevant = routesOf(data, building).filter((route) => step === undefined || route.steps.includes(step));
     return (['Credentials', 'Events', 'Access', 'Planned'] as const)
       .map((kind) => {
         const group = relevant.filter((route) => route.kind === kind);
         if (!group.length) return '';
         const rows = group
           .map(
-            (route) => `<button class="route" data-route="${routes.indexOf(route)}">
+            (route) => `<button class="route" data-route="${idOf(route)}">
         ${route.steps.map(nameOf).join(' → ')}<small>${route.description}</small></button>`,
           )
           .join('');
@@ -78,8 +82,10 @@ export function routeMap(tower: Tower, building: Building) {
     el.scrollIntoView({ block: 'center', behavior: tower.reduced ? 'instant' : 'smooth' });
     el.focus({ preventScroll: true });
   }
-  function trace(index: number) {
-    const { kind, steps: stops } = routes[index];
+  function trace(id: string) {
+    const route = routesOf(data, building).find((r) => idOf(r) === id);
+    if (route === undefined) return; // its service has left the roof
+    const { kind, steps: stops } = route;
     tower.closeDialog();
     clear();
     root.classList.add('tracing');

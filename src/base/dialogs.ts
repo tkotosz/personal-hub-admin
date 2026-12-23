@@ -1,7 +1,9 @@
+import { when } from '../ui/format.ts';
 import { queueDetails } from './broker.ts';
 import { examples, STATES, type ExampleKind, type MindKey, type RoomKey } from './demo.ts';
 import { $ } from './dom.ts';
 import { entryHtml } from './journal.ts';
+import { type Login, serviceName, stateOf } from './outside.ts';
 import type { Replays, RoomDrive } from './room.ts';
 import type { routeMap } from './routes.ts';
 import { syncFlights } from './sync.ts';
@@ -103,18 +105,33 @@ export function dialogs(tower: Tower, parts: Parts, rooms: Map<RoomKey, RoomDriv
     );
   }
   function openOutside(key: string) {
-    const outside = data.outside.find((o) => o.key === key)!;
-    const recent = tower.journal
-      .filter((e) => e.via === key)
-      .slice(-5)
-      .reverse();
+    const outside = data.outside.find((o) => o.key === key);
+    if (outside === undefined) return; // it has left the roof
+    const users = outside.for.map((user) => serviceName(user, data.rooms)).join(', ');
+    const facts = ({ lastUsedAt, expiresAt }: Login) =>
+      [
+        `Last used: ${lastUsedAt === null ? 'never' : when(lastUsedAt)}`,
+        expiresAt === null ? '' : `Expires: ${new Date(expiresAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`,
+      ]
+        .filter(Boolean)
+        .join(' · ');
+    const { logins } = outside;
+    const known =
+      logins.length === 1
+        ? `<p>${facts(logins[0])}</p>`
+        : logins
+            .map(
+              (login) =>
+                `<div class="login"><span class="dot ${login.lamp}"></span><span><b>${login.name}</b><br>${login.why ?? stateOf(login)}<br><small>${facts(login)}</small></span></div>`,
+            )
+            .join('');
     open(
       `<h2 ${HEADING}>${outside.name}</h2>` +
-        `<p class="state"><span class="dot ${outside.lamp}"></span>${outside.why ?? STATES[outside.lamp]}</p>` +
-        `<p>An outside service the hub is connected to. Used by: <b>${outside.for.map((room) => data.rooms[room].name).join(', ')}</b>. Last reached: ${outside.seen}.</p>` +
+        `<p class="state"><span class="dot ${outside.lamp}"></span>${outside.why ?? stateOf(outside)}</p>` +
+        (users ? `<p>Used by: <b>${users}</b></p>` : '') +
+        known +
         routes.list('ext-' + key) +
-        `<h4>Recent</h4>${recent.map(entryHtml).join('') || '<p>Nothing through it in this session yet.</p>'}` +
-        pageButton(outside.lamp === 'off' ? 'Connect' : outside.lamp === 'ok' ? 'Open connection' : 'Fix it', '/connections'),
+        pageButton({ ok: 'Open Connections', unknown: 'Open Connections', off: 'Connect', warn: 'Fix it', fail: 'Fix it' }[outside.lamp], '/connections'),
     );
   }
   function openJournal() {
@@ -131,16 +148,21 @@ export function dialogs(tower: Tower, parts: Parts, rooms: Map<RoomKey, RoomDriv
     else openRoom(part.dataset.key!, mind);
   }
 
+  const unknown = () => data.rooms.connections.lamp === 'unknown';
+  /** Connections only sums up its masts, which are there themselves. */
   const issues = () =>
     [
-      ...Object.entries(data.rooms).map(([key, { name, lamp, why }]) => ({ key, name, lamp, why })),
+      ...Object.entries(data.rooms)
+        .filter(([key]) => key !== 'connections')
+        .map(([key, { name, lamp, why }]) => ({ key, name, lamp, why })),
       ...data.outside.map(({ key, name, lamp, why }) => ({ key: 'ext-' + key, name, lamp, why })),
     ]
       .filter(({ lamp }) => lamp === 'fail' || lamp === 'warn')
       .sort((a, b) => a.lamp.localeCompare(b.lamp));
   function refreshIssues() {
     const count = issues().length;
-    $<HTMLElement>('#issues').textContent = count === 1 ? '1 issue' : `${count} issues`;
+    // Without an answer from the hub, none would be a claim.
+    $<HTMLElement>('#issues').textContent = count === 1 ? '1 issue' : `${count === 0 && unknown() ? '?' : count} issues`;
   }
 
   listen(body, 'click', (event) => {
@@ -149,7 +171,7 @@ export function dialogs(tower: Tower, parts: Parts, rooms: Map<RoomKey, RoomDriv
     const { page, play: name, value, route, issue } = button.dataset;
     if (page) openPage(page);
     else if (name) driveOf(name)?.replay?.(value ?? '');
-    else if (route) routes.trace(Number(route));
+    else if (route) routes.trace(route);
     else if (issue) {
       const part = document.getElementById('room-' + issue) as Element as SVGGraphicsElement | null;
       if (part === null) return openRoom(issue);
@@ -174,7 +196,8 @@ export function dialogs(tower: Tower, parts: Parts, rooms: Map<RoomKey, RoomDriv
             ({ key, name, lamp, why }) =>
               `<button class="issue" data-issue="${key}"><span class="dot ${lamp}"></span><span><b>${name}</b><br>${why ?? STATES[lamp]}</span></button>`,
           )
-          .join(''),
+          .join('') +
+        (unknown() ? `<p>${data.rooms.connections.why}</p>` : issues().length === 0 ? '<p>Nothing right now.</p>' : ''),
     ),
   );
   refreshIssues();

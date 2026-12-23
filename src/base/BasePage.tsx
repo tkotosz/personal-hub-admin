@@ -8,21 +8,25 @@ import { cachedRooms, loadRooms, sameRooms, saveRooms } from './arrangement.ts';
 import styles from './base.css?inline';
 import { demoData } from './demo.ts';
 import { EditRooms } from './EditRooms.tsx';
+import { notKnown, type Outside, watchConnections } from './outside.ts';
 import type { RoomDefinition } from './room.ts';
 import { ROOMS } from './rooms.ts';
-import { startTower } from './tower.ts';
+import { type RunningTower, startTower } from './tower.ts';
 
 const theme = { light: '#141728', dark: '#141728' };
 
-/** Base: the hub as a tower of rooms, full screen. Everything in it is made up so far (demo.ts); which rooms it has is the owner's. */
+/** Base: the hub as a tower of rooms, full screen. What is on its roof is real (outside.ts), the rest is made up so far (demo.ts); which rooms it has is the owner's. */
 export default function BasePage({ token, search, navigate, onSessionExpired }: PageProps) {
   usePageStyles(styles, theme);
-  const saving = canSave(useAvailable());
+  const available = useAvailable();
+  const saving = canSave(available);
+  const connecting = available.queries.has('connectionsStatus');
   // The arrangement this device knows is drawn at once. Without one the tower waits for the hub's answer.
   const [rooms, setRooms] = useState<RoomDefinition[] | null>(() => cachedRooms() ?? (saving ? null : ROOMS));
   const [read, setRead] = useState<'waiting' | 'done' | 'failed'>('waiting');
   const [editing, setEditing] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const [outside, setOutside] = useState<Outside[]>(() => notKnown());
 
   const load = useCallback(() => {
     if (!saving) return;
@@ -39,6 +43,13 @@ export default function BasePage({ token, search, navigate, onSessionExpired }: 
       });
   }, [token, saving, onSessionExpired]);
   useEffect(load, [load]);
+
+  useEffect(() => {
+    if (!connecting) return;
+    return watchConnections(token, setOutside, (error) => {
+      if (error instanceof SessionExpired) onSessionExpired();
+    });
+  }, [token, connecting, onSessionExpired]);
 
   useEffect(() => {
     if (note === null) return;
@@ -79,6 +90,7 @@ export default function BasePage({ token, search, navigate, onSessionExpired }: 
       {/* ?core=down and ?automations=down show what no made-up event does */}
       <TowerView
         rooms={rooms}
+        outside={outside}
         coreDown={search.get('core') === 'down'}
         automationsDown={search.get('automations') === 'down'}
         navigate={navigate}
@@ -93,13 +105,22 @@ export default function BasePage({ token, search, navigate, onSessionExpired }: 
   );
 }
 
-type Props = { rooms: RoomDefinition[]; coreDown: boolean; automationsDown: boolean; navigate: (to: string) => void; onEdit: () => void };
+type Props = { rooms: RoomDefinition[]; outside: Outside[]; coreDown: boolean; automationsDown: boolean; navigate: (to: string) => void; onEdit: () => void };
 
 /** The empty elements the tower is drawn into. React leaves them alone afterwards: tower.ts fills and changes them. */
-const TowerView = memo(function TowerView({ rooms, coreDown, automationsDown, navigate, onEdit }: Props) {
+const TowerView = memo(function TowerView({ rooms, outside, coreDown, automationsDown, navigate, onEdit }: Props) {
   const go = useRef(navigate);
   go.current = navigate;
-  useEffect(() => startTower(demoData({ coreDown, automationsDown }), rooms, (address) => go.current(address)), [rooms, coreDown, automationsDown]);
+  const tower = useRef<RunningTower>(null);
+  const known = useRef(outside);
+  known.current = outside;
+  useEffect(() => {
+    const started = startTower(demoData({ coreDown, automationsDown }), rooms, (address) => go.current(address));
+    started.showOutside(known.current);
+    tower.current = started;
+    return started.stop;
+  }, [rooms, coreDown, automationsDown]);
+  useEffect(() => tower.current?.showOutside(outside), [outside]);
 
   return (
     <div id="base">

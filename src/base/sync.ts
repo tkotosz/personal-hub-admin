@@ -50,7 +50,8 @@ export function cargoArt(kind: string) {
   );
 }
 
-export function flightArt() {
+/** The plane that brings what the sources have. It flies behind the clouds; what it drops comes down in front of the tower. */
+export function planeArt() {
   const plane =
     path('M-21 -1L-26 -13H-21L-12 -3Z', '#e44f4f') +
     path('M-7 -3L-14 -14H-7L5 -3Z', '#9db0c7') +
@@ -64,13 +65,15 @@ export function flightArt() {
     at(7, 7, oval(0, 0, 1.4, 7, '#defaff99', 'id="cargo-prop"') + dot(0, 0, 1.5, gold)) +
     dot(-16, 13, 1.2, coral) +
     dot(-23, -12, 1.1, teal);
+  return `<g id="cargo-plane" visibility="hidden" pointer-events="none" aria-hidden="true">${plane}</g>`;
+}
+export function deliveryArt() {
   const canopy =
     path('M-15 -28Q-14 -43 0 -43Q14 -43 15 -28Q11 -32 8 -28Q4 -32 0 -28Q-4 -32 -8 -28Q-11 -32 -15 -28Z', '#ed515d', '#913148', 0.6) +
     path('M-8 -28Q-8 -40 0 -43Q-3 -38 0 -28Q-4 -32 -8 -28M8 -28Q8 -40 0 -43Q12 -40 15 -28Q11 -32 8 -28', ivory) +
     path('M-15 -28L-6 -12L-8 -28M0 -28L-6 -12M0 -28L6 -12L8 -28M15 -28L6 -12', 'none', '#f8e6cc', 0.75);
   return (
     '<g pointer-events="none" aria-hidden="true">' +
-    at(0, 0, plane, 'id="cargo-plane" visibility="hidden"') +
     at(0, 0, '<g id="cargo-chute">' + canopy + '</g><g id="sync-cargo"></g>', 'id="airdrop" visibility="hidden"') +
     at(
       -2,
@@ -84,6 +87,9 @@ export function flightArt() {
     '</g>'
   );
 }
+
+/** How high the plane flies: as high as the clouds. */
+const FLIGHT_Y = -52;
 
 export function syncDrive(tower: Tower) {
   const plane = $('#cargo-plane'),
@@ -144,14 +150,14 @@ export function syncDrive(tower: Tower) {
     const landing = air - 5.3,
       active = cargoFlight && landing >= 0 && landing < 2.8;
     set(plane, 'visibility', t >= 0 && t < duration ? 'visible' : 'hidden');
-    set(plane, 'transform', `translate(${startX + speed * t} ${-64 + 2 * Math.sin(t * 1.3)})`);
+    set(plane, 'transform', `translate(${startX + speed * t} ${FLIGHT_Y + 2 * Math.sin(t * 1.3)})`);
     set(prop, 'transform', `scale(1 ${Math.cos(t * 33)})`);
     set(drop, 'visibility', cargoFlight && air >= 0 && landing < 1.6 ? 'visible' : 'hidden');
     if (cargoFlight && air >= 0 && landing < 1.6) {
       // Free fall, then a slower descent as the canopy catches the air.
       const f = Math.min(1, air / 5.3);
       const x = -2 + (1 - f) * (5 * Math.sin(air * 3.2) + 2);
-      const y = -54 + (ROOF - 21) * f + 12 * phase(air, 0, 1) * (1 - f);
+      const y = FLIGHT_Y + 10 + (ROOF - 85 - FLIGHT_Y) * f + 12 * phase(air, 0, 1) * (1 - f);
       set(drop, 'transform', `translate(${x} ${y}) rotate(${8 * Math.sin(air * 3.2) * (1 - f)})`);
       const open = phase(air, 0.45, 0.65) * (1 - phase(landing, 0, 0.4));
       set(chute, 'transform', `translate(0 -12) scale(${open}) translate(0 12)`);

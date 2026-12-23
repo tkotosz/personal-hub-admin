@@ -2,14 +2,15 @@ import { basementDrive } from './basement.ts';
 import { inspectionDrive, orbitDrive, plasmaDrive } from './broker.ts';
 import { type Entry, exampleEvent, type ExampleKind, type HubEvent, type MindKey, type RoomKey, signInEvent, type TowerData } from './demo.ts';
 import { dialogs } from './dialogs.ts';
-import { $, find, set } from './dom.ts';
+import { $, byId, find, set } from './dom.ts';
 import { draw } from './draw.ts';
 import { clock } from './journal.ts';
 import { accessPath, buildingOf, type Building, CORE, handoverPath, notificationPath, type Point, skyHeight, topOf } from './layout.ts';
 import { liftDrive } from './lifts.ts';
 import { dispatchDrive } from './notifier.ts';
 import { panorama } from './panorama.ts';
-import { patrolAnimation } from './roof.ts';
+import { connectionsRoom, type Outside } from './outside.ts';
+import { patrolAnimation, redrawOutside } from './roof.ts';
 import type { RoomDefinition, RoomDrive } from './room.ts';
 import { routeMap } from './routes.ts';
 import { coral, dot, fromStart, gold, ivory, lilac, path, teal } from './svg.ts';
@@ -100,12 +101,18 @@ function driveParts(tower: Tower, building: Building) {
 /** What the dialogs can start in the building. */
 export type Parts = ReturnType<typeof driveParts> & { signIn: (from: 'admin' | 'agents') => void };
 
+export type RunningTower = {
+  /** What the hub said about its outside services: only what has changed is drawn again. */
+  showOutside: (outside: Outside[]) => void;
+  /** Stops it: no frame, timer or listener is left behind. */
+  stop: () => void;
+};
+
 /**
  * Draws the tower with `arrangement` as its rooms into the page's empty elements (BasePage.tsx) and lets it run. `openPage`
  * goes to another page of the app.
- * Gives the function that stops it: no frame, timer or listener is left behind.
  */
-export function startTower(data: TowerData, arrangement: RoomDefinition[], openPage: (address: string) => void): () => void {
+export function startTower(data: TowerData, arrangement: RoomDefinition[], openPage: (address: string) => void): RunningTower {
   const building = buildingOf(arrangement);
   const { ports } = building;
   const end = new AbortController();
@@ -166,7 +173,7 @@ export function startTower(data: TowerData, arrangement: RoomDefinition[], openP
     for (const room of rooms.values()) room.happened?.(event);
     pulse('room-' + event.from);
     if (event.via) {
-      pulse('room-ext-' + event.via);
+      // The mast itself only moves faster when its service really was in use.
       pulse('lead-' + event.via);
       pulse('feed-' + event.from);
     }
@@ -399,11 +406,29 @@ export function startTower(data: TowerData, arrangement: RoomDefinition[], openP
   const minute = setInterval(showTime, 30_000);
   request = requestAnimationFrame(frame);
 
-  return () => {
-    end.abort();
-    cancelAnimationFrame(request);
-    clearInterval(minute);
-    for (const timer of timers.values()) clearTimeout(timer);
-    dialog.close();
+  const look = (outside: Outside[]) => JSON.stringify(outside.map(({ key, name, lamp }) => [key, name, lamp]));
+  function showOutside(outside: Outside[]) {
+    const changed = look(outside) !== look(data.outside);
+    data.outside = outside;
+    if (changed) {
+      const { lamp, why, sign } = connectionsRoom(outside);
+      Object.assign(data.rooms.connections, { lamp, why, sign });
+      if (root.classList.contains('tracing')) routes.clear();
+      redrawOutside(data);
+      set(find($('#room-connections'), '.lamp'), 'class', 'lamp ' + lamp);
+      shown.refreshIssues();
+    }
+    for (const { key, busy } of outside) byId('room-ext-' + key).classList.toggle('busy', busy);
+  }
+
+  return {
+    showOutside,
+    stop() {
+      end.abort();
+      cancelAnimationFrame(request);
+      clearInterval(minute);
+      for (const timer of timers.values()) clearTimeout(timer);
+      dialog.close();
+    },
   };
 }

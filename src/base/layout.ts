@@ -16,7 +16,7 @@ export const WIRE_R = 349;
 
 /** Extra headroom for the sagging leads, without moving the floors or their ports. */
 export const rigHeight = 38;
-export const skyHeight = rigHeight + 50;
+export const skyHeight = rigHeight + 48;
 
 /** The control room comes right below the roof, the owner's rooms below it. */
 export const CORE_TOP = ROOF + 8;
@@ -154,6 +154,14 @@ export function buildingOf(rooms: RoomDefinition[]): Building {
   const stops = [ROOF - 2, CORE_TOP + 90, CORE_TOP + CORE_HEIGHT - 6, ...floors.map(({ y, h }) => y + h - 6), ground + 144];
   return { floors, ground, ceiling, height: ground + 172, ports, stops };
 }
+/** The parts and rooms a gold wire leads to: they use the key of an outside service. */
+export const keyUsers = ({ floors }: Building): RoomKey[] => [
+  ...floors.flatMap(({ rooms }) => rooms.filter(({ room }) => room.usesKeys).map(({ room }) => room.key)),
+  'sync',
+  'notifier',
+  'files',
+  'journal',
+];
 /** The ceiling of a room in the tower. */
 export const topOf = ({ floors }: Building, key: RoomKey) => floors.find(({ rooms }) => rooms.some(({ room }) => room.key === key))!.y;
 

@@ -154,8 +154,21 @@ dialog h4 {
 .dot.warn {
   background: #ffc46b;
 }
+.dot.unknown {
+  background: #9aa1b8;
+}
 .dot.fail {
   background: #ff6f7d;
+}
+/* A login in the details of a mast that has several */
+.login {
+  display: flex;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid #3a3149;
+}
+.login .dot {
+  margin-top: 6px;
 }
 .entry {
   border-top: 1px solid #3a3149;
@@ -210,6 +223,9 @@ dialog h4 {
     opacity: 0.25;
   }
 }
+.lamp.unknown {
+  fill: #9aa1b8;
+}
 .lamp.off {
   fill: none;
   stroke: #9aa1b8;
@@ -239,7 +255,7 @@ dialog h4 {
 .room.active .needle {
   animation-duration: 0.8s;
 }
-.mast.active .wave {
+.mast.busy .wave {
   animation-duration: 0.5s;
 }
 
