@@ -1379,6 +1379,23 @@ for (const viewport of [PHONE, WIDE]) {
 }
 
 for (const viewport of [PHONE, WIDE]) {
+  test('Movies waited for: when each opens and whether it is on nCore at ' + viewport.width, async t => {
+    const page = await openApp(t, { viewport, path: '/sources?source=movies' });
+    page.setDefaultTimeout(5000);
+    await page.getByText('Your movies in cinemas and on nCore').waitFor();
+    const movies = page.getByRole('region', { name: 'Movies you wait for' });
+    await movies.getByText('Papírsárkányok', { exact: true }).waitFor();
+    assert.deepEqual(await movies.locator('.r b').allTextContents(), ['A folyó dala', 'Blue Sky', 'Papírsárkányok']);
+    assert.equal(await movies.getByRole('link', { name: 'Paper.Kites.2026.1080p.WEB-DL.H.264.HuN-GROUP' }).getAttribute('href'), 'https://ncore.example/2');
+    await movies.getByText('Not in the cinema calendar').waitFor();
+    await movies.getByText('Looked for as Blue Sky (with the year)').waitFor();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.getByRole('button', { name: 'Fetch now', exact: true }).click();
+    await page.getByText('Look-up queued.').waitFor();
+  });
+}
+
+for (const viewport of [PHONE, WIDE]) {
   test('Hungarian cinema: its changes, its calendar and the alerts at ' + viewport.width, async t => {
     const page = await openApp(t, { viewport, path: '/sources?source=hucinema' });
     page.setDefaultTimeout(5000);
