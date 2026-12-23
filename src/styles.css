@@ -159,8 +159,7 @@ ol.does { padding-left: 1.4em; }
 .svc-mail { --svc: var(--mail); } .svc-files { --svc: var(--files); } .svc-shares { --svc: var(--shares); }
 .svc-notifications { --svc: var(--notifications); } .svc-automations { --svc: var(--automations); }
 .svc-connections { --svc: var(--connections); } .svc-search { --svc: var(--search); } .svc-sync { --svc: var(--sync); }
-.svc-health { --svc: var(--health); } .svc-food { --svc: var(--food); }
-.svc-health { --svc: var(--health); } .svc-weather { --svc: var(--weather); }
+.svc-health { --svc: var(--health); } .svc-food { --svc: var(--food); } .svc-weather { --svc: var(--weather); }
 .svc-brain { --svc: var(--brain); } .svc-journal { --svc: var(--journal); }
 .ic[class*='svc-'] { background: color-mix(in srgb, var(--svc) 18%, transparent); color: var(--svc); }
 .bar[class*='svc-'] { background: var(--svc); }
