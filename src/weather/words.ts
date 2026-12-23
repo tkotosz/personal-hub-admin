@@ -32,6 +32,10 @@ export function degrees(celsius: number): string {
   return `${whole < 0 ? '−' : ''}${Math.abs(whole)}°`;
 }
 
+/** `7°`, or `4 to 11°` when it changed by five degrees or more. */
+export const temperatures = (average: number, lowest: number, highest: number): string =>
+  highest - lowest < 5 ? degrees(average) : `${degrees(lowest).slice(0, -1)} to ${degrees(highest)}`;
+
 export const kmh = (metersPerSecond: number): number => Math.round(metersPerSecond * 3.6);
 
 const POINTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];

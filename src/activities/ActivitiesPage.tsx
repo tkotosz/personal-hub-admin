@@ -5,6 +5,7 @@ import { PhotosDuring } from '../photos/PhotoGrid.tsx';
 import type { PageProps } from '../shell/Shell.tsx';
 import { count, hoursMinutes, km, sportName, when } from '../ui/format.ts';
 import { ErrorNote, PageHead, Rows, Sheet } from '../ui/parts.tsx';
+import { WeatherCredit, WeatherStats } from '../weather/ActivityWeather.tsx';
 import { TrackMap } from './TrackMap.tsx';
 import { useApi } from '../useApi.ts';
 import {
@@ -20,6 +21,7 @@ import {
   type ActivityFilter,
   type ActivityPage,
   type GarminStatus,
+  type OpenedActivity as Opened,
   type TitleTarget,
 } from './api.ts';
 
@@ -243,7 +245,7 @@ function ImportSheet({ busy, onClose, onImport }: { busy: boolean; onClose: () =
 /** One activity: its track and numbers, the photos taken during it, where it is elsewhere, its name to change. */
 function OpenedActivity({ id, token, navigate, onSessionExpired, onRenamed }: { id: string; token: string; navigate: (to: string) => void; onSessionExpired: () => void; onRenamed: () => void }) {
   const { busy, error, run, succeeded } = useApi(onSessionExpired);
-  const [activity, setActivity] = useState<Activity | null | undefined>(undefined);
+  const [activity, setActivity] = useState<Opened | null | undefined>(undefined);
   const [points, setPoints] = useState<Track | null>(null);
   const [editing, setEditing] = useState<{ name: string; description: string } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -316,7 +318,9 @@ function OpenedActivity({ id, token, navigate, onSessionExpired, onRenamed }: { 
               <span>climb</span>
             </div>
           )}
+          {activity.weather !== null && <WeatherStats weather={activity.weather} />}
         </div>
+        {activity.weather !== null && <WeatherCredit />}
       </div>
       {activity.description !== '' && <p className="card prose">{activity.description}</p>}
       {hasPhotos && (

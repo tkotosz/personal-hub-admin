@@ -31,6 +31,17 @@ test("without the map's tiles an opened activity shows the plain track line", as
   assert.equal(await page.getByRole('region', { name: 'Map of the track' }).count(), 0);
 });
 
+test('an opened activity says the weather it had', async (t) => {
+  const page = await openApp(t);
+  await page.context().route(TILES, (route) => route.fulfill({ status: 404 }));
+  await openActivity(page);
+  await page.getByText('4 to 11°').waitFor();
+  await page.getByText('felt like 4°').waitFor();
+  await page.getByText('13 km/h NW').waitFor();
+  await page.getByText('wind, gusts 30').waitFor();
+  await page.getByRole('link', { name: 'Weather data by Open-Meteo.com' }).waitFor();
+});
+
 test('weight: the latest, the line over time with a point read from it, and all weigh-ins', async (t) => {
   const page = await openApp(t, { path: '/weight' });
   await page.getByRole('heading', { name: 'Every weigh-in (267)' }).waitFor();
