@@ -95,16 +95,16 @@ test('the cart link carries a versioned base64url payload under the Tálválogat
 });
 
 test('the bookmark adds weekday and weekend lines on top of the current cart and opens it', async () => {
-  const page = teletalPage(teletalWeekUrl(plan, lines([3, 'PN', 1], [5, 'W1', 9], [6, 'Z10', 1], [7, 'Z10', 1])), { '3:PN': 1 });
+  const page = teletalPage(teletalWeekUrl(plan, lines([3, 'PN', 1], [5, 'W1', 3], [6, 'Z10', 1], [7, 'Z10', 1])), { '3:PN': 1 });
   await importOnTeletal();
   assert.deepEqual(page.alerts, []);
   assert.deepEqual(page.posted, [
-    { adagok: { [address]: { 2026: { 48: { PN: { 3: '2' }, W1: { 5: '9' }, Z10: { 6: '1', 7: '1' } } } } } },
+    { adagok: { [address]: { 2026: { 48: { PN: { 3: '2' }, W1: { 5: '3' }, Z10: { 6: '1', 7: '1' } } } } } },
   ]);
   assert.equal(page.opened(), true);
   assert.deepEqual(JSON.parse(page.storage.get('talvalogato.cart-import')!).targets, {
     '3:PN': 2,
-    '5:W1': 9,
+    '5:W1': 3,
     '6:Z10': 1,
     '7:Z10': 1,
   });
@@ -121,12 +121,30 @@ test('the bookmark accepts up to the line limit and asks for a new bookmark when
   await importOnTeletal();
   assert.match(page.alerts[0]!, /érvénytelen/);
 
-  const newer = Buffer.from(JSON.stringify({ v: 2, id: plan.id, year: '2026', week: '48', lines: [[3, 'PN', 1]] })).toString(
+  const newer = Buffer.from(JSON.stringify({ v: 3, id: plan.id, year: '2026', week: '48', lines: [[3, 'PN', 1]] })).toString(
     'base64url',
   );
   page = teletalPage(`https://www.teletal.hu/etlap/48${cartLinkFragment}${newer}`);
   await importOnTeletal();
   assert.match(page.alerts[0]!, /Mentsd el újra/);
+  assert.deepEqual(page.posted, []);
+});
+
+test('many portions of a dish reach the cart, and only their link needs the newer bookmark', async () => {
+  const version = (url: string) => JSON.parse(Buffer.from(url.split(cartLinkFragment)[1]!, 'base64url').toString()).v;
+  assert.equal(version(teletalWeekUrl(plan, lines([3, 'PN', 3]))), 1);
+  // Nine portions of Friday's dish on Friday, Saturday and Sunday.
+  const url = teletalWeekUrl(plan, lines([5, 'W1', 27]));
+  assert.equal(version(url), 2);
+
+  let page = teletalPage(url);
+  await importOnTeletal();
+  assert.deepEqual(page.alerts, []);
+  assert.deepEqual(page.cart, { '5:W1': 27 });
+
+  page = teletalPage(teletalWeekUrl(plan, lines([5, 'W1', 100])));
+  await importOnTeletal();
+  assert.match(page.alerts[0]!, /érvénytelen/);
   assert.deepEqual(page.posted, []);
 });
 

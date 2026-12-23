@@ -196,7 +196,9 @@ It fills the screen, in Hungarian and in its own light colors, and Close returns
   left out. Only what changed is saved, and coming back to the page takes over what another device saved. The page does
   not open when a plan cannot be read, so nothing is saved over it.
 - **The cart.** Teletál has no address to add dishes by, so a bookmark does it on Teletál's own page: its code
-  (`importOnTeletal` in `cart-shortcut.ts`) must stay in one function that uses nothing around it.
+  (`importOnTeletal` in `cart-shortcut.ts`) must stay in one function that uses nothing around it. A
+  saved bookmark never updates itself, so a link says which version of the bookmark it needs, and asks for a newer one
+  only when the cart does (more than three portions of a dish).
 - **`core/`** holds the rules (days, trays, limits, ideas) without React, with their tests.
 - **The widget** `sync.lunch` counts the planned days of the week the page opens on. Only the count is kept on the device.
 - The dishes, prices and photos are Teletál's: the tests and the mock use invented ones (`mock/lunch-dishes.ts`).
