@@ -1,17 +1,21 @@
 import { basementDrive } from './basement.ts';
-import { inspectionDrive, orbitDrive, plasmaDrive } from './broker.ts';
-import { type Entry, exampleEvent, type ExampleKind, type HubEvent, type MindKey, type RoomKey, signInEvent, type TowerData } from './demo.ts';
+import { inspectionDrive, orbitDrive, plasmaDrive, queueBoards } from './broker.ts';
+import { type Entry, exampleEvent, type ExampleKind, type HubEvent, type MindKey, type RoomKey, signInEvent, type TowerData } from './data.ts';
+import { entryOf } from './events.ts';
+import { healthOf } from './health.ts';
+import type { Hub, Listener } from './hub.ts';
 import { dialogs } from './dialogs.ts';
 import { $, byId, find, set } from './dom.ts';
 import { draw } from './draw.ts';
-import { clock } from './journal.ts';
+import { clock, sayIn } from './entries.ts';
 import { accessPath, buildingOf, type Building, CORE, handoverPath, notificationPath, type Point, skyHeight, topOf } from './layout.ts';
 import { liftDrive } from './lifts.ts';
 import { dispatchDrive } from './notifier.ts';
 import { panorama } from './panorama.ts';
-import { connectionsRoom, type Outside } from './outside.ts';
-import { patrolAnimation, redrawOutside } from './roof.ts';
-import type { RoomDefinition, RoomDrive } from './room.ts';
+import { type Outside, serviceName } from './outside.ts';
+import { READINGS } from './parts.ts';
+import { isAgent, patrolAnimation, redrawOutside } from './roof.ts';
+import { labelOf, type RoomDefinition, type RoomDrive } from './room.ts';
 import { routeMap } from './routes.ts';
 import { coral, dot, fromStart, gold, ivory, lilac, path, teal } from './svg.ts';
 import { syncDrive } from './sync.ts';
@@ -22,20 +26,20 @@ export type Tower = {
   data: TowerData;
   /** The owner asked for less motion: scenes jump to their end. */
   reduced: boolean;
-  /** What has happened, oldest first. */
+  hub: Hub;
+  /** What has really happened, oldest first. */
   journal: Entry[];
   /** Fires when the page is left: listeners and observers end with it. */
   closing: AbortSignal;
   /** Lets an event travel to its listeners. */
   spawn: (event: HubEvent) => void;
-  /** Writes down an event that goes nowhere. */
+  /** Writes down an event that goes nowhere. A simulated one is only said at the bottom. */
   record: (event: HubEvent) => void;
-  /** No made-up event for this long, while something is replayed. */
+  /** What really happens waits this long, while something is replayed. */
   hold: (ms: number) => void;
   closeDialog: () => void;
   /** Makes way for a replay: closes the dialog, clears the traced route, ends the pause, and scrolls to the part given. */
   show: (part: Element | null) => void;
-  refreshIssues: () => void;
   /** Whether a room, or a part of the building, is in the tower. */
   has: (key: RoomKey) => boolean;
   /** The color of the lights a room sends, when it has one. */
@@ -44,6 +48,8 @@ export type Tower = {
   pulse: (id: string, name?: string, ms?: number) => void;
   /** Acts out a single rule alone, with the trip to its destination. */
   rule: (kind: ExampleKind, watchMail?: boolean) => void;
+  /** Acts out the last run of a rule again. False when none is known. */
+  runAgain: () => boolean;
 };
 
 /** A letter, a bill, a memory on its way: a light moving along the wires. */
@@ -75,7 +81,12 @@ const COLORS: Record<RoomKey, string | undefined> = {
   connections: gold,
 };
 
-const EVERY = 3200;
+/** More lights than this at once are a swarm. */
+const LIGHTS = 6;
+/** What came with one answer of the hub is spread over this time. */
+const SPREAD = 5000;
+/** With more than this waiting, the oldest are only written down. */
+const WAITING = 40;
 
 const SKIES = { day: ['#8ecdf0', '#cfeaff'], dusk: ['#2b2d5c', '#f08a6a'], night: ['#060a1c', '#1a2448'] };
 type Sky = keyof typeof SKIES;
@@ -96,23 +107,22 @@ function driveParts(tower: Tower, building: Building) {
     lifts: [liftDrive(tower, building, 0), liftDrive(tower, building, 1)],
     plasma: tower.data.coreDown || tower.reduced ? null : plasmaDrive(),
     rings: tower.data.coreDown ? null : orbitDrive(tower),
+    queues: queueBoards(tower),
   };
 }
 /** What the dialogs can start in the building. */
 export type Parts = ReturnType<typeof driveParts> & { signIn: (from: 'admin' | 'agents') => void };
 
 export type RunningTower = {
-  /** What the hub said about its outside services: only what has changed is drawn again. */
-  showOutside: (outside: Outside[]) => void;
   /** Stops it: no frame, timer or listener is left behind. */
   stop: () => void;
 };
 
 /**
- * Draws the tower with `arrangement` as its rooms into the page's empty elements (BasePage.tsx) and lets it run. `openPage`
- * goes to another page of the app.
+ * Draws the tower with `arrangement` as its rooms into the page's empty elements (BasePage.tsx) and lets it run on what
+ * `hub` tells. `openPage` goes to another page of the app.
  */
-export function startTower(data: TowerData, arrangement: RoomDefinition[], openPage: (address: string) => void): RunningTower {
+export function startTower(data: TowerData, arrangement: RoomDefinition[], hub: Hub, openPage: (address: string) => void): RunningTower {
   const building = buildingOf(arrangement);
   const { ports } = building;
   const end = new AbortController();
@@ -131,8 +141,9 @@ export function startTower(data: TowerData, arrangement: RoomDefinition[], openP
   const layer = $('#packets');
 
   let live = true;
-  let lastSpawn = -10000;
-  let nextEvent = 0;
+  /** What has happened and is not acted out yet, and when the next of it is. */
+  const waiting: HubEvent[] = [];
+  let nextAt = 0;
   const packets: Packet[] = [];
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
 
@@ -153,10 +164,12 @@ export function startTower(data: TowerData, arrangement: RoomDefinition[], openP
     orb.classList.add('flash');
   }
 
+  const say = (entry: Entry) => (ticker.textContent = `${entry.simulated ? 'Simulated' : entry.time} · ${entry.text} · ${entry.type}`);
   function record(event: HubEvent) {
-    const entry = { time: clock(), ...event };
-    tower.journal.push(entry);
-    ticker.textContent = `${entry.time} · ${event.text} · ${event.type}`;
+    if (event.unwritten) return;
+    const entry = entryOf(event);
+    if (!event.simulated) tower.journal.push(entry);
+    say(entry);
   }
   /** The way from a room to the core. Null when the room is not in the tower. */
   function wayOf(key: RoomKey, event: HubEvent): Point[] | null {
@@ -171,22 +184,66 @@ export function startTower(data: TowerData, arrangement: RoomDefinition[], openP
     }
     record(event);
     for (const room of rooms.values()) room.happened?.(event);
+    parts.basement.happened(event);
+    if (event.type === 'notifier.notification.sent') parts.notifier.ring();
+    whoDidIt(event);
     pulse('room-' + event.from);
     if (event.via) {
       // The mast itself only moves faster when its service really was in use.
       pulse('lead-' + event.via);
       pulse('feed-' + event.from);
     }
-    if (event.signIn) parts.patrol.signIn(event.from as 'admin' | 'agents');
-    if (event.local) parts.automations.enqueue(event);
-    else if (!event.to.length && !event.signIn) flashCore();
+    if (event.signIn) return parts.patrol.signIn(event.from as 'admin' | 'agents');
+    if (event.local) return parts.automations.enqueue(event);
     const targets = event.to.filter(tower.has);
     for (const target of targets) packets.push(packet(event, target));
-    // Whoever would hear it is not in the tower: it still reaches the core.
-    if (event.to.length && !targets.length) {
-      if (tower.has(event.from)) packets.push(packet(event, null));
-      else flashCore();
+    // Nobody who hears it is in the tower: it still reaches the core.
+    if (targets.length > 0) return;
+    if (tower.has(event.from)) packets.push(packet(event, null));
+    else {
+      flashCore();
+      parts.rings?.receive();
     }
+  }
+  /** The door lights up for the owner, and an agent's beam reaches the dish. */
+  function whoDidIt({ actor, type }: HubEvent) {
+    if (actor === 'owner') {
+      pulse('room-admin');
+      parts.patrol.signIn('admin');
+    } else if (type === 'admin-mcp.tool.called') {
+      parts.patrol.signIn('agents');
+      if (isAgent(actor)) pulse('beam-' + actor, 'on', 2600);
+    }
+  }
+
+  /** Notifications that went out while the tower still acts out who asked for one: the bell rings after that. */
+  const sent: HubEvent[] = [];
+  const isAsking = () => parts.automations.isHolding() || packets.some(({ event, target }) => target === 'notifier' && !event.simulated);
+  /** Acts out what really happened, or hands it to the part of the building that does. */
+  function happen(event: HubEvent) {
+    if (event.type === 'sync.item.received') parts.sync.deliver(event);
+    else if (event.run !== undefined) parts.automations.act(event.run, event);
+    else if (event.type === 'automations.notification.requested') parts.automations.hold(event);
+    else if (event.type === 'notifier.notification.sent' && isAsking()) sent.push(event);
+    else spawn(event);
+  }
+  /** Too much at once: it is written down, and that is all. */
+  function passOver(event: HubEvent) {
+    if (event.run === undefined || event.failed) record(event);
+    for (const room of rooms.values()) room.happened?.({ ...event, routine: true });
+  }
+  function take(events: HubEvent[]) {
+    let routine = 0;
+    for (const event of events) {
+      if (event.run !== undefined || !event.routine) waiting.push(event);
+      else routine++;
+      if (event.routine) parts.basement.happened(event);
+    }
+    if (routine > 0 && !coreDown) {
+      flashCore();
+      parts.rings?.receive(Math.min(0.4, 0.05 * routine));
+    }
+    while (waiting.length > WAITING) passOver(waiting.shift()!);
   }
   function packet(event: HubEvent, target: RoomKey | null): Packet {
     // From a room that is not in the tower a light appears at the core, on its way to who hears it.
@@ -213,7 +270,8 @@ export function startTower(data: TowerData, arrangement: RoomDefinition[], openP
     if (target === null) return;
     pulse('room-' + target);
     if (target === 'automations') parts.automations.enqueue(event);
-    if (target === 'notifier') parts.notifier.enqueue(event);
+    // A simulated one rings on arrival; a real one when it has really gone out.
+    if (target === 'notifier' && event.simulated) parts.notifier.ring();
     rooms.get(target)?.arrive?.(event);
   }
   /** Moves a packet on; true once it has arrived. */
@@ -252,14 +310,6 @@ export function startTower(data: TowerData, arrangement: RoomDefinition[], openP
     return false;
   }
 
-  /** The next made-up event, unless its room is busy with a replay. */
-  function nextMadeUp(): HubEvent {
-    const { events } = data;
-    const taken = (event: HubEvent) => [...rooms.values()].some((room) => room.busy?.(event));
-    while (taken(events[nextEvent % events.length])) nextEvent++;
-    return events[nextEvent++ % events.length];
-  }
-
   let previous = performance.now();
   let request = 0;
   function frame(now: number) {
@@ -268,14 +318,15 @@ export function startTower(data: TowerData, arrangement: RoomDefinition[], openP
     if (live && !document.hidden) {
       for (const part of [parts.patrol, parts.automations, parts.notifier, parts.sync]) part.tick(dt);
       for (const room of rooms.values()) room.tick?.(dt);
-      parts.basement(dt);
+      parts.basement.tick(dt);
       if (!reduced) for (const lift of parts.lifts) lift(dt);
       parts.rings?.tick(dt);
       parts.crew(dt);
       parts.plasma?.(dt);
-      if (!coreDown && now - lastSpawn > EVERY) {
-        lastSpawn = now;
-        spawn(nextMadeUp());
+      if (sent.length > 0 && !isAsking()) spawn(sent.shift()!);
+      if (waiting.length > 0 && now >= nextAt && packets.length < LIGHTS) {
+        happen(waiting.shift()!);
+        nextAt = now + Math.max(200, SPREAD / (waiting.length + 2));
       }
       for (const p of [...packets]) {
         if (!advance(p, dt)) continue;
@@ -316,11 +367,12 @@ export function startTower(data: TowerData, arrangement: RoomDefinition[], openP
   const tower: Tower = {
     data,
     reduced,
-    journal: [...data.earlier],
+    hub,
+    journal: hub.journal,
     closing: end.signal,
     spawn,
     record,
-    hold: (ms) => (lastSpawn = performance.now() + ms),
+    hold: (ms) => (nextAt = performance.now() + ms),
     closeDialog: () => dialog.close(),
     show(part) {
       dialog.close();
@@ -328,7 +380,6 @@ export function startTower(data: TowerData, arrangement: RoomDefinition[], openP
       if (!live) setLive(true);
       part?.scrollIntoView({ block: 'center' });
     },
-    refreshIssues: () => shown.refreshIssues(),
     has: (key) => ports[key] !== undefined,
     colorOf: (key) => COLORS[key] ?? arrangement.find((room) => room.key === key)?.color,
     pulse,
@@ -340,11 +391,17 @@ export function startTower(data: TowerData, arrangement: RoomDefinition[], openP
         p.el.remove();
         packets.splice(packets.indexOf(p), 1);
       }
-      parts.sync.defer(kind === 'wait' ? 24 : 20);
+      parts.sync.wait(kind === 'wait' ? 24 : 20);
       parts.automations.reset();
       for (const room of rooms.values()) room.reset?.();
       tower.hold(kind === 'wait' ? 20500 : 16500);
       spawn({ ...exampleEvent(kind), followUp: kind === 'wait' });
+    },
+    runAgain() {
+      if (!parts.automations.again()) return false;
+      tower.show($('#control-room'));
+      tower.hold(9000);
+      return true;
     },
   };
   const routes = routeMap(tower, building);
@@ -357,19 +414,19 @@ export function startTower(data: TowerData, arrangement: RoomDefinition[], openP
     },
   };
   const rooms = new Map<RoomKey, RoomDrive>(arrangement.map((room) => [room.key, room.drive?.(tower) ?? {}]));
-  const shown = dialogs(tower, parts, rooms, routes, openPage);
+  const shown = dialogs(tower, parts, arrangement, rooms, routes, openPage);
 
   if (automationsDown) {
     const workshop = $('#room-automations');
     workshop.classList.add('offline');
     set(find(workshop, '.clock-h'), 'transform', 'rotate(245)');
     set(find(workshop, '.clock-m'), 'transform', 'rotate(90)');
-    set(workshop, 'aria-label', 'Automations offline · view service log');
   }
   if (coreDown) {
     $('#room-core').classList.add('down');
     ticker.textContent = 'Broker down: nothing moves between the rooms.';
-  }
+  } else if (hub.journal.length > 0) say(hub.journal.at(-1)!);
+  else ticker.textContent = 'Asking the hub…';
 
   function tap(event: Event) {
     const target = event.target as Element;
@@ -377,8 +434,7 @@ export function startTower(data: TowerData, arrangement: RoomDefinition[], openP
     if (part === null) return;
     event.preventDefault();
     if (part.id === 'run-rule') {
-      if (!live) setLive(true);
-      spawn(exampleEvent('manual'));
+      if (!tower.runAgain()) shown.openPart($('#room-automations'));
     } else shown.openPart(part, target.closest<SVGElement>('.tank')?.dataset.mind as MindKey | undefined);
   }
   svg.addEventListener('click', tap, listening);
@@ -406,24 +462,73 @@ export function startTower(data: TowerData, arrangement: RoomDefinition[], openP
   const minute = setInterval(showTime, 30_000);
   request = requestAnimationFrame(frame);
 
-  const look = (outside: Outside[]) => JSON.stringify(outside.map(({ key, name, lamp }) => [key, name, lamp]));
-  function showOutside(outside: Outside[]) {
-    const changed = look(outside) !== look(data.outside);
-    data.outside = outside;
-    if (changed) {
-      const { lamp, why, sign } = connectionsRoom(outside);
-      Object.assign(data.rooms.connections, { lamp, why, sign });
-      if (root.classList.contains('tracing')) routes.clear();
-      redrawOutside(data);
-      set(find($('#room-connections'), '.lamp'), 'class', 'lamp ' + lamp);
-      shown.refreshIssues();
+  /** How every room and part is, after the hub has said something new: its lamps, its name when read out, and the issues. */
+  function showHealth() {
+    for (const [key, room] of Object.entries(data.rooms)) {
+      const { lamp, why } = healthOf(data, READINGS, key, hub.has);
+      room.why = why;
+      if (room.lamp !== lamp) {
+        room.lamp = lamp;
+        for (const el of document.querySelectorAll(`[data-lamp="${key}"]`)) set(el, 'class', 'lamp ' + lamp);
+      }
+      const el = document.getElementById('room-' + key);
+      if (el !== null) set(el, 'aria-label', labelOf(data, key));
     }
-    for (const { key, busy } of outside) byId('room-ext-' + key).classList.toggle('busy', busy);
+    shown.refreshIssues();
+    shown.refresh();
   }
+  const look = (outside: Outside[]) => JSON.stringify(outside.map(({ key, name, lamp }) => [key, name, lamp]));
+  const listener: Listener = {
+    showOutside(outside) {
+      const changed = look(outside) !== look(data.outside);
+      data.outside = outside;
+      if (changed) {
+        if (root.classList.contains('tracing')) routes.clear();
+        redrawOutside(data);
+      }
+      showHealth();
+      for (const { key, busy } of outside) byId('room-ext-' + key).classList.toggle('busy', busy);
+    },
+    showServices(services) {
+      data.services = services;
+      // A service without a place in the tower has its details all the same.
+      const placed = Object.entries(data.rooms).map(([key, room]) => room.service ?? key);
+      for (const { service } of services ?? []) {
+        if (placed.includes(service)) continue;
+        data.rooms[service] = { name: serviceName(service, {}), about: 'A service of the hub that has no room in the tower.', sign: '', lamp: 'unknown' };
+      }
+      showHealth();
+    },
+    showQueues(queues) {
+      data.queues = queues;
+      parts.queues.show();
+      showHealth();
+    },
+    showKnown(key, known) {
+      data.known[key] = known;
+      const sign = known === null ? '' : READINGS[key]!.sign(known);
+      data.rooms[key].sign = sign;
+      for (const el of document.querySelectorAll<SVGTextElement>(`[data-sign="${key}"]`)) sayIn(el, sign);
+      if (key === 'automations') parts.automations.learn();
+      if (key === 'sync') parts.sync.learn();
+      if (known !== null) rooms.get(key)?.learn?.(known as never);
+      showHealth();
+    },
+    take,
+    deliver: (items) => parts.sync.missed(items),
+    showAnswering(answering) {
+      root.classList.toggle('silent', !answering);
+      if (coreDown) return;
+      if (!answering) ticker.textContent = 'The hub does not say what happens right now.';
+      else if (hub.journal.length > 0) say(hub.journal.at(-1)!);
+    },
+  };
+  const inTower = Object.keys(ports).filter((key) => READINGS[key] !== undefined);
+  const detach = hub.attach(listener, inTower);
 
   return {
-    showOutside,
     stop() {
+      detach();
       end.abort();
       cancelAnimationFrame(request);
       clearInterval(minute);

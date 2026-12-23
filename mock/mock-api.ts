@@ -11,7 +11,7 @@
 //   checked against the real types. What `savePreferences` saves is kept in memory,
 //   per `mock-session` cookie (the browser tests give each test its own).
 //   So is the made-up mailbox of the sorting page (mock/mail.ts). The weekly lunch menus are in
-//   mock/lunch.ts.
+//   mock/lunch.ts. What the tower at /base asks (operations named `Base…`) is answered by mock/base.ts.
 // - Two cookies for the browser tests: `mock-fail=<operation>,…` answers those operations with an
 //   error (a failing service); `mock-missing=<field>,…` leaves those root fields out of the
 //   composition (a service that is not running).
@@ -24,6 +24,7 @@ import { graphql, isObjectType, type GraphQLSchema } from 'graphql';
 import type { Plugin } from 'vite';
 
 import { cutoff, editionDay } from '../src/morning/edition.ts';
+import { baseSchema, isBaseOperation } from './base.ts';
 import { connectionsStatus } from './connections.ts';
 import { foodMock } from './food.ts';
 import { lunchQueries, ordered, teletalSource } from './lunch.ts';
@@ -895,6 +896,7 @@ function withoutFailures<T>(value: T): T {
 
 export function mockApi(): Plugin {
   const schema = mockSchema();
+  const base = baseSchema();
   return {
     name: 'personal-hub-mock-api',
     configureServer(server) {
@@ -944,6 +946,7 @@ export function mockApi(): Plugin {
             if (cookieList(request, 'mock-fail').includes(operation)) return json(response, { errors: [{ message: `${operation}: made-up failure` }] });
             const missing = cookieList(request, 'mock-missing');
             const contextValue: Context = { session: cookieList(request, 'mock-session')[0] ?? 'default' };
+            if (isBaseOperation(operation)) return json(response, await graphql({ schema: base, source: query, variableValues: variables }));
             const result = await graphql({ schema, source: query, variableValues: variables, contextValue });
             return json(response, withoutFields(withoutFailures(result), missing));
           }

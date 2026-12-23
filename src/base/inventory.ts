@@ -1,12 +1,13 @@
+import { count as grouped } from '../ui/format.ts';
+import { counted, day, facts, reading, row, rows } from './reading.ts';
 import type { RoomDefinition, RoomDrive } from './room.ts';
 import { event, link } from './routes.ts';
-import { $, find, set } from './dom.ts';
+import { $, set } from './dom.ts';
 import { lampFix, person } from './figures.ts';
 import { phase } from './motion.ts';
 import { at, brassLight, coral, dot, gold, ivory, lilac, night, path, rect, repeat, steel, steelLight, teal, txt } from './svg.ts';
 import type { Tower } from './tower.ts';
 
-// Independent replays start from the same illustrative inventory.
 export const stockScenes = {
   purchase: 'New purchase',
   update: 'Item updated',
@@ -15,6 +16,45 @@ export const stockScenes = {
   warranty: 'Warranty ending',
   idle: 'Taking stock',
 };
+
+type Deadline = { kind: string; date: string; daysLeft: number; item: { id: string; name: string } };
+type Purchase = { id: string; shop: string; orderedOn: string; total: { amount: string; currency: string } | null; items: { name: string }[] };
+type Stock = { total: number; ending: Deadline[]; purchases: Purchase[] };
+/** A warranty that ends within these days gets a tag. */
+const SOON = 30;
+const stockReading = reading<Stock>({
+  needs: ['items', 'warrantiesEnding', 'purchases'],
+  async load(ask) {
+    const answer = await ask<{ items: { totalCount: number }; warrantiesEnding: Deadline[]; purchases: { nodes: Purchase[] } }>(
+      `query BaseStock { items(first: 1) { totalCount } warrantiesEnding(withinDays: ${SOON}) { kind date daysLeft item { id name } }
+        purchases(first: 5) { nodes { id shop orderedOn total { amount currency } items { name } } } }`,
+    );
+    return { total: answer.items.totalCount, ending: answer.warrantiesEnding, purchases: answer.purchases.nodes };
+  },
+  sign: ({ total }) => counted(total, 'item'),
+  details: ({ total, ending, purchases }) =>
+    facts([[total, 'Things you have']]) +
+    rows(
+      'Ending soon',
+      ending.map(({ kind, daysLeft, item }) =>
+        row(
+          `/inventory?item=${item.id}`,
+          item.name,
+          `${kind === 'WARRANTY' ? 'Warranty' : 'Return'} · ${daysLeft === 0 ? 'today' : `in ${counted(daysLeft, 'day')}`}`,
+        ),
+      ),
+    ) +
+    rows(
+      'Bought last',
+      purchases.map(({ id, shop, orderedOn, total: price, items }) =>
+        row(
+          `/inventory?purchase=${id}`,
+          items.map(({ name }) => name).join(', ') || shop,
+          [shop, day(orderedOn), price === null ? '' : `${grouped(Number(price.amount))} ${price.currency}`].filter(Boolean).join(' · '),
+        ),
+      ),
+    ),
+});
 
 export function inventoryArt(w: number, h: number, F: number) {
   const box = (width: number, height: number, card = '#c68b56') =>
@@ -115,8 +155,7 @@ export function inventoryArt(w: number, h: number, F: number) {
 }
 
 function inventoryDrive(tower: Tower): RoomDrive {
-  const room = $('#room-inventory'),
-    sign = find(room, '.room-sign');
+  const room = $('#room-inventory');
   const worker = $('#storekeeper'),
     legs = worker.querySelectorAll('.walking-leg');
   const cart = $('#stock-cart'),
@@ -129,15 +168,9 @@ function inventoryDrive(tower: Tower): RoomDrive {
     alert = $('#stock-alert');
   let scene = 'idle',
     time = 0,
-    selected = false,
-    total = 540;
+    ending = false;
   function place(el: Element, x: number, y: number, dir = 1) {
     set(el, 'transform', `translate(${x} ${y}) scale(${dir} 1)`);
-  }
-  function count(n: number) {
-    total = n;
-    tower.data.rooms.inventory.sign = sign.textContent = n + ' items';
-    set(room, 'aria-label', 'Inventory, ' + sign.textContent);
   }
   function pose(x: number, dir: number, steps: number, hx: number, hy: number) {
     const swing = Math.sin(steps * 2 * Math.PI);
@@ -196,7 +229,6 @@ function inventoryDrive(tower: Tower): RoomDrive {
       hx * (1 - grip) + (x + 0.6 * (bx - x)) * grip,
       78 + (by - 81) * grip - 6 * release,
     );
-    if (t >= 4250 && total === 540) count(buy ? 541 : 539);
   }
   function render() {
     if (scene === 'purchase' || scene === 'sold' || scene === 'returned') transfer(time, scene === 'purchase');
@@ -204,34 +236,39 @@ function inventoryDrive(tower: Tower): RoomDrive {
     else inspect((time % 11000) - 3000, Math.floor(time / 11000) % 2 === 0);
   }
   function tick(dt: number) {
-    if (tower.reduced || (scene !== 'idle' && time >= 7900)) return;
+    if (tower.reduced) return;
     time += dt;
+    // What was carried stays where it is for a moment, then the round goes on.
+    if (scene !== 'idle' && time >= 7900) return time > 11_000 ? start('idle') : undefined;
     if (scene === 'update' && time >= 5500) return start('idle');
     render();
   }
   function start(next: string) {
     scene = next;
     time = tower.reduced && scene !== 'idle' ? 7900 : 0;
-    count(540);
     place(cart, scene === 'idle' || scene === 'update' || scene === 'warranty' ? 118 : 100, 84);
     place(box, 37, 74);
-    set(alert, 'opacity', scene === 'warranty' ? 1 : 0);
+    set(alert, 'opacity', scene === 'warranty' || ending ? 1 : 0);
     render();
   }
   function replay(next: string) {
     tower.show(room);
-    selected = true;
-
     start(next);
   }
   start('idle');
   return {
     tick,
     happened: (event) => {
-      if (event.type === 'inventory.searchDocument.updated') start('update');
+      if (event.routine) return;
+      if (event.type === 'inventory.purchase.created') start('purchase');
+      if (event.type === 'inventory.item.gone') start('sold');
+      if (/^inventory\.(item\.created|purchase\.updated)$/.test(event.type) && scene !== 'purchase') start('update');
     },
-    busy: (event) => selected && event.from === 'inventory',
-    replays: () => ({ heading: 'Replay inventory · simulated', choices: stockScenes }),
+    learn({ ending: list }: Stock) {
+      ending = list.length > 0;
+      set(alert, 'opacity', scene === 'warranty' || ending ? 1 : 0);
+    },
+    replays: () => ({ choices: stockScenes }),
     replay,
   };
 }
@@ -251,5 +288,6 @@ export const inventory: RoomDefinition = {
     event('inventory', 'notifier', 'Notification requested'),
     link('Planned', 'Linked memories', 'inventory', 'brain'),
   ],
+  reading: stockReading,
   drive: inventoryDrive,
 };

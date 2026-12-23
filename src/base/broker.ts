@@ -1,8 +1,8 @@
-import type { Queue, TowerData } from './demo.ts';
+import type { Queue, TowerData } from './data.ts';
 import { byId, find, set } from './dom.ts';
 import { person } from './figures.ts';
 import { brokerLead, fieldRadius, type Point, returnLead, sideMounts } from './layout.ts';
-import { at, cls, coral, dot, gold, ivory, lilac, night, oval, path, rect, repeat, steel, steelLight, teal, txt } from './svg.ts';
+import { at, cls, coral, dot, escaped, gold, ivory, lilac, night, oval, path, rect, repeat, steel, steelLight, teal, txt } from './svg.ts';
 import type { Tower } from './tower.ts';
 
 export const orbits = [
@@ -59,53 +59,103 @@ export function orbitDrive(tower: Tower) {
   }
   tick(0);
   return {
-    receive() {
-      traffic = Math.min(1, traffic + 0.42);
+    receive(amount = 0.42) {
+      traffic = Math.min(1, traffic + amount);
     },
     tick,
   };
 }
 
-/** How full a queue is: from 8 waiting messages on it is amber, from 50 on red. */
-function backlog({ pending }: Queue) {
-  if (pending >= 50) return { color: '#ff606e', status: 'High' };
-  return pending >= 8 ? { color: gold, status: 'Elevated' } : { color: teal, status: 'Healthy' };
+/** How full a queue is: from 8 waiting messages on it is amber, from 50 on red. So is one nobody reads, however little is in it. */
+function backlog({ waiting, isRead }: Queue) {
+  if (!isRead && waiting > 0) return { color: '#ff606e', status: 'Nobody reads it' };
+  if (waiting >= 50) return { color: '#ff606e', status: 'Many' };
+  return waiting >= 8 ? { color: gold, status: 'Some' } : { color: teal, status: waiting > 0 ? 'Few' : 'Empty' };
 }
-const pendingOf = (queues: Queue[]) => queues.reduce((n, q) => n + q.pending, 0);
+const waitingIn = (queues: Queue[]) => queues.reduce((n, q) => n + q.waiting, 0);
+const isBusy = ({ rate, inProgress }: Queue) => (rate ?? 0) > 0 || inProgress > 0;
+
+/** Where the queues are on the two boards: the first half is on the left one. */
+const half = (queues: Queue[], side: number) => {
+  const middle = Math.ceil(queues.length / 2);
+  return side ? queues.slice(middle) : queues.slice(0, middle);
+};
+/** Three letters for a queue's name, no two the same: `inventory` INV, `admin-mcp` MCP. */
+export function codesOf(names: string[]): Record<string, string> {
+  const codes: Record<string, string> = {};
+  const taken = new Set<string>();
+  for (const name of names) {
+    const letters = (name.includes('-') ? name.split('-').at(-1)! : name).toUpperCase().replace(/[^A-Z0-9]/g, '') || '?';
+    const tries = [letters.slice(0, 3), ...[...letters.slice(3)].map((letter) => letters.slice(0, 2) + letter)];
+    const code = tries.find((one) => !taken.has(one)) ?? letters.slice(0, 2) + taken.size;
+    taken.add(code);
+    codes[name] = code;
+  }
+  return codes;
+}
+
+/** What is written on a board, and its bars: the left one counts the queues, the right one what waits in them all. */
+function queueBars({ queues }: TowerData, side: number): string {
+  if (queues === null) return txt(46, 17, side ? 'WAITING' : 'QUEUES', '#8b93ab', 8.2, 'middle', 700) + txt(46, 38, 'not known', '#8b93ab', 7, 'middle', 600);
+  const title = side ? waitingIn(queues) + ' WAITING' : queues.length + ' QUEUES';
+  const mine = half(queues, side);
+  const codes = codesOf(queues.map(({ name }) => name));
+  const step = 84 / Math.max(6, Math.ceil(queues.length / 2));
+  const width = Math.min(9.6, step - 2);
+  return (
+    txt(46, 17, title, ivory, 8.2, 'middle', 700) +
+    mine
+      .map((q, i) => {
+        const cx = 4 + step * (i + 0.5),
+          { color } = backlog(q);
+        const lit = q.waiting === 0 ? 1 : Math.min(5, 1 + Math.ceil(Math.log2(1 + q.waiting) / 1.6));
+        const bar = repeat(5, (j) =>
+          rect(cx - width / 2, 45 - j * 2.25, width, 1.55, j < lit ? color : '#30374e', 0.6, j < lit && q.waiting === 0 ? 'opacity=".55"' : ''),
+        );
+        return cls(isBusy(q) ? 'queue busy' : 'queue', bar) + txt(cx, 35, codes[q.name], q.waiting ? color : '#a7afc8', step < 13 ? 4.3 : 4.8, 'middle', 700);
+      })
+      .join('')
+  );
+}
+const consoles = (data: TowerData, side: number) => repeat(3, (i) => at(18 + 28 * i, 48, queueConsole(data, side, i)));
 
 export function queuePanel(data: TowerData, x: number, side: number) {
-  const { queues } = data;
-  const title = side ? pendingOf(queues) + ' PENDING' : queues.length + ' QUEUES';
   let panel = rect(0, 0, 92, 56, '#35394e', 3) + rect(2, 2, 88, 52, '#14192b', 2) + rect(4, 4, 84, 19, data.coreDown ? '#431e31' : '#20283c', 1.5);
   if (data.coreDown) {
     panel +=
       txt(46, 17, side ? 'OFFLINE' : 'BROKER', '#ffb5ad', 9, 'middle', 800) +
       cls('emergency', dot(46, 40, 22, 'url(#light)') + rect(15, 38, 62, 4, '#ff515d', 2) + rect(17, 39, 58, 1.4, '#ffded0', 1));
-  } else {
-    panel += txt(46, 17, title, ivory, 8.2, 'middle', 700);
-    queues.slice(side * 6, side * 6 + 6).forEach((q, i) => {
-      const cx = 11 + i * 14,
-        { color } = backlog(q);
-      const lit = Math.min(5, 1 + Math.ceil(Math.log2(1 + q.pending) / 1.6));
-      panel +=
-        repeat(5, (j) => rect(cx - 4.8, 45 - j * 2.25, 9.6, 1.55, j < lit ? color : '#30374e', 0.6, q.pending ? '' : 'opacity=".64"')) +
-        txt(cx, 35, q.code, q.pending ? color : '#a7afc8', 4.8, 'middle', 700);
-    });
-  }
-  panel += repeat(3, (i) => at(18 + 28 * i, 48, queueConsole(data, side * 3 + i)));
-  return at(x, 20, panel);
+  } else panel += `<g id="queues-${side}">${queueBars(data, side)}</g>`;
+  return at(x, 20, panel + `<g id="consoles-${side}">${consoles(data, side)}</g>`);
 }
-export function queueDetails(data: TowerData) {
-  const { queues } = data;
-  if (data.coreDown) return '<h4>Emergency stop</h4><p>Queue data is unavailable. Message delivery is paused.</p>';
-  return `<h4>Queue snapshot · simulated</h4>
-    <p>${queues.length} queues · ${pendingOf(queues)} pending. Taller bars mean more waiting messages.</p>
-    <table class="queue-table"><thead><tr><th>Queue</th><th>Pending</th><th>Done/s</th><th>Backlog</th></tr></thead>
-    <tbody>${queues
-      .map(
-        (q) => `<tr><td><small>${q.code}</small> ${q.name}</td>
-      <td>${q.pending}</td><td>${q.rate}</td><td style="color:${backlog(q).color}">${backlog(q).status}</td></tr>`,
-      )
+/** Draws the boards again when the broker has said something new. */
+export function queueBoards({ data }: Tower) {
+  const names = () => data.queues?.map(({ name }) => name).join();
+  let drawn = names();
+  return {
+    show() {
+      if (data.coreDown) return;
+      for (const side of [0, 1]) byId('queues-' + side).innerHTML = queueBars(data, side);
+      if (names() === drawn) return;
+      drawn = names();
+      for (const side of [0, 1]) byId('consoles-' + side).innerHTML = consoles(data, side);
+    },
+  };
+}
+export function queueDetails({ queues, coreDown }: TowerData) {
+  if (coreDown) return '<h4>Emergency stop</h4><p>Nothing is known of the queues. No message is delivered.</p>';
+  if (queues === null) return '<h4>Queues</h4><p>The hub does not tell how the queues are right now.</p>';
+  const codes = codesOf(queues.map(({ name }) => name));
+  const perSecond = (rate: number | null) => (rate === null ? '–' : rate === 0 ? '0' : rate < 0.1 ? '<0.1' : rate.toFixed(1));
+  return `<h4>${queues.length} queues · ${waitingIn(queues)} waiting</h4>
+    <table class="queue-table"><thead><tr><th>Queue</th><th>Waiting</th><th>Taken</th><th>Per second</th></tr></thead>
+    <tbody>${[...queues]
+      .sort((a, b) => b.waiting - a.waiting)
+      .map((q) => {
+        const { color, status } = backlog(q);
+        return `<tr><td><small>${escaped(codes[q.name])}</small> ${escaped(q.name)}${q.isRead ? '' : ` <em>${q.waiting > 0 ? status : 'nobody reads it'}</em>`}</td>
+      <td style="color:${color}">${q.waiting}</td><td>${q.inProgress}</td><td>${perSecond(q.rate)}</td></tr>`;
+      })
       .join('')}</tbody></table>`;
 }
 
@@ -131,8 +181,9 @@ export function signalDish(data: TowerData, [x, y]: Point) {
       '</g>',
   );
 }
-export function queueConsole(data: TowerData, index: number) {
-  const { queues } = data;
+function queueConsole(data: TowerData, board: number, place: number) {
+  const index = board * 3 + place;
+  const mine = half(data.queues ?? [], board);
   const accent = [gold, lilac, teal][index % 3];
   const housing =
     rect(-11, 13, 22, 9, 'url(#shell)', 1) +
@@ -146,7 +197,8 @@ export function queueConsole(data: TowerData, index: number) {
   return (
     housing +
     repeat(2, (side) => {
-      const channel = index * 2 + side;
+      const channel = index * 2 + side,
+        queue = data.coreDown ? undefined : mine[place * 2 + side];
       const screen = rect(-5.4, 2, 10.8, 5.6, '#080f20', 0.8);
       const display =
         channel % 3 === 0
@@ -158,16 +210,14 @@ export function queueConsole(data: TowerData, index: number) {
           9 + Math.floor(j / 3) * 1.95,
           3,
           1.35,
-          data.coreDown || !queues[channel] ? '#242838' : [accent, '#858fa9', coral, '#686f8e', teal, ivory][(j + channel) % 6],
+          queue === undefined ? '#242838' : [accent, '#858fa9', coral, '#686f8e', teal, ivory][(j + channel) % 6],
           0.35,
         ),
       );
       return at(
         side ? 6 : -6,
         0,
-        screen +
-          keys +
-          (data.coreDown || !queues[channel] ? '' : display + rect(-5.4, 2, 10.8, 5.6, '#96ffff', 0.8, `id="terminal-${queues[channel].key}" opacity="0"`)),
+        screen + keys + (queue === undefined ? '' : display + rect(-5.4, 2, 10.8, 5.6, '#96ffff', 0.8, `id="terminal-${escaped(queue.name)}" opacity="0"`)),
       );
     })
   );

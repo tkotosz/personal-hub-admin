@@ -1,4 +1,7 @@
+import { when } from '../ui/format.ts';
+import { reading, row, rows } from './reading.ts';
 import type { RoomDefinition, RoomDrive } from './room.ts';
+import { cargoOf } from './sync.ts';
 import { link } from './routes.ts';
 import { $, find, set } from './dom.ts';
 import { person, poster, win } from './figures.ts';
@@ -6,7 +9,25 @@ import { phase } from './motion.ts';
 import { at, brass, brassLight, coral, dot, gold, ivory, night, oval, paper, path, rect, repeat, steel, teal, txt } from './svg.ts';
 import type { Tower } from './tower.ts';
 
-export const morningHeadlines = 'MORNING NEWS • CITY PARK OPENS • WEEKEND CINEMA • ';
+type Headline = { id: string; source: string; title: string; firstSeenAt: string };
+type Paper = { headlines: Headline[] };
+const paperReading = reading<Paper>({
+  needs: ['syncSources', 'syncItems'],
+  async load(ask) {
+    const { syncSources, syncItems } = await ask<{ syncSources: { nodes: { name: string; kind: string }[] }; syncItems: { nodes: Headline[] } }>(
+      'query BasePaper { syncSources(first: 100) { nodes { name kind } } syncItems(first: 60) { nodes { id source title firstSeenAt } } }',
+    );
+    const papers = syncSources.nodes.filter(({ name, kind }) => cargoOf(name, kind) === 'news').map(({ name }) => name);
+    return { headlines: syncItems.nodes.filter(({ source }) => papers.includes(source)).slice(0, 8) };
+  },
+  sign: () => '',
+  details: ({ headlines }) =>
+    rows(
+      'Latest headlines',
+      headlines.map(({ id, source, title, firstSeenAt }) => row(`/sources?item=${id}`, title, `${source} · ${when(firstSeenAt)}`)),
+    ) || '<p>No fresh news.</p>',
+});
+const NAME = 'MORNING NEWS • ';
 
 export function morningTV() {
   const anchor =
@@ -128,6 +149,7 @@ function morningDrive(tower: Tower): RoomDrive {
     steam = $('#news-steam').children;
   const hand = $('#news-hand'),
     arm = $('#news-arm');
+  let crawl = NAME.repeat(3);
   let time = 0,
     delivery: number | null = null;
   function deliver() {
@@ -146,8 +168,8 @@ function morningDrive(tower: Tower): RoomDrive {
     const t = time % 12500;
     // Keep only the visible stretch of the crawl inside the room's bounds.
     const offset = time / 250,
-      start = Math.floor(offset) % morningHeadlines.length;
-    const line = morningHeadlines.repeat(2).slice(start, start + 18);
+      start = Math.floor(offset) % crawl.length;
+    const line = (crawl + crawl).slice(start, start + 18);
     if (ticker.textContent !== line) ticker.textContent = line;
     set(ticker, 'x', -2.5 * (offset % 1));
     set(mouth, 'ry', 0.25 + 0.5 * Math.abs(Math.sin(time / 94) * Math.cos(time / 490)));
@@ -180,7 +202,11 @@ function morningDrive(tower: Tower): RoomDrive {
   return {
     tick: tower.reduced ? undefined : tick,
     happened: (event) => {
-      if (event.type === 'sync.item.received') deliver();
+      if (event.type === 'sync.item.received' && !event.routine) deliver();
+    },
+    learn({ headlines }: Paper) {
+      const line = headlines.map(({ title }) => `${title.toUpperCase()} • `).join('');
+      crawl = line === '' ? NAME.repeat(3) : NAME + line;
     },
     replays: () => (tower.reduced ? null : { choices: { paper: 'Deliver a fresh newspaper' } }),
     replay,
@@ -197,5 +223,8 @@ export const morning: RoomDefinition = {
   wall: '#564454',
   art: () => morningArt,
   routes: [link('Access', 'Morning edition', 'sync', 'morning'), link('Planned', 'Linked memories', 'morning', 'brain')],
+  service: 'sync',
+  reading: paperReading,
+  isAbout: ({ from }) => from === 'sync',
   drive: morningDrive,
 };

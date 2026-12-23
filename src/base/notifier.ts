@@ -1,13 +1,14 @@
-import type { HubEvent, TowerData } from './demo.ts';
+import type { TowerData } from './data.ts';
 import { $, set } from './dom.ts';
-import { entryHtml } from './journal.ts';
 import { ROOF } from './layout.ts';
-import { at, brassLight, dot, night, oval, path, rect, repeat, steel, steelLight, txt, W } from './svg.ts';
+import { at, brassLight, dot, escaped, night, oval, path, rect, repeat, steel, steelLight, txt, W } from './svg.ts';
+import { labelOf, lampOf, openable } from './room.ts';
 import type { Tower } from './tower.ts';
 
 // A swinging bronze bell mounted on the right lift's machinery cabinet.
 export function dispatchArt(data: TowerData) {
-  const label = data.coreDown ? 'Paused' : data.rooms.notifier.sign;
+  const label = data.coreDown ? 'Paused' : escaped(data.rooms.notifier.sign);
+  const fit = 'data-fit="27" data-size="6.4"';
   const bell =
     rect(-2, -1, 4, 8, night, 1) +
     path('M-12 23C-6 18 -12 6 0 4C12 6 6 18 12 23Z', 'url(#bell-bronze)', '#713a28', 0.8) +
@@ -26,9 +27,10 @@ export function dispatchArt(data: TowerData) {
     rect(-22, -13, 44, 14, 'url(#socketSteel)', 1.5, 'stroke="#161726"') +
     rect(-19, -11.5, 38, 10.5, night, 1) +
     rect(-18.5, -11, 37, 9.5, 'url(#copper)', 1) +
-    repeat(2, (i) => dot(i ? 16 : -16, -6.5, 0.9, '#653729')) +
-    txt(0, -3.6, label, '#ffe2a6', 6.4, 'middle', 800, 'id="dispatch-relief"') +
-    txt(0, -4.2, label, '#482634', 6.4, 'middle', 800, 'id="dispatch-count"');
+    dot(-16, -6.5, 0.9, '#653729') +
+    lampOf(data, 'notifier', 16, -6.5, 1.5) +
+    txt(0, -3.6, label, '#ffe2a6', 6.4, 'middle', 800, `data-sign="notifier" ${fit}`) +
+    txt(0, -4.2, label, '#482634', 6.4, 'middle', 800, `data-sign="notifier" ${fit}`);
   return at(
     W + 2,
     ROOF - 54,
@@ -40,53 +42,23 @@ export function dispatchArt(data: TowerData) {
       dot(0, -44, 1.4, brassLight) +
       plate +
       rect(-22, -55, 44, 56, 'transparent', 2, 'class="hit"'),
-    `id="room-notifier" class="room" data-key="notifier" role="button" tabindex="0" aria-label="Notifier, ${label}"`,
+    openable('notifier', labelOf(data, 'notifier')),
   );
 }
 
 export function dispatchDrive(tower: Tower) {
   const room = $('#room-notifier'),
     bell = $('#dispatch-bell'),
-    glow = $('#dispatch-glow');
-  const count = $('#dispatch-count'),
-    relief = $('#dispatch-relief'),
+    glow = $('#dispatch-glow'),
     clapper = $('#dispatch-clapper');
-  let sent = parseInt(tower.data.rooms.notifier.sign),
-    elapsed = 0;
-  const waiting: HubEvent[] = [];
-  function status() {
-    if (tower.data.coreDown) return 'Broker offline. Delivery is paused.';
-    const active = waiting[0];
-    return active ? `Sending by ${active.channel === 'email' ? 'email' : 'push'} · ${waiting.length - 1} queued` : 'Ready';
-  }
-  function history() {
-    const entries = tower.journal
-      .filter((e) => e.from === 'notifier' || e.to.includes('notifier'))
-      .slice(-6)
-      .reverse();
-    return `<p><b>${sent} today</b> · ${status()}</p><h4>Delivery history · simulated</h4>` + entries.map(entryHtml).join('');
-  }
-  function refresh() {
-    const panel = document.querySelector('#dispatch-history');
-    if (panel) panel.innerHTML = history();
-  }
-  function deliver(event: HubEvent) {
-    sent++;
-    const label = sent + ' today';
-    tower.data.rooms.notifier.sign = count.textContent = relief.textContent = label;
-    const size = sent < 10 ? 6.4 : sent < 100 ? 5.8 : 5.1;
-    for (const text of [count, relief]) set(text, 'font-size', size);
-    set(room, 'aria-label', 'Notifier, ' + label);
-    const channel = event.channel === 'email' ? 'Email' : 'Push';
-    tower.record({ from: 'notifier', to: [], type: 'notifier.notification.sent', local: true, text: `${channel} delivered · ${event.text} (simulated)` });
-  }
-  function enqueue(event: HubEvent) {
-    if (tower.reduced) deliver(event);
-    else waiting.push(event);
-    refresh();
+  let elapsed = 0,
+    rings = 0;
+  /** Something has gone out: the bell rings for it. */
+  function ring() {
+    if (!tower.reduced) rings = Math.min(rings + 1, 3);
   }
   function tick(dt: number) {
-    if (!waiting.length) return;
+    if (rings === 0) return;
     elapsed += dt;
     const t = Math.min(1, elapsed / 2100);
     const angle = t * 5 * Math.PI;
@@ -95,12 +67,11 @@ export function dispatchDrive(tower: Tower) {
     set(clapper, 'transform', `rotate(${-42 * Math.sin(angle - 0.7) * Math.sin(Math.PI * t)})`);
     set(glow, 'opacity', 0.22 + 0.78 * Math.sin(Math.PI * t));
     if (t === 1) {
-      deliver(waiting.shift()!);
+      rings--;
       elapsed = 0;
-      refresh();
     }
   }
-  function replay(channel: string) {
+  function replay() {
     tower.show(room);
     if (tower.data.coreDown) return;
     tower.hold(4000);
@@ -110,8 +81,8 @@ export function dispatchDrive(tower: Tower) {
       to: ['notifier'],
       text: 'Connection renewal reminder',
       previewSpeed: 2,
-      channel,
+      simulated: true,
     });
   }
-  return { enqueue, tick, replay, history };
+  return { ring, tick, replay };
 }

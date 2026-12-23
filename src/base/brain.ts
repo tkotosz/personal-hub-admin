@@ -1,8 +1,12 @@
-import type { HubEvent, MindKey, TowerData } from './demo.ts';
+import { when } from '../ui/format.ts';
+import type { HubEvent, MindKey, TowerData } from './data.ts';
+import { byId, find, set } from './dom.ts';
 import { deskAt, lampFix, person } from './figures.ts';
 import { type Point, viaLeft, viaRight } from './layout.ts';
-import type { RoomArt, RoomDefinition } from './room.ts';
+import { counted, facts, reading, row, rows } from './reading.ts';
+import type { RoomArt, RoomDefinition, RoomDrive } from './room.ts';
 import { event, link } from './routes.ts';
+import type { Tower } from './tower.ts';
 import { at, brass, brassLight, cls, coral, dot, gold, ivory, lilac, night, oval, paper, path, rand, rect, repeat, steelLight, teal, txt } from './svg.ts';
 
 /** Each mind's tank: the gradients of its brain and glow, and the edge of the brain. */
@@ -16,15 +20,70 @@ const LOOKS: Record<MindKey, { color: string; edge: string; glow: string }> = {
 /** The middle of each mind's tank. */
 const TANKS: Record<MindKey, number> = { owner: 39, claude: 104, chatgpt: 216, gemini: 281 };
 
+type Proposal = { proposalId: string; title: string; service: string; sender: string | null; arrivedAt: string };
+type Minds = { counts: Record<MindKey, number>; pile: number; proposals: Proposal[] };
+const MINDS = Object.keys(LOOKS) as MindKey[];
+
+const brainReading = reading<Minds>({
+  needs: ['brainMemories', 'brainReviewPile'],
+  async load(ask) {
+    type Answer = Record<MindKey, { totalCount: number }> & { pile: { totalCount: number; nodes: Proposal[] } };
+    const answer = await ask<Answer>(
+      `query BaseMinds { ${MINDS.map((mind) => `${mind}: brainMemories(mind: ${mind.toUpperCase()}, first: 1) { totalCount }`).join(' ')}
+        pile: brainReviewPile(first: 5) { totalCount nodes { proposalId title service sender arrivedAt } } }`,
+    );
+    const counts = Object.fromEntries(MINDS.map((mind) => [mind, answer[mind].totalCount])) as Record<MindKey, number>;
+    return { counts, pile: answer.pile.totalCount, proposals: answer.pile.nodes };
+  },
+  sign: ({ counts }) =>
+    counted(
+      MINDS.reduce((sum, mind) => sum + counts[mind], 0),
+      'memory',
+      'memories',
+    ),
+  details: ({ counts, pile, proposals }) =>
+    facts([
+      [counts.owner, 'Yours'],
+      [counts.claude, 'Claude'],
+      [counts.chatgpt, 'ChatGPT'],
+      [counts.gemini, 'Gemini'],
+    ]) +
+    rows(
+      `Waiting on the review pile · ${pile}`,
+      proposals.map(({ title, service, sender, arrivedAt }) => row('/decisions', title, `${sender ?? service} · ${when(arrivedAt)}`)),
+    ),
+});
+
+/** What a tank says under it. */
+const labelOf = ({ minds }: TowerData, id: MindKey) => (minds[id].count === null ? minds[id].name : `${minds[id].name} · ${minds[id].count}`);
+
+function brainDrive({ data, pulse }: Tower): RoomDrive {
+  return {
+    learn({ counts, pile }: Minds) {
+      for (const id of MINDS) {
+        data.minds[id].count = counts[id];
+        const tank = byId('tank-' + id);
+        set(tank, 'aria-label', labelOf(data, id) + ' memories');
+        find(tank, '.mind-count').textContent = labelOf(data, id);
+      }
+      byId('review-pile').textContent = pile > 0 ? String(pile) : '';
+    },
+    // A memory written bubbles its tank; an agent that reads makes its own one stream.
+    happened({ type, tank, actor, subject }) {
+      if (type.startsWith('brain.memory.') && tank) pulse('tank-' + tank, 'burst', 3200);
+      if (type === 'admin-mcp.tool.called' && /memor|mind|skill|guidance|remember/.test(subject ?? '')) pulse('tank-' + actor, 'stream', 3200);
+    },
+  };
+}
+
 const brainArt =
-  ({ minds }: TowerData): RoomArt =>
+  (data: TowerData): RoomArt =>
   (_w, _h, F) => {
     let s = lampFix(160, F) + path('M39 24V19H281V24', 'none', brassLight, 1.4);
     const tank = (id: MindKey) => {
-      const { name, count } = minds[id],
-        { color, edge, glow } = LOOKS[id],
+      const { color, edge, glow } = LOOKS[id],
         cx = TANKS[id];
-      const label = name + ' · ' + count;
+      const label = labelOf(data, id);
       const tx = cx - 25,
         ty = 28,
         tw = 50,
@@ -54,14 +113,17 @@ const brainArt =
         rect(tx - 3, ty - 5, tw + 6, 5, 'url(#copper)', 1.5) +
         rect(tx - 2, ty + th - 2, tw + 4, 4, 'url(#copper)', 1.5) +
         repeat(7, (i) => dot(tx + 1 + i * 8, ty - 2.6, 0.8, '#734634'));
-      t += rect(cx - 28, F - 15, 56, 10, '#2b2534', 1.5) + rect(cx - 27, F - 14, 54, 1, '#ffffff14') + txt(cx, F - 7.6, label, '#ffe4a3', 6.9, 'middle', 700);
+      t +=
+        rect(cx - 28, F - 15, 56, 10, '#2b2534', 1.5) +
+        rect(cx - 27, F - 14, 54, 1, '#ffffff14') +
+        txt(cx, F - 7.6, label, '#ffe4a3', 6.9, 'middle', 700, 'class="mind-count"');
       return `<g id="tank-${id}" class="tank" role="button" aria-label="${label} memories" tabindex="0" data-mind="${id}">${t}</g>`;
     };
     for (const id of Object.keys(TANKS) as MindKey[]) s += tank(id);
     s +=
       deskAt(147, F - 18, 26) +
       repeat(5, (i) => rect(150 + (i % 2), F - 21 - i * 2.4, 15, 2.4, i % 2 ? ivory : paper, 0.5)) +
-      txt(160, F - 38, '3', gold, 9, 'middle', 800) +
+      txt(160, F - 38, '', gold, 9, 'middle', 800, 'id="review-pile"') +
       rect(167, F - 25, 4, 7, ivory, 1);
     s += at(140, F, person({ coat: true, shirt: coral, glasses: true }));
     s += at(180, F, person({ coat: true, flip: true, shirt: teal, hold: rect(3, 4, 5, 7, ivory, 0.5) }));
@@ -119,10 +181,6 @@ export const brain: RoomDefinition = {
     link('Access', 'Owner access', 'admin', 'brain'),
     ...['sync', 'automations', 'files', 'journal'].map((part) => link('Planned', 'Linked memories', part, 'brain')),
   ],
-  drive: ({ pulse }) => ({
-    // A memory saved bubbles its tank, a read one streams.
-    arrive: ({ tank, read }) => {
-      if (tank) pulse('tank-' + tank, read ? 'stream' : 'burst', 3200);
-    },
-  }),
+  reading: brainReading,
+  drive: brainDrive,
 };

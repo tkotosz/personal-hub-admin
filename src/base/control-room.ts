@@ -1,15 +1,14 @@
 import { brokerArt, signalDish } from './broker.ts';
-import { STATES, type TowerData } from './demo.ts';
+import type { TowerData } from './data.ts';
 import { wire } from './figures.ts';
 import { brokerLead, returnLead, sideMounts, WIRE_L, WIRE_R } from './layout.ts';
+import { labelOf, lampOf, openable } from './room.ts';
 import { at, dot, gold, ivory, path, rect, repeat, steel, steelLight, txt } from './svg.ts';
 import { workshopArt } from './workshop.ts';
 
 export function controlRoom(data: TowerData, y: number, h: number) {
   function station(key: 'core' | 'automations', top: number, bottom: number, art: string) {
-    const room = data.rooms[key];
-    return `<g id="room-${key}" class="room" data-key="${key}" tabindex="0" role="button"
-      aria-label="Control Room · ${room.name}, ${STATES[room.lamp]}">
+    return `<g ${openable(key, labelOf(data, key))}>
       ${art}${rect(0, top, 320, bottom - top, 'transparent', 2, 'class="hit"')}</g>`;
   }
   let s =
@@ -21,7 +20,13 @@ export function controlRoom(data: TowerData, y: number, h: number) {
     rect(1, 1, 318, 13, 'url(#shell)', 1) +
     rect(3, 14, 314, 3, '#262b40');
   const walkway = (x: number) => at(x, 90, rect(0, 0, 98, 5, steel, 1) + repeat(7, (i) => path(`M${i * 14} 5l7 5 7 -5`, 'none', steelLight, 1)));
-  const broker = txt(7, 11, 'Control Room', ivory, 9.2, 'start', 700) + rect(6, 90, 308, 5, steel) + walkway(6) + walkway(216) + brokerArt(data);
+  const broker =
+    txt(7, 11, 'Control Room', ivory, 9.2, 'start', 700) +
+    rect(6, 90, 308, 5, steel) +
+    lampOf(data, 'core', 313, 7.4, 2.6) +
+    walkway(6) +
+    walkway(216) +
+    brokerArt(data);
   s += station('core', 0, 95, broker);
 
   s += station('automations', 95, h, workshopArt());

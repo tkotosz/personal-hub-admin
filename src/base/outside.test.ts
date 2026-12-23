@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ConnectionsStatus, Credential, Provider } from '../connections/api.ts';
-import { demoData } from './demo.ts';
+import { nothingKnown } from './data.ts';
 import { draw } from './draw.ts';
 import { buildingOf } from './layout.ts';
 import { MASTS } from './logos.ts';
@@ -88,7 +88,7 @@ describe('the roof', () => {
       Array.from({ length: count }, (_, i) => provider(`service-${i}`, { sync: 'x' }, { name: i === 0 ? '<x>' : `Service ${i}` })),
       [],
     );
-  const drawn = (list: Outside[]) => draw({ ...demoData(), outside: list }, buildingOf(ROOMS));
+  const drawn = (list: Outside[]) => draw({ ...nothingKnown(), outside: list }, buildingOf(ROOMS));
 
   it('keeps the known services in their order, puts new ones after them, and leaves out what nobody needs', () => {
     const keys = outside(
@@ -129,7 +129,7 @@ describe('the roof', () => {
 
   it('has a route from a service only to those who have a gold wire', () => {
     const drive = outside([provider('google-drive', { files: 'd', health: 'd', bills: 'd' })], [login('d', 'google-drive', ['files'])]);
-    const routes = routesOf({ ...demoData(), outside: drive }, buildingOf(ROOMS)).filter((route) => route.kind === 'Credentials');
+    const routes = routesOf({ ...nothingKnown(), outside: drive }, buildingOf(ROOMS)).filter((route) => route.kind === 'Credentials');
     expect(routes.map((route) => route.steps)).toEqual([['ext-google-drive', 'connections', 'files']]);
   });
 });

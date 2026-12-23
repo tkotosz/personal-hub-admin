@@ -1,5 +1,5 @@
-import { type ConnectionsStatus, loadConnections } from '../connections/api.ts';
-import { type Lamp, type Room, type RoomKey, STATES } from './demo.ts';
+import type { ConnectionsStatus } from '../connections/api.ts';
+import { type Lamp, type Room, type RoomKey, STATES } from './data.ts';
 import { MASTS } from './logos.ts';
 import { escaped } from './svg.ts';
 
@@ -122,45 +122,4 @@ export function connectionsRoom(outside: Outside[]): Pick<Room, 'lamp' | 'why' |
   const sign = `${connected} of ${outside.length} connected`;
   const troubles = outside.filter((o) => o.lamp === 'fail' || o.lamp === 'warn');
   return troubles.length === 0 ? { lamp, sign } : { lamp, sign, why: `Needs you: ${troubles.map((o) => o.name).join(', ')}.` };
-}
-
-const EVERY = 60_000;
-/** After no answer it asks again sooner. */
-const AGAIN = 10_000;
-
-/**
- * Asks how the connections are: at once, then every minute, and when the owner comes back to the page. `show` gets what the roof
- * looks like then. Gives the function that stops it.
- */
-export function watchConnections(token: string, show: (outside: Outside[]) => void, failed: (error: unknown) => void): () => void {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let last: Outside[] = [];
-  let stopped = false;
-  let asking = false;
-  async function ask() {
-    clearTimeout(timer);
-    if (stopped || asking || document.hidden) return; // coming back to the page asks again
-    asking = true;
-    let next = EVERY;
-    try {
-      last = outsideOf(await loadConnections(token));
-      if (!stopped) show(last);
-    } catch (error) {
-      next = AGAIN;
-      if (!stopped) {
-        failed(error);
-        show(notKnown(last));
-      }
-    }
-    asking = false;
-    if (!stopped) timer = setTimeout(() => void ask(), next);
-  }
-  const back = () => void ask();
-  document.addEventListener('visibilitychange', back);
-  void ask();
-  return () => {
-    stopped = true;
-    clearTimeout(timer);
-    document.removeEventListener('visibilitychange', back);
-  };
 }

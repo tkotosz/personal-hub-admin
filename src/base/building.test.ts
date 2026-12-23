@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { demoData } from './demo.ts';
+import { nothingKnown } from './data.ts';
 import { draw } from './draw.ts';
 import { buildingOf, CORE_TOP, floorsOf, handoverPath, WIRE_L, WIRE_R } from './layout.ts';
 import { liftTrip } from './lifts.ts';
@@ -10,7 +10,7 @@ import { rect } from './svg.ts';
 
 const room = (key: string) => ROOMS.find((r) => r.key === key)!;
 const rooms = (...keys: string[]) => keys.map(room);
-const drawn = (arrangement: RoomDefinition[], catalog = ROOMS) => draw(demoData({ catalog }), buildingOf(arrangement));
+const drawn = (arrangement: RoomDefinition[], catalog = ROOMS) => draw(nothingKnown({ catalog }), buildingOf(arrangement));
 const parts = (svg: string) => [...svg.matchAll(/data-key="([^"]+)"/g)].map(([, key]) => key);
 
 describe('the building', () => {
@@ -78,7 +78,7 @@ describe('the rooms', () => {
   });
 
   it('only link to what is in the tower', () => {
-    const steps = (arrangement: RoomDefinition[]) => routesOf(demoData(), buildingOf(arrangement)).flatMap((route) => route.steps);
+    const steps = (arrangement: RoomDefinition[]) => routesOf(nothingKnown(), buildingOf(arrangement)).flatMap((route) => route.steps);
     expect(steps(ROOMS)).toContain('brain');
     expect(steps(ROOMS.filter((r) => r.key !== 'brain'))).not.toContain('brain');
     expect(steps([])).not.toContain('mail');
@@ -97,7 +97,7 @@ describe('the rooms', () => {
     const svg = drawn(catalog, catalog);
     expect(parts(svg)).toContain('attic');
     for (const part of ['id="attic-box"', '>Attic<', 'id="feed-attic"']) expect(svg).toContain(part);
-    expect(routesOf(demoData({ catalog }), buildingOf(catalog)).some((route) => route.steps[0] === 'attic')).toBe(true);
+    expect(routesOf(nothingKnown({ catalog }), buildingOf(catalog)).some((route) => route.steps[0] === 'attic')).toBe(true);
     expect(buildingOf(catalog).floors[0].y).toBeGreaterThan(CORE_TOP);
   });
 });

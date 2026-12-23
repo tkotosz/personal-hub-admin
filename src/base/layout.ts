@@ -1,4 +1,4 @@
-import type { RoomKey } from './demo.ts';
+import type { RoomKey } from './data.ts';
 import type { RoomDefinition } from './room.ts';
 import { W } from './svg.ts';
 
@@ -180,6 +180,8 @@ export const notificationPath = outputWire(returnLead);
 /** From the workshop's second output straight into a room, over its ceiling when the room is on the other side. */
 export function handoverPath(building: Building, key: RoomKey): Point[] {
   const [pin, junction] = building.ports[key]!;
+  // The machines in the basement hang on the wire under its ceiling.
+  if (junction[1] === building.ceiling) return [...outputWire(directLead), [WIRE_R, building.ceiling], junction, pin];
   const y = topOf(building, key) - 4;
   const across: Point[] =
     junction[0] === WIRE_L

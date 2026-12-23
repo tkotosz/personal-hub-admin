@@ -607,6 +607,10 @@ type Query {
   The problems that ended in the last days (1 to 30), the last to end first, at most 200.
   """
   pastServiceProblems(days: Int = 1): [ServiceProblem!]!
+  """
+  How busy the message broker's queues are, right now; an error when the broker does not answer.
+  """
+  brokerQueues: BrokerQueues!
   mailStatus: MailStatus!
   """
   A message by its Gmail id; null when there is none.
@@ -4014,6 +4018,37 @@ type ServiceState {
   Those going on, the longest first.
   """
   problems: [ServiceProblem!]!
+}
+
+"""
+A queue of the message broker: the messages on their way to the service of its name.
+"""
+type BrokerQueue {
+  name: String!
+  """
+  The messages nobody took yet.
+  """
+  waiting: Int!
+  """
+  The messages taken and not finished yet.
+  """
+  inProgress: Int!
+  """
+  The messages finished since the broker started: two readings tell how many go through.
+  """
+  handled: Int!
+  """
+  Whether a running service reads it; what waits in one nobody reads waits forever.
+  """
+  isRead: Boolean!
+}
+
+type BrokerQueues {
+  readAt: DateTime!
+  """
+  By name.
+  """
+  queues: [BrokerQueue!]!
 }
 
 type ServiceStates {

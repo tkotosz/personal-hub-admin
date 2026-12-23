@@ -3,7 +3,7 @@ import gemini from './icons/gemini.svg';
 import openai from './icons/openai.svg';
 import { basementRoom } from './basement.ts';
 import { controlRoom } from './control-room.ts';
-import type { TowerData } from './demo.ts';
+import type { TowerData } from './data.ts';
 import { terminal, wire } from './figures.ts';
 import { type Building, CORE_HEIGHT, CORE_IN, CORE_TOP, keyUsers, MACHINES, ROOF, skyHeight, WIRE_L, WIRE_R } from './layout.ts';
 import { liftShaft, liftStructure } from './lifts.ts';
@@ -120,7 +120,7 @@ function foreground(data: TowerData, building: Building): string {
   let s = basementRoom(data, building.ground);
   s += `<g pointer-events="none">${roomWires(building)}${distribution(building)}</g>`;
   s += '<g id="packets" pointer-events="none"></g>';
-  s += liftShaft(building, 0) + liftShaft(building, 1) + dispatchArt(data) + syncPad() + deliveryArt();
+  s += liftShaft(building, 0) + liftShaft(building, 1) + dispatchArt(data) + syncPad(data) + deliveryArt();
   // Suspend the board in front of the routes and their moving pulses.
   return s + '<g id="trace" pointer-events="none"></g>' + workshopBoard(data);
 }

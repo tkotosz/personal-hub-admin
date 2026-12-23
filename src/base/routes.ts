@@ -1,4 +1,4 @@
-import type { RoomKey, TowerData } from './demo.ts';
+import type { RoomKey, TowerData } from './data.ts';
 import { $, byId } from './dom.ts';
 import { accessPath, type Building, CORE, handoverPath, keyUsers, notificationPath, type Point } from './layout.ts';
 import { coral, gold, lilac, night, path, teal } from './svg.ts';
@@ -68,7 +68,7 @@ export function routeMap(tower: Tower, building: Building) {
     ${list()}
     <h4>Other modules</h4>
     <p>Backups copies the databases to R2. Schemas checks API changes at deploy time and has no room of its own.</p>
-    <p>Morning is a page of the admin app. The map shows selected links from the running hub, with simulated activity.</p>`;
+    <p>Morning is a page of the admin app. The map shows the main ways between them; the lights in the tower are what really happens.</p>`;
 
   function clear() {
     $('#trace').replaceChildren();

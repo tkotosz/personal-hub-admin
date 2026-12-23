@@ -1,11 +1,12 @@
 import dex from './icons/dex.svg';
-import type { TowerData } from './demo.ts';
+import type { TowerData } from './data.ts';
 import { $, set } from './dom.ts';
 import { clockFace } from './figures.ts';
 import { rigHeight, ROOF, transformerOffset } from './layout.ts';
 import { at, brass, brassLight, cls, dot, gold, ivory, night, oval, path, rect, repeat, steel, steelLight, teal, txt } from './svg.ts';
 import { mastOf } from './logos.ts';
 import { stateOf } from './outside.ts';
+import { labelOf, lampOf, openable } from './room.ts';
 import type { Tower } from './tower.ts';
 
 /** The masts and the plugs of their cables share the space there is, however many they are. */
@@ -186,7 +187,7 @@ export function transformerHouse(data: TowerData) {
     rect(125, 113, 93, 5, 'url(#copper)', 1) +
     rect(130, 119, 83, 14, night, 1) +
     txt(168, 129, 'Connections', ivory, 9.3, 'middle', 700) +
-    dot(206, 126, 3, '', `class="lamp ${data.rooms.connections.lamp}"`);
+    lampOf(data, 'connections', 206, 126, 3);
   s += rect(131, 135, 80, 34, night, 1) + rect(126, 169, 91, 5, steel, 1);
   // Cooling fins, exposed windings, and the inspection panel.
   s += repeat(2, (i) => at(135 + i * 16, 139, rect(0, 0, 13, 25, '#464d59', 2) + repeat(8, (j) => rect(-1, 2 + j * 2.7, 15, 2.4, 'url(#copper)', 1))));
@@ -200,6 +201,21 @@ export function transformerHouse(data: TowerData) {
   const outlet = rect(173, 168, 14, 6, night, 1) + rect(175, 169, 10, 2, gold, 1);
   return at(transformerOffset, 0, s + electrician() + rect(125, 107, 111, 67, 'transparent', 2, 'class="hit"')) + outlet;
 }
+
+/** The agents' clouds, by the name the journal has for each. */
+const CLOUDS: Record<string, { name: string; mark: string; x: number; y: number; delay: number }> = {
+  claude: { name: 'Claude', mark: 'claude', x: 62, y: -37, delay: 0 },
+  chatgpt: { name: 'ChatGPT', mark: 'openai', x: 171, y: -49, delay: 8 },
+  gemini: { name: 'Gemini', mark: 'gemini', x: 266, y: -34, delay: 14 },
+};
+/** Where the dish catches what the agents send. */
+const FOCUS = [292, 100];
+/** From an agent's cloud to the dish, seen while it uses a tool. */
+function beam(agent: string, x: number, y: number): string {
+  const d = `M${x} ${y + 8}L${FOCUS.join(' ')}`;
+  return `<g id="beam-${agent}" class="agent-beam" pointer-events="none" aria-hidden="true">${path(d, 'none', '#a9f4ff', 5, 'opacity=".25"')}${path(d, 'none', '#f2ffff', 1.4, 'stroke-dasharray="7 9"')}</g>`;
+}
+export const isAgent = (actor: string | undefined): actor is string => actor !== undefined && CLOUDS[actor] !== undefined;
 
 // The high and low edges of each impression follow the same light as the cloud.
 export function agentCloud(name: string, mark: string, x: number, y: number, delay: number) {
@@ -387,7 +403,7 @@ export function gatehouse(data: TowerData) {
       ),
     ) +
     rect(89, 148, 7, 11, night, 1) +
-    dot(92.5, 151.5, 2, '', `class="lamp ${data.rooms.admin.lamp}"`) +
+    lampOf(data, 'admin', 92.5, 151.5, 2) +
     rect(90.5, 156, 4, 0.9, steelLight) +
     rect(58, 170, 37, 4, steelLight, 1) +
     rect(56, 172, 41, 2, steel);
@@ -395,13 +411,15 @@ export function gatehouse(data: TowerData) {
 }
 
 export function roof(data: TowerData) {
-  let s = agentCloud('Claude', 'claude', 62, -37, 0) + agentCloud('ChatGPT', 'openai', 171, -49, 8) + agentCloud('Gemini', 'gemini', 266, -34, 14);
+  let s = Object.entries(CLOUDS)
+    .map(([agent, { name, mark, x, y, delay }]) => agentCloud(name, mark, x, y, delay) + beam(agent, x, y))
+    .join('');
   s += at(0, -rigHeight, gantry(data));
   s += [24, 336].map((x) => rect(x - 2.4, ROOF - rigHeight, 4.8, rigHeight, '#4c5270')).join('');
   s += `<g id="leads">${powerLines(data)}</g>`;
   s += path('M24 161H336M24 166H336', 'none', steel, 1) + repeat(26, (i) => rect(24 + i * 12, 161, 1, 14, steel));
-  s += `<g id="room-admin" class="room" data-key="admin" tabindex="0" role="button" aria-label="${data.rooms.admin.name}">${gatehouse(data)}</g>`;
-  s += `<g id="room-connections" class="room" data-key="connections" tabindex="0" role="button" aria-label="Connections transformer house">${transformerHouse(data)}</g>`;
+  s += `<g ${openable('admin', labelOf(data, 'admin'))}>${gatehouse(data)}</g>`;
+  s += `<g ${openable('connections', labelOf(data, 'connections'))}>${transformerHouse(data)}</g>`;
   // The shared MCP dish pivots at the bearing above the lattice mast.
   let c =
     oval(292, 174, 26, 2, '#0005') +
@@ -416,14 +434,14 @@ export function roof(data: TowerData) {
     path('M-25 -28L0 -47L25 -28M0 -47V-28', 'none', steelLight, 1.7) +
     rect(-4, -50, 8, 7, night, 2) +
     rect(-3, -48, 6, 3, 'url(#copper)', 1) +
-    dot(0, -50, 2.4, '', `class="lamp ${data.rooms.agents.lamp}"`) +
+    lampOf(data, 'agents', 0, -50, 2.4) +
     repeat(2, (i) => at(0, -50, cls('wave', path('M-8 -5Q0 -13 8 -5', 'none', '#fff3d4', 1.2), `animation-delay:-${i * 1.1}s`))) +
     txt(0, -8.7, 'MCP', night, 13, 'middle', 900) +
     txt(0, -9.6, 'MCP', '#ffe0a4', 13, 'middle', 900);
   c += at(292, 150, cls('dish', bowl)) + dot(292, 150, 5, night) + dot(292, 150, 3, brassLight) + dot(292, 150, 1.4, steel);
   s += `<g pointer-events="none" class="agent-dish">${c}</g>`;
   const antennaHit = rect(245, 88, 97, 87, 'transparent', 3, 'class="hit"');
-  s += `<g id="room-agents" class="room" data-key="agents" tabindex="0" role="button" aria-label="MCP agent antenna">${antennaHit}</g>`;
+  s += `<g ${openable('agents', labelOf(data, 'agents'))}>${antennaHit}</g>`;
   s += rect(16, ROOF - 2, 328, 10, '#4a4f68', 2) + rect(16, ROOF - 2, 328, 2, '#7a809c') + repeat(20, (i) => dot(24 + i * 16.4, ROOF + 4, 0.8, '#ffffff33'));
   return s + dexGuard();
 }
