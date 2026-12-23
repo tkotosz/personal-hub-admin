@@ -23,7 +23,7 @@ describe('Movies waited for', () => {
   it('shows the titles looked for until an upload is found', () => {
     expect(draw(movie())).toContain('Looked for as Papírsárkányok, Paper Kites (with the year)');
     const found = draw(movie({ release: 'Papírsárkányok 1080p', releaseUrl: 'https://ncore.example/1' }));
-    expect(found).toContain('<a href="https://ncore.example/1" target="_blank" rel="noreferrer">Papírsárkányok 1080p</a>');
+    expect(found).toContain('<a class="lit" href="https://ncore.example/1" target="_blank" rel="noreferrer">Papírsárkányok 1080p</a>');
     expect(found).not.toContain('Looked for');
   });
 
@@ -32,9 +32,8 @@ describe('Movies waited for', () => {
       { video: 'made-up-002', name: 'Előzetes', language: 'hu', publishedAt: '2026-11-20T14:00:00.000Z' },
       { video: 'made-up-001', name: 'Official Trailer', language: 'en', publishedAt: '2026-11-05T14:00:00.000Z' },
     ] }));
-    expect(list).toContain('Trailers: <a href="/sources?trailer=made-up-002">Előzetes</a> (Hungarian), '
-      + '<a href="/sources?trailer=made-up-001">Official Trailer</a>');
-    expect(draw(movie())).not.toContain('Trailers');
+    expect(list).toMatch(/<a class="btn play" href="\/sources\?trailer=made-up-002">.*Előzetes.*Hungarian.*<\/a><a class="btn play" href="\/sources\?trailer=made-up-001">.*Official Trailer/);
+    expect(draw(movie())).not.toContain('Trailers of');
   });
 
   it('plays a trailer with YouTube told which site shows it', () => {

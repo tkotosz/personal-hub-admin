@@ -1625,7 +1625,7 @@ for (const viewport of [PHONE, WIDE]) {
       asked.push([new URL(route.request().url()).pathname, (await route.request().allHeaders()).referer]);
       await route.fulfill({ contentType: 'text/html', body: '<p>Playing</p>' });
     });
-    await page.getByRole('link', { name: 'Előzetes', exact: true }).click();
+    await page.getByRole('group', { name: 'Trailers of A folyó dala' }).getByRole('link', { name: 'Előzetes' }).click();
     await page.getByRole('heading', { name: 'A folyó dala' }).waitFor();
     await page.getByText('Előzetes · Hungarian · 20 Nov 2026').waitFor();
     await page.frameLocator('iframe.player').getByText('Playing').waitFor();

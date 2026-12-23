@@ -342,7 +342,7 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
           <p>Looks through what nyaa brought in: every new episode of an anime you are watching, and the first one of an anime you planned.</p>
           <button className="btn" onClick={() => navigate('/sources?anime=all')}>Upcoming anime</button>
         </>}
-        {source.kind === 'MOVIES' && <p>Looks for the movies on your IMDb watchlist: 7 days before one opens in Hungary, on the day, and at its first Hungarian HD upload to nCore.</p>}
+        {source.kind === 'MOVIES' && <p>Looks for the movies on your IMDb watchlist: 7 days before one opens in Hungary, on the day, and at its first Hungarian HD upload to nCore. Until it opens, also for new trailers.</p>}
         {source.kind === 'MANGA' && <p>Looks on MangaUpdates once an hour for new chapters in English of the manga you are reading on MyAnimeList. A chapter is told once, whichever group releases it first.</p>}
         {source.kind === 'TELETAL' && <>
           <p>Reads Teletál’s weekly menus once a day. Each week is announced once, when its menu is published.</p>

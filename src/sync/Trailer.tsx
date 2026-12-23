@@ -37,7 +37,7 @@ export function TrailerPage({ token, video, navigate, onSessionExpired }: PagePr
     {back}
     <PageHead title={movie?.title ?? 'Trailer'} sub={trailer && `${trailer.name} · ${about(trailer)}`} />
     <Player key={video} video={video} title={trailer?.name ?? 'Trailer'} />
-    <p><a href={'https://www.youtube.com/watch?v=' + video} target="_blank" rel="noreferrer">Open on YouTube</a></p>
+    <div className="opts"><a className="btn" href={'https://www.youtube.com/watch?v=' + video} target="_blank" rel="noreferrer">Open on YouTube</a></div>
     <ErrorNote message={error} onRetry={() => void reload()} />
     {others.length > 0 && <section aria-label="More trailers">
       <h2>More trailers</h2>
