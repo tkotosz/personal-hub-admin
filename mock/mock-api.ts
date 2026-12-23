@@ -122,6 +122,8 @@ const waitedMovies = () => ([
   imdbId: 'tt900000' + i, title, originalTitle, year, opensOn, release, releaseUrl: release && 'https://ncore.example/' + i,
   names: [...new Set([title, originalTitle])].map(name => ({ title: name, needsYear: !own.includes(name) })),
   url: `https://www.imdb.com/title/tt900000${i}/`,
+  trailers: i > 0 ? [] : [['made-up-002', 'Előzetes', 'hu', '2026-11-20'], ['made-up-001', 'Official Trailer', 'en', '2026-11-05']]
+    .map(([video, name, language, day]) => ({ video, name, language, publishedAt: day + 'T14:00:00.000Z', url: 'https://www.youtube.com/watch?v=' + video })),
 }));
 
 /** The sessions that chose a name for the anime not found. */

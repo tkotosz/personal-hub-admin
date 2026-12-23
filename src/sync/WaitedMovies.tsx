@@ -1,20 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
-import { graphql } from '../api.ts';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import type { PageProps } from '../shell/Shell.tsx';
 import { ErrorNote } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
-
-/** A movie on the owner's IMDb watchlist: when it opens in Hungary, and its first upload to nCore. */
-export type WaitedMovie = {
-  imdbId: string; title: string; originalTitle: string; year: number | null; url: string;
-  /** what it is looked for by on nCore; some only with the year, as another movie has the title too */
-  names: { title: string; needsYear: boolean }[];
-  opensOn: string | null; release: string | null; releaseUrl: string | null;
-};
-
-const query = `query WaitedMovies {
-  syncWaitedMovies { imdbId title originalTitle year url names { title needsYear } opensOn release releaseUrl }
-}`;
+import { loadWaitedMovies, type WaitedMovie } from './waitedMovies.ts';
 
 export function opening(opensOn: string | null, now: Date) {
   if (opensOn === null) return 'Not in the cinema calendar';
@@ -34,6 +22,9 @@ export function MovieList({ movies, now }: { movies: WaitedMovie[]; now: Date })
         ? <span>Looked for as {movie.names.map(name => name.title + (name.needsYear ? ' (with the year)' : '')).join(', ')}</span>
         : <span>On nCore: {movie.releaseUrl === null ? movie.release
           : <a href={movie.releaseUrl} target="_blank" rel="noreferrer">{movie.release}</a>}</span>}
+      {movie.trailers.length > 0 && <span>Trailers: {movie.trailers.map((trailer, i) => <Fragment key={trailer.video}>
+        {i > 0 && ', '}<a href={'/sources?trailer=' + trailer.video}>{trailer.name}</a>{trailer.language === 'hu' && ' (Hungarian)'}
+      </Fragment>)}</span>}
     </div>
   </div>);
 }
@@ -42,8 +33,7 @@ export function MovieList({ movies, now }: { movies: WaitedMovie[]; now: Date })
 export function WaitedMovies({ token, onSessionExpired }: Pick<PageProps, 'token' | 'onSessionExpired'>) {
   const { run, error } = useApi(onSessionExpired);
   const [movies, setMovies] = useState<WaitedMovie[]>();
-  const reload = useCallback(() => run(async () =>
-    setMovies((await graphql<{ syncWaitedMovies: WaitedMovie[] }>(token, query)).syncWaitedMovies)), [run, token]);
+  const reload = useCallback(() => run(async () => setMovies(await loadWaitedMovies(token))), [run, token]);
   useEffect(() => void reload(), [reload]);
   return <section aria-label="Movies you wait for">
     <h2>Movies you wait for</h2>

@@ -1486,7 +1486,7 @@ for (const viewport of [PHONE, WIDE]) {
   test('Movies waited for: when each opens and whether it is on nCore at ' + viewport.width, async t => {
     const page = await openApp(t, { viewport, path: '/sources?source=movies' });
     page.setDefaultTimeout(5000);
-    await page.getByText('Your movies in cinemas and on nCore').waitFor();
+    await page.getByText('Your movies: cinemas, nCore, trailers').waitFor();
     const movies = page.getByRole('region', { name: 'Movies you wait for' });
     await movies.getByText('Papírsárkányok', { exact: true }).waitFor();
     assert.deepEqual(await movies.locator('.r b').allTextContents(), ['A folyó dala', 'Blue Sky', 'Papírsárkányok']);
@@ -1496,6 +1496,31 @@ for (const viewport of [PHONE, WIDE]) {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.getByRole('button', { name: 'Fetch now', exact: true }).click();
     await page.getByText('Look-up queued.').waitFor();
+  });
+}
+
+for (const viewport of [PHONE, WIDE]) {
+  test('A trailer of a movie waited for plays in the app at ' + viewport.width, async t => {
+    const page = await openApp(t, { viewport, path: '/sources?source=movies' });
+    page.setDefaultTimeout(5000);
+    // a stand-in for YouTube's player; it is told which site shows it, as YouTube demands
+    const asked = [];
+    await page.route('https://www.youtube-nocookie.com/**', async route => {
+      asked.push([new URL(route.request().url()).pathname, (await route.request().allHeaders()).referer]);
+      await route.fulfill({ contentType: 'text/html', body: '<p>Playing</p>' });
+    });
+    await page.getByRole('link', { name: 'Előzetes', exact: true }).click();
+    await page.getByRole('heading', { name: 'A folyó dala' }).waitFor();
+    await page.getByText('Előzetes · Hungarian · 20 Nov 2026').waitFor();
+    await page.frameLocator('iframe.player').getByText('Playing').waitFor();
+    assert.equal(await page.getByRole('link', { name: 'Open on YouTube' }).getAttribute('href'), 'https://www.youtube.com/watch?v=made-up-002');
+    await page.getByRole('region', { name: 'More trailers' }).getByRole('link', { name: 'Official Trailer' }).click();
+    await page.getByText('Official Trailer · 5 Nov 2026').waitFor();
+    await page.frameLocator('iframe.player').getByText('Playing').waitFor();
+    assert.deepEqual(asked, [['/embed/made-up-002', APP + '/'], ['/embed/made-up-001', APP + '/']]);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.goto(APP + '/sources?trailer=none');
+    await page.getByText('There is no such trailer.').waitFor();
   });
 }
 

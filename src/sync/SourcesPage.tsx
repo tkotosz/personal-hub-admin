@@ -5,6 +5,7 @@ import { Discovery, DiscoveryAlert, credit } from './Discovery.tsx';
 import { movieRule, orderedWords } from './alerts.ts';
 import { AnimePage } from './AnimePage.tsx';
 import { WaitedMovies } from './WaitedMovies.tsx';
+import { TrailerPage } from './Trailer.tsx';
 import { CinemaAlert, cinemaChange } from './CinemaAlert.tsx';
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import type { PageProps } from '../shell/Shell.tsx';
@@ -48,6 +49,8 @@ export function SourcesPage(props: PageProps) {
   const discovery = props.search.get('discovery');
   if (discovery !== null) return <Discovery key={discovery} {...props} id={discovery} />;
   if (props.search.has('movies')) return <MoviesPage {...props} />;
+  const trailer = props.search.get('trailer');
+  if (trailer !== null) return <TrailerPage {...props} video={trailer} />;
   const item = props.search.get('item');
   if (item !== null) return <ItemView key={item} {...props} id={item} />;
   const opened = props.search.get('source');
@@ -98,7 +101,7 @@ const sourceLabels = {
   TAKEOUT: 'Google Takeouts, for Photos',
   HUCINEMA: 'Hungarian cinema openings',
   ANIME: 'Your anime on nyaa',
-  MOVIES: 'Your movies in cinemas and on nCore',
+  MOVIES: 'Your movies: cinemas, nCore, trailers',
   TELETAL: 'Weekly lunch menus from Teletál',
 };
 

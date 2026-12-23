@@ -180,6 +180,17 @@ Deck Kit. Like Daybreak it fills the screen, and Close returns to Home.
 - **The widget** `mail.sort` counts the first pile: exactly where a label's own numbers give it, otherwise by Gmail's
   estimate, shown with `~`. Only the count is kept on the device.
 
+## Trailers of the movies waited for
+
+`/sources?trailer=<YouTube's id>` (`src/sync/Trailer.tsx`) plays a trailer in YouTube's player. Notifications of a new
+trailer lead here, and so do the trailers in the list of movies waited for.
+
+- **What the player needs.** The security policy allows frames of `www.youtube-nocookie.com`, and of no other site. YouTube
+  refuses to play without knowing which site shows the video, so this one frame sends the app's address, which the
+  app's `Referrer-Policy` hides elsewhere.
+- **Only an id is taken** from the address, eleven letters, digits, `-` or `_`.
+- **The video plays without sync's answer,** which only adds the names and the movie's other trailers.
+
 ## Tálválogató: planning the week's lunches
 
 `/lunch` (`src/lunch/`) plans a week from Teletál's menu by swiping, day by day, up to a link that fills Teletál's cart.
