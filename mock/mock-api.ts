@@ -10,6 +10,7 @@
 //   does not exist, a wrong variable type) is refused here too, so the pages and widgets are
 //   checked against the real types. What `savePreferences` saves is kept in memory,
 //   per `mock-session` cookie (the browser tests give each test its own).
+//   So is the made-up mailbox of the sorting page (mock/mail.ts).
 // - Two cookies for the browser tests: `mock-fail=<operation>,…` answers those operations with an
 //   error (a failing service); `mock-missing=<field>,…` leaves those root fields out of the
 //   composition (a service that is not running).
@@ -22,6 +23,7 @@ import { graphql, isObjectType, type GraphQLSchema } from 'graphql';
 import type { Plugin } from 'vite';
 
 import { cutoff, editionDay } from '../src/morning/edition.ts';
+import { mailMutations, mailQueries } from './mail.ts';
 import { journalActivity, journalEvents, pastServiceProblems, serviceStates } from './journal.ts';
 import { releaseWindow } from '../src/sync/releases.ts';
 
@@ -382,6 +384,7 @@ function mockSchema(): GraphQLSchema {
           return { hits, total: hits.length, meaningSkipped: false };
         },
         preferences: (_: unknown, { key }: { key: string }, { session }: Context) => saved.get(`${session}:${key}`) ?? null,
+        ...mailQueries,
       },
       Mutation: {
         createAutomationReminder: (_: unknown, { definition, key }: { definition: Definition; key: string }, { session }: Context) => {
@@ -471,6 +474,7 @@ function mockSchema(): GraphQLSchema {
           saved.set(`${session}:${key}`, preferences);
           return { preferences, userErrors: [] };
         },
+        ...mailMutations,
       },
     }),
   });

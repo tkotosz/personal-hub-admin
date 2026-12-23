@@ -16,7 +16,7 @@ sends the owner back through the login (`SessionExpired` from `src/api.ts`).
 The composed API holds only the services that are running. At start the shell asks the API for
 its root query and mutation fields (introspection, `src/available.ts`) and keeps them as the
 available set. `src/services.ts` names, per service, the root field that shows it runs, and the pages
-beside a service's main one (Coupons, Daybreak): Apps shows a tile for each. Whatever
+beside a service's main one (Coupons, nilmail, Daybreak): Apps shows a tile for each. Whatever
 belongs to a service that is not running is marked so (the Apps grid) or left out (Quick add,
 Edit Home's catalog); nothing asks a field the API does not have.
 
@@ -145,3 +145,27 @@ The widget and the tile in Apps open `/morning` outside the Hub navigation.
 Close returns to Home, including when opening a direct link. Mark as read
 removes a saved item from Saved and keeps it completed. Edition can save it
 again. These choices stay local to Daybreak and leave the source unchanged.
+
+## nilmail: sorting mail
+
+`/mail/sort` (`src/mail/sort/`) sorts Gmail by swiping: piles, each a Gmail search with its own four swipes, on
+Deck Kit. Like Daybreak it fills the screen, and Close returns to Home.
+
+- **Mail.** The mail service reads and changes Gmail (`api.ts`); the page never calls Gmail and stores no
+  mail. A pile loads in batches of 15, always from the newest, without the conversations already in the deck. A
+  swipe's steps become one change (`changeOf`), and at most 50 conversations go in one request. A conversation Gmail
+  refuses returns to the deck.
+- **Settings.** Piles, swipes and the pictures switch are one preferences document, `mail.sorting`
+  (`store.ts`), so every device shares them. If the page cannot read it, it starts with the default piles and saves
+  nothing, so nothing is overwritten.
+- **Styles.** Deck Kit and the app both style plain elements. While the page is open, `pageStyles.ts` switches the
+  app's stylesheets off and adds the page's own; closing puts them back.
+- **Emails in a frame.** An email's HTML is cleaned (`email-document.ts`) and put into an empty document,
+  `public/mail-frame.html`, or `public/mail-frame-no-images.html` while pictures are off. The two have their own
+  security policy, in the file and in `nginx/default.conf.template` (keep both the same): no scripts, and pictures
+  from anywhere or from nowhere. The app's own policy stays as strict as before. Never add `allow-scripts` to
+  the frame: it shares the page's origin, so the page can size and darken the email.
+- **Unsubscribe.** A one-click request goes out from the mail service; a web page or an email opens instead when the
+  sender offers only that.
+- **The widget** `mail.sort` counts the first pile: exactly where a label's own numbers give it, otherwise by Gmail's
+  estimate, shown with `~`. Only the count is kept on the device.

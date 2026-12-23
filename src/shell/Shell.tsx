@@ -31,6 +31,7 @@ import { NotFound } from './NotFound.tsx';
 import { QuickAdd } from './QuickAdd.tsx';
 
 const MorningPage = lazy(() => import('../morning/MorningPage.tsx'));
+const SortingPage = lazy(() => import('../mail/sort/SortingPage.tsx'));
 // on its own: it brings the barcode library
 const CouponPages = lazy(() => import('../brain/CouponPages.tsx'));
 
@@ -49,6 +50,9 @@ export type PageProps = {
   navigate: (to: string) => void;
   onSessionExpired: () => void;
 };
+
+/** Pages outside the shell, full screen, each with a close button that leads back to Home. */
+const FULL_SCREEN = ['/morning', '/mail/sort'];
 
 /** When the owner last opened Notifications: newer ones light the tab's dot. */
 const SEEN = 'notifications.seen';
@@ -75,11 +79,11 @@ export function Shell({ token, profile, onSignOut, onSessionExpired }: Props) {
   const sessionExpired = useCallback(() => expired.current(), []);
 
   const navigate = useCallback((to: string) => {
-    if (to === '/' && location.pathname === '/morning') {
+    if (to === '/' && FULL_SCREEN.includes(location.pathname)) {
       if (history.state?.fromHome) return history.back();
       history.replaceState(null, '', to);
     } else {
-      history.pushState(to === '/morning' && location.pathname === '/' ? { fromHome: true } : null, '', to);
+      history.pushState(FULL_SCREEN.includes(to) && location.pathname === '/' ? { fromHome: true } : null, '', to);
     }
     setPath(location.pathname);
     setSearch(location.search);
@@ -142,6 +146,15 @@ export function Shell({ token, profile, onSignOut, onSessionExpired }: Props) {
     return (
       <AvailableContext.Provider value={available}>
         <Suspense fallback={<p>Loading Daybreak…</p>}><MorningPage {...page} /></Suspense>
+      </AvailableContext.Provider>
+    );
+  }
+  if (path === '/mail/sort') {
+    return (
+      <AvailableContext.Provider value={available}>
+        <Suspense fallback={<main className="centered muted">Loading nilmail…</main>}>
+          <SortingPage {...page} email={profile.email ?? ''} />
+        </Suspense>
       </AvailableContext.Provider>
     );
   }
