@@ -1,3 +1,5 @@
+import type { RoomDefinition, RoomDrive } from './room.ts';
+import { event, link } from './routes.ts';
 import { $, set } from './dom.ts';
 import { lampFix } from './figures.ts';
 import { at, brassLight, coral, dot, gold, ivory, night, oval, path, rect, repeat, steelLight, teal, txt } from './svg.ts';
@@ -292,7 +294,7 @@ export function lodgeResident(kit: Kit) {
   );
 }
 
-export function activityDrive(tower: Tower) {
+function activityDrive(tower: Tower): RoomDrive {
   const display = $('#lodge-display'),
     stage = $('#sport-stage');
   const fallback = 'cycling';
@@ -387,10 +389,9 @@ export function activityDrive(tower: Tower) {
   show(fallback, false);
   return {
     tick,
+    busy: (event) => selected && event.from === 'activities',
+    replays: () => ({ heading: 'Replay an activity · simulated', choices: Object.fromEntries(Object.entries(outings).map(([id, { name }]) => [id, name])) }),
     replay,
-    get selected() {
-      return selected;
-    },
   };
 }
 
@@ -607,3 +608,19 @@ export function swimStroke(p: Athlete, t: number) {
     set(p.spray[i], 'opacity', 1 - u);
   }
 }
+
+/** A lodge with whoever did the latest activity on the platform. */
+export const activities: RoomDefinition = {
+  key: 'activities',
+  name: 'Activities',
+  about: 'The lodge shows the latest activity imported from Garmin. Replay a sample to see the equipment, route and stats change.',
+  page: '/activities',
+  seed: 201015559,
+  height: 148,
+  wall: '#304959',
+  color: gold,
+  art: () => lodgeArt,
+  usesKeys: true,
+  routes: [event('activities', 'search', 'Search index update'), link('Planned', 'Linked memories', 'activities', 'brain')],
+  drive: activityDrive,
+};

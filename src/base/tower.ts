@@ -1,24 +1,16 @@
-import { activityDrive } from './activities.ts';
-import { animeDrive } from './anime.ts';
 import { basementDrive } from './basement.ts';
-import { billingDrive } from './billing.ts';
 import { inspectionDrive, orbitDrive, plasmaDrive } from './broker.ts';
-import { cinemaDrive } from './cinema.ts';
 import { type Entry, exampleEvent, type ExampleKind, type HubEvent, type MindKey, type RoomKey, signInEvent, type TowerData } from './demo.ts';
 import { dialogs } from './dialogs.ts';
 import { $, find, set } from './dom.ts';
-import { consumers, draw } from './draw.ts';
-import { gamingDrive } from './gaming.ts';
-import { inventoryDrive } from './inventory.ts';
+import { draw } from './draw.ts';
 import { clock } from './journal.ts';
-import { accessPath, archivePath, GROUND, H, notificationPath, type Point, PORTS, skyHeight, tankPort } from './layout.ts';
-import { libraryDrive } from './library.ts';
+import { accessPath, buildingOf, type Building, CORE, handoverPath, notificationPath, type Point, skyHeight, topOf } from './layout.ts';
 import { liftDrive } from './lifts.ts';
-import { mailroomDrive } from './mailroom.ts';
-import { morningDrive } from './morning.ts';
 import { dispatchDrive } from './notifier.ts';
 import { panorama } from './panorama.ts';
 import { patrolAnimation } from './roof.ts';
+import type { RoomDefinition, RoomDrive } from './room.ts';
 import { routeMap } from './routes.ts';
 import { coral, dot, fromStart, gold, ivory, lilac, path, teal } from './svg.ts';
 import { syncDrive } from './sync.ts';
@@ -43,6 +35,14 @@ export type Tower = {
   /** Makes way for a replay: closes the dialog, clears the traced route, ends the pause, and scrolls to the part given. */
   show: (part: Element | null) => void;
   refreshIssues: () => void;
+  /** Whether a room, or a part of the building, is in the tower. */
+  has: (key: RoomKey) => boolean;
+  /** The color of the lights a room sends, when it has one. */
+  colorOf: (key: RoomKey) => string | undefined;
+  /** Gives a part a class for a while: the styles make it move faster, glow or bubble. */
+  pulse: (id: string, name?: string, ms?: number) => void;
+  /** Acts out a single rule alone, with the trip to its destination. */
+  rule: (kind: ExampleKind, watchMail?: boolean) => void;
 };
 
 /** A letter, a bill, a memory on its way: a light moving along the wires. */
@@ -51,36 +51,28 @@ type Packet = {
   points: Point[];
   lengths: number[];
   total: number;
-  /** The part of the way that leads through the air into the core; -1 when it goes around the core. */
-  incoming: number;
+  /** The parts of the way that lead through the air, into the core and out of it; none when it goes around the core. */
+  air: number[];
   /** How far along it reaches the core, and whether it has. */
   coreAt: number;
   cored: boolean;
   traveled: number;
   wait: number;
-  target: RoomKey;
+  /** The room it goes to; null when that is not in the tower, and the light ends at the core. */
+  target: RoomKey | null;
   event: HubEvent;
 };
 
-/** The colors of what a room sends. */
-const SENDS: Partial<Record<RoomKey, string>> = {
-  activities: gold,
+/** The colors of what the parts of the building send. A room says its own. */
+const COLORS: Record<RoomKey, string | undefined> = {
   agents: lilac,
-  mail: teal,
   sync: '#7fc8ff',
   automations: '#c9a7ff',
   notifier: coral,
-  bills: '#9ee07f',
-  inventory: '#ffb07a',
   files: teal,
-  library: '#ff9ed2',
-  cinema: '#ff9ed2',
-  gaming: '#ff9ed2',
-  anime: '#ff9ed2',
   admin: coral,
   connections: gold,
 };
-export const colorOf = (room: RoomKey, other: string) => SENDS[room] ?? other;
 
 const EVERY = 3200;
 
@@ -91,39 +83,31 @@ function skyAt(hours: number): Sky {
   return (hours >= 15.8 && hours < 16.8) || (hours >= 6.8 && hours < 7.5) ? 'dusk' : 'night';
 }
 
-function driveRooms(tower: Tower) {
+/** What moves in the building itself. */
+function driveParts(tower: Tower, building: Building) {
   return {
     patrol: patrolAnimation(tower),
     automations: workshopDrive(tower),
     basement: basementDrive(tower),
     notifier: dispatchDrive(tower),
     sync: syncDrive(tower),
-    mail: mailroomDrive(tower),
-    activities: activityDrive(tower),
-    bills: billingDrive(tower),
-    inventory: inventoryDrive(tower),
-    morning: morningDrive(tower),
-    library: libraryDrive(),
-    cinema: cinemaDrive(tower),
-    gaming: gamingDrive(tower),
-    anime: animeDrive(tower),
     crew: inspectionDrive(tower),
-    lifts: [liftDrive(tower, 0), liftDrive(tower, 1)],
+    lifts: [liftDrive(tower, building, 0), liftDrive(tower, building, 1)],
     plasma: tower.data.coreDown || tower.reduced ? null : plasmaDrive(),
     rings: tower.data.coreDown ? null : orbitDrive(tower),
   };
 }
-/** What the dialogs can start in the rooms. */
-export type Rooms = ReturnType<typeof driveRooms> & {
-  signIn: (from: 'admin' | 'agents') => void;
-  rule: (kind: ExampleKind, watchMail?: boolean) => void;
-};
+/** What the dialogs can start in the building. */
+export type Parts = ReturnType<typeof driveParts> & { signIn: (from: 'admin' | 'agents') => void };
 
 /**
- * Draws the tower into the page's empty elements (BasePage.tsx) and lets it run. `openPage` goes to another page of the app.
+ * Draws the tower with `arrangement` as its rooms into the page's empty elements (BasePage.tsx) and lets it run. `openPage`
+ * goes to another page of the app.
  * Gives the function that stops it: no frame, timer or listener is left behind.
  */
-export function startTower(data: TowerData, openPage: (address: string) => void): () => void {
+export function startTower(data: TowerData, arrangement: RoomDefinition[], openPage: (address: string) => void): () => void {
+  const building = buildingOf(arrangement);
+  const { ports } = building;
   const end = new AbortController();
   const listening = { signal: end.signal };
   const root = $<HTMLElement>('#base');
@@ -134,8 +118,8 @@ export function startTower(data: TowerData, openPage: (address: string) => void)
 
   $<HTMLElement>('#view').innerHTML = panorama();
   const holder = $<HTMLElement>('#tower');
-  holder.style.setProperty('--ground', (100 * (GROUND + skyHeight)) / (H + skyHeight) + '%');
-  holder.innerHTML = fromStart(() => draw(data));
+  holder.style.setProperty('--ground', (100 * (building.ground + skyHeight)) / (building.height + skyHeight) + '%');
+  holder.innerHTML = fromStart(() => draw(data, building));
   const svg = $<SVGSVGElement>('#svg');
   const layer = $('#packets');
 
@@ -145,10 +129,9 @@ export function startTower(data: TowerData, openPage: (address: string) => void)
   const packets: Packet[] = [];
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
 
-  /** Gives a part a class for a while: the styles make it move faster, glow or bubble. */
   function pulse(id: string, name = 'active', ms = 3500) {
     const el = document.getElementById(id);
-    if (el === null) return; // Media's queue has no terminal of each of its rooms
+    if (el === null) return; // the room is not in the tower, or it has no such part
     el.classList.add(name);
     clearTimeout(timers.get(id + name));
     timers.set(
@@ -168,7 +151,11 @@ export function startTower(data: TowerData, openPage: (address: string) => void)
     tower.journal.push(entry);
     ticker.textContent = `${entry.time} · ${event.text} · ${event.type}`;
   }
-  const portOf = (room: RoomKey, event: HubEvent) => (room === 'brain' ? tankPort(event.tank ?? 'owner') : PORTS[room]);
+  /** The way from a room to the core. Null when the room is not in the tower. */
+  function wayOf(key: RoomKey, event: HubEvent): Point[] | null {
+    const own = arrangement.find((room) => room.key === key)?.way;
+    return own ? own(event, topOf(building, key)) : (ports[key] ?? null);
+  }
 
   function spawn(event: HubEvent) {
     if (automationsDown) {
@@ -176,64 +163,51 @@ export function startTower(data: TowerData, openPage: (address: string) => void)
       event = { ...event, to: event.to.filter((room) => room !== 'automations') };
     }
     record(event);
-    if (event.from === 'cinema' && event.type === 'media.searchDocument.updated') rooms.cinema.change();
-    if (event.type === 'sync.item.received') rooms.morning.deliver();
-    if (event.type === 'inventory.searchDocument.updated') rooms.inventory.start('update');
-    if (event.type === 'mail.message.received') rooms.mail.enqueue(event);
+    for (const room of rooms.values()) room.happened?.(event);
     pulse('room-' + event.from);
     if (event.via) {
       pulse('room-ext-' + event.via);
       pulse('lead-' + event.via);
-      if ((consumers as readonly RoomKey[]).includes(event.from)) pulse('feed-' + event.from);
+      pulse('feed-' + event.from);
     }
-    if (event.signIn) rooms.patrol.signIn(event.from as 'admin' | 'agents');
-    if (event.local) rooms.automations.enqueue(event);
+    if (event.signIn) parts.patrol.signIn(event.from as 'admin' | 'agents');
+    if (event.local) parts.automations.enqueue(event);
     else if (!event.to.length && !event.signIn) flashCore();
-    for (const target of event.to) packets.push(packet(event, target));
+    const targets = event.to.filter(tower.has);
+    for (const target of targets) packets.push(packet(event, target));
+    // Whoever would hear it is not in the tower: it still reaches the core.
+    if (event.to.length && !targets.length) {
+      if (tower.has(event.from)) packets.push(packet(event, null));
+      else flashCore();
+    }
   }
-  function packet(event: HubEvent, target: RoomKey): Packet {
-    const up = event.output ? notificationPath : portOf(event.from, event);
-    const down = portOf(target, event).toReversed();
-    const direct = event.direct ?? false;
-    const points = !direct
-      ? [...up, ...down.slice(1)]
-      : event.output
-        ? archivePath()
-        : accessPath(up[0], down.at(-1)!, event.tank === 'claude' || event.tank === 'chatgpt');
-    const color = event.output ? (direct ? teal : gold) : colorOf(event.from, ivory);
+  function packet(event: HubEvent, target: RoomKey | null): Packet {
+    // From a room that is not in the tower a light appears at the core, on its way to who hears it.
+    const up = event.output ? notificationPath : (wayOf(event.from, event) ?? [CORE]);
+    const back = target === null ? null : wayOf(target, event)!;
+    const direct = (event.direct ?? false) && back !== null;
+    const points = !direct ? [...up, ...(back?.toReversed().slice(1) ?? [])] : event.output ? handoverPath(building, target!) : accessPath(up[0], back!);
+    const color = event.output ? (event.direct ? teal : gold) : (tower.colorOf(event.from) ?? ivory);
     const el = document.createElementNS('http://www.w3.org/2000/svg', 'g');
     el.innerHTML = dot(0, 0, 7, color, 'opacity=".3"') + dot(0, 0, 3.4, color) + dot(0, 0, 1.6, '#fffbe8');
     layer.append(el);
     const lengths = points.slice(1).map((p, i) => Math.hypot(p[0] - points[i][0], p[1] - points[i][1]));
-    const incoming = direct ? -1 : up.length - 2;
+    const air = direct ? [] : [up.length - 2, up.length - 1].filter((i) => i in lengths);
     if (!direct) {
       // Give both air gaps half a second, even for the shorter workshop leads.
-      lengths[incoming] = lengths[incoming + 1] = 95;
+      for (const i of air) lengths[i] = 95;
       el.insertAdjacentHTML('beforeend', path('M-5 -4Q-2 0 -5 4M-8 -6Q-4 0 -8 6', 'none', color, 1.4, 'opacity="0"'));
     }
     const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
-    return {
-      el,
-      points,
-      lengths,
-      total: sum(lengths),
-      incoming,
-      coreAt: sum(lengths.slice(0, up.length - 1)),
-      cored: direct,
-      traveled: 0,
-      wait: 0,
-      target,
-      event,
-    };
+    return { el, points, lengths, total: sum(lengths), air, coreAt: sum(lengths.slice(0, up.length - 1)), cored: direct, traveled: 0, wait: 0, target, event };
   }
   function land({ el, target, event }: Packet) {
-    pulse('room-' + target);
-    if (event.type === 'mail.archive') rooms.mail.enqueue(event);
-    if (target === 'automations') rooms.automations.enqueue(event);
-    if (target === 'notifier') rooms.notifier.enqueue(event);
-    if (target === 'bills') rooms.bills.arrive(event);
-    if (target === 'brain' && event.tank) pulse('tank-' + event.tank, event.read ? 'stream' : 'burst', 3200);
     el.remove();
+    if (target === null) return;
+    pulse('room-' + target);
+    if (target === 'automations') parts.automations.enqueue(event);
+    if (target === 'notifier') parts.notifier.enqueue(event);
+    rooms.get(target)?.arrive?.(event);
   }
   /** Moves a packet on; true once it has arrived. */
   function advance(p: Packet, dt: number): boolean {
@@ -245,8 +219,8 @@ export function startTower(data: TowerData, openPage: (address: string) => void)
     p.traveled += reduced ? p.total : dt * 0.19 * (p.event.previewSpeed ?? 1);
     if (!p.cored && p.traveled >= p.coreAt) {
       p.cored = true;
-      rooms.rings?.receive();
-      pulse('terminal-' + p.target, 'receiving', 780);
+      parts.rings?.receive();
+      if (p.target !== null) pulse('terminal-' + p.target, 'receiving', 780);
       flashCore();
       if (!reduced) {
         p.traveled = p.coreAt;
@@ -261,9 +235,9 @@ export function startTower(data: TowerData, openPage: (address: string) => void)
     while (i < p.lengths.length - 1 && d > p.lengths[i]) d -= p.lengths[i++];
     const [a, b] = [p.points[i], p.points[i + 1]];
     const k = p.lengths[i] ? d / p.lengths[i] : 0;
-    if (p.incoming >= 0) {
+    if (p.air.length) {
       const waves = p.el.lastElementChild!;
-      const air = i === p.incoming || i === p.incoming + 1;
+      const air = p.air.includes(i);
       set(waves, 'opacity', air ? Math.max(0, Math.min(1, (Math.min(k, 1 - k) - 0.19) * 8)) : 0);
       if (air) set(waves, 'transform', `rotate(${(Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI})`);
     }
@@ -274,10 +248,7 @@ export function startTower(data: TowerData, openPage: (address: string) => void)
   /** The next made-up event, unless its room is busy with a replay. */
   function nextMadeUp(): HubEvent {
     const { events } = data;
-    const taken = (event: HubEvent) =>
-      (rooms.activities.selected && event.from === 'activities') ||
-      (rooms.inventory.selected && event.from === 'inventory') ||
-      (rooms.bills.selected && event.to.includes('bills'));
+    const taken = (event: HubEvent) => [...rooms.values()].some((room) => room.busy?.(event));
     while (taken(events[nextEvent % events.length])) nextEvent++;
     return events[nextEvent++ % events.length];
   }
@@ -288,17 +259,13 @@ export function startTower(data: TowerData, openPage: (address: string) => void)
     const dt = Math.min(now - previous, 100);
     previous = now;
     if (live && !document.hidden) {
-      for (const room of [rooms.patrol, rooms.automations, rooms.mail, rooms.activities, rooms.bills, rooms.inventory, rooms.notifier, rooms.sync])
-        room.tick(dt);
-      rooms.basement(dt);
-      if (!reduced) {
-        for (const room of [rooms.morning, rooms.cinema, rooms.gaming, rooms.anime]) room.tick(dt);
-        rooms.library(dt);
-        for (const lift of rooms.lifts) lift(dt);
-      }
-      rooms.rings?.tick(dt);
-      rooms.crew(dt);
-      rooms.plasma?.(dt);
+      for (const part of [parts.patrol, parts.automations, parts.notifier, parts.sync]) part.tick(dt);
+      for (const room of rooms.values()) room.tick?.(dt);
+      parts.basement(dt);
+      if (!reduced) for (const lift of parts.lifts) lift(dt);
+      parts.rings?.tick(dt);
+      parts.crew(dt);
+      parts.plasma?.(dt);
       if (!coreDown && now - lastSpawn > EVERY) {
         lastSpawn = now;
         spawn(nextMadeUp());
@@ -355,16 +322,9 @@ export function startTower(data: TowerData, openPage: (address: string) => void)
       part?.scrollIntoView({ block: 'center' });
     },
     refreshIssues: () => shown.refreshIssues(),
-  };
-  const routes = routeMap(tower);
-  const rooms: Rooms = {
-    ...driveRooms(tower),
-    signIn(from) {
-      tower.show(null);
-      tower.hold(0);
-      spawn(signInEvent(from));
-    },
-    /** Acts out a single rule alone, with the trip to its destination. */
+    has: (key) => ports[key] !== undefined,
+    colorOf: (key) => COLORS[key] ?? arrangement.find((room) => room.key === key)?.color,
+    pulse,
     rule(kind, watchMail = false) {
       if (coreDown || automationsDown) return;
       tower.show($(watchMail ? '#room-mail' : '#control-room'));
@@ -373,14 +333,24 @@ export function startTower(data: TowerData, openPage: (address: string) => void)
         p.el.remove();
         packets.splice(packets.indexOf(p), 1);
       }
-      rooms.sync.defer(kind === 'wait' ? 24 : 20);
-      rooms.automations.reset();
-      rooms.mail.reset();
+      parts.sync.defer(kind === 'wait' ? 24 : 20);
+      parts.automations.reset();
+      for (const room of rooms.values()) room.reset?.();
       tower.hold(kind === 'wait' ? 20500 : 16500);
       spawn({ ...exampleEvent(kind), followUp: kind === 'wait' });
     },
   };
-  const shown = dialogs(tower, rooms, routes, openPage);
+  const routes = routeMap(tower, building);
+  const parts: Parts = {
+    ...driveParts(tower, building),
+    signIn(from) {
+      tower.show(null);
+      tower.hold(0);
+      spawn(signInEvent(from));
+    },
+  };
+  const rooms = new Map<RoomKey, RoomDrive>(arrangement.map((room) => [room.key, room.drive?.(tower) ?? {}]));
+  const shown = dialogs(tower, parts, rooms, routes, openPage);
 
   if (automationsDown) {
     const workshop = $('#room-automations');

@@ -1,3 +1,6 @@
+import type { RoomDefinition, RoomDrive } from './room.ts';
+import { event, link } from './routes.ts';
+import type { Tower } from './tower.ts';
 import { $, set } from './dom.ts';
 import { clockFace, person } from './figures.ts';
 import { at, brass, brassLight, cls, coral, dot, gold, ivory, night, oval, path, pick, rand, rect, repeat } from './svg.ts';
@@ -106,7 +109,7 @@ export function libraryArt(w: number, h: number, F: number) {
   return s;
 }
 
-export function libraryDrive() {
+function libraryDrive(tower: Tower): RoomDrive {
   const flames = document.querySelectorAll('.library-flame'),
     light = $('#hearth-light');
   const head = $('#book-reader .turn-head'),
@@ -128,5 +131,19 @@ export function libraryDrive() {
     set(head, 'transform', `rotate(${19 + 3 * Math.sin(time * 1.8) - 6 * lift} 0 -20)`);
   }
   tick(0);
-  return tick;
+  return { tick: tower.reduced ? undefined : tick };
 }
+
+/** A reading room by the fire. */
+export const library: RoomDefinition = {
+  key: 'library',
+  name: 'Library',
+  about: 'Books you’re reading, want to read or have finished. Part of the Media collection.',
+  page: '/media?kind=BOOK',
+  seed: 1404488458,
+  wall: '#50323a',
+  color: '#ff9ed2',
+  art: () => libraryArt,
+  routes: [event('library', 'search', 'Search index update'), link('Planned', 'Linked memories', 'library', 'brain')],
+  drive: libraryDrive,
+};

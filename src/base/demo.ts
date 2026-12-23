@@ -1,3 +1,6 @@
+import type { RoomDefinition } from './room.ts';
+import { ROOMS } from './rooms.ts';
+
 // The tower's data, all of it made up. The drawings take everything they say from here, so real data only has to replace this file.
 
 export type Lamp = 'ok' | 'warn' | 'fail' | 'off';
@@ -14,32 +17,8 @@ export type Room = {
   /** The page of the admin app the room stands for. */
   page?: string;
 };
-const names = [
-  'admin',
-  'agents',
-  'core',
-  'brain',
-  'mail',
-  'activities',
-  'anime',
-  'gaming',
-  'cinema',
-  'library',
-  'bills',
-  'inventory',
-  'morning',
-  'journal',
-  'automations',
-  'sync',
-  'notifier',
-  'files',
-  'search',
-  'connections',
-  'preferences',
-  'shares',
-  'backups',
-] as const;
-export type RoomKey = (typeof names)[number];
+/** A part of the building (`parts` below) or one of the rooms (rooms.ts). */
+export type RoomKey = string;
 
 /** An outside service: a mast on the roof. */
 export type Outside = {
@@ -100,6 +79,7 @@ export type HubEvent = {
 export type Entry = HubEvent & { time: string };
 
 export type TowerData = {
+  /** The parts of the building, and every room there is: also those that are not in the tower. */
   rooms: Record<RoomKey, Room>;
   outside: Outside[];
   minds: Record<MindKey, Mind>;
@@ -112,7 +92,8 @@ export type TowerData = {
   automationsDown: boolean;
 };
 
-const rooms = (): Record<RoomKey, Room> => ({
+/** The parts of the building. They are always there. */
+const parts = (): Record<RoomKey, Room> => ({
   admin: {
     name: 'Admin',
     lamp: 'ok',
@@ -131,78 +112,6 @@ const rooms = (): Record<RoomKey, Room> => ({
     lamp: 'ok',
     sign: 'RabbitMQ',
     about: 'The orb pulses as messages pass through. The rings move faster and shine brighter as traffic increases.',
-  },
-  brain: {
-    name: 'Brain lab',
-    lamp: 'ok',
-    sign: '3 to review',
-    page: '/brain/memories',
-    about: 'Memories, linked: your mind and one for each agent, Claude, ChatGPT and Gemini. The papers on the desk are the review pile.',
-  },
-  mail: {
-    name: 'Mailroom',
-    lamp: 'ok',
-    sign: '3 unread',
-    page: '/mail',
-    about:
-      'Letters arrive from Gmail. Colored stickers show labels, and a red flag marks important mail. The clerk sorts letters into pigeonholes and files archived mail in the drawers.',
-  },
-  activities: {
-    name: 'Activities',
-    lamp: 'warn',
-    why: 'Ride with GPS is disconnected: names are not kept in step there.',
-    sign: '612 activities',
-    page: '/activities',
-    about: 'The lodge shows the latest activity imported from Garmin. Replay a sample to see the equipment, route and stats change.',
-  },
-  anime: {
-    name: 'Anime & Manga',
-    lamp: 'ok',
-    sign: '740 titles',
-    page: '/media?kind=ANIME',
-    about: 'Anime and manga in the Media collection, including MyAnimeList imports.',
-  },
-  gaming: {
-    name: 'Gaming Room',
-    lamp: 'ok',
-    sign: '216 games',
-    page: '/media?kind=GAME',
-    about: 'Games in the Media collection, including Steam imports. Pick a game to preview it on the monitor.',
-  },
-  cinema: {
-    name: 'Cinema',
-    lamp: 'ok',
-    sign: '846 titles',
-    page: '/media?kind=MOVIE',
-    about: 'Movies and series in the Media collection. A newly logged movie changes the feature.',
-  },
-  library: {
-    name: 'Library',
-    lamp: 'ok',
-    sign: '128 books',
-    page: '/media?kind=BOOK',
-    about: 'Books you’re reading, want to read or have finished. Part of the Media collection.',
-  },
-  bills: {
-    name: 'Billing Department',
-    lamp: 'ok',
-    sign: '',
-    page: '/bills',
-    about: 'Bills are paid automatically. Pending bills are waiting to be attached to a monthly settlement for their flat.',
-  },
-  inventory: {
-    name: 'Inventory',
-    lamp: 'ok',
-    sign: '540 items',
-    page: '/inventory',
-    about: 'Items currently owned, with purchases, receipts and warranties. An amber tag marks an expiring warranty.',
-  },
-  morning: {
-    name: 'Morning News',
-    lamp: 'ok',
-    sign: '9 stories',
-    page: '/morning',
-    about: 'The morning edition: news, videos and the cinema calendar from the followed sources.',
   },
   journal: { name: 'Journal', lamp: 'ok', sign: 'Event log', page: '/journal', about: 'Recent events across the Hub.' },
   automations: {
@@ -252,6 +161,19 @@ const rooms = (): Record<RoomKey, Room> => ({
     about: 'Every database backed up nightly, encrypted, to Cloudflare R2.',
   },
 });
+
+/** How the rooms are doing; what they are is in their definitions. */
+const states: Record<RoomKey, Partial<Pick<Room, 'lamp' | 'why' | 'sign'>>> = {
+  brain: { sign: '3 to review' },
+  mail: { sign: '3 unread' },
+  activities: { lamp: 'warn', why: 'Ride with GPS is disconnected: names are not kept in step there.', sign: '612 activities' },
+  anime: { sign: '740 titles' },
+  gaming: { sign: '216 games' },
+  cinema: { sign: '846 titles' },
+  library: { sign: '128 books' },
+  inventory: { sign: '540 items' },
+  morning: { sign: '9 stories' },
+};
 
 const outside: Outside[] = [
   { key: 'drive', name: 'Google Drive', short: 'Drive', lamp: 'ok', kind: 'dish', for: ['files'], seen: '2 min ago' },
@@ -356,9 +278,13 @@ const earlier: Entry[] = [
   { time: '08:00', type: 'automations.notification.requested', from: 'automations', to: ['notifier'], text: 'Reminder: dentist on Friday' },
 ];
 
+type Options = { coreDown?: boolean; automationsDown?: boolean; catalog?: RoomDefinition[] };
+
 /** A fresh copy each time: the rooms' signs and lamps change while the tower runs. */
-export function demoData({ coreDown = false, automationsDown = false } = {}): TowerData {
-  const data: TowerData = { rooms: rooms(), outside, minds, queues, events, earlier: [...earlier], coreDown, automationsDown };
+export function demoData({ coreDown = false, automationsDown = false, catalog = ROOMS }: Options = {}): TowerData {
+  const rooms = parts();
+  for (const { key, name, about, page } of catalog) rooms[key] = { name, about, page, lamp: 'ok', sign: '', ...states[key] };
+  const data: TowerData = { rooms, outside, minds, queues, events, earlier: [...earlier], coreDown, automationsDown };
   if (coreDown) Object.assign(data.rooms.core, { lamp: 'fail', why: 'Broker offline. Message routing has stopped.' });
   if (automationsDown) {
     Object.assign(data.rooms.automations, { lamp: 'fail', sign: '', why: 'Automations is offline. Rules and reminders are paused.' });

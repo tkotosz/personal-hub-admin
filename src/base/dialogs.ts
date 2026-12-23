@@ -1,25 +1,22 @@
-import { animeModes } from './anime.ts';
 import { queueDetails } from './broker.ts';
-import { cinemaFilms } from './cinema.ts';
 import { examples, STATES, type ExampleKind, type MindKey, type RoomKey } from './demo.ts';
-import { $, byId } from './dom.ts';
-import { gameDemos } from './gaming.ts';
-import { stockScenes } from './inventory.ts';
+import { $ } from './dom.ts';
 import { entryHtml } from './journal.ts';
-import { outings } from './activities.ts';
+import type { Replays, RoomDrive } from './room.ts';
 import type { routeMap } from './routes.ts';
 import { syncFlights } from './sync.ts';
-import type { Rooms, Tower } from './tower.ts';
+import type { Parts, Tower } from './tower.ts';
 
 const HEADING = 'id="detail-title"';
 
-/** A button that acts something out in a room: `name` says which room, `value` what. */
-const play = (name: string, value: string, label: string) => `<button class="open" data-play="${name}" data-value="${value}">${label}</button>`;
-const choices = (heading: string, buttons: string[]) => `<h4>${heading}</h4><div class="rule-demo">${buttons.join('')}</div>`;
-const each = (name: string, labels: Record<string, string>) => Object.entries(labels).map(([value, label]) => play(name, value, label));
+/** A button for each thing that can be acted out in a room; `where` says in which. */
+function buttons(where: string, { note, heading, choices }: Replays): string {
+  const list = Object.entries(choices).map(([value, label]) => `<button class="open" data-play="${where}" data-value="${value}">${label}</button>`);
+  return (note ? `<p>${note}</p>` : '') + (heading ? `<h4>${heading}</h4><div class="rule-demo">${list.join('')}</div>` : list.join(''));
+}
 
 /** What opens on a tap: a room, a mind, a mast, the journal, the map and what needs attention. */
-export function dialogs(tower: Tower, rooms: Rooms, routes: ReturnType<typeof routeMap>, openPage: (address: string) => void) {
+export function dialogs(tower: Tower, parts: Parts, rooms: Map<RoomKey, RoomDrive>, routes: ReturnType<typeof routeMap>, openPage: (address: string) => void) {
   const { data, reduced } = tower;
   const { coreDown, automationsDown } = data;
   const dialog = $<HTMLDialogElement>('#dialog');
@@ -34,64 +31,38 @@ export function dialogs(tower: Tower, rooms: Rooms, routes: ReturnType<typeof ro
   }
   const pageButton = (label: string, page: string) => `<button class="open" data-page="${page}">${label}</button>`;
 
-  /** The buttons that act out what the room does. All of it is simulated. */
-  function replays(key: RoomKey): string {
-    switch (key) {
-      case 'admin':
-      case 'agents':
-        return play('sign-in', key, 'Simulate sign-in');
-      case 'core':
-      case 'automations':
-        return coreDown || automationsDown ? '' : choices('Try a rule', each('rule', examples));
-      case 'notifier':
-        return coreDown ? '' : choices('Test delivery · simulated', each('notifier', { push: 'Push', email: 'Email' }));
-      case 'sync':
-        return coreDown
-          ? ''
-          : choices(
-              'Replay a flight · simulated',
-              each('sync', syncFlights).filter((_, i) => !reduced || Object.keys(syncFlights)[i] !== 'pass'),
-            );
-      case 'anime':
-        return choices('Preview · simulated', each('anime', animeModes));
-      case 'gaming':
-        return choices(
-          'Choose a game · simulated',
-          Object.entries(gameDemos).map(([id, game]) => play('gaming', id, game.name)),
-        );
-      case 'cinema':
-        return choices('Choose a feature · simulated', each('cinema', cinemaFilms));
-      case 'morning':
-        return reduced ? '' : play('morning', '', 'Deliver a fresh newspaper');
-      case 'inventory':
-        return choices('Replay inventory · simulated', each('inventory', stockScenes));
-      case 'bills':
-        return `<p>June · ${rooms.bills.summary()}</p>` + choices('Preview billing · simulated', each('bills', rooms.bills.scenes()));
-      case 'activities':
-        return choices(
-          'Replay an activity · simulated',
-          Object.entries(outings).map(([id, outing]) => play('activities', id, outing.name)),
-        );
-      case 'mail':
-        return coreDown || automationsDown ? '' : play('mail', '', 'Watch a letter arrive and get archived');
-      default:
-        return '';
-    }
-  }
-  const acts: Record<string, (value: string) => void> = {
-    'sign-in': (value) => rooms.signIn(value as 'admin' | 'agents'),
-    rule: (value) => rooms.rule(value as ExampleKind),
-    mail: () => rooms.rule('multi', true),
-    notifier: rooms.notifier.replay,
-    sync: rooms.sync.replay,
-    anime: rooms.anime.replay,
-    gaming: rooms.gaming.replay,
-    cinema: rooms.cinema.replay,
-    morning: rooms.morning.replay,
-    inventory: rooms.inventory.replay,
-    bills: rooms.bills.replay,
-    activities: rooms.activities.replay,
+  /** What can be acted out in the parts of the building, and how. All of it is simulated. */
+  const tryRule: RoomDrive = {
+    replays: () => (coreDown || automationsDown ? null : { heading: 'Try a rule', choices: examples }),
+    replay: (value) => tower.rule(value as ExampleKind),
   };
+  const signIn = (from: 'admin' | 'agents'): RoomDrive => ({
+    replays: () => ({ choices: { [from]: 'Simulate sign-in' } }),
+    replay: () => parts.signIn(from),
+  });
+  const acts: Record<RoomKey, RoomDrive | undefined> = {
+    admin: signIn('admin'),
+    agents: signIn('agents'),
+    core: tryRule,
+    automations: tryRule,
+    notifier: {
+      replays: () => (coreDown ? null : { heading: 'Test delivery · simulated', choices: { push: 'Push', email: 'Email' } }),
+      replay: parts.notifier.replay,
+    },
+    sync: {
+      replays: () => {
+        if (coreDown) return null;
+        const flights = Object.entries(syncFlights).filter(([id]) => !reduced || id !== 'pass');
+        return { heading: 'Replay a flight · simulated', choices: Object.fromEntries(flights) };
+      },
+      replay: parts.sync.replay,
+    },
+  };
+  const driveOf = (key: RoomKey) => rooms.get(key) ?? acts[key];
+  function replays(key: RoomKey): string {
+    const offered = driveOf(key)?.replays?.();
+    return offered ? buttons(key, offered) : '';
+  }
 
   function openRoom(key: RoomKey, mind?: MindKey) {
     const room = data.rooms[key];
@@ -121,8 +92,9 @@ export function dialogs(tower: Tower, rooms: Rooms, routes: ReturnType<typeof ro
               .join('')
           : key === 'core' && coreDown
             ? ''
-            : `<p>${mind ? 'Brain lab' : room.about}</p>`) +
-        (key === 'notifier' ? `<div id="dispatch-history" aria-live="polite">${rooms.notifier.history()}</div>` : summary ? `<p><b>${summary}</b></p>` : '') +
+            : `<p>${mind ? room.name : room.about}</p>`) +
+        (key === 'notifier' ? `<div id="dispatch-history" aria-live="polite">${parts.notifier.history()}</div>` : summary ? `<p><b>${summary}</b></p>` : '') +
+        (tower.has(key) ? '' : '<p>This room is not in the tower. The pencil at the top adds it.</p>') +
         (mind ? '' : replays(key)) +
         (key === 'core' ? queueDetails(data) : '') +
         routes.list(key) +
@@ -156,7 +128,7 @@ export function dialogs(tower: Tower, rooms: Rooms, routes: ReturnType<typeof ro
   function openPart(part: SVGElement, mind?: MindKey) {
     if (part.dataset.ext) openOutside(part.dataset.ext);
     else if (part.dataset.key === 'journal') openJournal();
-    else openRoom(part.dataset.key as RoomKey, mind);
+    else openRoom(part.dataset.key!, mind);
   }
 
   const issues = () =>
@@ -176,10 +148,11 @@ export function dialogs(tower: Tower, rooms: Rooms, routes: ReturnType<typeof ro
     if (button === null) return;
     const { page, play: name, value, route, issue } = button.dataset;
     if (page) openPage(page);
-    else if (name) acts[name](value ?? '');
+    else if (name) driveOf(name)?.replay?.(value ?? '');
     else if (route) routes.trace(Number(route));
     else if (issue) {
-      const part = byId<SVGGraphicsElement>('room-' + issue);
+      const part = document.getElementById('room-' + issue) as Element as SVGGraphicsElement | null;
+      if (part === null) return openRoom(issue);
       dialog.close();
       part.scrollIntoView({ block: 'center' });
       part.focus({ preventScroll: true });

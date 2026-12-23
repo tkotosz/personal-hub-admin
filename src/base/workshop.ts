@@ -3,7 +3,7 @@ import { $, set } from './dom.ts';
 import { clockFace, lampFix, person, terminal, wire } from './figures.ts';
 import { CORE_TOP, directLead, localLeads, type Point } from './layout.ts';
 import { at, brassLight, cls, coral, dot, gold, ivory, lilac, night, paper, path, rect, repeat, steel, steelLight, teal, txt } from './svg.ts';
-import { colorOf, type Tower } from './tower.ts';
+import type { Tower } from './tower.ts';
 
 export function dispenser() {
   const terminals = (
@@ -329,7 +329,7 @@ export function workshopDrive(tower: Tower) {
     set(rack, 'opacity', 1);
     set(meter, 'opacity', 1);
     set(meter, 'width', (50 * item.remaining) / 6000);
-    set($('#parked-color'), 'fill', send ? gold : colorOf(item.event.from, teal));
+    set($('#parked-color'), 'fill', send ? gold : (tower.colorOf(item.event.from) ?? teal));
     set($('#pause-mark'), 'opacity', send ? 0 : 1);
     set($('#resume-mark'), 'opacity', send ? 1 : 0);
     const output = send ? receive(send, false) : null;
@@ -388,7 +388,7 @@ export function workshopDrive(tower: Tower) {
     if (t < 600) release(tower.reduced ? 0 : Math.min(ramp(-130, 180), 1 - ramp(350, 200)), 1 - ramp(0, 440));
     let x = 82 + 78 * belt;
     let y = 145 + 43 * input * input;
-    let color = colorOf(event.from, gold),
+    let color = tower.colorOf(event.from) ?? gold,
       stamped = false,
       size = forming;
     room.classList.add('running');

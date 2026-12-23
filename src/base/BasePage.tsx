@@ -3,6 +3,7 @@ import type { PageProps } from '../shell/Shell.tsx';
 import { usePageStyles } from '../ui/pageStyles.ts';
 import styles from './base.css?inline';
 import { demoData } from './demo.ts';
+import { ROOMS } from './rooms.ts';
 import { startTower } from './tower.ts';
 
 const theme = { light: '#141728', dark: '#141728' };
@@ -20,7 +21,7 @@ type Props = { coreDown: boolean; automationsDown: boolean; navigate: (to: strin
 const TowerView = memo(function TowerView({ coreDown, automationsDown, navigate }: Props) {
   const go = useRef(navigate);
   go.current = navigate;
-  useEffect(() => startTower(demoData({ coreDown, automationsDown }), (address) => go.current(address)), [coreDown, automationsDown]);
+  useEffect(() => startTower(demoData({ coreDown, automationsDown }), ROOMS, (address) => go.current(address)), [coreDown, automationsDown]);
 
   return (
     <div id="base">

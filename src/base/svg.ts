@@ -25,11 +25,12 @@ export const rand = (n: number): number => {
   return Math.floor((seed / 2147483647) * n);
 };
 export const pick = <T>(list: T[]): T => list[rand(list.length)];
-/** Draws with the random numbers from their start, whatever was drawn before. */
-export function fromStart<T>(draw: () => T): T {
-  seed = SEED;
+/** Draws with the random numbers from a given start, whatever was drawn before: the same start gives the same picture. */
+export function fromSeed<T>(start: number, draw: () => T): T {
+  seed = start;
   return draw();
 }
+export const fromStart = <T>(draw: () => T): T => fromSeed(SEED, draw);
 
 export const rect = (x: number, y: number, w: number, h: number, fill: string, r = 0, extra = '') =>
   `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}" ${extra}/>`;

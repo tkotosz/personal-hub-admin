@@ -232,10 +232,17 @@ and Close returns to Home. Everything it shows is made up so far (`demo.ts`); th
 
 - **React stays outside.** `BasePage.tsx` renders the empty frame once. `startTower` (`tower.ts`) draws the tower as one SVG
   string, moves it, and returns the function that stops it: frames, timers, listeners and observers all end with it.
-- **A file per room** holds its drawing (`…Art`) and, where something moves, its drive (`…Drive`) with a `tick(dt)` the tower
-  calls each frame. What a room reaches of the tower around it is the type `Tower`; where the rooms and wires are is in `layout.ts`.
-- **The drawing uses seeded random numbers** (`svg.ts`), so it is the same picture every time. A new call to `rand` changes
-  every random detail drawn after it.
+- **The building is fixed, the rooms are not.** Roof, control room with the automations workshop, basement, walls, lifts and
+  wires are always there. The rooms between them are a list: `buildingOf` (`layout.ts`) calculates the floors, wires, lift stops and
+  the tower's height from it. A room takes a whole floor or half of one; beside a half one without a neighbor stands an empty room.
+- **A room is one definition** (`RoomDefinition`, `room.ts`) in a file of its own: name, page, size, colors, drawing (`…Art`),
+  its links for the map, and its drive (`…Drive`): what moves, what it does when something happens, what can be replayed. To add a
+  room, write one and put it into the list in `rooms.ts`; its made-up sign and lamp go into `demo.ts`. What a room reaches of the tower
+  around it is the type `Tower`.
+- **A room that is not in the tower** gets no light and sends none: events for it end at the core, its own ones start there.
+  What needs attention in it is still listed.
+- **The drawing uses seeded random numbers** (`svg.ts`), so it is the same picture every time. Each room starts from its own
+  `seed`, so it looks the same wherever it stands; another call to `rand` or `pick` in it changes its random details drawn after that.
 - **Text goes into HTML unescaped.** That is fine for the made-up data only: escape real names and titles before they get there.
 - **Trouble** can be looked at with `/base?core=down` (the broker is down) and `/base?automations=down`.
 - **Styles** are the page's own (`src/ui/pageStyles.ts`), under `#base`. Where the logos come from is in `icons/README.md`.

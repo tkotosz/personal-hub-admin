@@ -1,49 +1,26 @@
 import claude from './icons/claude.svg';
 import gemini from './icons/gemini.svg';
 import openai from './icons/openai.svg';
-import { lodgeArt } from './activities.ts';
-import { animeArt } from './anime.ts';
 import { basementRoom } from './basement.ts';
-import { billingArt } from './billing.ts';
-import { brainArt } from './brain.ts';
-import { cinemaArt } from './cinema.ts';
 import { controlRoom } from './control-room.ts';
-import type { RoomKey, TowerData } from './demo.ts';
+import type { TowerData } from './demo.ts';
 import { terminal, wire } from './figures.ts';
-import { gamingArt } from './gaming.ts';
-import { inventoryArt } from './inventory.ts';
-import { CEIL, CORE_IN, CORE_TOP, FLOORS, GROUND, H, MACHINES, PORTS, ROOF, skyHeight, WIRE_L, WIRE_R } from './layout.ts';
-import { libraryArt } from './library.ts';
+import { type Building, CORE_HEIGHT, CORE_IN, CORE_TOP, MACHINES, ROOF, skyHeight, WIRE_L, WIRE_R } from './layout.ts';
 import { liftShaft, liftStructure } from './lifts.ts';
-import { mailroomArt } from './mailroom.ts';
-import { morningArt } from './morning.ts';
 import { dispatchArt } from './notifier.ts';
 import { roof } from './roof.ts';
-import { type RoomArt, shell } from './room.ts';
-import { dot, gold, grad, night, oval, path, rand, rect, repeat, W } from './svg.ts';
+import { emptyRoom, shell } from './room.ts';
+import { dot, fromSeed, gold, grad, night, oval, path, rand, rect, repeat, W } from './svg.ts';
 import { flightArt, syncPad } from './sync.ts';
 import { workshopBoard } from './workshop.ts';
 
 /** The marks on the clouds, by the name of their mask. */
 const MARKS = { claude, openai, gemini };
 
-/** What is inside each room that has walls of its own. */
-const ART: Partial<Record<RoomKey, (data: TowerData) => RoomArt>> = {
-  brain: brainArt,
-  mail: () => mailroomArt,
-  activities: () => lodgeArt,
-  library: () => libraryArt,
-  cinema: () => cinemaArt,
-  gaming: () => gamingArt,
-  anime: () => animeArt,
-  bills: () => billingArt,
-  inventory: () => inventoryArt,
-  morning: () => morningArt,
-};
-
 /** The whole tower as one SVG. */
-export function draw(data: TowerData): string {
-  let s = `<svg id="svg" viewBox="-25 ${-skyHeight} ${W + 50} ${H + skyHeight}" xmlns="http://www.w3.org/2000/svg" shape-rendering="geometricPrecision">`;
+export function draw(data: TowerData, building: Building): string {
+  const { floors, ground, height } = building;
+  let s = `<svg id="svg" viewBox="-25 ${-skyHeight} ${W + 50} ${height + skyHeight}" xmlns="http://www.w3.org/2000/svg" shape-rendering="geometricPrecision">`;
   s += `<defs>
     ${Object.entries(MARKS)
       .map(
@@ -120,55 +97,58 @@ export function draw(data: TowerData): string {
   </defs>`;
   // Earth
   s +=
-    rect(-25, GROUND, W + 50, H - GROUND, 'url(#earth)') +
-    rect(-25, GROUND, W + 50, 3, '#4d6b43') +
-    repeat(60, () => rect(rand(W), GROUND - 2, 1, 2 + rand(3), '#5e8452'));
-  s += repeat(34, () => oval(rand(W), GROUND + 12 + rand(H - GROUND - 12), 1.4 + rand(3), 1 + rand(2), '#4a3636'));
+    rect(-25, ground, W + 50, height - ground, 'url(#earth)') +
+    rect(-25, ground, W + 50, 3, '#4d6b43') +
+    repeat(60, () => rect(rand(W), ground - 2, 1, 2 + rand(3), '#5e8452'));
+  s += repeat(34, () => oval(rand(W), ground + 12 + rand(height - ground - 12), 1.4 + rand(3), 1 + rand(2), '#4a3636'));
   // The tower's body, the wires behind the rooms, the rooms
-  s += rect(16, ROOF, 328, GROUND - ROOF + 2, '#20243a', 2);
-  s += liftStructure(0) + liftStructure(1);
-  s += towerWires();
+  s += rect(16, ROOF, 328, ground - ROOF + 2, '#20243a', 2);
+  s += liftStructure(building, 0) + liftStructure(building, 1);
+  s += towerWires(building);
   s += roof(data);
-  for (const [y, h, rooms] of FLOORS) {
-    if (y === CORE_TOP) s += controlRoom(data, y, h);
-    else for (const [key, box] of rooms) s += shell(data, key, box.x, y, box.w, h, ART[key]!(data));
+  s += controlRoom(data, CORE_TOP, CORE_HEIGHT) + slab(CORE_TOP + CORE_HEIGHT);
+  for (const { y, h, rooms, empty } of floors) {
+    for (const { room, box } of rooms) s += shell(data, room, box.x, y, box.w, h);
+    if (empty) s += emptyRoom(empty.x, y, empty.w, h);
     s += slab(y + h);
   }
-  s += basementRoom(data);
-  s += `<g pointer-events="none">${roomWires()}${distribution()}</g>`;
+  // The bricks and the lifts' passengers look the same whatever rooms there are.
+  return s + fromSeed(248664265, () => foreground(data, building)) + '</svg>';
+}
+/** What is in front of the rooms or below them. */
+function foreground(data: TowerData, building: Building): string {
+  let s = basementRoom(data, building.ground);
+  s += `<g pointer-events="none">${roomWires(building)}${distribution(building)}</g>`;
   s += '<g id="packets" pointer-events="none"></g>';
-  s += liftShaft(0) + liftShaft(1) + dispatchArt(data) + syncPad() + flightArt();
+  s += liftShaft(building, 0) + liftShaft(building, 1) + dispatchArt(data) + syncPad() + flightArt();
   // Suspend the board in front of the routes and their moving pulses.
-  s += '<g id="trace" pointer-events="none"></g>' + workshopBoard(data) + '</svg>';
-  return s;
+  return s + '<g id="trace" pointer-events="none"></g>' + workshopBoard(data);
 }
 export const slab = (y: number) =>
   rect(16, y, 328, 8, '#4a4f68', 1) + rect(16, y, 328, 1.5, '#7a809c') + repeat(14, (i) => dot(28 + i * 22.6, y + 4.6, 0.8, '#ffffff33'));
 
-export function towerWires() {
-  let s = wire(PORTS.connections.slice(0, 3));
+export function towerWires({ ports, ceiling, floors }: Building) {
+  let s = wire(ports.connections!.slice(0, 3));
   for (const x of [WIRE_L, WIRE_R])
     s += wire([
       [x, ROOF + 4],
-      [x, CEIL],
+      [x, ceiling],
     ]);
-  const elsewhere: RoomKey[] = [...MACHINES, 'journal', 'admin', 'agents', 'core', 'connections', 'automations'];
-  for (const key of Object.keys(PORTS) as RoomKey[]) {
-    if (elsewhere.includes(key)) continue;
-    const branch = PORTS[key].slice(0, 2);
+  for (const key of ['sync', 'notifier', ...floors.flatMap(({ rooms }) => rooms.map(({ room }) => room.key))]) {
+    const branch = ports[key]!.slice(0, 2);
     s += wire(branch) + terminal(branch[1]);
   }
   return s;
 }
 // Gold lines show access to credentials. The grey wires carry broker events.
-export const consumers = ['mail', 'activities', 'sync', 'notifier', 'files'] as const;
-export function distribution() {
+export function distribution({ ports, floors, ceiling }: Building) {
   let s = '';
-  for (const key of consumers) {
-    const [x, y] = PORTS[key][0];
+  const rooms = floors.flatMap((floor) => floor.rooms).filter(({ room }) => room.usesKeys);
+  for (const key of [...rooms.map(({ room }) => room.key), 'sync', 'notifier', 'files']) {
+    const [x, y] = ports[key]![0];
     const side = x < 180 ? 4 : 356;
     const [pinX, pinY] = key === 'files' ? [x + 6, y] : key === 'sync' || key === 'notifier' ? [side, y] : [x, y - 6];
-    const d = key === 'files' ? `M180 168V180H4V${CEIL - 6}H${pinX}V${pinY}` : `M180 168V180H${side}V${pinY}H${pinX}`;
+    const d = key === 'files' ? `M180 168V180H4V${ceiling - 6}H${pinX}V${pinY}` : `M180 168V180H${side}V${pinY}H${pinX}`;
     s +=
       `<g id="feed-${key}">` +
       path(d, 'none', '#281f31', 4) +
@@ -180,17 +160,17 @@ export function distribution() {
   return s;
 }
 
-export function roomWires() {
+export function roomWires({ ports, ceiling }: Building) {
   let s =
     wire([
-      [WIRE_L, CEIL],
-      [WIRE_R, CEIL],
-    ]) + wire(PORTS.journal.slice(0, 2));
+      [WIRE_L, ceiling],
+      [WIRE_R, ceiling],
+    ]) + wire(ports.journal!.slice(0, 2));
   for (const x of [WIRE_L, WIRE_R]) {
     s += terminal([x, CORE_IN]);
   }
   for (const key of MACHINES) {
-    const [pin, junction] = PORTS[key];
+    const [pin, junction] = ports[key]!;
     s += wire([junction, pin]) + terminal(junction) + terminal(pin);
   }
   return s;

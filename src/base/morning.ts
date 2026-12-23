@@ -1,3 +1,5 @@
+import type { RoomDefinition, RoomDrive } from './room.ts';
+import { link } from './routes.ts';
 import { $, find, set } from './dom.ts';
 import { person, poster, win } from './figures.ts';
 import { phase } from './motion.ts';
@@ -116,7 +118,7 @@ export function morningArt(w: number, h: number, F: number) {
   return s;
 }
 
-export function morningDrive(tower: Tower) {
+function morningDrive(tower: Tower): RoomDrive {
   const sheet = $('#fresh-paper'),
     ticker = $('#news-ticker'),
     mouth = $('#news-mouth');
@@ -175,5 +177,25 @@ export function morningDrive(tower: Tower) {
     tick(0);
   }
   tick(0);
-  return { deliver, tick, replay };
+  return {
+    tick: tower.reduced ? undefined : tick,
+    happened: (event) => {
+      if (event.type === 'sync.item.received') deliver();
+    },
+    replays: () => (tower.reduced ? null : { choices: { paper: 'Deliver a fresh newspaper' } }),
+    replay,
+  };
 }
+
+/** Breakfast with the morning edition. */
+export const morning: RoomDefinition = {
+  key: 'morning',
+  name: 'Morning News',
+  about: 'The morning edition: news, videos and the cinema calendar from the followed sources.',
+  page: '/morning',
+  seed: 201015559,
+  wall: '#564454',
+  art: () => morningArt,
+  routes: [link('Access', 'Morning edition', 'sync', 'morning'), link('Planned', 'Linked memories', 'morning', 'brain')],
+  drive: morningDrive,
+};

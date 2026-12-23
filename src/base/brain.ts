@@ -1,7 +1,8 @@
-import type { MindKey, TowerData } from './demo.ts';
+import type { HubEvent, MindKey, TowerData } from './demo.ts';
 import { deskAt, lampFix, person } from './figures.ts';
-import { TANKS } from './layout.ts';
-import type { RoomArt } from './room.ts';
+import { type Point, viaLeft, viaRight } from './layout.ts';
+import type { RoomArt, RoomDefinition } from './room.ts';
+import { event, link } from './routes.ts';
 import { at, brass, brassLight, cls, coral, dot, gold, ivory, lilac, night, oval, paper, path, rand, rect, repeat, steelLight, teal, txt } from './svg.ts';
 
 /** Each mind's tank: the gradients of its brain and glow, and the edge of the brain. */
@@ -12,7 +13,10 @@ const LOOKS: Record<MindKey, { color: string; edge: string; glow: string }> = {
   gemini: { color: 'pink', edge: '#983455', glow: 'light' },
 };
 
-export const brainArt =
+/** The middle of each mind's tank. */
+const TANKS: Record<MindKey, number> = { owner: 39, claude: 104, chatgpt: 216, gemini: 281 };
+
+const brainArt =
   ({ minds }: TowerData): RoomArt =>
   (_w, _h, F) => {
     let s = lampFix(160, F) + path('M39 24V19H281V24', 'none', brassLight, 1.4);
@@ -86,3 +90,39 @@ function brainShape(color: string, edge: string, size: number) {
     path('M-27 -17Q-25 -21 -22 -21M-15 -24Q-10 -28 -6 -24', 'none', '#fffcf596', 2);
   return `<g transform="scale(${size})">${half}<g transform="scale(-1 1)">${half}</g></g>`;
 }
+
+/** The outer tanks are wired through the wall beside them, the inner ones through the ceiling. */
+function tankWay({ tank = 'owner' }: HubEvent, top: number): Point[] {
+  const x = 20 + TANKS[tank];
+  const middle = top + 68;
+  if (tank === 'owner') return [[x, middle], ...viaLeft(middle)];
+  if (tank === 'gemini') return [[x, middle], ...viaRight(middle)];
+  return [[x, middle], [x, top - 4], ...viaRight(top - 4).slice(1)];
+}
+
+/** A tank for each mind, and the review pile on the desk. */
+export const brain: RoomDefinition = {
+  key: 'brain',
+  name: 'Brain lab',
+  about: 'Memories, linked: your mind and one for each agent, Claude, ChatGPT and Gemini. The papers on the desk are the review pile.',
+  page: '/brain/memories',
+  seed: 2080837744,
+  height: 142,
+  wall: '#2f2a40',
+  art: brainArt,
+  way: tankWay,
+  routes: [
+    event('brain', 'search', 'Memory indexed'),
+    event('search', 'brain', 'Reindex requested'),
+    event('brain', 'automations', 'Check event against rules'),
+    link('Access', 'Agent tools', 'agents', 'brain'),
+    link('Access', 'Owner access', 'admin', 'brain'),
+    ...['sync', 'automations', 'files', 'journal'].map((part) => link('Planned', 'Linked memories', part, 'brain')),
+  ],
+  drive: ({ pulse }) => ({
+    // A memory saved bubbles its tank, a read one streams.
+    arrive: ({ tank, read }) => {
+      if (tank) pulse('tank-' + tank, read ? 'stream' : 'burst', 3200);
+    },
+  }),
+};

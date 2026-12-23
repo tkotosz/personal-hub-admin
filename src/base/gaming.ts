@@ -1,3 +1,5 @@
+import type { RoomDefinition, RoomDrive } from './room.ts';
+import { event, link } from './routes.ts';
 import { $, find, set } from './dom.ts';
 import { at, cls, coral, dot, gold, grad, ivory, lilac, night, oval, path, rect, repeat, steel, steelLight, teal } from './svg.ts';
 import { type Tower } from './tower.ts';
@@ -145,7 +147,7 @@ export function gameScreen(id: string) {
   );
 }
 
-export function gamingDrive(tower: Tower) {
+function gamingDrive(tower: Tower): RoomDrive {
   const den = $('#game-den'),
     screen = $('#mini-game'),
     fans = den.querySelectorAll('.pc-fan');
@@ -227,5 +229,22 @@ export function gamingDrive(tower: Tower) {
     show(id);
   }
   show('racing');
-  return { tick, replay };
+  return {
+    tick: tower.reduced ? undefined : tick,
+    replays: () => ({ heading: 'Choose a game · simulated', choices: Object.fromEntries(Object.entries(gameDemos).map(([id, { name }]) => [id, name])) }),
+    replay,
+  };
 }
+
+/** Someone at the computer, playing a small game that really moves. */
+export const gaming: RoomDefinition = {
+  key: 'gaming',
+  name: 'Gaming Room',
+  about: 'Games in the Media collection, including Steam imports. Pick a game to preview it on the monitor.',
+  page: '/media?kind=GAME',
+  seed: 715575438,
+  color: '#ff9ed2',
+  art: () => gamingArt,
+  routes: [event('gaming', 'search', 'Search index update'), link('Planned', 'Linked memories', 'gaming', 'brain')],
+  drive: gamingDrive,
+};
