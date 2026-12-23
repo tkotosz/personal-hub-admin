@@ -96,6 +96,9 @@ type File {
   """
   size: Float!
   mediaType: String!
+  """
+  Empty for a file Google Drive knows no SHA-256 of (one a Google Takeout put there).
+  """
   sha256: String!
   createdAt: DateTime!
   """
@@ -385,15 +388,6 @@ type Query {
   heartTrend(by: WeightTrendPeriod! = WEEK, from: String, to: String): [HeartTrendPoint!]!
   healthStatus: HealthStatus!
   """
-  Newest first. Deleted greetings are left out.
-  """
-  greetings(first: Int = 20, after: String): GreetingConnection!
-  greeting(id: ID!): Greeting
-  """
-  Soft-deleted greetings, most recently deleted first; restorable for 30 days, then purged.
-  """
-  deletedGreetings(first: Int = 20, after: String): GreetingConnection!
-  """
   An item (a deleted one too, to restore it).
   """
   item(id: ID!): Item
@@ -452,6 +446,33 @@ type Query {
   A message by its Gmail id; null when there is none.
   """
   mailMessage(messageId: String!): MailMessage
+  """
+  The newest conversations matching a search (Gmail's search language), at most 50 at once. It starts
+  from the newest each time, because sorting changes what matches: name the conversations already
+  seen in exclude.
+  """
+  mailConversations(
+    search: String = ""
+    labelIds: [String!] = []
+    exclude: [String!] = []
+    first: Int = 15
+  ): MailConversationBatch!
+  """
+  Gmail's estimate of how many conversations match a search.
+  """
+  mailConversationEstimate(search: String = "", labelIds: [String!] = []): Int!
+  """
+  A conversation in full; null when there is none.
+  """
+  mailConversation(conversationId: String!): MailConversationDetails
+  """
+  The labels the owner made, by name.
+  """
+  mailLabels: [MailLabel!]!
+  """
+  The numbers of a label, one of Gmail's own (INBOX) too; null when there is none.
+  """
+  mailLabelCount(labelId: String!): MailLabelCount
   """
   Entries in the order asked (newest added first by default); filtered by kinds, statuses, the least rating out of 10 (then only rated ones), words and the day finished from.
   """
@@ -566,7 +587,7 @@ type Query {
   ): SyncAnimeConnection!
   syncUnmatchedAnime: SyncUnmatchedAnime!
   """
-  Regional cinema openings, inclusive YYYY-MM-DD bounds within the current Budapest calendar.
+  Cinema openings of a country from this Budapest week on, inclusive YYYY-MM-DD bounds: HU as far as the distributors plan (more than a year), US 30 days.
   """
   syncReleases(
     region: SyncRegion!
@@ -912,20 +933,6 @@ type Mutation {
   Asks Garmin again within seconds instead of within the hour: for the last 30 days, or for the whole history (which finds older weigh-ins, nights and heart rates corrected in Garmin).
   """
   syncHealth(wholeHistory: Boolean = false): SyncHealthPayload!
-  createGreeting(input: CreateGreetingInput!): GreetingPayload!
-  updateGreeting(input: UpdateGreetingInput!): GreetingPayload!
-  """
-  Copies the greeting to the public read model (again, if it was already published).
-  """
-  publishGreeting(id: ID!): GreetingPayload!
-  """
-  Soft delete; also removes the public copy.
-  """
-  deleteGreeting(id: ID!): GreetingPayload!
-  """
-  Undo a delete (within 30 days). The greeting comes back as a draft.
-  """
-  restoreGreeting(id: ID!): GreetingPayload!
   """
   A purchase with its items in one go.
   """
@@ -975,6 +982,21 @@ type Mutation {
   (MISSING_SCOPE: the connection lacks gmail.modify).
   """
   updateMailMessage(input: UpdateMailMessageInput!): UpdateMailMessagePayload!
+  """
+  Changes conversations as the owner sorts them. One that Gmail refuses does not stop the others.
+  Nothing is deleted: Gmail empties its trash after 30 days. No event is announced, as for what the
+  owner does in Gmail. userErrors: INVALID (then nothing changed), and the connection's problems.
+  """
+  changeMailConversations(input: ChangeMailConversationsInput!): ChangeMailConversationsPayload!
+  """
+  Makes a label. userErrors: INVALID, EXISTS, and the connection's problems.
+  """
+  createMailLabel(input: CreateMailLabelInput!): CreateMailLabelPayload!
+  """
+  Asks the sender of a conversation to stop sending, where its mail offers to with one request
+  (unsubscribe.way ONE_CLICK). userErrors: NOT_OFFERED, NOT_FOUND, and the connection's problems.
+  """
+  unsubscribeMailConversation(input: UnsubscribeMailConversationInput!): UnsubscribeMailConversationPayload!
   """
   Starts or renews the watch now, then reads the history once.
   """
@@ -1090,7 +1112,7 @@ type Mutation {
   """
   chooseSyncReleaseName(input: ChooseSyncReleaseNameInput!): SyncAnimePayload!
   """
-  Fetches a source now, whether it is on or not; Goodreads and IMDb exports, discovery scans, YouTube checks and TMDB refreshes are queued.
+  Fetches a source now, whether it is on or not; Goodreads and IMDb exports, discovery scans, YouTube checks, TMDB refreshes, the Hungarian cinema schedule and the source anime are queued.
   """
   fetchSyncSource(id: ID!): FetchSyncSourcePayload!
   """
@@ -2668,18 +2690,6 @@ type WeighInConnection {
 }
 
 """
-How long a trend's periods are, of weight, sleep and heart rate alike.
-"""
-enum WeightTrendPeriod {
-  DAY
-  """
-  From Monday.
-  """
-  WEEK
-  MONTH
-}
-
-"""
 A day, a week or a month with a weigh-in in it.
 """
 type WeightTrendPoint {
@@ -2772,16 +2782,6 @@ type SleepTrendPoint {
   awakeMinutes: Int
   score: Float
   averageHeartRate: Float
-}
-
-"""
-How the last week's heart rate variability compares to the owner's usual range, as Garmin sees it.
-"""
-enum HrvStatus {
-  BALANCED
-  UNBALANCED
-  LOW
-  POOR
 }
 
 """
@@ -2887,35 +2887,6 @@ type HealthStatus {
 
 type SyncHealthPayload {
   status: HealthStatus
-  userErrors: [UserError!]!
-}
-
-"""
-A greeting as the admin sees it: drafts, published and deleted ones.
-"""
-type Greeting {
-  id: ID!
-  message: String!
-  createdAt: DateTime!
-  updatedAt: DateTime!
-  """
-  When the public copy was last written; null while it is a draft.
-  """
-  publishedAt: DateTime
-  """
-  Soft delete: set when deleted.
-  """
-  deletedAt: DateTime
-}
-
-type GreetingConnection {
-  nodes: [Greeting!]!
-  pageInfo: PageInfo!
-  totalCount: Int!
-}
-
-type GreetingPayload {
-  greeting: Greeting
   userErrors: [UserError!]!
 }
 
@@ -3397,6 +3368,96 @@ type MailAttachment {
   size: Int!
 }
 
+"""
+A conversation of the owner's Gmail in brief, for sorting mail: its latest message stands for all of
+it. Read from Gmail now (mail keeps no copy).
+"""
+type MailConversation {
+  """
+  Gmail's thread id.
+  """
+  conversationId: String!
+  from: MailAddress
+  subject: String!
+  lastMessageAt: DateTime!
+  """
+  The start of the latest message, as Gmail gives it.
+  """
+  preview: String!
+  messageCount: Int!
+  hasAttachment: Boolean!
+  """
+  The labels of all its messages together, by Gmail's label id (INBOX, UNREAD, Label_7, …).
+  """
+  labelIds: [String!]!
+  """
+  The newest way to unsubscribe that one of its messages offers; null when none does.
+  """
+  unsubscribe: MailUnsubscribe
+}
+
+type MailUnsubscribe {
+  way: MailUnsubscribeWay!
+  """
+  The address to open (WEB, MAIL) or to send the request to (ONE_CLICK).
+  """
+  address: String!
+}
+
+type MailConversationBatch {
+  """
+  Newest first.
+  """
+  nodes: [MailConversation!]!
+  hasMore: Boolean!
+}
+
+"""
+A conversation with its messages in full, newest first.
+"""
+type MailConversationDetails {
+  conversationId: String!
+  subject: String!
+  messages: [MailConversationMessage!]!
+}
+
+type MailConversationMessage {
+  messageId: String!
+  from: MailAddress
+  to: [MailAddress!]!
+  cc: [MailAddress!]!
+  sentAt: DateTime!
+  preview: String!
+  """
+  The HTML body as it was sent: show it only in a sandbox without scripts.
+  """
+  html: String
+  """
+  The plain-text body, where there is no HTML one.
+  """
+  text: String
+  attachments: [MailAttachment!]!
+}
+
+"""
+A label the owner made.
+"""
+type MailLabel {
+  labelId: String!
+  name: String!
+}
+
+"""
+A label's exact numbers of conversations.
+"""
+type MailLabelCount {
+  conversations: Int!
+  """
+  Those with an unread message.
+  """
+  unread: Int!
+}
+
 type SaveMailAttachmentPayload {
   """
   The file's id in the hub's files.
@@ -3423,6 +3484,24 @@ type UpdateMailMessagePayload {
   The message's label names afterwards.
   """
   labels: [String!]
+  userErrors: [UserError!]!
+}
+
+type ChangeMailConversationsPayload {
+  """
+  Those Gmail refused to change, or that are gone; the others changed.
+  """
+  failedConversationIds: [String!]!
+  userErrors: [UserError!]!
+}
+
+type CreateMailLabelPayload {
+  label: MailLabel
+  userErrors: [UserError!]!
+}
+
+type UnsubscribeMailConversationPayload {
+  answer: MailSenderAnswer
   userErrors: [UserError!]!
 }
 
@@ -3841,7 +3920,7 @@ type PhotoImport {
   """
   directory: String!
   """
-  Whether the directory is deleted once every part of it was read.
+  Whether the directory is deleted once every part of it was read (one without a photo is kept).
   """
   deletesTakeout: Boolean!
   requestedAt: DateTime!
@@ -4327,7 +4406,7 @@ type FetchSyncSourcePayload {
   """
   announced: Boolean!
   """
-  Goodreads and IMDb exports, discovery scans, YouTube checks and TMDB refreshes run in the background.
+  Goodreads and IMDb exports, discovery scans, YouTube checks, TMDB refreshes and the Hungarian cinema schedule run in the background.
   """
   queued: Boolean!
   """
@@ -4363,11 +4442,6 @@ type SyncOpeningConnection {
   failed: Boolean!
   stale: Boolean!
   source: SyncSource!
-}
-
-enum SyncAnimeList {
-  WATCHING
-  PLANNED
 }
 
 type SyncAnime {
@@ -4422,14 +4496,6 @@ type SyncUnmatchedAnime {
 type SyncAnimePayload {
   anime: SyncAnime
   userErrors: [UserError!]!
-}
-
-input ChooseSyncReleaseNameInput {
-  malId: ID!
-  """
-  One of the names seen among the uploads.
-  """
-  releaseName: String!
 }
 
 type SyncDiscoveryStats {
@@ -5021,6 +5087,28 @@ enum CredentialStatus {
   FAILING
 }
 
+"""
+How long a trend's periods are, of weight, sleep and heart rate alike.
+"""
+enum WeightTrendPeriod {
+  DAY
+  """
+  From Monday.
+  """
+  WEEK
+  MONTH
+}
+
+"""
+How the last week's heart rate variability compares to the owner's usual range, as Garmin sees it.
+"""
+enum HrvStatus {
+  BALANCED
+  UNBALANCED
+  LOW
+  POOR
+}
+
 enum ItemAcquired {
   BOUGHT
   GIFT
@@ -5100,6 +5188,30 @@ enum ServiceHealth {
   Nobody knows: the alerts have not answered for 10 minutes, or nothing is measured.
   """
   UNKNOWN
+}
+
+enum MailUnsubscribeWay {
+  """
+  One request, without anything to fill in (RFC 8058).
+  """
+  ONE_CLICK
+  """
+  A web page to open.
+  """
+  WEB
+  """
+  An email to send (a mailto address).
+  """
+  MAIL
+}
+
+"""
+What the sender's server said.
+"""
+enum MailSenderAnswer {
+  ACCEPTED
+  REFUSED
+  UNREACHABLE
 }
 
 """
@@ -5325,10 +5437,11 @@ enum SyncSourceKind {
   Movie and series releases from nCore. Requires the ncore connection.
   """
   NCORE
-  TMDB
-  IMDBDISCOVERY
-  YOUTUBE
+  """
+  The Google Takeouts in the owner's Google Drive (coded; needs the Google Drive connection): each is an export, moved into the hub's photos/imports/.
+  """
   TAKEOUT
+  TMDB
   """
   The Hungarian cinema calendar (coded; no connection), from the film distributors' weekly schedule: each new film, moved date and opening within 7 days is an item.
   """
@@ -5337,6 +5450,8 @@ enum SyncSourceKind {
   The owner's anime among what the source nyaa brought in (coded; asks nothing outside): every new episode of one being watched, the first upload of one planned.
   """
   ANIME
+  IMDBDISCOVERY
+  YOUTUBE
 }
 
 """
@@ -5356,6 +5471,11 @@ enum SyncItemLink {
 enum SyncRegion {
   HU
   US
+}
+
+enum SyncAnimeList {
+  WATCHING
+  PLANNED
 }
 
 enum RenderJobState {
@@ -6166,15 +6286,6 @@ input RevokeCredentialGrantInput {
   service: String!
 }
 
-input CreateGreetingInput {
-  message: String!
-}
-
-input UpdateGreetingInput {
-  id: ID!
-  message: String!
-}
-
 """
 An amount: 24.99 or 412300 (spaces and a decimal comma allowed, at most two decimals); the owner's currency (HUF) unless given.
 """
@@ -6452,6 +6563,43 @@ input UpdateMailMessageInput {
   Label names to take away.
   """
   removeLabels: [String!] = []
+}
+
+input ChangeMailConversationsInput {
+  """
+  1 to 50, each conversation once.
+  """
+  changes: [MailConversationChangeInput!]!
+}
+
+"""
+What changes of a conversation, every message of it. Labels go by Gmail's label id.
+"""
+input MailConversationChangeInput {
+  conversationId: String!
+  """
+  INBOX puts it back in the inbox, UNREAD marks it unread, STARRED, IMPORTANT, or a label of the owner's.
+  """
+  addLabelIds: [String!] = []
+  """
+  INBOX archives it, UNREAD marks it read.
+  """
+  removeLabelIds: [String!] = []
+  """
+  true moves it to the trash once its labels changed; false takes it out first; left out: as it is.
+  """
+  trash: Boolean
+}
+
+input CreateMailLabelInput {
+  """
+  1 to 225 characters; a slash puts it under another label.
+  """
+  name: String!
+}
+
+input UnsubscribeMailConversationInput {
+  conversationId: String!
 }
 
 input MediaLinkInput {
@@ -6740,6 +6888,14 @@ input UpdateSyncSourceInput {
   Which field of a feed's items is their page, from the next fetch on (items kept keep theirs).
   """
   itemLink: SyncItemLink
+}
+
+input ChooseSyncReleaseNameInput {
+  malId: ID!
+  """
+  One of the names seen among the uploads.
+  """
+  releaseName: String!
 }
 
 input RenderSettingInput {

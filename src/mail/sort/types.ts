@@ -1,0 +1,139 @@
+import type { Pile as DeckPile, Swipe as DeckSwipe } from '@tkotosz/deck-kit/model';
+export { directions, type Direction } from '@tkotosz/deck-kit/model';
+/** What the user can do with a conversation. */
+export type ActionId =
+  | 'markRead'
+  | 'markUnread'
+  | 'archive'
+  | 'delete'
+  | 'star'
+  | 'important'
+  | 'addLabel'
+  | 'removeLabel'
+  | 'removeAllLabels'
+  | 'read'
+  | 'skip'
+  | 'unsubscribe';
+
+/**
+ * The actions a swipe can do, in the order Settings offers them. Unsubscribe is left out: only some conversations offer
+ * it, so it is a button in the read view.
+ */
+export const gestureActionIds: readonly ActionId[] = [
+  'markRead',
+  'markUnread',
+  'archive',
+  'delete',
+  'star',
+  'important',
+  'addLabel',
+  'removeLabel',
+  'removeAllLabels',
+  'read',
+  'skip',
+];
+
+/** Actions that only work on their own: Read opens the conversation, Skip does nothing. */
+export const standaloneActionIds: readonly ActionId[] = ['read', 'skip'];
+
+/** A Gmail label the user made, such as "Later". */
+export interface GmailLabel {
+  id: string;
+  name: string;
+}
+
+/** How the sender lets the reader unsubscribe: one request the hub sends, a page to open, or an email to send. */
+export type Unsubscribe = { way: 'ONE_CLICK' | 'WEB' | 'MAIL'; address: string };
+
+export interface Person {
+  name: string;
+  address: string;
+}
+
+/** A conversation as the deck shows it: the latest message stands for the whole thread. */
+export interface MailCard {
+  conversationId: string;
+  from: Person;
+  subject: string;
+  /** The latest message's time, in ISO 8601. */
+  date: string;
+  preview: string;
+  messageCount: number;
+  hasAttachment: boolean;
+  /** The labels of all its messages together, such as INBOX and UNREAD. */
+  labelIds: string[];
+  /** The newest way to unsubscribe that one of its messages offers, if any. */
+  unsubscribe: Unsubscribe | null;
+}
+
+/** One change to a conversation in Gmail. */
+export type MailStep = { op: 'modify'; add: string[]; remove: string[] } | { op: 'trash' } | { op: 'untrash' };
+
+/** One thing a swipe does. Add label and Remove label name their label. */
+export interface Action {
+  id: ActionId;
+  label?: GmailLabel;
+}
+
+/** What one swipe does: one or more actions, applied together and undone together. */
+export interface Swipe extends DeckSwipe<Action> {
+  /** The actions also cover the sender's other conversations in the pile, with one undo. */
+  allFromSender: boolean;
+}
+
+/** Which conversations a pile holds; every filter set must match. */
+export interface PileFilters {
+  read: 'unread' | 'read' | 'any';
+  where: 'inbox' | 'archived' | 'anywhere';
+  /** The conversation has every one of these labels. */
+  hasLabels: GmailLabel[];
+  /** The conversation has none of these labels. */
+  lacksLabels: GmailLabel[];
+  /** One of Gmail's inbox categories, or '' for any. */
+  category: '' | 'primary' | 'promotions' | 'social' | 'updates' | 'forums';
+  /** Only conversations older than this, such as 30 days; null for any age. */
+  olderThan: { count: number; unit: 'd' | 'm' | 'y' } | null;
+  /** A sender's address, name or domain, such as `shop.example`; '' for anyone. */
+  from: string;
+  hasAttachment: boolean;
+  /** Only conversations without any label the user made. */
+  noLabels: boolean;
+  /** Any Gmail search, added as written, such as `subject:invoice`. */
+  search: string;
+}
+
+/** A saved set of filters with its own swipes; each has a tab under the header. */
+export type Pile = DeckPile<Swipe, PileFilters>;
+export interface Settings {
+  /** In the tabs' order; the app opens on the first. There is always at least one. */
+  piles: Pile[];
+  /** Remote images in the read view load without asking. */
+  loadImages: boolean;
+}
+
+/** A thread search: Gmail's search text, and labels every thread must have (matched by id, whatever their names). */
+export interface GmailSearch {
+  q: string;
+  labelIds: string[];
+}
+
+/** One message of a conversation, for the read view. */
+export interface MessageView {
+  id: string;
+  from: Person;
+  to: Person[];
+  cc: Person[];
+  date: string;
+  preview: string;
+  /** The HTML body when the message has one. */
+  html: string | null;
+  /** The plain-text body, used when there is no HTML body. */
+  text: string | null;
+  attachments: { name: string; size: number }[];
+}
+
+export interface ConversationView {
+  subject: string;
+  /** Newest first. */
+  messages: MessageView[];
+}

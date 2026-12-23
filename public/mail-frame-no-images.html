@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <!-- The frame an email is shown in while its pictures are off: nothing loads from anywhere, no scripts.
+         The admin app fills the body (src/mail/sort/MessageBody.tsx). nginx sends the same policy. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="robots" content="noindex" />
+    <title>Email</title>
+    <style>
+      html, body { margin: 0; padding: 0; overflow: hidden; }
+      body { font: 15px/1.5 system-ui, -apple-system, 'Segoe UI', sans-serif; color: #1f2430; background: #fff; overflow-wrap: break-word; padding: 2px; }
+      img:not(table img) { max-width: 100%; height: auto; }
+      pre { white-space: pre-wrap; }
+    </style>
+  </head>
+  <body></body>
+</html>

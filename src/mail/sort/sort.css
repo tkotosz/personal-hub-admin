@@ -1,0 +1,380 @@
+/* The mail deck's own parts, on top of Deck Kit's styles (SortingPage.tsx puts both in place of the app's). */
+.mail-card-sender {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: #fff;
+  font-weight: 500;
+  font-size: 1rem;
+}
+.sender-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+.sender-text strong {
+  /* M3 title-medium. */
+  font-size: 1rem;
+  line-height: 1.5rem;
+  font-weight: 500;
+}
+.sender-text strong,
+.sender-text span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sender-text span,
+.mail-card-sender time {
+  color: var(--md-on-surface-variant);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+.mail-card-sender time {
+  align-self: flex-start;
+  white-space: nowrap;
+}
+.mail-card-subject {
+  /* M3 title-large, emphasized. */
+  font-size: 1.375rem;
+  line-height: 1.75rem;
+  font-weight: 600;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.mail-card-snippet {
+  /* M3 body-large. */
+  flex: 1;
+  min-height: 3em;
+  color: var(--md-on-surface-variant);
+  font-size: 1rem;
+  line-height: 1.5rem;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  mask-image: linear-gradient(#000 70%, transparent);
+}
+.mail-card-footer {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.mail-card-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.fact {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  padding: 0 8px;
+  border-radius: var(--shape-s);
+  background: var(--md-surface-container-highest);
+  color: var(--md-on-surface-variant);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 500;
+}
+/*
+ * Read view, laid out as Gmail does: a top bar with Back and the actions as icons, the subject as the page's title, the
+ * messages in one rounded container.
+ */
+.read-view {
+  width: 100%;
+  max-width: var(--column);
+  height: 100dvh;
+  max-height: 100dvh;
+  border-radius: 0;
+  margin: 0 auto;
+  padding: 0;
+  background: var(--md-surface);
+  box-shadow: none;
+}
+.read-top {
+  display: flex;
+  align-items: center;
+  min-height: 64px;
+  padding: calc(8px + env(safe-area-inset-top)) 4px 0;
+}
+.read-top-space {
+  flex: 1;
+}
+.read-body {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 12px 24px;
+  display: flex;
+  flex-direction: column;
+}
+.read-subject {
+  /* M3 headline-small, regular weight, as Gmail sets a subject. */
+  margin: 4px 8px 16px !important;
+  font-size: 1.5rem;
+  line-height: 2rem;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+/* Dialog titles take the focus on opening, so keyboard focus starts there; they need no ring. */
+.read-subject:focus {
+  outline: none;
+}
+.read-body .spinner {
+  align-self: center;
+  margin-top: 40px;
+}
+.read-problem {
+  color: var(--md-error);
+  margin: 0 8px !important;
+}
+/* Clipping the rounded corners lets a flex item shrink to fit, which would cut the email off instead of scrolling it. */
+.read-body > * {
+  flex-shrink: 0;
+}
+.read-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-radius: 24px;
+  overflow: hidden;
+}
+.message {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  border: 0;
+  border-radius: 4px;
+  padding: 16px;
+  background: var(--md-surface-container-lowest);
+  color: var(--md-on-surface);
+  text-align: left;
+}
+@media (prefers-color-scheme: dark) {
+  .message {
+    background: var(--md-surface-container-low);
+  }
+}
+.message.collapsed {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  font: inherit;
+}
+.message-collapsed-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.message-collapsed-text strong {
+  font-weight: 500;
+  font-size: 1rem;
+  line-height: 1.5rem;
+}
+.message-collapsed-text span,
+.message-collapsed-text strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.message-collapsed-text span,
+.message time {
+  color: var(--md-on-surface-variant);
+  font-size: 0.875rem;
+}
+.message.collapsed time {
+  align-self: flex-start;
+  white-space: nowrap;
+}
+.message-header {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.message-who {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.message-from {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.message-from strong {
+  font-size: 1rem;
+  line-height: 1.5rem;
+  font-weight: 500;
+}
+.message-from time {
+  margin-left: 4px;
+}
+.message-to {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  margin: 0 0 0 -4px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: var(--shape-xs);
+  background: transparent;
+  color: var(--md-on-surface-variant);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  text-align: left;
+}
+.message-to[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.message-details {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: -4px 0 0 !important;
+  padding: 12px 16px;
+  border-radius: var(--shape-m);
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface-variant);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+.message-details dt {
+  color: var(--md-on-surface);
+}
+.message-details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+/*
+ * Email bodies are designed for white; in the dark theme the page darkens them as Gmail does (see email-dark.ts). The
+ * frame reaches the message's edges, as Gmail gives an email nearly the screen's width.
+ */
+.message-frame {
+  width: calc(100% + 32px);
+  margin: 0 -16px;
+  border: 0;
+  display: block;
+  background: #fff;
+}
+@media (prefers-color-scheme: dark) {
+  .message-frame {
+    background: transparent;
+  }
+}
+.message-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 1rem;
+  line-height: 1.5rem;
+}
+.message-empty {
+  color: var(--md-on-surface-variant);
+}
+.show-images {
+  align-self: flex-start;
+}
+/* Attachments as small outlined cards. */
+.attachments {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.attachments li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--md-outline-variant);
+  border-radius: var(--shape-m);
+  color: var(--md-on-surface-variant);
+}
+.attachment-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.attachment-name {
+  color: var(--md-on-surface);
+  overflow-wrap: anywhere;
+}
+.attachment-size {
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+.expand-all {
+  align-self: center;
+  margin: 8px 0;
+}
+
+@media (max-width: 380px) {
+  .mail-card {
+    padding: 20px;
+  }
+}
+
+.age-field {
+  display: flex;
+  gap: 12px;
+}
+.age-field input {
+  flex: 1;
+}
+.age-field select {
+  color: var(--md-primary);
+  font-weight: 500;
+  cursor: pointer;
+}
+.age-field select:disabled {
+  color: var(--md-on-surface-variant);
+  opacity: 0.6;
+}
+.new-label-row {
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+.new-label-row input {
+  flex: 1;
+}
+
+/* Back to the hub, beside the deck's own buttons. */
+.close-page {
+  position: fixed;
+  z-index: 1;
+  top: calc(env(safe-area-inset-top) + 8px);
+  right: max(8px, calc((100% - var(--column)) / 2 + 8px));
+}
+.sorter .top-bar {
+  padding-right: 44px;
+}
+.page-message {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px;
+  text-align: center;
+}

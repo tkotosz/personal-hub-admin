@@ -1,3 +1,4 @@
+import { MailLeft, countLeft, leftQuery, type LeftAnswer } from '../../mail/sort/MailLeft.tsx';
 import { headersQuery, mailState, person, type MailHeader } from '../../mail/api.ts';
 import { Rows, Tile } from '../../ui/parts.tsx';
 import { when } from '../../ui/format.ts';
@@ -16,6 +17,17 @@ async function readMessages(data: NewMail, ask: Ask): Promise<NewMail> {
 }
 
 export const mailWidgets = [
+  defineWidget<LeftAnswer>({
+    id: 'mail.sort',
+    service: 'mail',
+    title: 'nilmail',
+    description: 'Mail left to sort in your first pile',
+    shape: 'tile',
+    query: leftQuery,
+    more: countLeft,
+    draw: ({ left }) => <MailLeft left={left} />,
+    link: () => '/mail/sort',
+  }),
   defineWidget<NewMail>({
     id: 'mail.recent',
     service: 'mail',

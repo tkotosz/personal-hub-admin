@@ -19,6 +19,25 @@ server {
         try_files /privacy.html =404;
     }
 
+    # The empty documents an email is shown in (src/mail/sort/MessageBody.tsx), in a frame of the app
+    # and nowhere else. Their own policy instead of the app's: no scripts, and pictures from the
+    # senders' servers, or nothing from anywhere while pictures are off.
+    location = /mail-frame.html {
+        add_header X-Frame-Options SAMEORIGIN always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Referrer-Policy no-referrer always;
+        add_header Content-Security-Policy "default-src 'none'; img-src https: http: data:; style-src 'unsafe-inline' https: http:; font-src https: http: data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; sandbox allow-same-origin allow-popups allow-popups-to-escape-sandbox" always;
+        add_header Cache-Control "no-cache" always;
+    }
+
+    location = /mail-frame-no-images.html {
+        add_header X-Frame-Options SAMEORIGIN always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Referrer-Policy no-referrer always;
+        add_header Content-Security-Policy "default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; sandbox allow-same-origin allow-popups allow-popups-to-escape-sandbox" always;
+        add_header Cache-Control "no-cache" always;
+    }
+
     # The service worker (push notifications) and the web app manifest: never cached, so a new
     # version is picked up at once; the worker's scope is the whole app.
     location = /sw.js {
