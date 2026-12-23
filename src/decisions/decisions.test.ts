@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { buildSchema, parse, validate } from 'graphql';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SessionExpired } from '../api.ts';
 import { actionDetails, actionText, decisionRoute, outcome, type Decision } from './api.ts';
-import { failedText, gather, SOURCES, waitingRows } from './waiting.ts';
+import { holding, type Held } from './holding.ts';
+import { cardsOf, failedText, gather, sidesOf, SOURCES, waitingRows } from './waiting.ts';
 
 const decision = (fields: Partial<Decision>): Decision => ({
   id: 'd1', question: 'Keep it?', text: null, link: null, askedBy: 'claude', ruleId: null, status: 'OPEN', choices: [{ index: 0, label: 'Keep', actions: [] }],
@@ -40,7 +41,7 @@ describe('what waits', () => {
   });
 
   it('is gathered from every service, each thing with its own page', async () => {
-    const bill = { id: 'b1', provider: 'Example Water', label: null, reason: 'No property has this address', document: null };
+    const bill = { id: 'b1', provider: 'Example Water', label: null, reason: 'No property has this address', total: 5400, currency: 'HUF', periodFrom: '2026-11-01', periodTo: '2026-11-30', document: null };
     const waiting = await gather(answers({
       OpenDecisions: { automationDecisions: { nodes: [decision({})], totalCount: 1 } },
       UncertainRuns: { automationRuns: { nodes: [{ id: 'x1', ruleName: 'Tidy up', error: null }], totalCount: 1 } },
@@ -50,7 +51,7 @@ describe('what waits', () => {
         { memoryId: 'owner/c', role: 'RULE', waits: false, current: { name: 'Quiet' }, inForce: { name: 'Quiet' } },
       ] },
       WaitingBills: { unassigned: { nodes: [bill], totalCount: 1 }, unreadable: { nodes: [], totalCount: 0 } },
-      DraftStatements: { statements: { nodes: [{ id: 's1', month: '2026-12', propertyName: 'Lake House' }], totalCount: 1 } },
+      DraftStatements: { statements: { nodes: [{ id: 's1', month: '2026-12', propertyName: 'Lake House', total: null, currency: 'HUF' }], totalCount: 1 } },
       WaitingAnime: { syncUnmatchedAnime: { anime: [{ title: 'Starport' }, { title: 'Moonrise' }], releaseNames: ['Hoshi Eki'] } },
       ChangedProviders: { connectionsStatus: { providers: [{ key: 'mail', name: 'Mail', state: 'DEFINITION_CHANGED' }, { key: 'x', name: null, state: 'READY' }] } },
     }), every);
@@ -64,7 +65,15 @@ describe('what waits', () => {
       ['Changed connection: Mail', '/connections'],
     ]);
     expect(waiting).toMatchObject({ total: 8, failed: [] });
-    expect(waitingRows(waiting)[0]).toEqual({ key: 'd1', title: 'Keep it?', sub: 'asked by claude', to: '/decisions/d1' });
+    expect(waiting.looks.map((l) => l.sub.replaceAll('\u00a0', ' '))).toEqual(expect.arrayContaining(['5400 HUF · 2026-11-01 – 2026-11-30 · No property has this address', 'check it, then send it or discard it']));
+    // What is answered on its card comes before what opens on its own page.
+    expect(cardsOf(waiting).map((c) => c.kind)).toEqual(['question', 'guidance', 'guidance', 'look', 'look', 'look', 'look', 'look']);
+    expect(waitingRows(waiting).slice(0, 4).map((r) => [r.sub, r.to])).toEqual([
+      ['asked by claude', '/decisions?card=d1'],
+      ['Read it, then approve or refuse it', '/decisions?card=guidance%3Aowner%2Fa'],
+      ['Read it, then approve or refuse it', '/decisions?card=guidance%3Aowner%2Fb'],
+      ['A step may or may not have been done', '/automations?run=x1'],
+    ]);
   });
 
   it('says which service could not be asked, and leaves out one that does not run', async () => {
@@ -91,6 +100,72 @@ describe('what waits', () => {
 
   it('ends with the session', async () => {
     await expect(gather(answers({ WaitingBills: new SessionExpired() }), every)).rejects.toBeInstanceOf(SessionExpired);
+  });
+});
+
+describe('swiping', () => {
+  const any = () => true;
+  it('answers the first of two choices to the right, the other to the left', () => {
+    expect(sidesOf(['yes', 'no'], any)).toEqual({ right: 'yes', left: 'no' });
+    expect(sidesOf(['leave out', 'keep'], any, (c) => c === 'leave out')).toEqual({ right: 'keep', left: 'leave out' });
+  });
+  it('is not for one choice, for three, or for one that may not be undone', () => {
+    for (const choices of [[], ['a'], ['a', 'b', 'c']]) expect(sidesOf(choices, any)).toBeNull();
+    expect(sidesOf(['delete', 'keep'], (c) => c !== 'delete')).toBeNull();
+  });
+});
+
+describe('an answer', () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  const start = () => {
+    const sent: string[] = [];
+    const shown: (string | null)[] = [];
+    const failed: [string, string][] = [];
+    const answers = holding({ changed: (held) => shown.push(held?.key ?? null), failed: (held, error) => failed.push([held.key, (error as Error).message]) });
+    const answer = (key: string, send?: Held['send']): Held => ({ key, title: key, said: 'Keep', send: send ?? (async () => (sent.push(key), { userErrors: [] })) });
+    return { sent, shown, failed, answers, answer };
+  };
+
+  it('is sent after a moment, and not when it was undone', async () => {
+    const { sent, shown, answers, answer } = start();
+    answers.hold(answer('a'));
+    await vi.advanceTimersByTimeAsync(4900);
+    expect(sent).toEqual([]);
+    expect(answers.undo()?.key).toBe('a');
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(sent).toEqual([]);
+    answers.hold(answer('a'));
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(sent).toEqual(['a']);
+    expect(answers.undo()).toBeNull();
+    expect(shown).toEqual(['a', null, 'a', null]);
+  });
+
+  it('is sent when the next one comes, in order, and is pending until it arrived', async () => {
+    const { sent, answers, answer } = start();
+    let arrive = () => {};
+    answers.hold(answer('a', () => new Promise((resolve) => (arrive = () => (sent.push('a'), resolve({ userErrors: [] }))))));
+    answers.hold(answer('b'));
+    const all = answers.flush();
+    await vi.advanceTimersByTimeAsync(0);
+    expect([...answers.pending()]).toEqual(['a', 'b']);
+    expect(sent).toEqual([]);
+    arrive();
+    await all;
+    expect(sent).toEqual(['a', 'b']);
+    expect(answers.pending().size).toBe(0);
+  });
+
+  it('that is refused or does not arrive is told, and the next one is still sent', async () => {
+    const { sent, failed, answers, answer } = start();
+    answers.hold(answer('a', async () => ({ userErrors: [{ path: null, code: 'NOT_OPEN', message: 'It was decided already.' }] })));
+    answers.hold(answer('b', () => Promise.reject(new Error('No connection'))));
+    answers.hold(answer('c'));
+    await answers.flush();
+    expect(failed).toEqual([['a', 'It was decided already.'], ['b', 'No connection']]);
+    expect(sent).toEqual(['c']);
   });
 });
 

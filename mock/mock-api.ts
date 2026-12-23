@@ -499,6 +499,16 @@ function mockSchema(): GraphQLSchema {
           ];
           return { counted: [{ memoryId, score: scoreOf(memory), inCore: scoreOf(memory) >= 0.5 }], userErrors: [] };
         },
+        saveBrainGuidance: (_: unknown, { input }: { input: { memoryId: string; name?: string; appliesWhen?: string; text?: string } }, { session }: Context) => {
+          const { memoryId, name, appliesWhen, text } = input;
+          const kept = guidanceOf(session).get(memoryId)!;
+          const current = { ...kept.current, ...(name && { name }), ...(appliesWhen && { appliesWhen }), ...(text && { text }) };
+          // As the service: it waits only while it says something else than what is in force.
+          const same = kept.inForce !== null && (['name', 'appliesWhen', 'why', 'text'] as const).every((field) => current[field] === kept.inForce![field]);
+          const saved = { ...kept, waits: !same, current: same ? kept.inForce! : { ...current, digest: 'saved' } };
+          guidanceOf(session).set(memoryId, saved);
+          return { guidance: saved, actionId: 'a1', userErrors: [] };
+        },
         removeBrainGuidance: (_: unknown, { input }: { input: { memoryId: string } }, { session }: Context) => {
           guidanceOf(session).delete(input.memoryId);
           return { memoryId: input.memoryId, userErrors: [] };

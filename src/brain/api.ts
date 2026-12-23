@@ -57,6 +57,35 @@ export async function removeGuidance(token: string, memoryId: string): Promise<{
   ).removeBrainGuidance;
 }
 
+/**
+ * Refuses a change of guidance in force: the memory says again what the owner approved, so nothing waits.
+ * It is an ordinary change of the memory (undone like any other); what is in force never stops being so.
+ */
+export async function keepGuidance(token: string, { memoryId, role, current, inForce }: Guidance): Promise<{ userErrors: UserError[] }> {
+  if (inForce === null) throw new Error('Nothing of it is in force');
+  // Saving leaves out what is not given, so a field the change added is emptied on its own.
+  const added = (['why', 'appliesWhen'] as const).filter((field) => inForce[field] === null && current[field] !== null);
+  if (added.length > 0) {
+    const { changeBrainMemory } = await graphql<{ changeBrainMemory: { userErrors: UserError[] } }>(
+      token,
+      `mutation EmptyGuidanceFields($input: ChangeBrainMemoryInput!) { changeBrainMemory(input: $input) { ${ERRORS} } }`,
+      { input: { memoryId, ...Object.fromEntries(added.map((field) => [field, null])) } },
+    );
+    if (changeBrainMemory.userErrors.length > 0) return changeBrainMemory;
+  }
+  const { name, appliesWhen, why, text } = inForce;
+  const given = Object.fromEntries(Object.entries({ name, appliesWhen, why, text }).filter(([, value]) => value !== null));
+  const { saveBrainGuidance: saved } = await graphql<{ saveBrainGuidance: { guidance: { waits: boolean } | null; userErrors: UserError[] } }>(
+    token,
+    `mutation SaveBrainGuidance($input: SaveBrainGuidanceInput!) { saveBrainGuidance(input: $input) { guidance { waits } ${ERRORS} } }`,
+    { input: { memoryId, role, ...given } },
+  );
+  if (saved.userErrors.length === 0 && saved.guidance?.waits === true) {
+    return { userErrors: [{ path: null, code: 'STILL_WAITS', message: 'The change could not be taken back whole. What you approved is still in force.' }] };
+  }
+  return saved;
+}
+
 /** A vote on a memory; `countsNow` is what is left of its points, as votes lose weight with time. */
 export type Vote = {
   kind: 'VOTE' | 'STARTING' | 'OPENED';
@@ -152,4 +181,23 @@ export function diffLines(before: string[], after: string[]): DiffLine[] {
     }
   }
   return [...before.slice(0, start).map(line('same')), ...changed, ...after.slice(after.length - end).map(line('same'))];
+}
+
+/** A run of a diff's lines; `folded`: far from any change, so shown only when asked for. */
+export type DiffPart = { folded: boolean; lines: DiffLine[] };
+
+/** The diff with its long unchanged stretches folded, `around` lines kept next to each change. */
+export function foldDiff(lines: DiffLine[], around = 3): DiffPart[] {
+  const near = lines.map(() => false);
+  lines.forEach((line, i) => {
+    if (line.kind !== 'same') near.fill(true, Math.max(0, i - around), i + around + 1);
+  });
+  const parts: DiffPart[] = [];
+  lines.forEach((line, i) => {
+    const last = parts.at(-1);
+    if (last !== undefined && last.folded === !near[i]) last.lines.push(line);
+    else parts.push({ folded: !near[i], lines: [line] });
+  });
+  // A line or two are quicker read than opened.
+  return parts.map((part) => (part.lines.length < 3 ? { ...part, folded: false } : part));
 }

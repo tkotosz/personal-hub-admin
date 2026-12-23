@@ -83,8 +83,15 @@ and the two addresses a notification's buttons open, which act at once on openin
 `/decisions` ("To decide") gathers what waits for the owner's decision from every service, and nothing
 else: no reminders, no failures (`src/decisions/waiting.ts`). Each source is asked on its own: one that
 fails is named on the page and costs only its own rows, one that does not run has nothing waiting.
-Questions (the automations service's decisions) and what the brain held are answered there; what has to be
-read first opens on its own page. A question's choices show everything their actions are given, uncut,
+It is a deck (`Deck.tsx`): one card at a time with all there is to read on it, "Later" puts it at the back,
+`?card=<key>` starts with one. Questions (the automations service's decisions), what the brain held, and rules and
+skills to approve are answered on their card; the rest opens on its own page. With two choices the card is
+swiped, the first to the right and the other to the left; with more, or with one that may not be undone, it has
+buttons only. An answer is held for five seconds, to be undone, then sent (`holding.ts`; also on leaving the
+page); one that fails brings its card back. The card moves sideways only, so a long text scrolls. Refusing a
+change of a rule in force saves the approved text back; the rule never stops being in force.
+
+A question's choices show everything their actions are given, uncut,
 since the answer runs them at once; one that may not be undone asks once more. `/decisions/<id>` is one
 question, and `/decisions/<id>/answer?choice=<n>&key=<key>` the address of a notification's button, which
 answers on opening; without the key, which only the notification has, it does nothing. A new kind of thing to

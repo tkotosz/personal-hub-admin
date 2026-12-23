@@ -1,4 +1,5 @@
 import { SessionExpired } from '../api.ts';
+import { amount, period } from '../bills/api.ts';
 import type { Provider } from '../connections/api.ts';
 import type { Ask } from '../home/widget.ts';
 import { service, type ServiceId } from '../services.ts';
@@ -20,8 +21,12 @@ export type Proposal = {
   arrivedAt: string;
 };
 
-/** Something to read before deciding: it opens on its own page. */
-export type Look = { key: string; service: ServiceId; title: string; sub: string; to: string };
+/** Something decided on its own page, or a rule or skill, whose card reads the text itself. */
+export type Look = {
+  key: string; service: ServiceId; title: string; sub: string; to: string;
+  /** The rule or skill that waits: its card shows the text, and answers it. */
+  guidance?: string;
+};
 
 /** One source's part; `total`: how many wait there, when more than it lists. */
 export type Part = { decisions: Decision[]; proposals: Proposal[]; looks: Look[]; total: number };
@@ -40,13 +45,13 @@ type Source<T = never> = {
 const source = <T>(s: Source<T>): Source => s as unknown as Source;
 
 type Named = { totalCount: number };
-type BillRow = { id: string; provider: string | null; label: string | null; reason: string | null; document: { name: string } | null };
+type BillRow = { id: string; provider: string | null; label: string | null; reason: string | null; total: number | null; currency: string; periodFrom: string | null; periodTo: string | null; document: { name: string } | null };
 const billLook = (title: string) => (b: BillRow): Look => ({
   key: `bill:${b.id}`, service: 'bills', to: `/bills?tab=bills&bill=${encodeURIComponent(b.id)}`,
-  title: `${title}: ${b.label ?? b.provider ?? b.document?.name ?? 'a bill'}`, sub: b.reason ?? 'Open it to correct it',
+  title: `${title}: ${b.label ?? b.provider ?? b.document?.name ?? 'a bill'}`, sub: [amount(b.total, b.currency), period(b), b.reason ?? 'Open it to correct it'].filter((part) => part !== '').join(' · '),
 });
 
-const BILL = 'nodes { id provider label reason document { name } } totalCount';
+const BILL = 'nodes { id provider label reason total currency periodFrom periodTo document { name } } totalCount';
 
 export const SOURCES: Source[] = [
   source<{ automationDecisions: { nodes: Decision[] } & Named }>({
@@ -73,7 +78,7 @@ export const SOURCES: Source[] = [
     read: ({ brainGuidance }) => ({
       looks: brainGuidance.filter((g) => g.waits).map((g) => ({
         key: `guidance:${g.memoryId}`, service: 'brain', to: `/mind?memory=${encodeURIComponent(g.memoryId)}`,
-        title: `${g.inForce === null ? 'New' : 'Changed'} ${g.role.toLowerCase()}: ${g.current.name}`, sub: 'Read it, then approve or refuse it',
+        title: `${g.inForce === null ? 'New' : 'Changed'} ${g.role.toLowerCase()}: ${g.current.name}`, sub: 'Read it, then approve or refuse it', guidance: g.memoryId,
       })),
     }),
   }),
@@ -85,12 +90,12 @@ export const SOURCES: Source[] = [
       total: unassigned.totalCount + unreadable.totalCount,
     }),
   }),
-  source<{ statements: { nodes: { id: string; month: string; propertyName: string | null }[] } & Named }>({
+  source<{ statements: { nodes: { id: string; month: string; propertyName: string | null; total: number | null; currency: string }[] } & Named }>({
     service: 'bills', field: 'statements',
-    query: 'query DraftStatements { statements(filter: { status: DRAFT }, first: 50) { nodes { id month propertyName } totalCount } }',
+    query: 'query DraftStatements { statements(filter: { status: DRAFT }, first: 50) { nodes { id month propertyName total currency } totalCount } }',
     read: ({ statements: { nodes, totalCount } }) => ({
       total: totalCount,
-      looks: nodes.map((s) => ({ key: `statement:${s.id}`, service: 'bills', title: `Draft statement: ${s.propertyName ?? 'a property'}, ${s.month}`, sub: 'Check it, then send it or discard it', to: `/bills?statement=${encodeURIComponent(s.id)}` })),
+      looks: nodes.map((s) => ({ key: `statement:${s.id}`, service: 'bills', title: `Draft statement: ${s.propertyName ?? 'a property'}, ${s.month}`, sub: [amount(s.total, s.currency), 'check it, then send it or discard it'].filter((part) => part !== '').join(' · '), to: `/bills?statement=${encodeURIComponent(s.id)}` })),
     }),
   }),
   source<{ syncUnmatchedAnime: { anime: { title: string }[]; releaseNames: string[] } }>({
@@ -146,9 +151,43 @@ export async function gather(ask: Ask, queries: ReadonlySet<string>, sources: So
 
 export const failedText = (failed: ServiceId[]): string => `Could not ask ${failed.map((id) => service(id).name).join(', ')}: something may wait there too.`;
 
-/** What waits, as short rows for the Home widget: questions first. */
-export const waitingRows = ({ decisions, proposals, looks }: Waiting): { key: string; title: string; sub: string; to: string }[] => [
-  ...decisions.map((d) => ({ key: d.id, title: d.question, sub: d.error ?? `asked by ${d.askedBy}`, to: decisionLink(d.id) })),
-  ...proposals.map((p) => ({ key: p.proposalId, title: p.title, sub: 'Keep it in the brain?', to: '/decisions' })),
-  ...looks.map(({ key, title, sub, to }) => ({ key, title, sub, to })),
+/** One thing to decide, as a card of the deck. */
+export type Card = { key: string; title: string } & ({ kind: 'question'; decision: Decision } | { kind: 'proposal'; proposal: Proposal } | { kind: 'guidance'; memoryId: string } | { kind: 'look'; look: Look });
+
+/** The deck: questions first, then what is answered on its card, then what opens on its own page. */
+export const cardsOf = ({ decisions, proposals, looks }: Waiting): Card[] => [
+  ...decisions.map((decision): Card => ({ kind: 'question', key: decision.id, title: decision.question, decision })),
+  ...proposals.map((proposal): Card => ({ kind: 'proposal', key: proposal.proposalId, title: proposal.title, proposal })),
+  ...looks.flatMap(({ key, title, guidance }): Card[] => (guidance === undefined ? [] : [{ kind: 'guidance', key, title, memoryId: guidance }])),
+  ...looks.flatMap((look): Card[] => (look.guidance === undefined ? [{ kind: 'look', key: look.key, title: look.title, look }] : [])),
 ];
+
+/** The deck with this card on top. */
+export const cardLink = (key: string) => `/decisions?card=${encodeURIComponent(key)}`;
+
+const rowSub = (card: Card): string => {
+  switch (card.kind) {
+    case 'question':
+      return card.decision.error ?? `asked by ${card.decision.askedBy}`;
+    case 'proposal':
+      return 'Keep it in the brain?';
+    case 'guidance':
+      return 'Read it, then approve or refuse it';
+    case 'look':
+      return card.look.sub;
+  }
+};
+
+/** What waits, as short rows for the Home widget, in the deck's order. */
+export const waitingRows = (waiting: Waiting): { key: string; title: string; sub: string; to: string }[] =>
+  cardsOf(waiting).map((card) => ({ key: card.key, title: card.title, sub: rowSub(card), to: card.kind === 'look' ? card.look.to : cardLink(card.key) }));
+
+/**
+ * What swiping a card answers: the first choice to the right, the other to the left. Only between two,
+ * and never one that may not be undone; `no`: the one that belongs on the left whatever its place.
+ */
+export function sidesOf<T>(choices: T[], swipeable: (choice: T) => boolean, no: (choice: T) => boolean = () => false): { left: T; right: T } | null {
+  const [first, second] = choices;
+  if (choices.length !== 2 || first === undefined || second === undefined || !choices.every(swipeable)) return null;
+  return no(first) && !no(second) ? { left: first, right: second } : { left: second, right: first };
+}

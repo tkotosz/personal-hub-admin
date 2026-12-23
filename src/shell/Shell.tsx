@@ -1,7 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { decisionRoute } from '../decisions/api.ts';
 import { DecisionPages } from '../decisions/DecisionPages.tsx';
-import { DecisionsPage } from '../decisions/DecisionsPage.tsx';
 import { graphql, SessionExpired } from '../api.ts';
 import { AvailableContext, loadAvailable, type Available } from '../available.ts';
 import { ActivitiesPage } from '../activities/ActivitiesPage.tsx';
@@ -35,6 +34,7 @@ import { QuickAdd } from './QuickAdd.tsx';
 
 const MorningPage = lazy(() => import('../morning/MorningPage.tsx'));
 const SortingPage = lazy(() => import('../mail/sort/SortingPage.tsx'));
+const DecisionsPage = lazy(() => import('../decisions/DecisionsPage.tsx'));
 const LunchPage = lazy(() => import('../lunch/LunchPage.tsx'));
 // on its own: it brings the barcode library
 const CouponPages = lazy(() => import('../brain/CouponPages.tsx'));
@@ -276,7 +276,12 @@ function Page({ page, name, onEditing }: { page: PageProps; name: string | null;
   if (path === '/reminders') return <RemindersPage {...page} />;
   const reminder = reminderRoute(path);
   if (reminder !== null) return <ReminderPages key={path} {...page} route={reminder} />;
-  if (path === '/decisions') return <DecisionsPage {...page} />;
+  if (path === '/decisions')
+    return (
+      <Suspense fallback={<p className="muted">Loading…</p>}>
+        <DecisionsPage {...page} />
+      </Suspense>
+    );
   const decision = decisionRoute(path);
   if (decision !== null) return <DecisionPages {...page} route={decision} />;
   if (path === '/connections') return <ConnectionsPage {...page} />;
