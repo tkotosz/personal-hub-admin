@@ -30,6 +30,7 @@ import { ShareScreen } from '../share/ShareScreen.tsx';
 import { SharesPage } from '../shares/SharesPage.tsx';
 import { ErrorNote } from '../ui/parts.tsx';
 import { VideosPage } from '../videos/VideosPage.tsx';
+import { WeatherPage } from '../weather/WeatherPage.tsx';
 import { AppsPage } from './AppsPage.tsx';
 import { NotFound } from './NotFound.tsx';
 import { QuickAdd } from './QuickAdd.tsx';
@@ -267,6 +268,7 @@ function Page({ page, name, onEditing }: { page: PageProps; name: string | null;
   if (path === '/notifications') return <NotificationsPage {...page} />;
   if (path === '/activities') return <ActivitiesPage {...page} />;
   if (isHealthPath(path)) return <HealthPage {...page} />;
+  if (path === '/weather') return <WeatherPage {...page} />;
   if (path === '/browse') return <FilesPage {...page} />;
   // A link with a filter (`?status=`, `?kind=`, `?order=`) starts the list afresh with it.
   if (path === '/media') return <MediaPage key={['status', 'kind', 'order'].map((k) => page.search.get(k)).join('|')} {...page} />;

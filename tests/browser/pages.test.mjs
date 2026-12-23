@@ -53,6 +53,7 @@ const PAGES = [
   '/sleep',
   '/sleep?range=1y',
   '/heart',
+  '/weather',
   '/photos',
   '/photos?month=2025-12',
   '/media',

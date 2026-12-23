@@ -7,7 +7,7 @@
   --activities: #fb923c; --wornways: #f97362; --media: #f472b6; --photos: #4fd1c5;
   --inventory: #34d399; --bills: #facc15; --mail: #60a5fa; --files: #38bdf8; --shares: #fdba74;
   --notifications: #c084fc; --automations: #2dd4bf; --connections: #94a3b8; --search: #e5e7eb;
-  --sync: #a3e635; --brain: #e879f9; --journal: #a5b4fc; --health: #8f7cf7; --food: #d6b28a;
+  --sync: #a3e635; --brain: #e879f9; --journal: #a5b4fc; --health: #8f7cf7; --food: #d6b28a; --weather: #7dd3fc;
   --tabbar-height: 66px;
   color-scheme: dark;
 }
@@ -160,6 +160,7 @@ ol.does { padding-left: 1.4em; }
 .svc-notifications { --svc: var(--notifications); } .svc-automations { --svc: var(--automations); }
 .svc-connections { --svc: var(--connections); } .svc-search { --svc: var(--search); } .svc-sync { --svc: var(--sync); }
 .svc-health { --svc: var(--health); } .svc-food { --svc: var(--food); }
+.svc-health { --svc: var(--health); } .svc-weather { --svc: var(--weather); }
 .svc-brain { --svc: var(--brain); } .svc-journal { --svc: var(--journal); }
 .ic[class*='svc-'] { background: color-mix(in srgb, var(--svc) 18%, transparent); color: var(--svc); }
 .bar[class*='svc-'] { background: var(--svc); }
@@ -286,6 +287,28 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; margin:
 .form .field .chips, .form .field .card { margin: 0; }
 .pick .r[aria-pressed='true'] .t > b, .pick .r[aria-pressed='true'] .end { color: var(--accent); }
 .note { font-weight: 400; }
+
+/* Weather: now, hours beside each other, days under each other */
+.sky { font-family: 'Noto Color Emoji', 'Apple Color Emoji', 'Segoe UI Emoji', system-ui, sans-serif; letter-spacing: 0; }
+.weather-now { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+.weather-now .number { font-size: 34px; font-weight: 700; letter-spacing: -0.5px; line-height: 1.15; }
+.hours { list-style: none; margin: 10px 0 0; padding: 0; display: flex; justify-content: space-between; gap: 4px; }
+.hours li { display: grid; justify-items: center; gap: 2px; font-size: 12px; min-width: 42px; }
+.hours li .sky { font-size: 18px; } .hours li b { font-size: 14px; } .hours .wet { min-height: 17px; }
+.hours.scrolled { overflow-x: auto; margin: 0 -14px; padding: 0 14px 6px; scrollbar-width: thin; }
+.hours .arrow { display: inline-block; margin-right: 2px; }
+.wet { color: var(--weather); font-size: 12px; }
+.weather-days { list-style: none; margin: 8px 0 0; padding: 0; }
+.weather-days li { display: grid; grid-template-columns: 76px 26px 38px 34px 1fr 34px; align-items: center; gap: 6px; padding: 5px 0; border-top: 1px solid var(--line); font-size: 13px; }
+.weather-days li > :nth-child(4), .weather-days li > b { text-align: right; }
+.weather-days .range { position: relative; height: 5px; border-radius: 3px; background: var(--card2); }
+.weather-days .range span { position: absolute; top: 0; bottom: 0; min-width: 5px; border-radius: 3px; background: var(--weather); }
+.weather-place { display: flex; flex-wrap: wrap; gap: 8px; }
+.weather-card > h3 { margin-top: 2px; }
+.weather-now + .facts { margin-top: 12px; }
+.credit { font-size: 12px; margin-top: 18px; }
+.credit a { text-decoration: underline; }
+.find-place { display: flex; gap: 8px; margin-bottom: 8px; }
 
 /* Photos: square thumbnails, as many beside each other as fit; a video's length in the corner */
 .photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 4px; }

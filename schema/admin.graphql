@@ -212,6 +212,13 @@ type GarminStatus {
 }
 
 type Query {
+  "The followed places in the owner's order, each with its forecast."
+  weatherPlaces: [WeatherPlace!]!
+  "One followed place, by its name or id; the first one without either. Null when there is none."
+  weather(place: String): WeatherPlace
+  "Places by a name, the best match first, to follow one of them."
+  findWeatherPlaces(name: String!): FoundWeatherPlacesResult!
+
   """
   Newest first. from is inclusive, to exclusive.
   """
@@ -682,6 +689,12 @@ type Query {
 }
 
 type Mutation {
+  "Follows the weather of one more place, after the others; at most 10."
+  addWeatherPlace(input: AddWeatherPlaceInput!): WeatherPlacePayload!
+  removeWeatherPlace(id: ID!): WeatherPlacesPayload!
+  "Puts a place before the others: the first is the one shown when none is asked for."
+  promoteWeatherPlace(id: ID!): WeatherPlacesPayload!
+
   """
   Names (and describes) an activity; the change goes to Strava and Ride with GPS too.
   """
@@ -7765,3 +7778,125 @@ input RenderVideoInput {
   """
   automatic: Boolean = false
 }
+
+
+enum Sky {
+  CLEAR
+  MOSTLY_CLEAR
+  PARTLY_CLOUDY
+  OVERCAST
+  FOG
+  DRIZZLE
+  RAIN
+  HEAVY_RAIN
+  SHOWERS
+  FREEZING_RAIN
+  SNOW
+  HEAVY_SNOW
+  THUNDERSTORM
+  "The source has a kind of weather this service does not know."
+  UNKNOWN
+}
+
+"The wind 10 meters above open ground: between trees and houses it is weaker."
+type Wind {
+  metersPerSecond: Float!
+  gustsMetersPerSecond: Float!
+  "Where it comes from: 0 is north, 90 east."
+  directionDegrees: Int!
+}
+
+"The weather when the forecast was made (`at`)."
+type CurrentWeather {
+  at: DateTime!
+  temperatureCelsius: Float!
+  feelsLikeCelsius: Float!
+  sky: Sky!
+  daylight: Boolean!
+  wind: Wind!
+}
+
+type HourlyWeather {
+  startsAt: DateTime!
+  temperatureCelsius: Float!
+  sky: Sky!
+  daylight: Boolean!
+  "Of rain or snow."
+  precipitationChancePercent: Int
+  "Rain and snow, as water."
+  precipitationMillimeters: Float!
+  wind: Wind!
+}
+
+type DailyWeather {
+  "The day at the place, such as 2026-12-24."
+  day: String!
+  highCelsius: Float!
+  lowCelsius: Float!
+  sky: Sky!
+  "Of rain or snow."
+  precipitationChancePercent: Int
+  "Rain and snow, as water."
+  precipitationMillimeters: Float!
+  gustsMetersPerSecond: Float!
+  uvIndex: Float
+  sunriseAt: DateTime
+  sunsetAt: DateTime
+}
+
+"A place the owner follows the weather of."
+type WeatherPlace {
+  id: ID!
+  name: String!
+  "What tells places of one name apart, such as Provence, France."
+  region: String!
+  "Rounded to two decimals, about a kilometer."
+  latitude: Float!
+  longitude: Float!
+  "Such as Europe/Paris."
+  timeZone: String!
+  "When the forecast came; null before the first one."
+  updatedAt: DateTime
+  "The source gave nothing the last time it was asked: the forecast is an older one."
+  failing: Boolean!
+  current: CurrentWeather
+  "From the hour it is, two days ahead."
+  hours(first: Int = 48): [HourlyWeather!]!
+  "From today, a week ahead."
+  days: [DailyWeather!]!
+}
+
+"A place found by its name, not followed yet."
+type FoundWeatherPlace {
+  name: String!
+  region: String!
+  latitude: Float!
+  longitude: Float!
+  timeZone: String!
+}
+
+input AddWeatherPlaceInput {
+  name: String!
+  region: String! = ""
+  latitude: Float!
+  longitude: Float!
+  timeZone: String!
+}
+
+type WeatherPlacePayload {
+  place: WeatherPlace
+  userErrors: [UserError!]!
+}
+
+type WeatherPlacesPayload {
+  places: [WeatherPlace!]!
+  userErrors: [UserError!]!
+}
+
+type FoundWeatherPlacesResult {
+  places: [FoundWeatherPlace!]!
+  "Why nothing could be looked up; null when it could."
+  problem: String
+}
+
+
