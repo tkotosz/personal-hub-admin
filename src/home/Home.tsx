@@ -1,4 +1,3 @@
-import { MorningLink } from '../morning/MorningLink.tsx';
 import { useEffect, useRef, useState, type TouchEvent } from 'react';
 import { SessionExpired } from '../api.ts';
 import { useAvailable } from '../available.ts';
@@ -107,9 +106,6 @@ export function Home({ token, name, navigate, onSessionExpired, onEditing }: Pro
           </button>
         </div>
       </div>
-      {available.queries.has('syncSources') && available.queries.has('syncItems') && (
-        <MorningLink token={token} navigate={navigate} />
-      )}
       {layout.length === 0 && <p className="muted">Nothing on Home: Edit adds widgets.</p>}
       <div className={`grid ${kind}`}>
         {layout.map((placed, index) => {

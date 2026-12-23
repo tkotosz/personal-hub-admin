@@ -1,3 +1,5 @@
+import { latestMorning, type Morning } from '../../morning/daily.ts';
+import { DaybreakTile } from '../../morning/DaybreakTile.tsx';
 import { uploadsQuery, UploadRows, type Uploads } from '../../sync/UploadsPage.tsx';
 import { OpeningRows, ReleaseNotice } from '../../sync/ReleasesPage.tsx';
 import { country, releasesQuery, releaseWindow, type Releases } from '../../sync/releases.ts';
@@ -8,6 +10,18 @@ import { defineWidget } from '../widget.ts';
 const filters = (option: string | null) => option === 'unknown' ? 'movies=1&unknown=1' : 'movies=1';
 
 export const syncWidgets = [
+  defineWidget<Morning>({
+    id: 'sync.daybreak',
+    service: 'sync',
+    title: 'Daybreak',
+    description: 'Stories left to flip in the morning edition',
+    shape: 'tile',
+    // Only tells whether Sync answers what Daybreak needs: the second step gathers the edition.
+    query: 'query Daybreak { syncSources(first: 1) { nodes { id } } syncItems(first: 1) { nodes { id } } }',
+    more: (_data, ask) => latestMorning(ask),
+    draw: (morning) => <DaybreakTile {...morning} />,
+    link: () => '/morning',
+  }),
   defineWidget<Uploads>({
     id: 'sync.youtube',
     service: 'sync',
