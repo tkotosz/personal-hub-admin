@@ -7,6 +7,7 @@ import { connectionsWidgets } from './widgets/connections.tsx';
 import { filesWidgets } from './widgets/files.tsx';
 import { healthWidgets } from './widgets/health.tsx';
 import { inventoryWidgets } from './widgets/inventory.tsx';
+import { journalWidgets } from './widgets/journal.tsx';
 import { mailWidgets } from './widgets/mail.tsx';
 import { mediaWidgets } from './widgets/media.tsx';
 import { notificationsWidgets } from './widgets/notifications.tsx';
@@ -32,6 +33,7 @@ export const CATALOG: Widget[] = [
   ...automationsWidgets,
   ...connectionsWidgets,
   ...brainWidgets,
+  ...journalWidgets,
   ...searchWidgets,
 ].sort(
   (a, b) => SERVICES.findIndex((s) => s.id === a.service) - SERVICES.findIndex((s) => s.id === b.service),
