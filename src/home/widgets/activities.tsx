@@ -89,6 +89,20 @@ export const activitiesWidgets = [
     },
     link: (option) => `/activities?from=${day(startOf(option === 'month' ? 'month' : 'week', new Date()))}`,
   }),
+  defineWidget<{ summits: { name: string; firstVisitAt: string }[] }>({
+    id: 'activities.summits',
+    service: 'activities',
+    title: 'Summits',
+    description: 'How many summits you reached, and the latest new one',
+    shape: 'tile',
+    query: 'query SummitCount { summits { name firstVisitAt } }',
+    draw: ({ summits }, _option, now) => {
+      const fresh = summits.filter((s) => new Date(s.firstVisitAt).getFullYear() === now.getFullYear()).length;
+      // The one reached first most recently is at the top.
+      return <Tile big={count(summits.length)} sub={summits.length === 0 ? 'none reached yet' : `${fresh} new in ${now.getFullYear()} · latest ${summits[0].name}`} />;
+    },
+    link: () => '/summits',
+  }),
   defineWidget<{ activityTotals: { key: string; distanceMeters: number }[] }>({
     id: 'activities.weeks',
     service: 'activities',

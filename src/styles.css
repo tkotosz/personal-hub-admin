@@ -192,6 +192,7 @@ div.w { cursor: pointer; }
 .track-marker { display: block; width: 14px; height: 14px; border-radius: 50%; border: 3px solid var(--activities); box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.45); }
 .track-marker.start { background: #fff; }
 .track-marker.finish { background: var(--activities); border-color: #fff; }
+.track-marker.summit { width: 18px; height: 16px; border: 0; border-radius: 0; background: #fff; box-shadow: none; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 .empty-map { height: 80px; display: grid; place-items: center; font-size: 12px; }
 .stats { display: flex; gap: 16px; flex-wrap: wrap; }
 .stats div b { display: block; font-size: 15px; }

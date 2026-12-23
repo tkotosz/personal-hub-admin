@@ -53,7 +53,7 @@ when a release needs a new setting, container or event label, which then changes
   (`layoutStore.ts`); `widgets/<service>.tsx`, one file of widget definitions per service;
   `catalog.ts`, every widget.
 - `src/<service>/`: a service's pages and its API calls (`api.ts`).
-- `src/ui/`: shared parts (rows, tiles, sheets, the track line) and formatting.
+- `src/ui/`: shared parts (rows, tiles, sheets, the track line, the box a map is drawn in) and formatting.
 - `public/`, `nginx/`: the manifest, the service worker (Web Push, the share target), security headers.
 
 ## Rules that are easy to break

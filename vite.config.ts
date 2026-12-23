@@ -36,5 +36,7 @@ export default defineConfig(({ mode }) => ({
             ['/graphql', '/config.json', '/files', '/ids'].map((path) => [path, { target: 'https://admin.localhost', changeOrigin: true, secure: false }]),
           ),
         },
+  // Loaded only when a map is shown: found then, Vite's server would reload the page in the middle of its use.
+  optimizeDeps: { include: ['maplibre-gl'] },
   test: { include: ['src/**/*.test.{ts,tsx}'], server: { deps: { inline: [/@graphql-tools/] } } },
 }));
