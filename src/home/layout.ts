@@ -3,6 +3,8 @@
  * screens, chosen by the screen's width when Home opens. Every operation here is pure and returns
  * a new layout; Edit Home works on a copy and Save keeps it.
  */
+export { move, remove } from '../ui/list.ts';
+
 export type Placed = { widget: string; option: string | null };
 export type Layout = Placed[];
 export type DeviceKind = 'phone' | 'wide';
@@ -31,19 +33,6 @@ export const canAdd = (layout: Layout, widget: WidgetInfo): boolean => unusedOpt
 export function add(layout: Layout, widget: WidgetInfo): Layout {
   const [option] = unusedOptions(layout, widget);
   return option === undefined ? layout : [...layout, { widget: widget.id, option }];
-}
-
-export function remove(layout: Layout, index: number): Layout {
-  return layout.filter((_, i) => i !== index);
-}
-
-/** Moves the widget at `from` to `to` (both indexes in the layout as it is). */
-export function move(layout: Layout, from: number, to: number): Layout {
-  if (from === to || from < 0 || from >= layout.length || to < 0 || to >= layout.length) return layout;
-  const next = [...layout];
-  const [moved] = next.splice(from, 1);
-  next.splice(to, 0, moved);
-  return next;
 }
 
 export function setOption(layout: Layout, index: number, option: string): Layout {

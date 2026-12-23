@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { useAvailable } from '../available.ts';
 import { SERVICES } from '../services.ts';
+import { useDragSort } from '../ui/dragSort.ts';
 import { ServiceIcon, Sheet } from '../ui/parts.tsx';
 import { widgetById, widgetsOf } from './catalog.ts';
 import { add, canAdd, defaultLayout, move, remove, setOption, type DeviceKind, type Layout } from './layout.ts';
@@ -16,9 +17,6 @@ type Props = {
   onSave: (layout: Layout) => Promise<string | null>;
 };
 
-/** How close to the window's top or bottom edge a drag scrolls the page. */
-const EDGE_PX = 60;
-
 /**
  * Edit Home, as Garmin Connect does it: every widget stripped to a plain tile (sign, name, its
  * option). ≡ drags it to a new place, − removes it, a tap on a widget with an option changes it.
@@ -29,59 +27,13 @@ export function EditHome({ layout, kind, canSave, onCancel, onSave }: Props) {
   const available = useAvailable();
   const [draft, setDraft] = useState<Layout>(layout);
   const [choosing, setChoosing] = useState<number | null>(null);
-  const [dragging, setDragging] = useState<number | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const grid = useRef<HTMLDivElement>(null);
-  const scroll = useRef<number | null>(null);
+  const { dragging, grab, grid } = useDragSort((from, to) => setDraft((d) => move(d, from, to)));
 
   useEffect(() => {
     scrollTo(0, 0);
   }, []);
-  useEffect(() => () => stopScrolling(), []);
-
-  function stopScrolling() {
-    if (scroll.current !== null) cancelAnimationFrame(scroll.current);
-    scroll.current = null;
-  }
-
-  // Dragging ≡: the grid keeps the pointer; the tile goes to the place of the tile whose middle is
-  // nearest to the finger, and follows it there. Near the window's edges the page scrolls.
-  const onPointerDown = (index: number) => (e: PointerEvent) => {
-    e.preventDefault();
-    grid.current?.setPointerCapture(e.pointerId);
-    setDragging(index);
-  };
-  const onPointerMove = (e: PointerEvent) => {
-    if (dragging === null || grid.current === null) return;
-    let nearest = dragging;
-    let best = Infinity;
-    grid.current.querySelectorAll<HTMLElement>('[data-index]').forEach((el) => {
-      const r = el.getBoundingClientRect();
-      const distance = Math.hypot(r.left + r.width / 2 - e.clientX, r.top + r.height / 2 - e.clientY);
-      if (distance < best) {
-        best = distance;
-        nearest = Number(el.dataset.index);
-      }
-    });
-    if (nearest !== dragging) {
-      setDraft((d) => move(d, dragging, nearest));
-      setDragging(nearest);
-    }
-    stopScrolling();
-    const step = e.clientY < EDGE_PX ? -8 : e.clientY > innerHeight - EDGE_PX ? 8 : 0;
-    if (step !== 0) {
-      const tick = () => {
-        scrollBy(0, step);
-        scroll.current = requestAnimationFrame(tick);
-      };
-      scroll.current = requestAnimationFrame(tick);
-    }
-  };
-  const onPointerUp = () => {
-    setDragging(null);
-    stopScrolling();
-  };
 
   const save = async () => {
     setSaving(true);
@@ -122,7 +74,7 @@ export function EditHome({ layout, kind, canSave, onCancel, onSave }: Props) {
         </p>
       )}
 
-      <div className={`egrid ${kind}`} ref={grid} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
+      <div className={`egrid ${kind}`} {...grid}>
         {draft.map((placed, index) => {
           const widget = widgetById(placed.widget);
           if (widget === undefined) return null;
@@ -140,7 +92,7 @@ export function EditHome({ layout, kind, canSave, onCancel, onSave }: Props) {
               <button className="minus" onClick={() => setDraft((d) => remove(d, index))} aria-label={`Remove ${widget.title}${label === null ? '' : ` (${label})`}`}>
                 −
               </button>
-              <span className="handle" onPointerDown={onPointerDown(index)} aria-label={`Drag ${widget.title}`} role="button">
+              <span className="handle" onPointerDown={grab(index)} aria-label={`Drag ${widget.title}`} role="button">
                 ≡
               </span>
               <div className="et-name">
