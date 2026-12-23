@@ -15,7 +15,7 @@ import { rootFields } from './widget.ts';
 const typeDefs = readFileSync(new URL('../../schema/admin.graphql', import.meta.url), 'utf8');
 const schema = addMocksToSchema({
   schema: makeExecutableSchema({ typeDefs }),
-  mocks: { PageInfo: () => ({ hasNextPage: false }), DateTime: () => new Date().toISOString(), String: () => 'Made-up', Int: () => 3, Float: () => 1234.5, JSON: () => ({}) },
+  mocks: { PageInfo: () => ({ hasNextPage: false }), DateTime: () => new Date().toISOString(), String: () => 'Made-up', Int: () => 3, Float: () => 1234.5, JSON: () => ({}), WeatherPlace: () => ({ timeZone: 'UTC' }) },
 });
 const now = new Date();
 
@@ -41,7 +41,7 @@ describe('the catalog', () => {
       if (w.query === undefined) continue;
       expect(rootFields(w.query).length, w.id).toBeGreaterThan(0);
     }
-    expect(SERVICES.length).toBe(18);
+    expect(SERVICES.length).toBe(19);
   });
 });
 

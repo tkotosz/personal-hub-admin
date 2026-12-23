@@ -10,6 +10,7 @@ export type ServiceId =
   | 'activities'
   | 'health'
   | 'food'
+  | 'weather'
   | 'wornways'
   | 'photos'
   | 'media'
@@ -41,6 +42,7 @@ export const SERVICES: Service[] = [
   { id: 'activities', name: 'Activities', sign: '⚲', path: '/activities', field: 'activities' },
   { id: 'health', name: 'Health', sign: '♥\uFE0E', path: '/weight', field: 'weighIns' },
   { id: 'food', name: 'Tálválogató', sign: '♨\uFE0E', path: '/lunch', field: 'foodTeletalWeeks' },
+  { id: 'weather', name: 'Weather', sign: '☂\uFE0E', path: '/weather', field: 'weatherPlaces' },
   { id: 'wornways', name: 'Videos', sign: '▶', path: '/videos', field: 'videos' },
   { id: 'photos', name: 'Photos', sign: '▣', path: '/photos', field: 'photos' },
   { id: 'media', name: 'Media', sign: '◫', path: '/media', field: 'mediaEntries' },

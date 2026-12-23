@@ -16,6 +16,7 @@ import { searchWidgets } from './widgets/search.tsx';
 import { sharesWidgets } from './widgets/shares.tsx';
 import { syncWidgets } from './widgets/sync.tsx';
 import { videosWidgets } from './widgets/videos.tsx';
+import { weatherWidgets } from './widgets/weather.tsx';
 import type { Widget } from './widget.ts';
 
 /** Every widget Home can show, by service in the Apps order. */
@@ -23,6 +24,7 @@ export const CATALOG: Widget[] = [
   ...activitiesWidgets,
   ...healthWidgets,
   ...foodWidgets,
+  ...weatherWidgets,
   ...videosWidgets,
   ...mediaWidgets,
   ...syncWidgets,

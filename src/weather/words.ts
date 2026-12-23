@@ -1,0 +1,85 @@
+import { addDays, shortDay } from '../ui/days.ts';
+import type { DailyWeather, Sky, Wind } from './api.ts';
+
+/** How the weather is written: pure, so unit-tested. Hours are the place's own, not the browser's. */
+const SKIES: Record<Sky, { words: string; day: string; night?: string }> = {
+  CLEAR: { words: 'clear', day: '☀️', night: '🌙' },
+  MOSTLY_CLEAR: { words: 'mostly clear', day: '🌤️', night: '🌙' },
+  PARTLY_CLOUDY: { words: 'partly cloudy', day: '⛅', night: '☁️' },
+  OVERCAST: { words: 'overcast', day: '☁️' },
+  FOG: { words: 'fog', day: '🌫️' },
+  DRIZZLE: { words: 'drizzle', day: '🌦️', night: '🌧️' },
+  RAIN: { words: 'rain', day: '🌧️' },
+  HEAVY_RAIN: { words: 'heavy rain', day: '🌧️' },
+  SHOWERS: { words: 'showers', day: '🌦️', night: '🌧️' },
+  FREEZING_RAIN: { words: 'freezing rain', day: '🧊' },
+  SNOW: { words: 'snow', day: '🌨️' },
+  HEAVY_SNOW: { words: 'heavy snow', day: '❄️' },
+  THUNDERSTORM: { words: 'thunderstorm', day: '⛈️' },
+  UNKNOWN: { words: 'unknown', day: '–' },
+};
+
+export const skyWords = (sky: Sky): string => (SKIES[sky] ?? SKIES.UNKNOWN).words;
+
+export function skySign(sky: Sky, daylight = true): string {
+  const { day, night = day } = SKIES[sky] ?? SKIES.UNKNOWN;
+  return daylight ? day : night;
+}
+
+/** `7°`, `−3°`; never `−0°`. */
+export function degrees(celsius: number): string {
+  const whole = Math.round(celsius);
+  return `${whole < 0 ? '−' : ''}${Math.abs(whole)}°`;
+}
+
+export const kmh = (metersPerSecond: number): number => Math.round(metersPerSecond * 3.6);
+
+const POINTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+
+/** Where the wind comes from, by eight points: 325 → `NW`. */
+export const compass = (directionDegrees: number): string => POINTS[Math.round(directionDegrees / 45) % 8];
+
+/** `13 km/h NW, gusts 30`; gusts only when they are clearly above the wind. */
+export function windWords({ metersPerSecond, gustsMetersPerSecond, directionDegrees }: Wind): string {
+  const [wind, gusts] = [kmh(metersPerSecond), kmh(gustsMetersPerSecond)];
+  return `${wind} km/h ${compass(directionDegrees)}${gusts >= wind + 10 ? `, gusts ${gusts}` : ''}`;
+}
+
+/** What a day brings worth a word: likely rain or snow, else strong gusts; null for a quiet one. */
+export function warning(day: DailyWeather): string | null {
+  const chance = day.precipitationChancePercent;
+  if (chance !== null && chance >= 30 && day.precipitationMillimeters >= 0.1) {
+    return `${isSnow(day.sky) ? 'snow' : 'rain'} ${chance}%`;
+  }
+  return kmh(day.gustsMetersPerSecond) >= 40 ? `gusts ${kmh(day.gustsMetersPerSecond)} km/h` : null;
+}
+
+const isSnow = (sky: Sky): boolean => sky === 'SNOW' || sky === 'HEAVY_SNOW';
+
+/** `14:00` at the place. */
+export function clock(moment: string, timeZone: string): string {
+  return new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone }).format(new Date(moment));
+}
+
+/** The day it is at the place, `2026-12-24`. */
+export function dayAt(now: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone }).format(now);
+}
+
+/** `Today`, `Tomorrow`, `Sat`. */
+export function dayName(day: string, now: Date, timeZone: string): string {
+  const today = dayAt(now, timeZone);
+  if (day === today) return 'Today';
+  if (day === addDays(today, 1)) return 'Tomorrow';
+  return shortDay(day).split(' ')[0];
+}
+
+const HOUR_MS = 3_600_000;
+
+/** How old a forecast is, once it is worth saying (over three hours): `5 h old`, `2 days old`. */
+export function age(updatedAt: string | null, now: Date): string | null {
+  if (updatedAt === null) return null;
+  const hours = Math.floor((now.getTime() - new Date(updatedAt).getTime()) / HOUR_MS);
+  if (hours < 3) return null;
+  return hours < 48 ? `${hours} h old` : `${Math.floor(hours / 24)} days old`;
+}

@@ -26,6 +26,7 @@ import type { Plugin } from 'vite';
 import { cutoff, editionDay } from '../src/morning/edition.ts';
 import { lunchQueries, teletalSource } from './lunch.ts';
 import { mailMutations, mailQueries } from './mail.ts';
+import { weatherMutations, weatherQueries } from './weather.ts';
 import { journalActivity, journalEvents, pastServiceProblems, serviceStates } from './journal.ts';
 import { releaseWindow } from '../src/sync/releases.ts';
 
@@ -448,6 +449,7 @@ function mockSchema(): GraphQLSchema {
         preferences: (_: unknown, { key }: { key: string }, { session }: Context) => saved.get(`${session}:${key}`) ?? null,
         ...mailQueries,
         ...lunchQueries,
+        ...weatherQueries,
       },
       Mutation: {
         answerAutomationDecision: (_: unknown, { input }: { input: { id: string; choice: number; comment?: string; buttonKey?: string } }, { session }: Context) => {
@@ -567,6 +569,7 @@ function mockSchema(): GraphQLSchema {
           return { preferences, userErrors: [] };
         },
         ...mailMutations,
+        ...weatherMutations,
       },
     }),
   });
