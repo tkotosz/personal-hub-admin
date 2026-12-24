@@ -48,7 +48,7 @@ const FIELDS =
   'id source sport startedAt durationSeconds distanceMeters elevationGainMeters name description filePath file { id } ' +
   'pendingTitlePushes { target attempts nextAttemptAt lastError } links { garmin strava ridewithgps }';
 const OPENED =
-  `${FIELDS} weather { temperatureCelsius lowestCelsius highestCelsius feelsLikeCelsius wind { metersPerSecond gustsMetersPerSecond directionDegrees } }`;
+  `${FIELDS} weather { temperatureCelsius lowestCelsius highestCelsius feelsLikeCelsius sky daylight wind { metersPerSecond gustsMetersPerSecond directionDegrees } }`;
 const GARMIN = 'keySet keyExpiresAt lastSyncAt lastSyncAdded lastSyncRenamed lastSyncError';
 const TARGET = 'name connected';
 

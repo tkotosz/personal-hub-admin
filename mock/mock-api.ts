@@ -460,7 +460,7 @@ function mockSchema(): GraphQLSchema {
       Activity: {
         summits: activitySummits,
         weather: () => ({
-          temperatureCelsius: 7.4, lowestCelsius: 3.8, highestCelsius: 10.9, feelsLikeCelsius: 4.1,
+          temperatureCelsius: 7.4, lowestCelsius: 3.8, highestCelsius: 10.9, feelsLikeCelsius: 4.1, sky: 'SHOWERS', daylight: true,
           wind: { metersPerSecond: 3.6, gustsMetersPerSecond: 8.4, directionDegrees: 325 },
         }),
       },
