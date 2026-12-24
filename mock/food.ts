@@ -7,8 +7,8 @@ import { addDays, today } from '../src/ui/days.ts';
 type Values = { kcal: number; protein: number | null; carbohydrate: number | null; fat: number | null };
 type Unit = 'GRAM' | 'PIECE' | 'PORTION';
 type Food = { id: string; name: string; otherNames: string[]; unit: Unit; values: Values; source: string };
-type Line = { name: string; amount: number | null; unit: Unit | null; values: Values | null; foodId: string | null; dishCode: string | null; dishDay: string | null };
-type LineInput = Partial<Omit<Line, 'values'>> & { usualMealId?: string; values?: Partial<Values> & { kcal: number } };
+type Line = { name: string; amount: number | null; unit: Unit | null; values: Values | null; foodId: string | null; usualMealId: string | null; dishCode: string | null; dishDay: string | null };
+type LineInput = Partial<Omit<Line, 'values'>> & { values?: Partial<Values> & { kcal: number } };
 type UsualMeal = { id: string; name: string; foods: { foodId: string; amount: number }[] };
 type Kind = 'BREAKFAST' | 'LUNCH' | 'DINNER' | 'SNACK';
 type Kitchen = { foods: Food[]; usualMeals: UsualMeal[]; meals: Map<string, Line[]>; goal: number };
@@ -46,8 +46,8 @@ const times = (one: Values, factor: number): Values => {
   const scaled = (value: number | null) => (value === null ? null : value * factor);
   return { kcal: one.kcal * factor, protein: scaled(one.protein), carbohydrate: scaled(one.carbohydrate), fat: scaled(one.fat) };
 };
-const lineOf = (food: Food, amount: number): Line => ({ name: food.name, amount, unit: food.unit, values: times(food.values, food.unit === 'GRAM' ? amount / 100 : amount), foodId: food.id, dishCode: null, dishDay: null });
-const dishLine = (dish: Dish, day: string, amount: number): Line => ({ name: dish.name, amount, unit: 'PORTION', values: dish.kcal === null ? null : times(values(dish.kcal, 30, 80, 25), amount), foodId: null, dishCode: dish.code, dishDay: day });
+const lineOf = (food: Food, amount: number): Line => ({ name: food.name, amount, unit: food.unit, values: times(food.values, food.unit === 'GRAM' ? amount / 100 : amount), foodId: food.id, usualMealId: null, dishCode: null, dishDay: null });
+const dishLine = (dish: Dish, day: string, amount: number): Line => ({ name: dish.name, amount, unit: 'PORTION', values: dish.kcal === null ? null : times(values(dish.kcal, 30, 80, 25), amount), foodId: null, usualMealId: null, dishCode: dish.code, dishDay: day });
 
 /** `ordered` gives the dishes ordered for a day (mock/lunch.ts). */
 export function foodMock(ordered: (day: string) => { dishes: Dish[] }) {
@@ -80,12 +80,18 @@ export function foodMock(ordered: (day: string) => { dishes: Dish[] }) {
       const food = kitchen.foods.find(({ id }) => id === input.foodId);
       return food === undefined ? null : lineOf(food, input.amount ?? 1);
     }
+    if (input.usualMealId) {
+      const usual = kitchen.usualMeals.find(({ id }) => id === input.usualMealId);
+      if (usual === undefined) return null;
+      const amount = input.amount ?? 1;
+      return { name: usual.name, amount, unit: 'PORTION', values: values(usualMealOf(kitchen, usual).kcal * amount), foodId: null, usualMealId: usual.id, dishCode: null, dishDay: null };
+    }
     if (input.dishCode) {
       const from = input.dishDay ?? day;
       const dish = ordered(from).dishes.find(({ code }) => code === input.dishCode);
       return dish === undefined ? null : dishLine(dish, from, input.amount ?? 1);
     }
-    return { name: input.name ?? '', amount: null, unit: null, values: { ...values(0), ...input.values }, foodId: null, dishCode: null, dishDay: null };
+    return { name: input.name ?? '', amount: null, unit: null, values: { ...values(0), ...input.values }, foodId: null, usualMealId: null, dishCode: null, dishDay: null };
   };
   return {
     queries: {

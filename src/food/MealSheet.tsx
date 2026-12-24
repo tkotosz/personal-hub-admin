@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { shortDay, today } from '../ui/days.ts';
 import { ErrorNote, Sheet } from '../ui/parts.tsx';
 import type { DayDish, FoodTable, LineInput, Meal, MealKind } from './api.ts';
-import { dishLine, draftKcal, draftOf, foodLine, inputsOf, lineKcal, matches, onceLine, usualMealLines, type DraftLine } from './draft.ts';
+import { dishLine, draftKcal, draftOf, foodLine, inputsOf, lineKcal, matches, onceLine, withUsualMeal, type DraftLine } from './draft.ts';
 import { kcalText, MEAL_NAMES, PER, typedNumber } from './words.ts';
 
 /** How many foods show before something is typed. */
@@ -30,10 +30,11 @@ export function MealSheet({ day, kind, meal, dishes, table, busy, error, onClose
   const [name, setName] = useState('');
   const [kcal, setKcal] = useState('');
 
-  const add = (more: DraftLine[]) => {
-    setLines([...lines, ...more]);
+  const change = (changed: DraftLine[]) => {
+    setLines(changed);
     setWords('');
   };
+  const add = (line: DraftLine) => change([...lines, line]);
   const found = table.foods.filter((food) => matches([food.name, ...food.otherNames], words)).slice(0, words.trim() === '' ? FIRST_FOODS : undefined);
   const usualMeals = table.usualMeals.filter((usual) => matches([usual.name], words));
   // the other half of a dish, or its second portion, is a matter of its amount
@@ -94,7 +95,7 @@ export function MealSheet({ day, kind, meal, dishes, table, busy, error, onClose
       <input type="search" placeholder="Find a food" aria-label="Find a food" value={words} onChange={(e) => setWords(e.target.value)} />
       <div className="picks">
         {usualMeals.map((usual) => (
-          <button className="cat" key={usual.id} onClick={() => add(usualMealLines(usual))}>
+          <button className="cat" key={usual.id} onClick={() => change(withUsualMeal(lines, usual))}>
             <span className="t">
               <b>{usual.name}</b>
               <span>{usual.foods.map(({ food }) => food.name).join(', ')}</span>
@@ -103,7 +104,7 @@ export function MealSheet({ day, kind, meal, dishes, table, busy, error, onClose
           </button>
         ))}
         {left.map((dish) => (
-          <button className="cat" key={dish.code} onClick={() => add([dishLine(dish, day)])}>
+          <button className="cat" key={dish.code} onClick={() => add(dishLine(dish, day))}>
             <span className="t">
               <b>{dish.name}</b>
               <span>{dish.code} from Teletál</span>
@@ -112,7 +113,7 @@ export function MealSheet({ day, kind, meal, dishes, table, busy, error, onClose
           </button>
         ))}
         {found.map((food) => (
-          <button className="cat" key={food.id} onClick={() => add([foodLine(food)])}>
+          <button className="cat" key={food.id} onClick={() => add(foodLine(food))}>
             <span className="t">
               <b>{food.name}</b>
             </span>
@@ -130,7 +131,7 @@ export function MealSheet({ day, kind, meal, dishes, table, busy, error, onClose
         onSubmit={(e) => {
           e.preventDefault();
           if (once === null || name.trim() === '') return;
-          add([onceLine(name.trim(), { kcal: once, protein: null, carbohydrate: null, fat: null })]);
+          add(onceLine(name.trim(), { kcal: once, protein: null, carbohydrate: null, fat: null }));
           setName('');
           setKcal('');
         }}

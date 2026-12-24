@@ -1,9 +1,9 @@
 import type { DayDish, Food, FoodTable, FoodUnit, FoodValues, LineInput, Meal, UsualMeal } from './api.ts';
-import { plain, typedNumber } from './words.ts';
+import { plain, timesText, typedNumber } from './words.ts';
 
 /**
- * A meal while it is being entered. Everything here is pure. A line is a food of the table, a dish that was
- * ordered, or something with values of its own; its amount is kept as it is typed.
+ * A meal while it is being entered. Everything here is pure. A line is a food or a usual meal of the table, a
+ * dish that was ordered, or something with values of its own; its amount is kept as it is typed.
  */
 export type DraftLine = {
   key: string;
@@ -14,6 +14,7 @@ export type DraftLine = {
   /** Of one gram, piece or portion; of all of it without a unit. Null when nobody knows it (yet). */
   kcal: number | null;
   foodId?: string;
+  usualMealId?: string;
   dishCode?: string;
   dishDay?: string;
   values?: FoodValues;
@@ -33,11 +34,18 @@ export const foodLine = (food: Food, amount?: number): DraftLine => ({
   foodId: food.id,
 });
 
-export const usualMealLines = (meal: UsualMeal): DraftLine[] => meal.foods.map(({ food, amount }) => foodLine(food, amount));
+export const usualMealLine = (meal: UsualMeal, amount = 1): DraftLine => ({ key: key(), name: meal.name, unit: 'PORTION', amount: String(amount), kcal: meal.kcal, usualMealId: meal.id });
 
 export const dishLine = (dish: DayDish, day: string): DraftLine => ({ key: key(), name: dish.name, unit: 'PORTION', amount: '1', kcal: dish.kcal, dishCode: dish.code, dishDay: day });
 
 export const onceLine = (name: string, values: FoodValues): DraftLine => ({ key: key(), name, unit: null, amount: '', kcal: values.kcal, values });
+
+/** One more of a usual meal: a second coffee is a matter of the first one's amount. */
+export function withUsualMeal(lines: DraftLine[], meal: UsualMeal): DraftLine[] {
+  const there = lines.find((line) => line.usualMealId === meal.id);
+  if (there === undefined) return [...lines, usualMealLine(meal)];
+  return lines.map((line) => (line === there ? { ...line, amount: String((typedNumber(line.amount) ?? 0) + 1) } : line));
+}
 
 /**
  * A meal that is there, to be changed. A meal keeps the calories it was entered with: a line whose food is gone
@@ -48,10 +56,12 @@ export function draftOf(meal: Meal, table: FoodTable): DraftLine[] {
     if (line.dishCode !== null && line.dishDay !== null && line.amount !== null) {
       return { key: key(), name: line.name, unit: 'PORTION', amount: String(line.amount), kcal: line.values === null ? null : line.values.kcal / line.amount, dishCode: line.dishCode, dishDay: line.dishDay };
     }
+    const usual = table.usualMeals.find(({ id }) => id === line.usualMealId);
+    if (usual !== undefined && line.amount !== null && line.values !== null && Math.abs(usual.kcal * line.amount - line.values.kcal) < 0.5) return usualMealLine(usual, line.amount);
     const food = table.foods.find(({ id }) => id === line.foodId);
     const same = food !== undefined && food.unit === line.unit && line.amount !== null && line.values !== null && Math.abs(perOne(food) * line.amount - line.values.kcal) < 0.5;
     if (food !== undefined && line.amount !== null && same) return foodLine(food, line.amount);
-    return onceLine(line.name, line.values ?? { kcal: 0, protein: null, carbohydrate: null, fat: null });
+    return onceLine(line.usualMealId === null ? line.name : timesText(line.amount, line.name), line.values ?? { kcal: 0, protein: null, carbohydrate: null, fat: null });
   });
 }
 
@@ -73,14 +83,14 @@ const known = (values: FoodValues) => Object.fromEntries(Object.entries(values).
 /** The lines as they are sent; null while an amount is not a number. */
 export function inputsOf(lines: DraftLine[]): LineInput[] | null {
   const inputs: LineInput[] = [];
-  for (const { name, unit, amount: typed, foodId, dishCode, dishDay, values } of lines) {
+  for (const { name, unit, amount: typed, foodId, usualMealId, dishCode, dishDay, values } of lines) {
     if (unit === null) {
       inputs.push({ name, values: known(values ?? { kcal: 0, protein: null, carbohydrate: null, fat: null }) });
       continue;
     }
     const amount = typedNumber(typed);
     if (amount === null) return null;
-    inputs.push(foodId === undefined ? { dishCode, dishDay, amount } : { foodId, amount });
+    inputs.push(foodId !== undefined ? { foodId, amount } : usualMealId !== undefined ? { usualMealId, amount } : { dishCode, dishDay, amount });
   }
   return inputs;
 }

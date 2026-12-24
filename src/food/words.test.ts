@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { amountText, kcalText, missingText, typedNumber } from './words.ts';
+import { amountText, kcalText, missingText, timesText, typedNumber } from './words.ts';
 
 it('writes amounts as they are measured', () => {
   expect(amountText(150, 'GRAM')).toBe('150 g');
@@ -8,6 +8,12 @@ it('writes amounts as they are measured', () => {
   expect(amountText(2, 'PIECE')).toBe('2 pieces');
   expect(amountText(0.5, 'PORTION')).toBe('half a portion');
   expect(amountText(0.25, 'PORTION')).toBe('0.25 portions');
+});
+
+it('writes how many of a usual meal', () => {
+  expect(timesText(2, 'Coffee')).toBe('2 × Coffee');
+  expect(timesText(0.5, 'Coffee')).toBe('0.5 × Coffee');
+  expect(timesText(1, 'Coffee')).toBe('Coffee');
 });
 
 it('writes calories whole', () => expect(kcalText(1234.6)).toBe('1,235 kcal'));
