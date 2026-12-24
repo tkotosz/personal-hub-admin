@@ -1,23 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { cutoff, editionDay, mix, opening, shift, stories, type Item } from './edition.ts';
+import { cutoff, editionDay, leftOut, neighbor, pageOf, savedAfter, type Story } from './edition.ts';
 
 const day = '2026-03-29';
-const since = new Date(cutoff(shift(day, -1))).toISOString();
-const until = new Date(cutoff(day)).toISOString();
-const item = (id: string, extra: Partial<Item> = {}): Item => ({
+const story = (id: string, extra: Partial<Story> = {}): Story => ({
   id,
-  source: 'Morning',
-  sourceItemId: id,
-  url: 'https://example.com/' + id,
+  day,
+  section: 'HUNGARY',
   title: 'Title ' + id,
-  publishedAt: '2026-03-20T10:00:00Z',
-  firstSeenAt: since,
-  fields: [],
+  summary: '',
+  source: 'north',
+  url: 'https://example.com/' + id,
+  publishedAt: null,
+  papers: [],
+  choice: null,
   ...extra,
 });
 
-describe('Budapest mornings', () => {
-  it('switches at eight, including the 23 and 25 hour days', () => {
+describe('The morning edition', () => {
+  it('switches at eight in Budapest, including the 23 and 25 hour days', () => {
     expect(editionDay(new Date('2026-03-29T05:59:59Z'))).toBe('2026-03-28');
     expect(editionDay(new Date('2026-03-29T06:00:00Z'))).toBe(day);
     expect((cutoff(day) - cutoff('2026-03-28')) / 3600000).toBe(23);
@@ -25,44 +25,28 @@ describe('Budapest mornings', () => {
     expect(editionDay(new Date('2027-01-01T06:59:59Z'))).toBe('2026-12-31');
   });
 
-  it('uses first sighting for late arrivals, publication for display and the next day for exact cutoff', () => {
-    const rows = [item('late'), item('next', { firstSeenAt: until })];
-    expect(stories(rows, day, 'feed').map((s) => [s.id, s.time])).toEqual([['late', rows[0].publishedAt]]);
-    expect(stories(rows, shift(day, 1), 'feed').map((s) => s.id)).toEqual(['next']);
+  it('goes from one kept edition to the next, over a morning that has none', () => {
+    const days = ['2026-03-29', '2026-03-28', '2026-03-25'];
+    expect(neighbor(days, '2026-03-28', -1)).toBe('2026-03-25');
+    expect(neighbor(days, '2026-03-25', 1)).toBe('2026-03-28');
+    expect(neighbor(days, '2026-03-25', -1)).toBeNull();
+    expect(neighbor(days, '2026-03-30', -1)).toBe('2026-03-29');
   });
 
-  it('rejects unsafe links and duplicates, ignoring tracking parameters', () => {
-    const rows = [
-      item('first'),
-      item('mirror', { url: 'https://example.com/first?utm_source=x#y' }),
-      item('other', { title: 'TITLE FIRST' }),
-      item('unsafe', { url: 'javascript:alert(1)' }),
-      item('missing', { url: null }),
-    ];
-    expect(mix(stories(rows, day, 'feed')).map((s) => s.id)).toEqual(['first']);
+  it('says what was left out, where something was', () => {
+    expect(leftOut([{ section: 'HUNGARY', found: 227, shown: 6 }, { section: 'CINEMA', found: 1, shown: 1 }, { section: 'VIDEOS', found: 9, shown: 6 }])).toBe(
+      'Hungary 6 of 227 · YouTube 6 of 9',
+    );
   });
 
-  it('rotates publications and channels, skips baselines, and limits the pile', () => {
-    const news = Array.from({ length: 50 }, (_, i) => item(String(i)));
-    news.push(item('other', { source: 'Another' }));
-    const video = (id: string, channel: string) => item(id, { fields: [{ name: 'channelId', values: [channel] }] });
-    const videos = [
-      video('v1', 'a'),
-      video('v2', 'a'),
-      video('v3', 'b'),
-      item('dup', { sourceItemId: 'v1' }),
-      item('old', { fields: [{ name: 'baseline', values: ['yes'] }] }),
-    ];
-    const cards = mix([...stories(news, day, 'feed'), ...stories(videos, day, 'video')]);
-    expect(cards).toHaveLength(18);
-    expect(cards.slice(0, 3).map((s) => s.id)).toEqual(['0', 'v1', 'other']);
-    expect(cards.filter((s) => s.section === 'YouTube').map((s) => s.id)).toEqual(['v1', 'v3', 'v2']);
+  it('keeps saved stories, the last saved first, until they are read or taken back', () => {
+    const saved = savedAfter([story('old', { choice: 'SAVED' })], story('new'), 'SAVED');
+    expect(saved.map((s) => [s.id, s.choice])).toEqual([['new', 'SAVED'], ['old', 'SAVED']]);
+    expect(savedAfter(saved, saved[1], 'READ').map((s) => s.id)).toEqual(['new']);
+    expect(savedAfter(saved, saved[0], null).map((s) => s.id)).toEqual(['old']);
   });
 
-  it('keeps the edition when a film opening today has no page anywhere', () => {
-    const film = { title: 'Example Film', originalTitle: 'Example Film', day, genres: [], limited: false, imdbId: null, tmdbId: null };
-    const cards = mix([opening(film), ...stories([item('first')], day, 'feed')]);
-    expect(cards.map((s) => s.title)).toEqual(['Title first', 'Example Film']);
-    expect(cards[1].url).toBe('/sources?releases=HU');
+  it('opens a film that has no page anywhere in the cinema calendar', () => {
+    expect(pageOf(story('film', { section: 'CINEMA', url: null }))).toBe('/sources?releases=HU');
   });
 });

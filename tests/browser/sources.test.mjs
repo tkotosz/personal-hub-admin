@@ -330,3 +330,26 @@ for (const viewport of [PHONE, WIDE]) {
     await card.getByText(/Not available/).waitFor();
   });
 }
+
+test('a feed is given its section of the morning edition', async (t) => {
+  const page = await openApp(t, { path: '/sources', viewport: PHONE });
+  const mutation = (name) => page.waitForRequest((req) => req.url().endsWith('/graphql') && req.postData()?.includes('mutation ' + name));
+  const topic = page.getByLabel('In the morning edition (Daybreak)');
+  await page.getByRole('button', { name: 'Add a feed' }).click();
+  await page.getByLabel('Name').fill('riverpost');
+  await page.getByLabel('Feed URL').fill('https://example.com/river');
+  assert.equal(await topic.inputValue(), 'NONE');
+  await topic.selectOption('World');
+  const added = mutation('AddSyncFeed');
+  await page.locator('form').getByRole('button').last().click();
+  assert.equal((await added).postDataJSON().variables.input.topic, 'WORLD');
+
+  await page.goto(APP + '/sources?source=City%20Journal');
+  await page.getByText('In Daybreak').waitFor();
+  await page.getByRole('button', { name: 'Change settings' }).click();
+  assert.equal(await topic.inputValue(), 'HUNGARY');
+  await topic.selectOption('Tech');
+  const changed = mutation('UpdateSyncSource');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  assert.equal((await changed).postDataJSON().variables.input.topic, 'TECH');
+});

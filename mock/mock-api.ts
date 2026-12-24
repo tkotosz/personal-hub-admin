@@ -24,12 +24,12 @@ import { makeExecutableSchema } from '@graphql-tools/schema';
 import { graphql, isObjectType, type GraphQLSchema } from 'graphql';
 import type { Plugin } from 'vite';
 
-import { cutoff, editionDay } from '../src/morning/edition.ts';
 import { baseSchema, isBaseOperation } from './base.ts';
 import { connectionsStatus } from './connections.ts';
 import { foodMock } from './food.ts';
 import { lunchQueries, ordered } from './lunch.ts';
 import { mailMutations, mailQueries } from './mail.ts';
+import { morningMutations, morningQueries } from './morning.ts';
 import { weatherMutations, weatherQueries } from './weather.ts';
 import { journalActivity, journalEvents, pastServiceProblems, serviceStates } from './journal.ts';
 import { editorActivities, trackFile } from './wornways.ts';
@@ -43,7 +43,7 @@ const food = foodMock(ordered);
 const NOW = () => new Date().toISOString();
 const tmdb = () => ({
   id: 'tmdb', kind: 'TMDB', name: 'tmdb', enabled: true, connection: 'tmdb', givesExports: false,
-  fetchEverySeconds: 86400, keep: 1, itemLink: 'LINK', feedUrl: null, announcing: false, fetchAsked: false,
+  fetchEverySeconds: 86400, keep: 1, itemLink: 'LINK', topic: 'NONE', feedUrl: null, announcing: false, fetchAsked: false,
   createdAt: NOW(), itemCount: 0, newestItemAt: null,
   status: { lastFetchAt: NOW(), lastSuccessAt: NOW(), failingSince: null, lastProblem: null },
 });
@@ -56,24 +56,7 @@ const youtube = () => ({
 });
 
 const articleFeeds = ['City Journal', 'Science Weekly', 'The Workshop'];
-function morningItems(source: string, since: string) {
-  const headlines = [
-    ['A new night train will link Budapest and the Adriatic', 'The seasonal service will leave Keleti after sunset and reach the coast by breakfast, with room for bikes on every train.', 'Travel'],
-    ['A tiny telescope maps the dark side of the Moon', 'A new instrument is picking up the faint reflections that reveal what lies inside permanently shadowed craters.', 'Space'],
-    ['Inside the studio bringing letterpress back to life', 'A small team has restored three printing presses and opened a workshop for designers to try them out.', 'Design'],
-    ['The Danube’s old warehouses find a new purpose', 'Studios, a riverside walk and a new market are opening in the former industrial district.', 'City'],
-    ['How starlings find their place in a moving flock', 'A three-year field study used high-speed cameras to track how birds make tiny adjustments in flight.', 'Nature'],
-    ['A pocket synthesizer you can build in an afternoon', 'The open design pairs a simple sequencer with a handful of knobs and a recycled speaker.', 'Music'],
-  ];
-  const day = editionDay(new Date(Date.parse(since) + 36 * 3600000));
-  const rows = headlines.flatMap(([title, summary, category], i) => {
-    if (source !== articleFeeds[i % articleFeeds.length]) return [];
-    const timestamp = new Date(cutoff(day) - (i+1)*3600000).toISOString();
-    return [{ id: day + '-article-' + (i+1), source, sourceItemId: String(i), title, firstSeenAt: timestamp, publishedAt: timestamp,
-      url: 'https://example.com/article/' + i, fields: [{name:'summary',values:[summary]}, {name:'category',values:[category]}] }];
-  });
-  return { nodes: rows, pageInfo: { hasNextPage: false, endCursor: null } };
-}
+const articleFeed = (name: string) => ({ ...tmdb(), id: name, name, kind: 'FEED', topic: 'HUNGARY', feedUrl: 'https://example.com/feed', connection: null });
 
 function uploads(_: unknown, { first, after, channel, since }: { since?: string; first: number; after?: string; channel?: string }) {
   const offset = Number(after ?? 0);
@@ -369,6 +352,7 @@ function mockSchema(): GraphQLSchema {
         serviceStates,
         pastServiceProblems,
         connectionsStatus,
+        ...morningQueries,
         syncYouTubeUploads: uploads,
         syncReleases: openings,
         syncUpcomingAnime: upcomingAnime,
@@ -381,10 +365,9 @@ function mockSchema(): GraphQLSchema {
         syncExports: () => ({ nodes: [{ id: 'library', source: 'goodreads', export: 'library', fileId: 'csv',
           path: 'sync/goodreads/exports/example-library.csv', rows: 4, receivedAt: NOW() }] }),
         syncSources: () => ({ pageInfo: {hasNextPage:false, endCursor:null}, nodes: [tmdb(), hucinema(), animeSource(), moviesSource(), mangaSource(), goodreads(), youtube(),
-          ...articleFeeds.map(name => ({...tmdb(), id: name, name, kind:'FEED', feedUrl:'https://example.com/feed', connection:null})), { id: 's1', name: 'ncore', kind: 'NCORE', enabled: true },
+          ...articleFeeds.map(articleFeed), { id: 's1', name: 'ncore', kind: 'NCORE', enabled: true },
           { ...tmdb(), id: 'discovery', name: 'imdbdiscovery', kind: 'IMDBDISCOVERY', enabled: true }] }),
-        syncItems: (_: unknown, { source, since }: { source: string; since?: string }) => since && articleFeeds.includes(source)
-          ? morningItems(source, since) : source === 'imdbdiscovery'
+        syncItems: (_: unknown, { source }: { source: string }) => source === 'imdbdiscovery'
           ? { nodes: discoveries(), pageInfo: { hasNextPage: false, endCursor: null } }
           : source === 'hucinema' ? { nodes: cinemaChanges(), totalCount: 2, pageInfo: { hasNextPage: false, endCursor: null } }
           : source === 'tmdb' ? { nodes: [], totalCount: 0, pageInfo: { hasNextPage: false, endCursor: null } }
@@ -406,10 +389,10 @@ function mockSchema(): GraphQLSchema {
           return { nodes, totalCount: nodes.length, pageInfo: { hasNextPage: false, endCursor: null } };
         },
         automationRules: () => ({ nodes: [], pageInfo: { hasNextPage: false, endCursor: null }, totalCount: 0 }),
-        syncSource: (_: unknown, { id }: { id: string }) => id === youtube().id ? youtube() : id === 'tmdb' ? tmdb() : id === 'hucinema' ? hucinema() : id === 'anime' ? animeSource() : id === 'movies' ? moviesSource() : id === 'manga' ? mangaSource() : id === 'goodreads' ? goodreads() : ({
+        syncSource: (_: unknown, { id }: { id: string }) => articleFeeds.includes(id) ? articleFeed(id) : id === youtube().id ? youtube() : id === 'tmdb' ? tmdb() : id === 'hucinema' ? hucinema() : id === 'anime' ? animeSource() : id === 'movies' ? moviesSource() : id === 'manga' ? mangaSource() : id === 'goodreads' ? goodreads() : ({
           id, kind: id === 'discovery' ? 'IMDBDISCOVERY' : 'NCORE', name: id === 'discovery' ? 'imdbdiscovery' : 'ncore',
           enabled: true, connection: id === 'discovery' ? null : 'ncore', givesExports: false,
-          fetchEverySeconds: 900, keep: 200, itemLink: 'LINK', feedUrl: null, announcing: true, fetchAsked: false,
+          fetchEverySeconds: 900, keep: 200, itemLink: 'LINK', topic: 'NONE', feedUrl: null, announcing: true, fetchAsked: false,
           createdAt: NOW(), itemCount: 2, newestItemAt: NOW(),
           status: { lastFetchAt: NOW(), lastSuccessAt: NOW(), failingSince: null, lastProblem: null },
         }),
@@ -480,6 +463,7 @@ function mockSchema(): GraphQLSchema {
       // as the video editor in the frame, so the hub can make its videos
       Library: { wornwaysVersion: () => editor.version },
       Mutation: {
+        ...morningMutations,
         answerAutomationDecision: (_: unknown, { input }: { input: { id: string; choice: number; comment?: string; buttonKey?: string } }, { session }: Context) => {
           const asked = decisionsOf(session).get(input.id);
           const refused = (code: string, message: string) => ({ decision: null, userErrors: [{ path: ['input'], code, message }] });

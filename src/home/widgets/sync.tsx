@@ -1,5 +1,5 @@
-import { latestMorning, type Morning } from '../../morning/daily.ts';
-import { DaybreakTile } from '../../morning/DaybreakTile.tsx';
+import { DaybreakTile, type Left } from '../../morning/DaybreakTile.tsx';
+import { editionDay } from '../../morning/edition.ts';
 import { NextAnime } from '../../sync/AnimePage.tsx';
 import { animeWindow, upcomingAnimeQuery, type UpcomingAnime } from '../../sync/anime.ts';
 import { uploadsQuery, UploadRows, type Uploads } from '../../sync/UploadsPage.tsx';
@@ -12,16 +12,16 @@ import { defineWidget } from '../widget.ts';
 const filters = (option: string | null) => option === 'unknown' ? 'movies=1&unknown=1' : 'movies=1';
 
 export const syncWidgets = [
-  defineWidget<Morning>({
+  defineWidget<Left>({
     id: 'sync.daybreak',
     service: 'sync',
     title: 'Daybreak',
     description: 'Stories left to flip in the morning edition',
     shape: 'tile',
-    // Only tells whether Sync answers what Daybreak needs: the second step gathers the edition.
-    query: 'query Daybreak { syncSources(first: 1) { nodes { id } } syncItems(first: 1) { nodes { id } } }',
-    more: (_data, ask) => latestMorning(ask),
-    draw: (morning) => <DaybreakTile {...morning} />,
+    // No titles or links: the answer is kept on the device.
+    query: 'query Daybreak($day: String!) { syncEdition(day: $day) { day stories { id choice } } }',
+    variables: (_option, now) => ({ day: editionDay(now) }),
+    draw: (data) => <DaybreakTile {...data} />,
     link: () => '/morning',
   }),
   defineWidget<Uploads>({

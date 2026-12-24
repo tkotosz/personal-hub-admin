@@ -3,6 +3,9 @@ import { graphql, type UserError } from '../api.ts';
 /** Which field of a feed's items is their page: their link, or their guid (a torrent site's, whose link is the .torrent file). */
 export type ItemLink = 'LINK' | 'GUID';
 
+/** Which section of the morning edition a feed's articles are for. */
+export type Topic = 'HUNGARY' | 'WORLD' | 'TECH' | 'INTERESTS' | 'NONE';
+
 /** A problem of a source's last fetch that failed: when, what, and what to do about it. */
 export type SyncProblem = { at: string; message: string; whatToDo: string };
 
@@ -18,6 +21,7 @@ export type SyncSource = {
   keep: number;
   feedUrl: string | null;
   itemLink: ItemLink;
+  topic: Topic;
   announcing: boolean;
   createdAt: string;
   itemCount: number;
@@ -46,10 +50,12 @@ export type SyncItem = {
 export type SyncExport = { id: string; source: string; export: string; fileId: string; path: string; rows: number; receivedAt: string };
 
 /** The settings a source can change; left out, a setting stays. */
-export type SourceChanges = { enabled?: boolean; fetchEverySeconds?: number; keep?: number; feedUrl?: string; itemLink?: ItemLink };
+export type SourceChanges = { enabled?: boolean; fetchEverySeconds?: number; keep?: number; feedUrl?: string; itemLink?: ItemLink; topic?: Topic };
+
+export type NewFeed = { name: string; url: string; itemLink: ItemLink; topic: Topic; fetchEverySeconds: number; keep: number };
 
 const SOURCE =
-  'id name kind enabled fetchEverySeconds keep feedUrl itemLink announcing createdAt itemCount newestItemAt connection givesExports fetchAsked youtubeStatus { identity name count refreshedAt incomplete interval } discoveryStats { movies changes seconds scans } ' +
+  'id name kind enabled fetchEverySeconds keep feedUrl itemLink topic announcing createdAt itemCount newestItemAt connection givesExports fetchAsked youtubeStatus { identity name count refreshedAt incomplete interval } discoveryStats { movies changes seconds scans } ' +
   'status { lastFetchAt lastSuccessAt failingSince lastProblem { at message whatToDo } }';
 const ITEM = 'id source title url publishedAt firstSeenAt fields { name values }';
 const EXPORT = 'id source export fileId path rows receivedAt';
@@ -93,7 +99,7 @@ export async function loadExports(token: string, source: string): Promise<SyncEx
   ).syncExports.nodes;
 }
 
-export async function addFeed(token: string, input: { name: string; url: string; itemLink: ItemLink; fetchEverySeconds: number; keep: number }): Promise<SourcePayload> {
+export async function addFeed(token: string, input: NewFeed): Promise<SourcePayload> {
   return (
     await graphql<{ addSyncFeed: SourcePayload }>(token, `mutation AddSyncFeed($input: AddSyncFeedInput!) { addSyncFeed(input: $input) { source { ${SOURCE} } ${ERRORS} } }`, { input })
   ).addSyncFeed;
