@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { countryName, inOrder, newPerYear, polygons, townPath, type VisitedTown } from './api.ts';
 
 const town = (name: string, visitCount: number, firstVisitAt: string): VisitedTown => ({
-  id: name, name, country: 'HU', visitCount, firstVisitAt, lastVisitAt: firstVisitAt, visits: [],
+  id: name, name, country: 'HU', visitCount, firstVisitAt, lastVisitAt: firstVisitAt,
 });
 const TOWNS = [town('Zelk', 3, '2025-05-01T10:00:00Z'), town('Ábrán', 1, '2026-02-01T10:00:00Z'), town('Bod', 3, '2026-01-10T10:00:00Z')];
 const names = (towns: VisitedTown[]) => towns.map((t) => t.name);
