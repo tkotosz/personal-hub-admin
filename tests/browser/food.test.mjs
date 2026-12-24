@@ -20,15 +20,18 @@ test('a breakfast is told with the usual meal, changed and forgotten', async (t)
   await sheet.getByRole('button', { name: 'Save 474 kcal' }).click();
   await region(page, 'Breakfast').getByText('474 kcal').waitFor();
   await region(page, 'Eaten').getByText('Lunch and dinner not entered yet').waitFor();
-  assert.deepEqual(sent[0].variables.input.lines, [{ foodId: 'oats', amount: 60 }, { foodId: 'milk', amount: 200 }, { foodId: 'egg', amount: 2 }]);
+  assert.deepEqual(sent[0].variables.input.lines, [{ usualMealId: 'usual', amount: 1 }, { foodId: 'egg', amount: 2 }]);
 
   await page.getByRole('button', { name: 'Change breakfast' }).click();
-  await sheet.getByRole('button', { name: 'Remove Milk' }).click();
+  await sheet.getByRole('button', { name: /^Usual breakfast/ }).click();
+  assert.equal(await sheet.getByLabel('Amount of Usual breakfast').inputValue(), '2');
+  await sheet.getByRole('button', { name: 'Remove Egg' }).click();
   await sheet.getByLabel('What it was').fill('Pancake');
   await sheet.getByLabel('Calories', { exact: true }).fill('310');
   await sheet.getByRole('button', { name: 'Add', exact: true }).click();
-  await sheet.getByRole('button', { name: 'Save 692 kcal' }).click();
+  await sheet.getByRole('button', { name: 'Save 938 kcal' }).click();
   await region(page, 'Breakfast').getByText('Pancake').waitFor();
+  await region(page, 'Breakfast').getByText('2 × Usual breakfast', { exact: true }).waitFor();
 
   await page.getByRole('button', { name: 'Change breakfast' }).click();
   await sheet.getByRole('button', { name: 'Not entered' }).click();

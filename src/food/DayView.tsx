@@ -7,7 +7,7 @@ import { useApi } from '../useApi.ts';
 import { getBurned, getDay, getTable, removeMeal, saveMeal, type Burned, type DayDish, type FoodDay, type FoodTable, type LineInput, type Meal, type MealKind } from './api.ts';
 import { leftOf, leftText, targetOf } from './balance.ts';
 import { MealSheet } from './MealSheet.tsx';
-import { amountText, kcalText, MEAL_NAMES, MEALS, missingText, plain } from './words.ts';
+import { amountText, kcalText, MEAL_NAMES, MEALS, missingText, plain, timesText } from './words.ts';
 
 export const isDay = (text: string | null): text is string => text !== null && /^\d{4}-\d{2}-\d{2}$/.test(text) && !Number.isNaN(Date.parse(text));
 
@@ -193,8 +193,8 @@ function MealCard({ kind, meal, waiting, busy, onTell, onAte, onNothing }: MealC
           rows={meal.lines.map((line, index) => ({
             key: `${index}:${line.name}`,
             wrap: true,
-            title: line.name,
-            sub: [line.dishCode, line.amount !== null && line.unit !== null ? amountText(line.amount, line.unit) : null].filter((part) => part !== null).join(' · ') || undefined,
+            title: line.usualMealId === null ? line.name : timesText(line.amount, line.name),
+            sub: [line.dishCode, line.usualMealId === null && line.amount !== null && line.unit !== null ? amountText(line.amount, line.unit) : null].filter((part) => part !== null).join(' · ') || undefined,
             end: line.values === null ? '?' : kcalText(line.values.kcal),
           }))}
         />

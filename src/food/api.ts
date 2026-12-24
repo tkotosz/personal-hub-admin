@@ -6,7 +6,7 @@ export type FoodUnit = 'GRAM' | 'PIECE' | 'PORTION';
 export type FoodValues = { kcal: number; protein: number | null; carbohydrate: number | null; fat: number | null };
 
 /** Something eaten, with the values it was entered with. */
-export type MealLine = { name: string; amount: number | null; unit: FoodUnit | null; values: FoodValues | null; foodId: string | null; dishCode: string | null; dishDay: string | null };
+export type MealLine = { name: string; amount: number | null; unit: FoodUnit | null; values: FoodValues | null; foodId: string | null; usualMealId: string | null; dishCode: string | null; dishDay: string | null };
 /** `ordered`: a past day's lunch as it was ordered, nobody told anything of it. Today's is a meal once it is told. */
 export type Meal = { kind: MealKind; ordered: boolean; lines: MealLine[]; kcal: number | null };
 /** What was eaten on a day; `missing` are the meals nobody told of yet; `goal` the calories the owner wants to eat more (below zero: fewer) than they burn. */
@@ -26,11 +26,11 @@ export type FoodTable = { foods: Food[]; usualMeals: UsualMeal[] };
 /** A dish ordered from Teletál for the day, its values of one portion. */
 export type DayDish = { code: string; name: string; quantity: number; kcal: number | null; photo: string | null };
 
-/** One thing eaten as it is sent: a food, a dish, or a name with its values. */
-export type LineInput = { foodId?: string; dishCode?: string; dishDay?: string; amount?: number; name?: string; values?: Partial<FoodValues> & { kcal: number } };
+/** One thing eaten as it is sent: a food, a usual meal, a dish, or a name with its values. */
+export type LineInput = { foodId?: string; usualMealId?: string; dishCode?: string; dishDay?: string; amount?: number; name?: string; values?: Partial<FoodValues> & { kcal: number } };
 
 const VALUES = 'values { kcal protein carbohydrate fat }';
-const DAY = `day missing complete goal ${VALUES} meals { kind ordered kcal lines { name amount unit foodId dishCode dishDay ${VALUES} } }`;
+const DAY = `day missing complete goal ${VALUES} meals { kind ordered kcal lines { name amount unit foodId usualMealId dishCode dishDay ${VALUES} } }`;
 const FOOD = `id name otherNames unit source ${VALUES}`;
 const USUAL_MEAL = `id name kcal foods { amount food { ${FOOD} } }`;
 const ERRORS = 'userErrors { path code message }';

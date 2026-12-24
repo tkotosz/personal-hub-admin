@@ -3274,6 +3274,10 @@ type FoodMealLine {
   """
   foodId: ID
   """
+  The usual meal it was entered as, so many portions of it; it may be gone since.
+  """
+  usualMealId: ID
+  """
   The code of the dish ordered from Teletál.
   """
   dishCode: String

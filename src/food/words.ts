@@ -20,6 +20,9 @@ export function amountText(amount: number, unit: FoodUnit): string {
   return amount === 1 ? `1 ${word}` : `${String(Math.round(amount * 100) / 100)} ${word}s`;
 }
 
+/** `2 × Coffee`; one of it is only its name. */
+export const timesText = (amount: number | null, name: string): string => (amount === null || amount === 1 ? name : `${String(Math.round(amount * 100) / 100)} × ${name}`);
+
 /** What a food's values are for. */
 export const PER: Record<FoodUnit, string> = { GRAM: '100 g', PIECE: 'a piece', PORTION: 'a portion' };
 
