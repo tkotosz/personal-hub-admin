@@ -1,16 +1,32 @@
-import type { Wind } from './api.ts';
-import { compass, degrees, kmh, temperatures } from './words.ts';
+import type { Sky, Wind } from './api.ts';
+import { SkySign } from './parts.tsx';
+import { compass, degrees, kmh, skyWords, temperatures } from './words.ts';
 
 /** The weather an activity had, from the activities service: averages along its track. */
-export type ActivityWeather = { temperatureCelsius: number; lowestCelsius: number; highestCelsius: number; feelsLikeCelsius: number; wind: Wind };
+export type ActivityWeather = {
+  temperatureCelsius: number;
+  lowestCelsius: number;
+  highestCelsius: number;
+  feelsLikeCelsius: number;
+  /** Rain or snow when it fell at any time; `UNKNOWN` until it is looked up. */
+  sky: Sky;
+  daylight: boolean;
+  wind: Wind;
+};
 
 /** Two more of an opened activity's numbers (`.stats`). */
-export function WeatherStats({ weather: { temperatureCelsius, lowestCelsius, highestCelsius, feelsLikeCelsius, wind } }: { weather: ActivityWeather }) {
+export function WeatherStats({ weather }: { weather: ActivityWeather }) {
+  const { temperatureCelsius, lowestCelsius, highestCelsius, feelsLikeCelsius, sky, daylight, wind } = weather;
+  const known = sky !== 'UNKNOWN';
   return (
     <>
       <div>
-        <b>{temperatures(temperatureCelsius, lowestCelsius, highestCelsius)}</b>
-        <span>felt like {degrees(feelsLikeCelsius)}</span>
+        <b>
+          {known && <SkySign sky={sky} daylight={daylight} />} {temperatures(temperatureCelsius, lowestCelsius, highestCelsius)}
+        </b>
+        <span>
+          {known && `${skyWords(sky)}, `}felt like {degrees(feelsLikeCelsius)}
+        </span>
       </div>
       <div>
         <b>

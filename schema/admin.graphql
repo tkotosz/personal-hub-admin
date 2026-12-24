@@ -254,6 +254,14 @@ type ActivityWeather {
   lowestCelsius: Float!
   highestCelsius: Float!
   feelsLikeCelsius: Float!
+  """
+  Rain or snow when it fell at any of these points, otherwise the most common sky.
+  """
+  sky: Sky!
+  """
+  Whether the sun was up for half of it or more.
+  """
+  daylight: Boolean!
   wind: ActivityWind!
 }
 

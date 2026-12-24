@@ -31,7 +31,8 @@ test('an opened activity says the weather it had', async (t) => {
   await page.context().route(TILES, (route) => route.fulfill({ status: 404 }));
   await openActivity(page);
   await page.getByText('4 to 11°').waitFor();
-  await page.getByText('felt like 4°').waitFor();
+  await page.getByRole('img', { name: 'showers' }).waitFor();
+  await page.getByText('showers, felt like 4°').waitFor();
   await page.getByText('13 km/h NW').waitFor();
   await page.getByText('wind, gusts 30').waitFor();
   await page.getByRole('link', { name: 'Weather data by Open-Meteo.com' }).waitFor();
