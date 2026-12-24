@@ -7,7 +7,7 @@ import { sayIn } from './entries.ts';
 import { TELETAL } from './events.ts';
 import type { Missed } from './hub.ts';
 import type { Sources } from './parts.ts';
-import { labelOf, lampOf, openable } from './room.ts';
+import { alarmOf, labelOf, lampOf, openable } from './room.ts';
 import type { Tower } from './tower.ts';
 
 // The pad shares the bell's footprint on the opposite lift.
@@ -59,6 +59,8 @@ export function syncPad(data: TowerData) {
     repeat(7, (i) => at(i * 6 - 21, -18, path('M0 4L3 0H6L3 4Z', gold))) +
     rect(-20, -12, 40, 11, night, 1) +
     rect(-19, -11.5, 38, 10, 'url(#copper)', 1) +
+    rect(-19, -11.5, 38, 10, 'none', 1, 'class="plaque"') +
+    alarmOf(-22, -20, 44, 21, 1.5) +
     txt(0, -3.9, sign, '#ffdf9a', 6, 'middle', 800, `class="pad-sign" ${fit}`) +
     txt(0, -4.5, sign, '#482634', 6, 'middle', 800, `class="pad-sign" ${fit}`) +
     lampOf(data, 'sync', 19, -9.5, 1.4) +

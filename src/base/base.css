@@ -2,6 +2,9 @@
   box-sizing: border-box;
 }
 /* The page while Base is open: the app's own styles are off (usePageStyles). */
+:root {
+  color-scheme: dark;
+}
 body {
   margin: 0;
   background: #141728;
@@ -99,6 +102,8 @@ dialog {
   border-radius: 16px;
   padding: 22px;
   box-shadow: 0 15px 70px #0009;
+  scrollbar-width: thin;
+  scrollbar-color: #6b5a7c transparent;
 }
 dialog::backdrop {
   background: #05091899;
@@ -247,6 +252,55 @@ dialog h4 {
 @keyframes blink {
   50% {
     opacity: 0.25;
+  }
+}
+/* A small part with trouble: a glowing edge, a bigger lamp, its sign in the color of the alarm. */
+.room {
+  --alarm: #ffb648;
+}
+.room[data-health='fail'] {
+  --alarm: #ff6f7d;
+}
+.alarm {
+  display: none;
+  stroke: var(--alarm);
+  stroke-width: 1.6;
+  animation: alarm 1.6s ease-in-out infinite alternate;
+}
+.alarm .halo {
+  stroke-width: 4;
+  opacity: 0.35;
+}
+@keyframes alarm {
+  to {
+    opacity: 0.45;
+  }
+}
+:is([data-health='warn'], [data-health='fail']) {
+  .alarm {
+    display: inline;
+  }
+  .alarm ~ .lamp {
+    transform: scale(1.5);
+    transform-box: fill-box;
+    transform-origin: center;
+    stroke: #1a1626;
+    stroke-width: 0.5;
+  }
+  .plaque {
+    fill: var(--alarm);
+  }
+  /* The whole sign is the lamp. */
+  .plaque ~ .lamp {
+    display: none;
+  }
+  .pad-lamp {
+    fill: var(--alarm);
+    animation: blink 1.4s steps(2) infinite;
+  }
+  #sync-pad-light {
+    fill: var(--alarm);
+    opacity: 0.5;
   }
 }
 .lamp.unknown {
