@@ -49,6 +49,9 @@ const PAGES = [
   '/summits',
   '/summits?order=highest',
   '/summits?summit=node%2F2',
+  '/towns',
+  '/towns?order=name',
+  '/towns?town=relation%2F2',
   '/browse',
   '/browse?path=inbox',
   '/weight',
@@ -155,6 +158,7 @@ test("Apps opens the pages beside a service's main one", async (t) => {
   const page = await openApp(t);
   for (const [name, address, shown] of [
     ['Summits', /\/summits$/, page.getByRole('heading', { name: 'Summits' })],
+    ['Towns', /\/towns$/, page.getByRole('heading', { name: 'Towns' })],
     ['To decide', /\/decisions$/, page.getByRole('heading', { name: 'To decide' })],
     ['Reminders', /\/reminders$/, page.getByRole('heading', { name: 'Reminders' })],
     ['Brain', /\/brain\/memories$/, page.getByRole('heading', { name: 'Brain' })],

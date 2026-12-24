@@ -6,6 +6,8 @@ import type { PageProps } from '../shell/Shell.tsx';
 import { count, hoursMinutes, km, sportName, when } from '../ui/format.ts';
 import { REACHED, type ReachedSummit } from '../summits/api.ts';
 import { SummitsReached } from '../summits/SummitsReached.tsx';
+import { ENTERED, type EnteredTown } from '../towns/api.ts';
+import { TownsEntered } from '../towns/TownsEntered.tsx';
 import { ErrorNote, PageHead, Rows, Sheet } from '../ui/parts.tsx';
 import { WeatherCredit, WeatherStats } from '../weather/ActivityWeather.tsx';
 import { TrackMap } from './TrackMap.tsx';
@@ -27,8 +29,8 @@ import {
   type TitleTarget,
 } from './api.ts';
 
-/** What an activity's map shows: its track, and the summits it reached (in order). */
-type OnMap = { track: Track | null; summits: ReachedSummit[] };
+/** Where an activity went: its track and the summits it reached, on the map, and the towns it went through (both in order). */
+type OnMap = { track: Track | null; summits: ReachedSummit[]; towns: EnteredTown[] };
 type Track = { points: { latitude: number | null; longitude: number | null }[] };
 
 const NO_POINTS: Track['points'] = [];
@@ -36,7 +38,7 @@ const NO_POINTS: Track['points'] = [];
 async function onMap(token: string, id: string): Promise<OnMap | null> {
   const data = await graphql<{ activity: OnMap | null }>(
     token,
-    `query ActivityOnMap($id: ID!) { activity(id: $id) { track(maxPoints: 600) { points { latitude longitude } } summits { ${REACHED} } } }`,
+    `query ActivityOnMap($id: ID!) { activity(id: $id) { track(maxPoints: 600) { points { latitude longitude } } summits { ${REACHED} } towns { ${ENTERED} } } }`,
     { id },
   );
   return data.activity;
@@ -44,8 +46,8 @@ async function onMap(token: string, id: string): Promise<OnMap | null> {
 
 /**
  * Activities: the Garmin sync and where names are kept the same, the list with filters
- * (`?from=YYYY-MM-DD` from a widget), an opened activity (`?activity=<id>`) with its track, summits, links
- * and its name to change, and imports of Strava and Garmin exports.
+ * (`?from=YYYY-MM-DD` from a widget), an opened activity (`?activity=<id>`) with its track, summits, towns,
+ * links and its name to change, and imports of Strava and Garmin exports.
  */
 export function ActivitiesPage({ token, search, navigate, onSessionExpired }: PageProps) {
   const { busy, error, run, succeeded } = useApi(onSessionExpired);
@@ -338,6 +340,7 @@ function OpenedActivity({ id, token, navigate, onSessionExpired, onRenamed }: { 
       </div>
       {activity.description !== '' && <p className="card prose">{activity.description}</p>}
       <SummitsReached reached={map?.summits ?? []} navigate={navigate} />
+      <TownsEntered entered={map?.towns ?? []} navigate={navigate} />
       {hasPhotos && (
         <PhotosDuring
           from={activity.startedAt}

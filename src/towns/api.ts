@@ -1,0 +1,102 @@
+import { graphql } from '../api.ts';
+
+/** A town or village with its own local government, from the activities service (OpenStreetMap's data). */
+export type Town = {
+  /** OpenStreetMap's, such as `relation/123`. */
+  id: string;
+  name: string;
+  /** ISO code, such as `HU`. */
+  country: string;
+};
+
+export type TownVisit = { activity: { id: string; name: string; sport: string }; enteredAt: string; isFirst: boolean };
+
+export type VisitedTown = Town & { visitCount: number; firstVisitAt: string; lastVisitAt: string; visits: TownVisit[] };
+
+/** A town as an activity went into it. */
+export type EnteredTown = { town: Town; enteredAt: string; isFirst: boolean };
+
+export type TownsStatus = { countries: { country: string; towns: number; refreshedAt: string }[] };
+
+const TOWN = 'id name country';
+/** What an activity's `towns` are asked for. */
+export const ENTERED = `town { ${TOWN} } enteredAt isFirst`;
+
+/** Every town the owner was in, the newest first, and what the hub knows of the map's towns. */
+export async function loadTowns(token: string): Promise<{ towns: VisitedTown[]; townsStatus: TownsStatus }> {
+  return graphql(
+    token,
+    `query Towns {
+      towns { ${TOWN} visitCount firstVisitAt lastVisitAt visits { activity { id name sport } enteredAt isFirst } }
+      townsStatus { countries { country towns refreshedAt } }
+    }`,
+  );
+}
+
+export type Ring = [longitude: number, latitude: number][];
+
+/** The towns' borders by id, for the map: asked for apart from the list, which need not wait for them. */
+export async function loadBorders(token: string): Promise<Map<string, Ring[][]>> {
+  const { towns } = await graphql<{ towns: { id: string; shape: number[][] }[] }>(token, 'query TownBorders { towns { id shape } }');
+  return new Map(towns.map((t) => [t.id, polygons(t.shape)]));
+}
+
+/**
+ * The service's rings (each latitude, longitude, latitude, …) as polygons: an outer ring first, then
+ * its holes. A ring inside an odd number of others is a hole of the smallest of them.
+ */
+export function polygons(shape: number[][]): Ring[][] {
+  const rings = shape.map((flat): Ring => Array.from({ length: flat.length / 2 }, (_, i) => [flat[2 * i + 1], flat[2 * i]]));
+  const around = rings.map((ring) => rings.filter((other) => other !== ring && isInside(ring, other)));
+  const found = new Map<Ring, Ring[]>(rings.filter((_, i) => around[i].length % 2 === 0).map((ring) => [ring, [ring]]));
+  rings.forEach((ring, i) => {
+    if (around[i].length % 2 === 0) return;
+    // The smallest ring around it has the most rings around itself.
+    const outer = around[i].reduce((a, b) => (around[rings.indexOf(b)].length > around[rings.indexOf(a)].length ? b : a));
+    found.get(outer)?.push(ring);
+  });
+  return [...found.values()];
+}
+
+/** Whether a ring lies in another: most of its points do, as the two may share some. */
+function isInside(ring: Ring, other: Ring): boolean {
+  return ring.filter((point) => holds(other, point)).length * 2 > ring.length;
+}
+
+function holds(ring: Ring, [x, y]: Ring[number]): boolean {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [[xi, yi], [xj, yj]] = [ring[i], ring[j]];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+export type Order = 'newest' | 'visits' | 'name';
+
+/** The towns in the order asked for. */
+export function inOrder(towns: VisitedTown[], order: Order): VisitedTown[] {
+  const newest = (a: VisitedTown, b: VisitedTown) => Date.parse(b.firstVisitAt) - Date.parse(a.firstVisitAt);
+  const by = {
+    newest,
+    visits: (a: VisitedTown, b: VisitedTown) => b.visitCount - a.visitCount || newest(a, b),
+    name: (a: VisitedTown, b: VisitedTown) => a.name.localeCompare(b.name, 'hu'),
+  };
+  return [...towns].sort(by[order]);
+}
+
+/** The year a town was entered first, in the browser's time zone. */
+export const yearOf = (town: Pick<VisitedTown, 'firstVisitAt'>): number => new Date(town.firstVisitAt).getFullYear();
+
+/** How many towns were new in each year that had any, the latest year first. */
+export function newPerYear(towns: VisitedTown[]): { year: number; count: number }[] {
+  const counts = new Map<number, number>();
+  for (const t of towns) counts.set(yearOf(t), (counts.get(yearOf(t)) ?? 0) + 1);
+  return [...counts].map(([year, count]) => ({ year, count })).sort((a, b) => b.year - a.year);
+}
+
+const countries = new Intl.DisplayNames('en', { type: 'region' });
+/** `Hungary` for `HU`. */
+export const countryName = (code: string): string => countries.of(code) ?? code;
+
+export const townPath = (id: string): string => `/towns?town=${encodeURIComponent(id)}`;

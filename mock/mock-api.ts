@@ -35,6 +35,7 @@ import { journalActivity, journalEvents, pastServiceProblems, serviceStates } fr
 import { editorActivities, trackFile } from './wornways.ts';
 import editor from '@tkotosz/wornways-embed/package.json' with { type: 'json' };
 import { activitySummits, summits, summitsStatus } from './summits.ts';
+import { activityTowns, towns, townsStatus } from './towns.ts';
 import { releaseWindow } from '../src/sync/releases.ts';
 
 const OWNER = 'owner@example.com';
@@ -461,11 +462,14 @@ function mockSchema(): GraphQLSchema {
         ...weatherQueries,
         summits,
         summitsStatus,
+        towns,
+        townsStatus,
         activities: (_: unknown, { first, after }: { first: number; after?: string }) => paged(editorActivities(), first, after),
         activity: (_: unknown, { id }: { id: string }) => editorActivities().find((a) => a.id === id) ?? { id },
       },
       Activity: {
         summits: activitySummits,
+        towns: activityTowns,
         weather: () => ({
           temperatureCelsius: 7.4, lowestCelsius: 3.8, highestCelsius: 10.9, feelsLikeCelsius: 4.1, sky: 'SHOWERS', daylight: true,
           wind: { metersPerSecond: 3.6, gustsMetersPerSecond: 8.4, directionDegrees: 325 },

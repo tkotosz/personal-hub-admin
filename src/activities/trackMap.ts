@@ -13,6 +13,8 @@ const STYLE = 'https://tiles.openfreemap.org/styles/dark';
 setWorkerUrl(workerUrl);
 
 export type Coordinate = [longitude: number, latitude: number];
+/** A town on a map: its border as closed rings, a ring inside another being a hole (`polygons`). */
+export type Area = { id: string; name: string; polygons: Coordinate[][][] };
 /** A summit on a map. */
 export type Place = { id: string; name: string; latitude: number; longitude: number };
 
@@ -106,6 +108,44 @@ export function showSummits(container: HTMLElement, summits: Place[], onOpen: (i
   });
   map.on('mouseenter', 'summits', () => void (map.getCanvas().style.cursor = 'pointer'));
   map.on('mouseleave', 'summits', () => void (map.getCanvas().style.cursor = ''));
+
+  return () => map.remove();
+}
+
+/** Fills the towns with color, their names on them; a tap on one opens it. Gives what removes the map. */
+export function showTowns(container: HTMLElement, towns: Area[], onOpen: (id: string) => void, onFailed: () => void): () => void {
+  const color = colorOf(container);
+  const map = mapOf(container, towns.flatMap((t) => t.polygons.flatMap((p) => p[0])), onFailed);
+  if (map === null) return () => {};
+
+  map.on('load', () => {
+    map.addSource('towns', {
+      type: 'geojson',
+      data: {
+        type: 'FeatureCollection',
+        features: towns.map((t) => ({ type: 'Feature', properties: { id: t.id, name: t.name }, geometry: { type: 'MultiPolygon', coordinates: t.polygons } })),
+      },
+    });
+    map.addLayer({ id: 'towns', type: 'fill', source: 'towns', paint: { 'fill-color': color, 'fill-opacity': 0.4 } });
+    map.addLayer({ id: 'town-borders', type: 'line', source: 'towns', paint: { 'line-color': color, 'line-width': 1 } });
+    if (map.getGlyphs() !== null) {
+      map.addLayer({
+        id: 'town-names',
+        type: 'symbol',
+        source: 'towns',
+        minzoom: 8,
+        layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Regular'], 'text-size': 12 },
+        paint: { 'text-color': '#fff', 'text-halo-color': '#111', 'text-halo-width': 1.5 },
+      });
+    }
+  });
+  map.on('click', (e) => {
+    if (map.getLayer('towns') === undefined) return;
+    const id: unknown = map.queryRenderedFeatures(e.point, { layers: ['towns'] })[0]?.properties.id;
+    if (typeof id === 'string') onOpen(id);
+  });
+  map.on('mouseenter', 'towns', () => void (map.getCanvas().style.cursor = 'pointer'));
+  map.on('mouseleave', 'towns', () => void (map.getCanvas().style.cursor = ''));
 
   return () => map.remove();
 }
