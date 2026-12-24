@@ -33,7 +33,7 @@ import { mailMutations, mailQueries } from './mail.ts';
 import { weatherMutations, weatherQueries } from './weather.ts';
 import { journalActivity, journalEvents, pastServiceProblems, serviceStates } from './journal.ts';
 import { editorActivities, trackFile } from './wornways.ts';
-import { version as wornwaysVersion } from '@tkotosz/wornways-embed/package.json';
+import editor from '@tkotosz/wornways-embed/package.json' with { type: 'json' };
 import { activitySummits, summits, summitsStatus } from './summits.ts';
 import { releaseWindow } from '../src/sync/releases.ts';
 
@@ -472,7 +472,7 @@ function mockSchema(): GraphQLSchema {
         }),
       },
       // as the video editor in the frame, so the hub can make its videos
-      Library: { wornwaysVersion: () => wornwaysVersion },
+      Library: { wornwaysVersion: () => editor.version },
       Mutation: {
         answerAutomationDecision: (_: unknown, { input }: { input: { id: string; choice: number; comment?: string; buttonKey?: string } }, { session }: Context) => {
           const asked = decisionsOf(session).get(input.id);
