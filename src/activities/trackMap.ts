@@ -112,8 +112,8 @@ export function showSummits(container: HTMLElement, summits: Place[], onOpen: (i
   return () => map.remove();
 }
 
-/** Fills the towns with color, their names on them; a tap on one opens it. Gives what removes the map. */
-export function showTowns(container: HTMLElement, towns: Area[], onOpen: (id: string) => void, onFailed: () => void): () => void {
+/** Fills the towns with color, their names and the lines of the counties on them; a tap on a town opens it. Gives what removes the map. */
+export function showTowns(container: HTMLElement, towns: Area[], counties: Coordinate[][], onOpen: (id: string) => void, onFailed: () => void): () => void {
   const color = colorOf(container);
   const map = mapOf(container, towns.flatMap((t) => t.polygons.flatMap((p) => p[0])), onFailed);
   if (map === null) return () => {};
@@ -128,6 +128,14 @@ export function showTowns(container: HTMLElement, towns: Area[], onOpen: (id: st
     });
     map.addLayer({ id: 'towns', type: 'fill', source: 'towns', paint: { 'fill-color': color, 'fill-opacity': 0.4 } });
     map.addLayer({ id: 'town-borders', type: 'line', source: 'towns', paint: { 'line-color': color, 'line-width': 1 } });
+    map.addSource('counties', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: counties } } });
+    map.addLayer({
+      id: 'counties',
+      type: 'line',
+      source: 'counties',
+      layout: { 'line-join': 'round' },
+      paint: { 'line-color': '#fff', 'line-opacity': 0.55, 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 0.7, 9, 1.6] },
+    });
     if (map.getGlyphs() !== null) {
       map.addLayer({
         id: 'town-names',

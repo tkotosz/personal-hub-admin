@@ -27,6 +27,12 @@ export const town = (_: unknown, { id }: { id: string }) => visited.find((t) => 
 
 export const activityTowns = () => visited.slice(0, 3).map((town, i) => ({ town, enteredAt: town.lastVisitAt, isFirst: i === 1 }));
 
+/** Two counties that meet between the towns. */
+export const counties = () => [
+  { id: 'relation/11', name: 'Eastshire', country: 'HU', shape: [block(47.42, 19.05, 47.58, 19.16)] },
+  { id: 'relation/12', name: 'Westshire', country: 'HU', shape: [block(47.42, 18.9, 47.58, 19.05)] },
+];
+
 export const townsStatus = () => ({
   countries: [
     { country: 'FI', towns: 2000, refreshedAt: at(year, -5) },
