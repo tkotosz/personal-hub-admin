@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countryName, inOrder, newPerYear, polygons, townPath, type VisitedTown } from './api.ts';
+import { countryName, inOrder, linesOnce, newPerYear, polygons, townPath, type VisitedTown } from './api.ts';
 
 const town = (name: string, visitCount: number, firstVisitAt: string): VisitedTown => ({
   id: name, name, country: 'HU', visitCount, firstVisitAt, lastVisitAt: firstVisitAt,
@@ -24,6 +24,14 @@ describe('towns', () => {
   it('have an address and the name of their country', () => {
     expect(townPath('relation/7')).toBe('/towns?town=relation%2F7');
     expect(countryName('HU')).toBe('Hungary');
+  });
+});
+
+describe('the lines of the counties', () => {
+  it('are drawn once where two of them meet', () => {
+    // two squares side by side
+    const lines = linesOnce([[[0, 0], [1, 0], [1, 1], [0, 1]], [[1, 0], [2, 0], [2, 1], [1, 1]]]);
+    expect(lines).toEqual([[[0, 0], [1, 0], [1, 1], [0, 1], [0, 0]], [[1, 0], [2, 0], [2, 1], [1, 1]]]);
   });
 });
 

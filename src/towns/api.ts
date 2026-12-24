@@ -51,10 +51,39 @@ export type Ring = [longitude: number, latitude: number][];
 /** Towns' borders by id. */
 export type Borders = Map<string, Ring[][]>;
 
-/** The towns' borders, for the map: asked for apart from the list, which need not wait for them. */
-export async function loadBorders(token: string): Promise<Borders> {
-  const { towns } = await graphql<{ towns: { id: string; shape: number[][] }[] }>(token, 'query TownBorders { towns { id shape } }');
-  return new Map(towns.map((t) => [t.id, polygons(t.shape)]));
+/** The towns' borders and the lines of the counties around them, for the map: asked for apart from the list, which need not wait for them. */
+export async function loadBorders(token: string): Promise<{ borders: Borders; counties: Ring[] }> {
+  const { towns, counties } = await graphql<{ towns: { id: string; shape: number[][] }[]; counties: { shape: number[][] }[] }>(
+    token,
+    'query TownBorders { towns { id shape } counties { shape } }',
+  );
+  return { borders: new Map(towns.map((t) => [t.id, polygons(t.shape)])), counties: linesOnce(counties.flatMap((c) => c.shape.map(places))) };
+}
+
+/** A ring as the service gives it: latitude, longitude, latitude, … */
+const places = (flat: number[]): Ring => Array.from({ length: flat.length / 2 }, (_, i) => [flat[2 * i + 1], flat[2 * i]]);
+
+/** The rings as lines, what two of them share only once: drawn twice, a see-through line is brighter there. */
+export function linesOnce(rings: Ring[]): Ring[] {
+  const drawn = new Set<string>();
+  const lines: Ring[] = [];
+  for (const ring of rings) {
+    let line: Ring = [];
+    for (let i = 0; i < ring.length; i++) {
+      const ends = [ring[i], ring[(i + 1) % ring.length]];
+      const [from, to] = ends.map(String);
+      if (from === to) continue; // a closed ring's last corner is its first
+      const key = from < to ? `${from} ${to}` : `${to} ${from}`;
+      if (drawn.has(key)) {
+        line = [];
+        continue;
+      }
+      drawn.add(key);
+      if (line.length === 0) lines.push((line = [ends[0]]));
+      line.push(ends[1]);
+    }
+  }
+  return lines;
 }
 
 /**
@@ -62,7 +91,7 @@ export async function loadBorders(token: string): Promise<Borders> {
  * its holes. A ring inside an odd number of others is a hole of the smallest of them.
  */
 export function polygons(shape: number[][]): Ring[][] {
-  const rings = shape.map((flat): Ring => Array.from({ length: flat.length / 2 }, (_, i) => [flat[2 * i + 1], flat[2 * i]]));
+  const rings = shape.map(places);
   const around = rings.map((ring) => rings.filter((other) => other !== ring && isInside(ring, other)));
   const found = new Map<Ring, Ring[]>(rings.filter((_, i) => around[i].length % 2 === 0).map((ring) => [ring, [ring]]));
   rings.forEach((ring, i) => {

@@ -4,7 +4,7 @@ import { count, sportName } from '../ui/format.ts';
 import { MapBox, type LoadMap } from '../ui/MapBox.tsx';
 import { Back, Chips, ErrorNote, PageHead, Pill } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
-import { countryName, inOrder, loadBorders, loadTown, loadTowns, newPerYear, townPath, yearOf, type Borders, type OpenedTown, type Order, type Town, type TownsStatus, type VisitedTown } from './api.ts';
+import { countryName, inOrder, loadBorders, loadTown, loadTowns, newPerYear, townPath, yearOf, type Borders, type OpenedTown, type Order, type Ring, type Town, type TownsStatus, type VisitedTown } from './api.ts';
 
 const ORDERS: { value: Order; label: string }[] = [
   { value: 'newest', label: 'Newest' },
@@ -28,11 +28,11 @@ export function TownsPage(props: PageProps) {
 function EveryTown({ token, search, navigate, onSessionExpired }: PageProps) {
   const { error, run } = useApi(onSessionExpired);
   const [loaded, setLoaded] = useState<{ towns: VisitedTown[]; townsStatus: TownsStatus } | null>(null);
-  const [borders, setBorders] = useState<Borders | null>(null);
+  const [onMap, setOnMap] = useState<{ borders: Borders; counties: Ring[] } | null>(null);
   const load = useCallback(
     () =>
       run(async () => {
-        await Promise.all([loadTowns(token).then(setLoaded), loadBorders(token).then(setBorders)]);
+        await Promise.all([loadTowns(token).then(setLoaded), loadBorders(token).then(setOnMap)]);
       }),
     [run, token],
   );
@@ -72,7 +72,7 @@ function EveryTown({ token, search, navigate, onSessionExpired }: PageProps) {
               onChange={(value) => show({ year: value })}
             />
           )}
-          {chosen.length > 0 && <TownsMap towns={chosen} borders={borders} onOpen={open} height={360} />}
+          {chosen.length > 0 && <TownsMap towns={chosen} borders={onMap?.borders ?? null} counties={onMap?.counties} onOpen={open} height={360} />}
           {all.length > 0 && <Chips label="Order" value={order} choices={ORDERS} onChange={(value) => show({ order: value })} />}
           <div className="card list" role="region" aria-label="Every town">
             {shown.length === 0 && <p className="muted empty">No towns{year === null ? ' yet' : ` new in ${year}`}.</p>}
@@ -167,8 +167,10 @@ function TownWithVisits({ town, borders, navigate }: { town: OpenedTown; borders
   );
 }
 
-/** The towns filled with color; an empty box of the same height until their borders are there. */
-function TownsMap({ towns, borders, onOpen, height }: { towns: Town[]; borders: Borders | null; onOpen: (id: string) => void; height: number }) {
+const NO_COUNTIES: Ring[] = [];
+
+/** The towns filled with color, with the lines of the counties; an empty box of the same height until their borders are there. */
+function TownsMap({ towns, borders, counties = NO_COUNTIES, onOpen, height }: { towns: Town[]; borders: Borders | null; counties?: Ring[]; onOpen: (id: string) => void; height: number }) {
   const areas = useMemo(() => towns.flatMap(({ id, name }) => {
     const polygons = borders?.get(id) ?? [];
     return polygons.length === 0 ? [] : [{ id, name, polygons }];
@@ -176,9 +178,9 @@ function TownsMap({ towns, borders, onOpen, height }: { towns: Town[]; borders: 
   const load = useCallback<LoadMap>(
     async () => {
       const { showTowns } = await import('../activities/trackMap.ts');
-      return (container, onFailed) => showTowns(container, areas, onOpen, onFailed);
+      return (container, onFailed) => showTowns(container, areas, counties, onOpen, onFailed);
     },
-    [areas, onOpen],
+    [areas, counties, onOpen],
   );
   if (areas.length === 0) return <div className="track-map" style={{ height }} aria-hidden="true" />;
   return <MapBox load={load} height={height} label="Map of the towns" fallback={<p className="muted">The map can't be shown now.</p>} />;
