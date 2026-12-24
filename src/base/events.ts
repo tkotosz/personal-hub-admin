@@ -19,7 +19,9 @@ const patterns = BOOKKEEPING.map(
 export const isRoutine = (type: string) => patterns.some((pattern) => pattern.test(type));
 
 /** The outside service a room's news come through. */
-const VIA: Record<string, string> = { mail: 'gmail', activities: 'garmin' };
+const VIA: Record<string, string> = { mail: 'gmail', activities: 'garmin', health: 'garmin' };
+/** Whose weekly menus the food service brings: the plane drops them too, though Sync does not follow this one. */
+export const TELETAL = 'Teletál';
 const MINDS: string[] = ['owner', 'claude', 'chatgpt', 'gemini'] satisfies MindKey[];
 
 /** The mind a memory is in: its id begins with it. */
@@ -40,6 +42,7 @@ export function eventOf({ type, source, subject, time, outcome, actor, receivedB
   if (isRoutine(type)) event.routine = true;
   if (VIA[source] !== undefined && !event.routine) event.via = VIA[source];
   if (source === 'brain') event.tank = mindOf(subject);
+  if (type === 'food.menu.published') event.source = TELETAL;
   return event;
 }
 

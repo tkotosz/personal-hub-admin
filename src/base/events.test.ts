@@ -36,6 +36,9 @@ group('what the journal tells', () => {
     });
     expect(eventOf(told('backup.run.finished', { source: 'backup', outcome: 'FAILED' }))).toMatchObject({ from: 'backups', failed: true });
     expect(eventOf(told('brain.memory.created', { subject: 'claude/42' })).tank).toBe('claude');
+    expect(eventOf(told('health.night.recorded')).via).toBe('garmin');
+    expect(eventOf(told('food.menu.published')).source).toBe('Teletál');
+    expect(eventOf(told('food.order.recorded')).source).toBeUndefined();
   });
 
   it('knows what services tell each other all day', () => {

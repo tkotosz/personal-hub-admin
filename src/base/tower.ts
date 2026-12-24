@@ -221,7 +221,7 @@ export function startTower(data: TowerData, arrangement: RoomDefinition[], hub: 
   const isAsking = () => parts.automations.isHolding() || packets.some(({ event, target }) => target === 'notifier' && !event.simulated);
   /** Acts out what really happened, or hands it to the part of the building that does. */
   function happen(event: HubEvent) {
-    if (event.type === 'sync.item.received') parts.sync.deliver(event);
+    if (event.type === 'sync.item.received' || event.source !== undefined) parts.sync.deliver(event);
     else if (event.run !== undefined) parts.automations.act(event.run, event);
     else if (event.type === 'automations.notification.requested') parts.automations.hold(event);
     else if (event.type === 'notifier.notification.sent' && isAsking()) sent.push(event);

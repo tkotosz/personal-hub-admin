@@ -124,7 +124,7 @@ describe('what the rooms make of their answers', () => {
     expect(cargoOf('Along the river', 'YOUTUBE')).toBe('video');
     expect(cargoOf('City Journal', 'FEED')).toBe('news');
     expect(cargoOf('nyaa', 'FEED')).toBe('crate');
-    expect(cargoOf('lunch', 'TELETAL')).toBe('lunch');
+    expect(cargoOf('Teletál', undefined)).toBe('lunch');
     expect(cargoOf('new one', 'SOMETHING_NEW')).toBe('crate');
     expect(cargoOf('gone', undefined)).toBe('crate');
   });

@@ -4,6 +4,7 @@ import { phase } from './motion.ts';
 import { at, coral, dot, escaped, gold, ivory, night, oval, path, rect, repeat, steel, steelLight, teal, txt, W } from './svg.ts';
 import type { HubEvent, TowerData } from './data.ts';
 import { sayIn } from './entries.ts';
+import { TELETAL } from './events.ts';
 import type { Missed } from './hub.ts';
 import type { Sources } from './parts.ts';
 import { labelOf, lampOf, openable } from './room.ts';
@@ -38,10 +39,10 @@ const CARGO: Record<string, Cargo> = {
   MANGA: 'manga',
   STEAM: 'game',
   GOODREADS: 'book',
-  TELETAL: 'lunch',
 };
 /** Of a source nobody knows (it is new, or the hub does not answer), a crate. So is a feed of releases: no newspaper has those. */
 export function cargoOf(name: string, kind: string | undefined): Cargo {
+  if (name === TELETAL) return 'lunch';
   if (kind === undefined || /nyaa|ncore/i.test(name)) return 'crate';
   return CARGO[kind] ?? 'crate';
 }

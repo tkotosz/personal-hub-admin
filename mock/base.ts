@@ -60,7 +60,7 @@ const STORY: Told[][] = [
   [tool('gemini', 'activity_statistics')],
   [run('Copy new videos', on('wornways.video.rendered'), [{ kind: 'call', call: 'files_copy' }], 'FAILED', 'files_copy: there is no folder of that name.')],
   [{ type: 'bills.statement.sent', actor: 'owner', about: { statement: { month: '2026-12', propertyId: 'mill', propertyName: 'Mill Lane' } } }],
-  [item('goodreads', 'The Lighthouse Atlas'), item('teletal', 'Mushroom risotto on Thursday')],
+  [item('goodreads', 'The Lighthouse Atlas'), { type: 'food.menu.published' }],
   [entry('GAME', 'Paper Harbor'), quiet('media')],
   [{ type: 'wornways.video.rendered', to: ['automations'], about: { video: { title: 'Evening ride along the river' } } }],
 ];
@@ -141,7 +141,7 @@ const runs = () => HISTORY.concat(ALL.slice(-4)).filter(({ type }) => type === '
   .map(({ about }, i) => ({ id: uuid(200 + i), ...(about!.automationRun as object), startedAt: ago(20 + i * 45) }));
 
 const KINDS: [string, string][] = [['City Journal', 'FEED'], ['Science Weekly', 'FEED'], ['The Workshop', 'FEED'], ['nyaa', 'FEED'], ['youtube', 'YOUTUBE'], ['tmdb', 'TMDB'], ['hucinema', 'HUCINEMA'],
-  ['movies', 'MOVIES'], ['anime', 'ANIME'], ['manga', 'MANGA'], ['myanimelist', 'MYANIMELIST'], ['goodreads', 'GOODREADS'], ['steam', 'STEAM'], ['teletal', 'TELETAL'], ['ncore', 'NCORE'], ['imdb', 'IMDB']];
+  ['movies', 'MOVIES'], ['anime', 'ANIME'], ['manga', 'MANGA'], ['myanimelist', 'MYANIMELIST'], ['goodreads', 'GOODREADS'], ['steam', 'STEAM'], ['ncore', 'NCORE'], ['imdb', 'IMDB']];
 const sources = () => KINDS.map(([name, kind], i) => ({ id: uuid(300 + i), name, kind, enabled: name !== 'imdb', itemCount: 20 + i,
   status: name === 'goodreads'
     ? { failingSince: ago(600), lastProblem: { at: ago(10), message: 'The feed answered 503.', whatToDo: 'Nothing yet: it is asked again every hour.' } }

@@ -27,7 +27,7 @@ import { cutoff, editionDay } from '../src/morning/edition.ts';
 import { baseSchema, isBaseOperation } from './base.ts';
 import { connectionsStatus } from './connections.ts';
 import { foodMock } from './food.ts';
-import { lunchQueries, ordered, teletalSource } from './lunch.ts';
+import { lunchQueries, ordered } from './lunch.ts';
 import { mailMutations, mailQueries } from './mail.ts';
 import { weatherMutations, weatherQueries } from './weather.ts';
 import { journalActivity, journalEvents, pastServiceProblems, serviceStates } from './journal.ts';
