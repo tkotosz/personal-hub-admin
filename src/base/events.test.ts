@@ -66,11 +66,12 @@ group('what an event was about', () => {
         'syncItem i1': { title: 'A new bridge', source: 'City Journal' },
         'mediaEntry e1': { kind: 'GAME', title: 'Paper Harbor' },
         'mailMessage m1': { subject: 'Your bill', labels: ['IMPORTANT'] },
-        'bill b1': { provider: 'Example Gas', propertyId: 'p1', propertyName: 'Oak Street' },
+        'bill b2': { label: 'Phone', provider: null, propertyId: null, propertyName: null },
+        'bill b1': { label: null, provider: 'Example Gas', propertyId: 'p1', propertyName: 'Oak Street' },
       },
       asked,
     );
-    const [item, game, mail, bill] = await describe(
+    const [item, game, mail, bill, recurring] = await describe(
       ask,
       everything,
       events(
@@ -78,6 +79,7 @@ group('what an event was about', () => {
         told('media.entry.created', { subject: 'e1' }),
         told('mail.message.received', { subject: 'm1' }),
         told('bills.bill.imported', { subject: 'b1' }),
+        told('bills.bill.created', { subject: 'b2' }),
       ),
     );
     expect(asked).toHaveLength(1);
@@ -85,6 +87,7 @@ group('what an event was about', () => {
     expect(game).toMatchObject({ from: 'gaming', text: 'Entry created: Paper Harbor' });
     expect(mail).toMatchObject({ text: 'Message received: Your bill', important: true });
     expect(bill).toMatchObject({ text: 'Bill imported: Example Gas, Oak Street', property: 'p1' });
+    expect(recurring.text).toMatch(/: Phone$/);
   });
 
   it('keeps the name of its type when it is gone, its service does not run, or the hub does not answer', async () => {

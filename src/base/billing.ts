@@ -9,7 +9,7 @@ import { at, brass, brassLight, coral, dot, escaped, ivory, night, oval, paper, 
 import type { Tower } from './tower.ts';
 
 type Property = { id: string; name: string };
-type BillRow = { id: string; provider: string | null; propertyName: string | null; reason: string | null; createdAt: string };
+type BillRow = { id: string; label: string | null; provider: string | null; propertyName: string | null; reason: string | null; createdAt: string };
 type Books = {
   /** The flats, with how many of their bills are not in a statement yet. */
   flats: (Property & { count: number })[];
@@ -18,14 +18,14 @@ type Books = {
   drafts: { totalCount: number; nodes: { id: string; propertyName: string | null; month: string }[] };
   latest: BillRow[];
 };
-const billRow = ({ id, provider, propertyName, reason, createdAt }: BillRow) =>
-  row(`/bills?bill=${id}`, provider ?? 'Not read', [propertyName, reason, when(createdAt)].filter(Boolean).join(' · '));
+const billRow = ({ id, label, provider, propertyName, reason, createdAt }: BillRow) =>
+  row(`/bills?bill=${id}`, label ?? provider ?? 'Not read', [propertyName, reason, when(createdAt)].filter(Boolean).join(' · '));
 
 const booksReading = reading<Books>({
   needs: ['properties', 'bills', 'statements'],
   async load(ask) {
     const { properties } = await ask<{ properties: Property[] }>('query BaseFlats { properties { id name } }');
-    const BILLS = '{ totalCount nodes { id provider propertyName reason createdAt } }';
+    const BILLS = '{ totalCount nodes { id label provider propertyName reason createdAt } }';
     type Count = { totalCount: number };
     const answer = await ask<Record<string, Count> & Pick<Books, 'unassigned' | 'unreadable' | 'drafts'> & { latest: { nodes: BillRow[] } }>(
       `query BaseBills${properties.length > 0 ? `(${properties.map((_, i) => `$p${i}: ID!`).join(', ')})` : ''} {

@@ -180,7 +180,7 @@ const bill = (n: number, provider: string, propertyName: string) => ({ id: uuid(
 function bills(_: unknown, { filter = {} }: { filter?: { propertyId?: string; state?: string } }) {
   if (filter.state) return connection([]);
   if (filter.propertyId) return connection([], FLATS.find(({ id }) => id === filter.propertyId)?.count ?? 0);
-  return connection([bill(0, 'Example Gas', 'Oak Street'), bill(1, 'Example Power', 'Mill Lane'), bill(2, 'Example Water', 'Oak Street')]);
+  return connection([bill(0, 'Example Gas', 'Oak Street'), bill(1, 'Example Power', 'Mill Lane'), { ...bill(2, 'Example Water', 'Oak Street'), provider: null, label: 'Phone and internet' }]);
 }
 const letters = ['Your electricity bill for December', 'Weekly garden letter', 'The photos from the harbor'];
 

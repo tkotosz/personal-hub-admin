@@ -34,11 +34,11 @@ const LOOKUPS: Record<string, Lookup> = {
     from: MEDIA_ROOMS[kind] ?? 'media',
   })),
   'brain.memory.': lookup<{ title: string }>('brainMemory', 'title', ({ title }, e) => named(e, title)),
-  'bills.bill.': lookup<{ provider: string | null; propertyId: string | null; propertyName: string | null }>(
+  'bills.bill.': lookup<{ label: string | null; provider: string | null; propertyId: string | null; propertyName: string | null }>(
     'bill',
-    'provider propertyId propertyName',
-    ({ provider, propertyId, propertyName }, e) => ({
-      ...named(e, [provider ?? 'not read yet', propertyName].filter(Boolean).join(', ')),
+    'label provider propertyId propertyName',
+    ({ label, provider, propertyId, propertyName }, e) => ({
+      ...named(e, [label ?? provider ?? 'not read yet', propertyName].filter(Boolean).join(', ')),
       ...(propertyId === null ? {} : { property: propertyId }),
     }),
   ),
