@@ -52,6 +52,7 @@ const PAGES = [
   '/towns',
   '/towns?order=name',
   '/towns?town=relation%2F2',
+  '/towns?town=relation%2F5',
   '/browse',
   '/browse?path=inbox',
   '/weight',

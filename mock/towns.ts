@@ -1,4 +1,4 @@
-/** Made-up towns: blocks side by side around the made-up track, one with a hole, entered in this year and the last. */
+/** Made-up towns: blocks side by side around the made-up track, one with a hole, reached in this year and the last. */
 const DAY = 86400000;
 const year = new Date().getUTCFullYear();
 const at = (y: number, back: number) => new Date(Date.UTC(y, 0, 20, 10) + back * DAY).toISOString();
@@ -15,15 +15,20 @@ const TOWNS = [
 
 const visited = TOWNS.map(({ visits, ...town }) => ({
   ...town,
+  isCollected: true,
   visitCount: visits.length,
   firstVisitAt: visits.at(-1)!,
   lastVisitAt: visits[0],
   visits: visits.map((enteredAt, i) => ({ activity: { id: `a${i + 1}`, name: ['Morning loop', 'Hill repeats', 'Long way home'][i], sport: 'cycling' }, enteredAt, isFirst: i === visits.length - 1 })),
 }));
 
+/** Its border was only crossed. */
+const passed = [{ ...visited[1], id: 'relation/5', name: 'Saltmarsh', isCollected: false, shape: [block(47.42, 19.0, 47.46, 19.05)] }];
+export const passedTowns = () => passed;
+
 export const towns = () => [...visited].sort((a, b) => b.firstVisitAt.localeCompare(a.firstVisitAt));
 
-export const town = (_: unknown, { id }: { id: string }) => visited.find((t) => t.id === id) ?? null;
+export const town = (_: unknown, { id }: { id: string }) => [...visited, ...passed].find((t) => t.id === id) ?? null;
 
 export const activityTowns = () => visited.slice(0, 3).map((town, i) => ({ town, enteredAt: town.lastVisitAt, isFirst: i === 1 }));
 

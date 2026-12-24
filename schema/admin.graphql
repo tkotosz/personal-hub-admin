@@ -64,7 +64,7 @@ type Activity {
   """
   summits: [ActivitySummit!]!
   """
-  The towns and villages its track went inside the official border of, in the order entered; none for virtual rides and skiing.
+  The towns and villages it reached: its track came within a kilometer of their center, inside the official border. In that order; none for virtual rides and skiing.
   """
   towns: [ActivityTown!]!
   """
@@ -259,7 +259,11 @@ type Town {
   """
   shape: [[Float!]!]!
   """
-  Activities that went through it.
+  Whether any activity reached it, coming within a kilometer of its center. False for one of `passedTowns`; then the visits are the activities that only went inside its border.
+  """
+  isCollected: Boolean!
+  """
+  Activities that reached it.
   """
   visitCount: Int!
   firstVisitAt: DateTime!
@@ -290,12 +294,12 @@ type County {
 }
 
 """
-A town an activity went through.
+A town an activity reached.
 """
 type ActivityTown {
   town: Town!
   """
-  When it first went in.
+  When it came near its center first.
   """
   enteredAt: DateTime!
   """
@@ -305,7 +309,7 @@ type ActivityTown {
 }
 
 """
-An activity that went through a town.
+An activity that reached a town; of one of `passedTowns`, that went inside its border.
 """
 type TownVisit {
   activity: Activity!
@@ -465,15 +469,19 @@ type Query {
   summits: [Summit!]!
   summitsStatus: SummitsStatus!
   """
-  Every town the owner was in, the one entered first most recently at the top.
+  Every collected town, the one reached first most recently at the top.
   """
   towns: [Town!]!
   """
-  One of them, to ask for its visits: for every town at once they take seconds. Null when no activity went through it.
+  The towns whose official border was crossed, but that no activity reached: still to visit.
+  """
+  passedTowns: [Town!]!
+  """
+  One of them, to ask for its visits: for every town at once they take seconds. Null when no activity went inside its border.
   """
   town(id: ID!): Town
   """
-  The counties with a town the owner was in, to draw them around the towns; none for a country without counties.
+  The counties with a collected town, to draw them around the towns; none for a country without counties.
   """
   counties: [County!]!
   townsStatus: TownsStatus!

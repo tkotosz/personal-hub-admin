@@ -57,6 +57,23 @@ test('towns: a tap on the map opens the town, and without the map the list still
   assert.equal(await without.getByRole('region', { name: 'Every town' }).locator('.r').count(), 4);
 });
 
+test('towns: one whose border was only crossed is still to visit', async (t) => {
+  const page = await openApp(t, { path: '/towns' });
+  await page.getByText('1 still to visit').click();
+  await page.getByRole('link', { name: 'Saltmarsh' }).click();
+  await page.waitForURL(/\/towns\?town=relation%2F5$/);
+  await page.getByText('Hungary · still to visit').waitFor();
+  await page.getByText('never came within a kilometer of its center').waitFor();
+  const crossed = page.getByRole('region', { name: 'Activities that crossed its border' });
+  assert.equal(await crossed.locator('.r').count(), 1);
+  assert.equal(await crossed.getByText('first time').count(), 0);
+
+  // the new ones of a year are only collected ones
+  await page.goto(new URL('/towns?year=' + new Date().getUTCFullYear(), page.url()).href);
+  await page.getByRole('region', { name: 'Every town' }).locator('.r').first().waitFor();
+  assert.equal(await page.getByText('still to visit').count(), 0);
+});
+
 test('towns: the lines of the counties are switched off and on, and stay so', async (t) => {
   const page = await openApp(t, { path: '/towns' });
   const counties = page.getByRole('region', { name: 'Map of the towns' }).getByRole('button', { name: 'Counties' });

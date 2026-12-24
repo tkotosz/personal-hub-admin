@@ -107,7 +107,7 @@ export const activitiesWidgets = [
     id: 'activities.towns',
     service: 'activities',
     title: 'Towns',
-    description: 'How many towns and villages you were in, and the latest new one',
+    description: 'How many towns and villages you collected, and the latest new one',
     shape: 'tile',
     query: 'query TownCount { towns { name firstVisitAt } }',
     draw: ({ towns }, _option, now) => {
