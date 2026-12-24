@@ -167,7 +167,7 @@ test('Tálválogató: the Home widget counts the planned days and opens it; clos
   assert.deepEqual(await look(), before);
 });
 
-test('the Lunch widget shows the next lunch ordered, and opens Tálválogató', async (t) => {
+test('the Lunch widget shows the next lunch ordered, and opens the lunches, or a dish of it', async (t) => {
   const page = await openApp(t);
   page.setDefaultTimeout(5000);
   await page.context().route('https://www.teletal.hu/**', (route) => route.fulfill({ status: 204 }));
@@ -178,8 +178,12 @@ test('the Lunch widget shows the next lunch ordered, and opens Tálválogató', 
   const widget = page.locator('.home [data-widget="food.lunch"]');
   await widget.getByText(/^(Today|Tomorrow)/).waitFor();
   assert.equal(await widget.locator('.r').count(), 2);
-  await widget.getByText('Z11 · 2 portions').click();
-  await page.waitForURL(APP + '/lunch');
+  await widget.locator('.rows a.r').first().click();
+  await page.waitForURL((url) => url.pathname === '/food/lunches' && /^\d{4}-\d\d-\d\d\/Z1[01]$/.test(url.searchParams.get('lunch')));
+  await page.getByRole('dialog').getByText('Ingredients').first().waitFor();
+  await page.goto(APP);
+  await widget.click({ position: { x: 4, y: 4 } });
+  await page.waitForURL(APP + '/food/lunches');
 });
 
 test('Tálválogató says when it cannot run', async (t) => {

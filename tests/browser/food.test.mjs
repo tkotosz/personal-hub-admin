@@ -163,8 +163,10 @@ test('a lunch is found by a course, opened, and leads to its day', async (t) => 
   await list.getByText('No lunch has these words.').waitFor();
   await list.getByRole('searchbox').fill('LAZAC zoldseg');
   await rows.first().waitFor();
+  // the mock knows nothing of some dishes
+  const known = rows.filter({ hasText: 'kcal' }).first();
   for (const text of await rows.allTextContents()) assert.match(text, /lazac/i);
-  await rows.first().click();
+  await known.click();
   await page.waitForURL(/\/food\/lunches\?lunch=\d{4}-\d\d-\d\d\/Z1[01]$/);
   const sheet = page.getByRole('dialog');
   await sheet.getByText('21.5 g protein, 40 g carbohydrate, 12 g fat').first().waitFor();
@@ -172,7 +174,7 @@ test('a lunch is found by a course, opened, and leads to its day', async (t) => 
   await sheet.getByRole('button', { name: 'Close' }).click();
   await sheet.waitFor({ state: 'detached' });
   assert.equal(await list.getByRole('searchbox').inputValue(), 'LAZAC zoldseg', 'the words stay');
-  await rows.first().click();
+  await known.click();
   await sheet.getByRole('button', { name: 'Open the day' }).click();
   await page.waitForURL(/\/food\?day=/);
   await noScreenError(page, 'food');
