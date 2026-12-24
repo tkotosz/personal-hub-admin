@@ -217,8 +217,13 @@ export function uploadFile(token: string, path: string, file: File, onProgress: 
 }
 
 /** The file's bytes, through the file route, as a blob (to play, show or save). */
-export async function downloadFile(token: string, id: string): Promise<Blob> {
-  const response = await fetch(`/ids/${encodeURIComponent(id)}`, { headers: { authorization: `Bearer ${token}` } });
+export const downloadFile = (token: string, id: string): Promise<Blob> => download(token, `/ids/${encodeURIComponent(id)}`);
+
+/** The same by the file's path. */
+export const downloadPath = (token: string, path: string): Promise<Blob> => download(token, `/files/${encodePath(path)}`);
+
+async function download(token: string, address: string): Promise<Blob> {
+  const response = await fetch(address, { headers: { authorization: `Bearer ${token}` } });
   if (!response.ok) throw await failure(response);
   return response.blob();
 }

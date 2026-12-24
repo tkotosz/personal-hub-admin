@@ -19,7 +19,7 @@ export const WIDE = { width: 1440, height: 900 };
 export const TILES = 'https://tiles.openfreemap.org/**';
 const EMPTY_STYLE = JSON.stringify({ version: 8, sources: {}, layers: [{ id: 'ground', type: 'background', paint: { 'background-color': '#111' } }] });
 /** The pages outside the shell: they have a close button instead of the account's. */
-const FULL_SCREEN = { '/morning': 'Close Daybreak', '/mail/sort': 'Close nilmail', '/lunch': 'Tálválogató bezárása', '/base': 'Close Base' };
+const FULL_SCREEN = { '/morning': 'Close Daybreak', '/mail/sort': 'Close nilmail', '/lunch': 'Tálválogató bezárása', '/base': 'Close Base', '/wornways': 'Close and go back to Personal Hub' };
 
 /** Waits for the mock server (started next to the tests) to answer. */
 async function serverUp() {
@@ -67,7 +67,9 @@ export async function openApp(t, { viewport = PHONE, session = randomUUID(), fai
     assert.deepEqual(problems, [], 'no errors in the browser console');
   });
   await page.goto(APP + path);
-  await page.getByRole('button', { name: FULL_SCREEN[path] ?? 'Account' }).waitFor();
+  const [address] = path.split('?');
+  // Wornways is an app of its own, in a frame.
+  await (address === '/wornways' ? page.frameLocator('iframe') : page).getByRole('button', { name: FULL_SCREEN[address] ?? 'Account' }).waitFor();
   await page.waitForLoadState('networkidle');
   return page;
 }

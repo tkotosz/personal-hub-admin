@@ -15,7 +15,8 @@
 // - Two cookies for the browser tests: `mock-fail=<operation>,…` answers those operations with an
 //   error (a failing service); `mock-missing=<field>,…` leaves those root fields out of the
 //   composition (a service that is not running).
-// - /files/… and /ids/… answer the file route's uploads and downloads with a made-up file.
+// - /files/… and /ids/… answer the file route's uploads and downloads with a made-up file; an activity's
+//   (mock/wornways.ts) with a made-up track.
 import { readFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { addMocksToSchema } from '@graphql-tools/mock';
@@ -31,6 +32,8 @@ import { lunchQueries, ordered } from './lunch.ts';
 import { mailMutations, mailQueries } from './mail.ts';
 import { weatherMutations, weatherQueries } from './weather.ts';
 import { journalActivity, journalEvents, pastServiceProblems, serviceStates } from './journal.ts';
+import { editorActivities, trackFile } from './wornways.ts';
+import { version as wornwaysVersion } from '@tkotosz/wornways-embed/package.json';
 import { activitySummits, summits, summitsStatus } from './summits.ts';
 import { releaseWindow } from '../src/sync/releases.ts';
 
@@ -458,6 +461,8 @@ function mockSchema(): GraphQLSchema {
         ...weatherQueries,
         summits,
         summitsStatus,
+        activities: (_: unknown, { first, after }: { first: number; after?: string }) => paged(editorActivities(), first, after),
+        activity: (_: unknown, { id }: { id: string }) => editorActivities().find((a) => a.id === id) ?? { id },
       },
       Activity: {
         summits: activitySummits,
@@ -466,6 +471,8 @@ function mockSchema(): GraphQLSchema {
           wind: { metersPerSecond: 3.6, gustsMetersPerSecond: 8.4, directionDegrees: 325 },
         }),
       },
+      // as the video editor in the frame, so the hub can make its videos
+      Library: { wornwaysVersion: () => wornwaysVersion },
       Mutation: {
         answerAutomationDecision: (_: unknown, { input }: { input: { id: string; choice: number; comment?: string; buttonKey?: string } }, { session }: Context) => {
           const asked = decisionsOf(session).get(input.id);
@@ -956,6 +963,11 @@ export function mockApi(): Plugin {
           // As the service: `If-None-Match: *` refuses to replace a file. One named taken.txt is always there.
           if (request.headers['if-none-match'] === '*' && url.pathname.endsWith('/taken.txt')) return json(response, { error: 'precondition_failed', message: 'There is a file.' }, 412);
           return json(response, madeUpFile(decodeURIComponent(url.pathname.slice('/files/'.length))), 201);
+        }
+        const recorded = trackFile(url.pathname);
+        if (recorded !== null) {
+          response.writeHead(200, { 'content-type': 'application/gpx+xml' }).end(recorded);
+          return;
         }
         if (url.pathname.startsWith('/files/') || url.pathname.startsWith('/ids/')) {
           response.writeHead(200, { 'content-type': 'text/plain' }).end('A made-up file body.\n');

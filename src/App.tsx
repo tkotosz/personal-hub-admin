@@ -5,6 +5,7 @@ import { keepConnectionsCallback } from './connections/api.ts';
 import { keepThisDeviceCurrent } from './notifications/api.ts';
 import { adminRoute } from './search/api.ts';
 import { Shell } from './shell/Shell.tsx';
+import { forgetEditor } from './wornways/api.ts';
 
 type State =
   | { kind: 'loading' }
@@ -130,8 +131,9 @@ export function App() {
         <Shell
           token={state.user.access_token}
           profile={state.user.profile}
-          // Ends the Dex session and removes the shared tokens, so every tab is logged out.
-          onSignOut={() => void users.signoutRedirect()}
+          // Ends the Dex session and removes the shared tokens, so every tab is logged out. The tracks the
+          // video editor kept go too.
+          onSignOut={() => void forgetEditor().catch(() => undefined).then(() => users.signoutRedirect())}
           // The gateway no longer accepts the token (401): fresh tokens through Dex's session, or
           // "Log in" when a silent login was just tried.
           onSessionExpired={() =>

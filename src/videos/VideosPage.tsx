@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { downloadFile } from '../files/api.ts';
 import { PublicLink } from '../shares/PublicLink.tsx';
 import type { PageProps } from '../shell/Shell.tsx';
 import { size, when } from '../ui/format.ts';
-import { Back, Chips, ErrorNote, Facts, PageHead, Pill, Sheet } from '../ui/parts.tsx';
+import { Back, Chips, ErrorNote, Facts, PageHead, Pill } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
 import {
   canShareFile,
@@ -14,12 +14,9 @@ import {
   listDeletedVideos,
   listRenders,
   listVideos,
-  parseSettingLines,
   PRESETS,
-  renderVideo,
   restoreVideo,
   shareVideo,
-  SIZES,
   syncLibrary,
   videoFile,
   videoLength,
@@ -40,8 +37,8 @@ const activities = (n: number) => `${n} ${n === 1 ? 'activity' : 'activities'}`;
 
 /**
  * Videos: replays of the owner's activities, rendered on the server one at a time. `?video=<id>`
- * opens one (the player, share, download, public link, delete); `?new` the form for a new one;
- * `?tab=deleted` the videos deleted in the last 30 days.
+ * opens one (the player, share, download, public link, delete); `?tab=deleted` the videos deleted
+ * in the last 30 days. New ones are made in the editor (/wornways).
  */
 export function VideosPage(props: PageProps) {
   const video = props.search.get('video');
@@ -109,12 +106,11 @@ function Videos({ token, search, navigate, onSessionExpired }: PageProps) {
   };
 
   const unfinished = renders.filter((r) => r.state === 'QUEUED' || r.state === 'RUNNING' || r.state === 'FAILED');
-  const listAddress = deletedTab ? '/videos?tab=deleted' : '/videos';
 
   return (
     <>
-      <PageHead title="Videos" sub="Replays of your activities, rendered on the server.">
-        <button className="btn primary" onClick={() => navigate('/videos?new')}>
+      <PageHead title="Videos" sub="Replays of your activities, made by the hub.">
+        <button className="btn primary" onClick={() => navigate('/wornways')}>
           New video
         </button>
       </PageHead>
@@ -222,115 +218,7 @@ function Videos({ token, search, navigate, onSessionExpired }: PageProps) {
           )}
         </div>
       )}
-      {search.has('new') && (
-        <NewVideo
-          token={token}
-          onSessionExpired={onSessionExpired}
-          onClose={() => navigate(listAddress)}
-          onQueued={(render) => {
-            setRenders([render, ...renders]);
-            setNotice('Queued: it renders in the background, follow it above.');
-            navigate(listAddress);
-          }}
-        />
-      )}
     </>
-  );
-}
-
-const EMPTY_FORM = { title: '', preset: 'recap', from: '', to: '', sports: '', durationSeconds: '', size: 'story', more: '', share: false };
-
-/** The form for a new video: a preset, the activities (dates, sports), its length and size. */
-function NewVideo({ token, onSessionExpired, onClose, onQueued }: { token: string; onSessionExpired: () => void; onClose: () => void; onQueued: (render: Render) => void }) {
-  const { busy, error, run, succeeded } = useApi(onSessionExpired);
-  const [form, setForm] = useState(EMPTY_FORM);
-  const set = (field: keyof typeof EMPTY_FORM) => (e: { target: { value: string } }) => setForm({ ...form, [field]: e.target.value });
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    const sports = form.sports
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const result = await run(() =>
-      renderVideo(token, {
-        ...(form.title.trim() ? { title: form.title.trim() } : {}),
-        ...(form.preset ? { preset: form.preset } : {}),
-        ...(form.from.trim() ? { from: form.from.trim() } : {}),
-        ...(form.to.trim() ? { to: form.to.trim() } : {}),
-        ...(sports.length ? { sports } : {}),
-        ...(form.durationSeconds ? { durationSeconds: Number(form.durationSeconds) } : {}),
-        size: form.size,
-        settings: parseSettingLines(form.more),
-        share: form.share,
-      }),
-    );
-    if (succeeded(result) && result?.render) onQueued(result.render);
-  };
-
-  const preset = PRESETS.find((p) => p.name === form.preset);
-  return (
-    <Sheet title="New video" onClose={onClose}>
-      <ErrorNote message={error} />
-      <form className="form" onSubmit={(e) => void submit(e)}>
-        <label>
-          Kind
-          <select value={form.preset} onChange={set('preset')}>
-            {PRESETS.map((p) => (
-              <option key={p.name} value={p.name}>
-                {p.label}
-              </option>
-            ))}
-            <option value="">No preset</option>
-          </select>
-          {preset !== undefined && <span>{preset.help}</span>}
-        </label>
-        <div className="two">
-          <label>
-            From
-            <input value={form.from} onChange={set('from')} placeholder="2026-11 or 2026-11-05" />
-          </label>
-          <label>
-            Until
-            <input value={form.to} onChange={set('to')} placeholder="2026-11-30" />
-          </label>
-        </div>
-        <label>
-          Sports
-          <input value={form.sports} onChange={set('sports')} placeholder="cycling, running… (every sport when empty)" />
-        </label>
-        <div className="two">
-          <label>
-            Length in seconds
-            <input type="number" min={5} max={60} value={form.durationSeconds} onChange={set('durationSeconds')} placeholder="the preset's" />
-          </label>
-          <label>
-            Size
-            <select value={form.size} onChange={set('size')}>
-              {SIZES.map((s) => (
-                <option key={s.name} value={s.name}>
-                  {s.label}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <label>
-          Title
-          <input value={form.title} onChange={set('title')} placeholder="made from the dates when empty" />
-        </label>
-        <label>
-          More settings
-          <textarea value={form.more} onChange={set('more')} rows={2} placeholder="one per line: camera=follow, totals-card=false…" />
-        </label>
-        <label className="check">
-          <input type="checkbox" checked={form.share} onChange={(e) => setForm({ ...form, share: e.target.checked })} /> A public link when it is done (30 days)
-        </label>
-        <button className="btn primary" disabled={busy}>
-          Render
-        </button>
-      </form>
-    </Sheet>
   );
 }
 

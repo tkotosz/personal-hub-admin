@@ -20,7 +20,7 @@ export type Activity = {
 };
 
 /** An opened activity: what the list does not show, too. */
-export type OpenedActivity = Activity & { weather: ActivityWeather | null };
+export type OpenedActivity = Activity & { weather: ActivityWeather | null; ends: { start: { latitude: number } } | null };
 
 export type ActivityPage = {
   nodes: Activity[];
@@ -48,7 +48,7 @@ const FIELDS =
   'id source sport startedAt durationSeconds distanceMeters elevationGainMeters name description filePath file { id } ' +
   'pendingTitlePushes { target attempts nextAttemptAt lastError } links { garmin strava ridewithgps }';
 const OPENED =
-  `${FIELDS} weather { temperatureCelsius lowestCelsius highestCelsius feelsLikeCelsius sky daylight wind { metersPerSecond gustsMetersPerSecond directionDegrees } }`;
+  `${FIELDS} weather { temperatureCelsius lowestCelsius highestCelsius feelsLikeCelsius sky daylight wind { metersPerSecond gustsMetersPerSecond directionDegrees } } ends { start { latitude } }`;
 const GARMIN = 'keySet keyExpiresAt lastSyncAt lastSyncAdded lastSyncRenamed lastSyncError';
 const TARGET = 'name connected';
 
