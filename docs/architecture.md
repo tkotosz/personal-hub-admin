@@ -140,30 +140,23 @@ Tested in `src/serviceWorker.test.ts` against a fake worker global.
 
 ## Daybreak
 
-The Home widget `sync.daybreak` gathers the morning pile when it loads and shows how many
-stories are left; opening `/morning` takes that pile over, or builds it. A new edition is due at
-08:00 Europe/Budapest: an open Home then drops the count until its next refresh, and the
-reader changes to the new edition. A sleeping tab catches up when it becomes visible.
-Sync's workers already collect the items while the browser is closed.
-There is no new scheduled server job, notification, or permanent copy of the feed.
+Sync makes one edition a day, at 08:00 Europe/Budapest, and keeps it: which stories are in it, their order, and
+what the owner did with each. The page only shows it (`src/morning/`), so a phone and a computer show the same
+morning. How stories are grouped and chosen is described in sync's README; a feed is part of Daybreak once it
+has a topic, set in Sources.
 
-The seven date choices use half-open intervals between consecutive local 08:00 cutoffs.
-The reader uses first sighting to include late arrivals and shows publication times.
-Eligible sources are enabled LINK feeds, connected YouTube subscriptions (the dedicated
-non-baseline query), IMDb discoveries, and Hungarian cinema openings on the edition date.
-The reader rotates publishers and channels and mixes up to 18 cards, at most three films.
-One failing source leaves the others readable. Refresh rebuilds from what Sync still
-retains, so previous editions can thin out as items expire.
+- **Editions.** `loadMorning` reads the edition of a day, the days that have one and everything saved, in one query.
+  The arrows go through the kept days. While the edition due is not made yet the page says so and looks again
+  every 30 seconds; at 08:00, and when a sleeping tab becomes visible, it changes to the new day.
+- **Stories.** Several papers with the same story are one card: "In 3 papers", and the others under "Also in" in its
+  details. Where a section found more than it shows, the list of the edition says how much was left out.
+- **Choices.** Pass, save and read go to sync one after the other (`chooseSyncStory`), and undo takes the choice back.
+  One that could not be saved is shown with a Retry. Saved holds the saved stories of every edition.
+- **Around it.** The Home widget `sync.daybreak` and the tile in Apps show how many stories of the edition are left;
+  Base's Morning News room reads the same edition. Close returns to Home, also after opening a direct link.
 
-Deck Kit supplies gestures, arrow keys, the reducer and undo. On this device
-`daybreak.v1` stores decisions by date and item ID, pruned to the last seven editions
-on write. The widget's kept answer is the edition's date and item IDs. Titles, URLs and
-subscription data stay in memory. The illustrated covers are local SVGs. Only following an external link contacts the publisher.
-
-The widget and the tile in Apps open `/morning` outside the Hub navigation.
-Close returns to Home, including when opening a direct link. Mark as read
-removes a saved item from Saved and keeps it completed. Edition can save it
-again. These choices stay local to Daybreak and leave the source unchanged.
+Deck Kit supplies gestures, arrow keys, the reducer and undo. The illustrated covers are local SVGs: nothing is
+loaded from a publisher until the owner follows a link.
 
 ## nilmail: sorting mail
 

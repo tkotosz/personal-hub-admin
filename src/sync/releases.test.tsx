@@ -1,7 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { syncWidgets } from '../home/widgets/sync.tsx';
-import { opening } from '../morning/edition.ts';
 import { OpeningRows } from './ReleasesPage.tsx';
 import { filmPage, releaseStatus, releaseWindow, type Opening, type Releases } from './releases.ts';
 
@@ -65,6 +64,6 @@ describe('Regional cinema releases', () => {
     expect(drawn).toContain('Paper Kites · Drama');
     expect(filmPage({ imdbId: 'javascript:1', tmdbId: null })).toBeNull();
     expect(filmPage({ imdbId: null, tmdbId: '7' })?.url).toBe('https://www.themoviedb.org/movie/7');
-    expect(opening(film)).toMatchObject({ id: 'cinema-Papírsárkányok', url: '/sources?releases=HU' });
+    expect(filmPage(film)).toBeNull();
   });
 });

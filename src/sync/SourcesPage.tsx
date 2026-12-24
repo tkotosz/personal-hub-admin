@@ -30,10 +30,12 @@ import {
   sourceState,
   updateSource,
   type ItemLink,
+  type NewFeed,
   type SourceChanges,
   type SyncExport,
   type SyncItem,
   type SyncSource,
+  type Topic,
 } from './api.ts';
 
 const at = (iso: string | null) => (iso === null ? null : new Date(iso).toLocaleString('en-GB'));
@@ -114,7 +116,7 @@ function Sources({ token, search, navigate, onSessionExpired }: PageProps) {
   const reload = useCallback(() => run(async () => setSources(await loadSources(token))), [run, token]);
   useEffect(() => void reload(), [reload]);
 
-  const add = async (input: { name: string; url: string; itemLink: ItemLink; fetchEverySeconds: number; keep: number }) => {
+  const add = async (input: NewFeed) => {
     const result = await run(() => addFeed(token, input));
     if (succeeded(result) && result?.source) navigate(`/sources?source=${encodeURIComponent(result.source.id)}`);
   };
@@ -257,6 +259,7 @@ function SourceView({ token, id, navigate, onSessionExpired }: PageProps & { id:
       ),
     ],
     ['Item pages', source.feedUrl === null ? null : source.itemLink === 'GUID' ? "from each item's guid" : "from each item's link"],
+    ['In Daybreak', source.kind === 'FEED' ? TOPICS[source.topic] : null],
     ['Fetched every', source.kind === 'GOODREADS' ? 'Calendar month (Europe/Budapest)' : every(source.youtubeStatus?.interval ?? source.fetchEverySeconds)],
     [
       'Keeps',
@@ -503,9 +506,30 @@ function ItemLinkField({ value }: { value: ItemLink }) {
   );
 }
 
+const TOPICS: Record<Topic, string> = { HUNGARY: 'Hungary', WORLD: 'World', TECH: 'Tech', INTERESTS: 'Interests', NONE: 'not in it' };
+
+function TopicField({ value }: { value: Topic }) {
+  return (
+    <label>
+      In the morning edition (Daybreak)
+      <select name="topic" defaultValue={value}>
+        {Object.entries(TOPICS).map(([topic, label]) => (
+          <option key={topic} value={topic}>
+            {label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+const topicOf = (form: FormData): Topic => {
+  const value = String(form.get('topic'));
+  return value in TOPICS ? (value as Topic) : 'NONE';
+};
 const itemLinkOf = (form: FormData): ItemLink => (form.get('itemLink') === 'GUID' ? 'GUID' : 'LINK');
 
-function FeedForm({ busy, error, onSave }: { busy: boolean; error: string | null; onSave: (input: { name: string; url: string; itemLink: ItemLink; fetchEverySeconds: number; keep: number }) => Promise<unknown> }) {
+function FeedForm({ busy, error, onSave }: { busy: boolean; error: string | null; onSave: (input: NewFeed) => Promise<unknown> }) {
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
@@ -513,6 +537,7 @@ function FeedForm({ busy, error, onSave }: { busy: boolean; error: string | null
       name: String(form.get('name') ?? '').trim(),
       url: String(form.get('url') ?? '').trim(),
       itemLink: itemLinkOf(form),
+      topic: topicOf(form),
       fetchEverySeconds: Number(form.get('minutes') ?? 30) * 60,
       keep: Number(form.get('keep') ?? 200),
     });
@@ -530,6 +555,7 @@ function FeedForm({ busy, error, onSave }: { busy: boolean; error: string | null
         <input name="url" type="url" autoComplete="off" required placeholder="https://telex.hu/rss" />
       </label>
       <ItemLinkField value="LINK" />
+      <TopicField value="NONE" />
       <label>
         Fetched every (minutes)
         <input name="minutes" type="number" min={5} max={10080} defaultValue={30} required />
@@ -556,6 +582,7 @@ function SettingsForm({ source, busy, error, onSave }: { source: SyncSource; bus
       keep: Number(form.get('keep')),
       ...(source.feedUrl !== null && url !== source.feedUrl ? { feedUrl: url } : {}),
       ...(source.feedUrl !== null && itemLinkOf(form) !== source.itemLink ? { itemLink: itemLinkOf(form) } : {}),
+      ...(source.kind === 'FEED' && topicOf(form) !== source.topic ? { topic: topicOf(form) } : {}),
     });
   };
   return (
@@ -568,6 +595,7 @@ function SettingsForm({ source, busy, error, onSave }: { source: SyncSource; bus
         </label>
       )}
       {source.feedUrl !== null && <ItemLinkField value={source.itemLink} />}
+      {source.kind === 'FEED' && <TopicField value={source.topic} />}
       {source.kind === 'GOODREADS' ? <input type="hidden" name="minutes" value={1440} /> : <label>
         Fetched every (minutes)
         <input name="minutes" type="number" min={5} max={10080} defaultValue={Math.round(source.fetchEverySeconds / 60)} required />

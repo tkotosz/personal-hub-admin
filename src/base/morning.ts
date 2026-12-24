@@ -1,7 +1,5 @@
-import { when } from '../ui/format.ts';
 import { reading, row, rows } from './reading.ts';
 import type { RoomDefinition, RoomDrive } from './room.ts';
-import { cargoOf } from './sync.ts';
 import { link } from './routes.ts';
 import { $, find, set } from './dom.ts';
 import { person, poster, win } from './figures.ts';
@@ -9,23 +7,22 @@ import { phase } from './motion.ts';
 import { at, brass, brassLight, coral, dot, gold, ivory, night, oval, paper, path, rect, repeat, steel, teal, txt } from './svg.ts';
 import type { Tower } from './tower.ts';
 
-type Headline = { id: string; source: string; title: string; firstSeenAt: string };
+type Headline = { id: string; section: string; source: string; title: string; papers: { source: string }[]; choice: string | null };
 type Paper = { headlines: Headline[] };
 const paperReading = reading<Paper>({
-  needs: ['syncSources', 'syncItems'],
+  needs: ['syncEdition'],
   async load(ask) {
-    const { syncSources, syncItems } = await ask<{ syncSources: { nodes: { name: string; kind: string }[] }; syncItems: { nodes: Headline[] } }>(
-      'query BasePaper { syncSources(first: 100) { nodes { name kind } } syncItems(first: 60) { nodes { id source title firstSeenAt } } }',
+    const { syncEdition } = await ask<{ syncEdition: { stories: Headline[] } | null }>(
+      'query BasePaper { syncEdition { stories { id section source title papers { source } choice } } }',
     );
-    const papers = syncSources.nodes.filter(({ name, kind }) => cargoOf(name, kind) === 'news').map(({ name }) => name);
-    return { headlines: syncItems.nodes.filter(({ source }) => papers.includes(source)).slice(0, 8) };
+    return { headlines: (syncEdition?.stories ?? []).filter(({ section }) => section !== 'VIDEOS' && section !== 'CINEMA').slice(0, 8) };
   },
   sign: () => '',
   details: ({ headlines }) =>
     rows(
-      'Latest headlines',
-      headlines.map(({ id, source, title, firstSeenAt }) => row(`/sources?item=${id}`, title, `${source} · ${when(firstSeenAt)}`)),
-    ) || '<p>No fresh news.</p>',
+      'In the morning edition',
+      headlines.map(({ source, title, papers }) => row('/morning', title, [source, ...papers.map((paper) => paper.source)].join(', '))),
+    ) || '<p>No edition yet.</p>',
 });
 const NAME = 'MORNING NEWS • ';
 

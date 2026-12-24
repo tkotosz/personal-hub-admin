@@ -4,9 +4,9 @@ import type { Story } from './edition.ts';
 // Local print-style covers. A feed never gets a tracking request when its card appears.
 export function Artwork({ story }: { story: Story }) {
   const id = useId();
-  const video = story.section === 'YouTube';
-  const cinema = story.section === 'Cinema';
-  const hills = video || (story.section === 'News' && story.id.charCodeAt(story.id.length - 1) % 2 === 0);
+  const video = story.section === 'VIDEOS';
+  const cinema = story.section === 'CINEMA';
+  const hills = video || (!cinema && story.id.charCodeAt(story.id.length - 1) % 2 === 0);
   const [sky, gold, sun, far, mid, front] = cinema
     ? ['#463369', '#ee7480', '#ffc08b', '#bc526b', '#673557', '#261935']
     : video

@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { addMocksToSchema } from '@graphql-tools/mock';
 import { makeExecutableSchema } from '@graphql-tools/schema';
 import type { GraphQLSchema } from 'graphql';
+import { edition } from './morning.ts';
 
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
 const inHours = (hours: number) => ago(-hours * 60);
@@ -196,6 +197,7 @@ const queries = {
   automationRules: () => connection(rules()),
   automationRuns: () => connection(runs()),
   syncSources: () => connection(sources()),
+  syncEdition: () => edition('base'),
   files: () => connection(['gas-december.pdf', 'December statement.pdf', 'harbor.jpg'].map((name, i) => ({ id: uuid(900 + i), name, folder: 'documents', createdAt: ago(80 * (i + 1)) })), 1204),
   drive: () => ({ storage: 'google-drive', connected: true, lastError: null }),
   shares: () => connection([{ id: uuid(950), fileName: 'December statement.pdf', views: 3, expiresAt: inHours(200) }, { id: uuid(951), fileName: 'harbor.jpg', views: 0, expiresAt: null }]),

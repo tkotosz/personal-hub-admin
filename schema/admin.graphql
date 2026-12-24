@@ -145,6 +145,19 @@ type TitleTarget {
   connected: Boolean!
 }
 
+type ActivityEnds {
+  start: ActivityPlace!
+  end: ActivityPlace!
+}
+
+"""
+In degrees.
+"""
+type ActivityPlace {
+  latitude: Float!
+  longitude: Float!
+}
+
 type Track {
   points: [TrackPoint!]!
 }
@@ -226,32 +239,6 @@ type SummitVisit {
   """
   distanceMeters: Float!
   isFirst: Boolean!
-}
-
-"""
-What the hub knows of OpenStreetMap's peaks.
-"""
-type SummitsStatus {
-  """
-  The countries whose peaks were read (the setting PEAK_COUNTRIES), refreshed every 30 days.
-  """
-  countries: [PeakCountry!]!
-  """
-  Activities with no known peak within about 50 km: their country is probably missing from the setting.
-  """
-  activitiesWithoutPeaksAround: [Activity!]!
-}
-
-type PeakCountry {
-  """
-  ISO code, e.g. HU.
-  """
-  country: String!
-  """
-  Named peaks and passes.
-  """
-  peaks: Int!
-  refreshedAt: DateTime!
 }
 
 """
@@ -342,6 +329,32 @@ type TownCountry {
   """
   country: String!
   towns: Int!
+  refreshedAt: DateTime!
+}
+
+"""
+What the hub knows of OpenStreetMap's peaks.
+"""
+type SummitsStatus {
+  """
+  The countries whose peaks were read (the setting PEAK_COUNTRIES), refreshed every 30 days.
+  """
+  countries: [PeakCountry!]!
+  """
+  Activities with no known peak within about 50 km: their country is probably missing from the setting.
+  """
+  activitiesWithoutPeaksAround: [Activity!]!
+}
+
+type PeakCountry {
+  """
+  ISO code, e.g. HU.
+  """
+  country: String!
+  """
+  Named peaks and passes.
+  """
+  peaks: Int!
   refreshedAt: DateTime!
 }
 
@@ -633,9 +646,17 @@ type Query {
   """
   foodLunches(words: String = "", first: Int = 50, skip: Int = 0): FoodLunches!
   """
+  The lunch ordered for today, while nobody told whether it was eaten; null when nothing was ordered, and once the lunch was told of.
+  """
+  foodLunchToTell: FoodOrderedDay
+  """
   What was eaten on each day, from one day to another (inclusive, YYYY-MM-DD, at most 400 days).
   """
   foodDays(from: String!, through: String!): [FoodDay!]!
+  """
+  What was eaten today so far.
+  """
+  foodToday: FoodDay!
   """
   The foods whose names have all of these words, small letters and accents aside (blank: every food), and the usual meals.
   """
@@ -863,6 +884,18 @@ type Query {
   """
   shares(first: Int = 20, after: String, fileId: ID, activeOnly: Boolean = false): ShareConnection!
   share(id: ID!): Share
+  """
+  The morning edition of a day (YYYY-MM-DD), or the latest; null when there is none.
+  """
+  syncEdition(day: String): SyncEdition
+  """
+  The days that have an edition, the latest first, at most 60.
+  """
+  syncEditionDays: [String!]!
+  """
+  The stories saved to read later, of every edition, the last saved first.
+  """
+  syncSavedStories: [SyncStory!]!
   """
   The movies waited for: those on the owner's IMDb watchlist, by title.
   """
@@ -1451,6 +1484,10 @@ type Mutation {
   The link stops working at once. The owner revokes any link; a service only its own.
   """
   revokeShare(id: ID!): SharePayload!
+  """
+  Passes a story of a morning edition, saves it for later, marks it read, or takes that back.
+  """
+  chooseSyncStory(input: ChooseSyncStoryInput!): SyncStoryPayload!
   """
   Follows a feed: fetched at once by the next schedule round; its first fetch only fills the store.
   """
@@ -3429,7 +3466,7 @@ type FoodMealLine {
 type FoodMeal {
   kind: FoodMealKind!
   """
-  True for a lunch as it was ordered, one portion of each dish: nobody told anything else.
+  True for a lunch as it was ordered, one portion of each dish: nobody told anything, and the day is over. Today's counts once it is told.
   """
   ordered: Boolean!
   """
@@ -4155,6 +4192,17 @@ type ServiceState {
   problems: [ServiceProblem!]!
 }
 
+type ServiceStates {
+  """
+  When the alerts last answered; null: never.
+  """
+  checkedAt: DateTime
+  """
+  Every running service, by name, and any part of the platform that has a problem.
+  """
+  services: [ServiceState!]!
+}
+
 """
 A queue of the message broker: the messages on their way to the service of its name.
 """
@@ -4184,17 +4232,6 @@ type BrokerQueues {
   By name.
   """
   queues: [BrokerQueue!]!
-}
-
-type ServiceStates {
-  """
-  When the alerts last answered; null: never.
-  """
-  checkedAt: DateTime
-  """
-  Every running service, by name, and any part of the platform that has a problem.
-  """
-  services: [ServiceState!]!
 }
 
 """
@@ -5174,6 +5211,10 @@ type SyncSource {
   """
   itemLink: SyncItemLink!
   """
+  A feed's: which section of the morning edition its articles are for; NONE for other kinds.
+  """
+  topic: SyncTopic!
+  """
   Whether new items are announced: false until a fetch works after the source was added or its URL changed.
   """
   announcing: Boolean!
@@ -5570,6 +5611,85 @@ type SyncMangaPayload {
   userErrors: [UserError!]!
 }
 
+"""
+The same story in another paper.
+"""
+type SyncPaper {
+  """
+  The source's name.
+  """
+  source: String!
+  title: String!
+  url: String!
+}
+
+"""
+A story of a morning edition: a copy, so it stays when the article it was made of is not kept any more.
+"""
+type SyncStory {
+  id: ID!
+  """
+  The edition's day, YYYY-MM-DD.
+  """
+  day: String!
+  section: SyncSection!
+  title: String!
+  """
+  Text without markup, or empty.
+  """
+  summary: String!
+  """
+  The source's name; a video's channel; empty for a film.
+  """
+  source: String!
+  """
+  Null for a film without an IMDb page.
+  """
+  url: String
+  publishedAt: DateTime
+  """
+  The other papers that wrote about it: the more, the higher it stands.
+  """
+  papers: [SyncPaper!]!
+  """
+  Null when the owner did nothing with it yet.
+  """
+  choice: SyncStoryChoice
+}
+
+type SyncSectionCount {
+  section: SyncSection!
+  """
+  How many stories there were to choose from.
+  """
+  found: Int!
+  """
+  How many of them are in the edition.
+  """
+  shown: Int!
+}
+
+"""
+The morning edition: what came between 8:00 in Budapest the day before and 8:00 on its day.
+"""
+type SyncEdition {
+  """
+  YYYY-MM-DD
+  """
+  day: String!
+  madeAt: DateTime!
+  """
+  In the order to show them, the sections mixed.
+  """
+  stories: [SyncStory!]!
+  sections: [SyncSectionCount!]!
+}
+
+type SyncStoryPayload {
+  story: SyncStory
+  userErrors: [UserError!]!
+}
+
 type SyncDiscoveryStats {
   movies: Int!
   changes: Int!
@@ -5864,22 +5984,32 @@ enum ActivitySource {
   STRAVA_EXPORT
 }
 
-type ActivityEnds {
-  start: ActivityPlace!
-  end: ActivityPlace!
-}
-
-"""
-In degrees.
-"""
-type ActivityPlace {
-  latitude: Float!
-  longitude: Float!
-}
-
 enum SummitKind {
   PEAK
   PASS
+}
+
+"""
+The same as in the weather service.
+"""
+enum Sky {
+  CLEAR
+  MOSTLY_CLEAR
+  PARTLY_CLOUDY
+  OVERCAST
+  FOG
+  DRIZZLE
+  RAIN
+  HEAVY_RAIN
+  SHOWERS
+  FREEZING_RAIN
+  SNOW
+  HEAVY_SNOW
+  THUNDERSTORM
+  """
+  Not known (yet), or a kind the hub does not know.
+  """
+  UNKNOWN
 }
 
 enum TotalsGroup {
@@ -6818,6 +6948,23 @@ enum SyncItemLink {
   GUID
 }
 
+"""
+What a feed writes about: the section of the morning edition its articles are for.
+"""
+enum SyncTopic {
+  HUNGARY
+  WORLD
+  TECH
+  """
+  What the owner reads for pleasure: cycling, science, programming.
+  """
+  INTERESTS
+  """
+  Not in the edition.
+  """
+  NONE
+}
+
 enum SyncRegion {
   HU
   US
@@ -6828,24 +6975,37 @@ enum SyncAnimeList {
   PLANNED
 }
 
-enum Sky {
-  CLEAR
-  MOSTLY_CLEAR
-  PARTLY_CLOUDY
-  OVERCAST
-  FOG
-  DRIZZLE
-  RAIN
-  HEAVY_RAIN
-  SHOWERS
-  FREEZING_RAIN
-  SNOW
-  HEAVY_SNOW
-  THUNDERSTORM
+enum SyncSection {
+  HUNGARY
+  WORLD
+  TECH
+  INTERESTS
   """
-  The source has a kind of weather this service does not know.
+  New videos of the YouTube channels followed.
   """
-  UNKNOWN
+  VIDEOS
+  """
+  Films that open in Hungary on the day.
+  """
+  CINEMA
+}
+
+"""
+What the owner did with a story.
+"""
+enum SyncStoryChoice {
+  """
+  Not interested.
+  """
+  PASSED
+  """
+  To read later.
+  """
+  SAVED
+  """
+  Opened.
+  """
+  READ
 }
 
 enum RenderJobState {
@@ -8376,6 +8536,10 @@ input AddSyncFeedInput {
   How many items to keep, the newest: 1 to 1000.
   """
   keep: Int = 200
+  """
+  Which section of the morning edition its articles are for.
+  """
+  topic: SyncTopic = NONE
 }
 
 input UpdateSyncSourceInput {
@@ -8394,6 +8558,10 @@ input UpdateSyncSourceInput {
   Which field of a feed's items is their page, from the next fetch on (items kept keep theirs).
   """
   itemLink: SyncItemLink
+  """
+  Which section of the morning edition a feed's articles are for, from the next edition on.
+  """
+  topic: SyncTopic
 }
 
 input ChooseSyncReleaseNameInput {
@@ -8410,6 +8578,14 @@ input ChooseSyncMangaSeriesInput {
   One of the manga's candidates.
   """
   seriesId: ID!
+}
+
+input ChooseSyncStoryInput {
+  id: ID!
+  """
+  Null takes back what was done before.
+  """
+  choice: SyncStoryChoice
 }
 
 input AddWeatherPlaceInput {

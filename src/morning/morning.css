@@ -659,3 +659,20 @@
     padding: 9px 14px;
   }
 }
+.db-detail h3 {
+  margin: 22px 0 0;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+.db-detail .db-row a {
+  width: auto;
+  border-bottom: none;
+  color: var(--paper);
+  font-weight: 400;
+}
+.db-dialog .db-left-out {
+  font-size: 12px;
+  color: var(--dim);
+}

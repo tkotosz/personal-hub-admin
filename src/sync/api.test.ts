@@ -10,6 +10,7 @@ const source = (changes: Partial<SyncSource> = {}, status: Partial<SyncSource['s
   keep: 200,
   feedUrl: 'https://telex.hu/rss',
   itemLink: 'LINK',
+  topic: 'HUNGARY',
   announcing: true,
   connection: null,
   givesExports: false,

@@ -1,98 +1,29 @@
-import { SessionExpired } from '../api.ts';
-import type { Ask } from '../home/widget.ts';
-import type { SyncSource } from '../sync/api.ts';
-import { releasesQuery, sourceReady, type Releases } from '../sync/releases.ts';
-import { cutoff, shift, stories, opening, mix, type Item, type Story } from './edition.ts';
+import { graphql } from '../api.ts';
+import type { Choice, Edition, Story } from './edition.ts';
 
-type Source = Pick<SyncSource, 'name' | 'kind' | 'enabled' | 'itemLink'> & {
-  youtubeStatus: { identity: string | null; incomplete: number } | null;
-  status: { failingSince: string | null };
-};
-type Connection<T> = { nodes: T[]; pageInfo: { hasNextPage: boolean; endCursor: string | null } };
-const sources = `query MorningSources($after: String) {
-  page: syncSources(first: 100, after: $after) {
-    nodes { name kind enabled itemLink status { failingSince } youtubeStatus { identity incomplete } }
-    pageInfo { hasNextPage endCursor }
-  }
-}`;
-const fields = `nodes { id source sourceItemId title url publishedAt firstSeenAt fields { name values } }
-  pageInfo { hasNextPage endCursor }`;
-const articles = `query MorningArticles($source: String!, $since: DateTime!, $after: String) {
-  page: syncItems(first: 100, source: $source, since: $since, after: $after) { ${fields} }
-}`;
-const videos = `query MorningVideos($since: DateTime!, $after: String) {
-  page: syncYouTubeUploads(first: 100, since: $since, after: $after) { ${fields} }
-}`;
+const STORY = 'id day section title summary source url publishedAt papers { source title url } choice';
 
-async function pages<T>(ask: Ask, query: string, variables = {}): Promise<T[]> {
-  const result: T[] = [];
-  const cursors = new Set<string>();
-  let after: string | null = null;
-  for (;;) {
-    const { page } = (await ask(query, { ...variables, after })) as { page: Connection<T> };
-    result.push(...page.nodes);
-    if (!page.pageInfo.hasNextPage) return result;
-    after = page.pageInfo.endCursor;
-    if (!after || cursors.has(after)) throw new Error('The feed changed while loading.');
-    cursors.add(after);
-  }
+/** An edition, null while it is not made; the days that have one; and what is saved to read later, of every edition. */
+export type Morning = { syncEdition: Edition | null; syncEditionDays: string[]; syncSavedStories: Story[] };
+
+export function loadMorning(token: string, day: string): Promise<Morning> {
+  return graphql<Morning>(
+    token,
+    `query MorningEdition($day: String!) {
+      syncEdition(day: $day) { day stories { ${STORY} } sections { section found shown } }
+      syncEditionDays
+      syncSavedStories { ${STORY} }
+    }`,
+    { day },
+  );
 }
 
-export type Edition = { cards: Story[]; warnings: string[] };
-export async function loadEdition(ask: Ask, day: string): Promise<Edition> {
-  const since = new Date(cutoff(shift(day, -1))).toISOString();
-  const enabled = (await pages<Source>(ask, sources)).filter((s) => s.enabled);
-  const warnings: string[] = [];
-  const jobs: Promise<Story[]>[] = [];
-  function include(name: string, load: () => Promise<Story[]>) {
-    jobs.push(
-      load().catch((error) => {
-        if (error instanceof SessionExpired) throw error;
-        warnings.push(name + ' unavailable');
-        return [];
-      }),
-    );
-  }
-
-  // Put today's openings ahead of discovery updates for the same film.
-  if (enabled.some((s) => s.kind === 'TMDB' || s.kind === 'HUCINEMA'))
-    include('Cinema', async () => {
-      const releases = (await ask(releasesQuery, {
-        region: 'HU',
-        from: day,
-        through: day,
-        first: 100,
-      })) as Releases;
-      if (!sourceReady(releases)) return [];
-      const page = releases.syncReleases;
-      if (page.failed || page.stale) warnings.push('Cinema dates may be stale');
-      return page.nodes.filter((f) => f.day === day).map(opening);
-    });
-
-  for (const source of enabled) {
-    const { name, kind } = source;
-    // GUID feeds are download listings. Only include articles that link to a page.
-    if ((kind === 'FEED' && source.itemLink === 'LINK') || kind === 'IMDBDISCOVERY') {
-      include(name, async () => stories(await pages<Item>(ask, articles, { source: name, since }), day, kind === 'FEED' ? 'feed' : 'movie'));
-    } else if (kind === 'YOUTUBE' && source.youtubeStatus?.identity) {
-      include('YouTube', async () => {
-        const { connectionsStatus } = (await ask(
-          'query MorningAccess { connectionsStatus { credentials { provider status grants { service } } } }',
-          {},
-        )) as Pick<Releases, 'connectionsStatus'>;
-        if (
-          !connectionsStatus.credentials.some(
-            (c) => c.provider === 'youtube' && c.status === 'CONNECTED' && c.grants.some((g) => g.service === 'sync'),
-          )
-        ) {
-          warnings.push('YouTube disconnected');
-          return [];
-        }
-        if (source.youtubeStatus?.incomplete) warnings.push('Some channels are still syncing');
-        return stories(await pages<Item>(ask, videos, { since }), day, 'video');
-      });
-    } else continue;
-    if (source.status.failingSince) warnings.push(name + ' may be stale');
-  }
-  return { cards: mix((await Promise.all(jobs)).flat()), warnings };
+/** Keeps what was done with a story, the same on every device; null takes it back. */
+export async function chooseStory(token: string, id: string, choice: Choice | null): Promise<void> {
+  const { chooseSyncStory } = await graphql<{ chooseSyncStory: { userErrors: { message: string }[] } }>(
+    token,
+    'mutation ChooseSyncStory($input: ChooseSyncStoryInput!) { chooseSyncStory(input: $input) { userErrors { message } } }',
+    { input: { id, choice } },
+  );
+  if (chooseSyncStory.userErrors.length > 0) throw new Error(chooseSyncStory.userErrors[0].message);
 }
