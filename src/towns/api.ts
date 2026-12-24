@@ -11,7 +11,8 @@ export type Town = {
 
 export type TownVisit = { activity: { id: string; name: string; sport: string }; enteredAt: string; isFirst: boolean };
 
-export type VisitedTown = Town & { visitCount: number; firstVisitAt: string; lastVisitAt: string };
+/** Whether it is collected, so an activity came near its center; the visits of one that is not only crossed its border. */
+export type VisitedTown = Town & { isCollected: boolean; visitCount: number; firstVisitAt: string; lastVisitAt: string };
 
 export type OpenedTown = VisitedTown & { visits: TownVisit[] };
 
@@ -21,22 +22,25 @@ export type EnteredTown = { town: Town; enteredAt: string; isFirst: boolean };
 export type TownsStatus = { countries: { country: string; towns: number; refreshedAt: string }[] };
 
 const TOWN = 'id name country';
-const VISITED = `${TOWN} visitCount firstVisitAt lastVisitAt`;
+const VISITED = `${TOWN} isCollected visitCount firstVisitAt lastVisitAt`;
 /** What an activity's `towns` are asked for. */
 export const ENTERED = `town { ${TOWN} } enteredAt isFirst`;
 
-/** Every town the owner was in, the newest first, and what the hub knows of the map's towns. */
-export async function loadTowns(token: string): Promise<{ towns: VisitedTown[]; townsStatus: TownsStatus }> {
+export type Towns = { towns: VisitedTown[]; passedTowns: Town[]; townsStatus: TownsStatus };
+
+/** Every collected town, the newest first, those only passed, and what the hub knows of the map's towns. */
+export async function loadTowns(token: string): Promise<Towns> {
   return graphql(
     token,
     `query Towns {
       towns { ${VISITED} }
+      passedTowns { ${TOWN} }
       townsStatus { countries { country towns refreshedAt } }
     }`,
   );
 }
 
-/** One town with its visits, and its border; null: no activity went through it. */
+/** One town with its visits, and its border; null: no activity crossed its border. */
 export async function loadTown(token: string, id: string): Promise<{ town: OpenedTown; borders: Borders } | null> {
   const { town } = await graphql<{ town: (OpenedTown & { shape: number[][] }) | null }>(
     token,
@@ -48,16 +52,18 @@ export async function loadTown(token: string, id: string): Promise<{ town: Opene
 
 export type Ring = [longitude: number, latitude: number][];
 
+type Shape = { id: string; shape: number[][] };
+
 /** Towns' borders by id. */
 export type Borders = Map<string, Ring[][]>;
 
 /** The towns' borders and the lines of the counties around them, for the map: asked for apart from the list, which need not wait for them. */
 export async function loadBorders(token: string): Promise<{ borders: Borders; counties: Ring[] }> {
-  const { towns, counties } = await graphql<{ towns: { id: string; shape: number[][] }[]; counties: { shape: number[][] }[] }>(
+  const { towns, passedTowns, counties } = await graphql<{ towns: Shape[]; passedTowns: Shape[]; counties: { shape: number[][] }[] }>(
     token,
-    'query TownBorders { towns { id shape } counties { shape } }',
+    'query TownBorders { towns { id shape } passedTowns { id shape } counties { shape } }',
   );
-  return { borders: new Map(towns.map((t) => [t.id, polygons(t.shape)])), counties: linesOnce(counties.flatMap((c) => c.shape.map(places))) };
+  return { borders: new Map([...towns, ...passedTowns].map((t) => [t.id, polygons(t.shape)])), counties: linesOnce(counties.flatMap((c) => c.shape.map(places))) };
 }
 
 /** A ring as the service gives it: latitude, longitude, latitude, … */

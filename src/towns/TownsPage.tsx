@@ -4,7 +4,7 @@ import { count, sportName } from '../ui/format.ts';
 import { MapBox, type LoadMap } from '../ui/MapBox.tsx';
 import { Back, Chips, ErrorNote, PageHead, Pill } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
-import { countryName, inOrder, loadBorders, loadTown, loadTowns, newPerYear, townPath, yearOf, type Borders, type OpenedTown, type Order, type Ring, type Town, type TownsStatus, type VisitedTown } from './api.ts';
+import { countryName, inOrder, loadBorders, loadTown, loadTowns, newPerYear, townPath, yearOf, type Borders, type OpenedTown, type Order, type Ring, type Town, type Towns, type VisitedTown } from './api.ts';
 
 const ORDERS: { value: Order; label: string }[] = [
   { value: 'newest', label: 'Newest' },
@@ -22,12 +22,13 @@ export function TownsPage(props: PageProps) {
 }
 
 /**
- * The towns and villages the activities went through, filled with color on a map and as a list
- * (`?order=`, `?year=`: the ones new in it).
+ * The collected towns and villages, those an activity came near the center of, filled with color on a map
+ * and as a list (`?order=`, `?year=`: the ones new in it). Those whose border was only crossed are pale:
+ * still to visit.
  */
 function EveryTown({ token, search, navigate, onSessionExpired }: PageProps) {
   const { error, run } = useApi(onSessionExpired);
-  const [loaded, setLoaded] = useState<{ towns: VisitedTown[]; townsStatus: TownsStatus } | null>(null);
+  const [loaded, setLoaded] = useState<Towns | null>(null);
   const [onMap, setOnMap] = useState<{ borders: Borders; counties: Ring[] } | null>(null);
   const load = useCallback(
     () =>
@@ -44,6 +45,7 @@ function EveryTown({ token, search, navigate, onSessionExpired }: PageProps) {
   // Apart from the order: a new order would draw the map again.
   const chosen = useMemo(() => (all === undefined ? [] : year === null ? all : all.filter((t) => yearOf(t) === year)), [all, year]);
   const shown = useMemo(() => inOrder(chosen, order), [chosen, order]);
+  const passed = year === null ? loaded?.passedTowns : undefined;
   const open = useCallback((id: string) => navigate(townPath(id)), [navigate]);
 
   const show = (next: { order?: Order; year?: number | null }) => {
@@ -72,7 +74,8 @@ function EveryTown({ token, search, navigate, onSessionExpired }: PageProps) {
               onChange={(value) => show({ year: value })}
             />
           )}
-          {chosen.length > 0 && <TownsMap towns={chosen} borders={onMap?.borders ?? null} counties={onMap?.counties} onOpen={open} height={360} />}
+          {chosen.length + (passed?.length ?? 0) > 0 && <TownsMap towns={chosen} passed={passed} borders={onMap?.borders ?? null} counties={onMap?.counties} onOpen={open} height={360} />}
+          {passed !== undefined && passed.length > 0 && <StillToVisit towns={passed} open={open} />}
           {all.length > 0 && <Chips label="Order" value={order} choices={ORDERS} onChange={(value) => show({ order: value })} />}
           <div className="card list" role="region" aria-label="Every town">
             {shown.length === 0 && <p className="muted empty">No towns{year === null ? ' yet' : ` new in ${year}`}.</p>}
@@ -110,6 +113,33 @@ function perCountry(towns: VisitedTown[]): string {
   return `${total}: ${[...counts].sort((a, b) => b[1] - a[1]).map(([country, n]) => `${count(n)} in ${countryName(country)}`).join(', ')}`;
 }
 
+/** The towns whose border was crossed, but whose center no activity came near: the pale ones on the map. */
+function StillToVisit({ towns, open }: { towns: Town[]; open: (id: string) => void }) {
+  const byName = useMemo(() => [...towns].sort((a, b) => a.name.localeCompare(b.name, 'hu')), [towns]);
+  return (
+    <details className="card still-to-visit">
+      <summary>
+        <i aria-hidden="true" /> {count(towns.length)} still to visit <span className="muted">· you only crossed their border</span>
+      </summary>
+      <div className="pills">
+        {byName.map((t) => (
+          <a
+            key={t.id}
+            className="pill plain"
+            href={townPath(t.id)}
+            onClick={(e) => {
+              e.preventDefault();
+              open(t.id);
+            }}
+          >
+            {t.name}
+          </a>
+        ))}
+      </div>
+    </details>
+  );
+}
+
 /** An opened town with its visits: asked for alone, as the visits of every town take seconds. */
 function OneTown({ id, token, navigate, onSessionExpired }: PageProps & { id: string }) {
   const { error, run } = useApi(onSessionExpired);
@@ -127,13 +157,14 @@ function OneTown({ id, token, navigate, onSessionExpired }: PageProps & { id: st
 }
 
 function TownWithVisits({ town, borders, navigate }: { town: OpenedTown; borders: Borders; navigate: (to: string) => void }) {
-  const alone = useMemo(() => [town], [town]);
+  const alone = useMemo(() => (town.isCollected ? { towns: [town] } : { towns: [], passed: [town] }), [town]);
   const stay = useCallback(() => {}, []);
   return (
     <>
-      <PageHead title={town.name} sub={`${countryName(town.country)} · ${times(town.visitCount)}`} />
-      <TownsMap towns={alone} borders={borders} onOpen={stay} height={260} />
-      <div className="card list" role="region" aria-label="Visits">
+      <PageHead title={town.name} sub={`${countryName(town.country)} · ${town.isCollected ? times(town.visitCount) : 'still to visit'}`} />
+      {!town.isCollected && <p className="page-note">You crossed its border, but never came within a kilometer of its center.</p>}
+      <TownsMap {...alone} borders={borders} onOpen={stay} height={260} />
+      <div className="card list" role="region" aria-label={town.isCollected ? 'Visits' : 'Activities that crossed its border'}>
         {town.visits.map((v) => {
           const to = `/activities?activity=${encodeURIComponent(v.activity.id)}`;
           return (
@@ -149,7 +180,7 @@ function TownWithVisits({ town, borders, navigate }: { town: OpenedTown; borders
               <div className="t">
                 <b>{v.activity.name}</b>
                 <span>
-                  {sportName(v.activity.sport)} {v.isFirst && <Pill tone="ok">first time</Pill>}
+                  {sportName(v.activity.sport)} {town.isCollected && v.isFirst && <Pill tone="ok">first time</Pill>}
                 </span>
               </div>
               <div className="end">{date(v.enteredAt)}</div>
@@ -168,13 +199,18 @@ function TownWithVisits({ town, borders, navigate }: { town: OpenedTown; borders
 }
 
 const NO_COUNTIES: Ring[] = [];
+const NO_TOWNS: Town[] = [];
 
-/** The towns filled with color, with the lines of the counties; an empty box of the same height until their borders are there. */
-function TownsMap({ towns, borders, counties = NO_COUNTIES, onOpen, height }: { towns: Town[]; borders: Borders | null; counties?: Ring[]; onOpen: (id: string) => void; height: number }) {
-  const areas = useMemo(() => towns.flatMap(({ id, name }) => {
-    const polygons = borders?.get(id) ?? [];
-    return polygons.length === 0 ? [] : [{ id, name, polygons }];
-  }), [towns, borders]);
+/** The towns filled with color, the passed ones pale, with the lines of the counties; an empty box of the same height until their borders are there. */
+function TownsMap({ towns, passed = NO_TOWNS, borders, counties = NO_COUNTIES, onOpen, height }: { towns: Town[]; passed?: Town[]; borders: Borders | null; counties?: Ring[]; onOpen: (id: string) => void; height: number }) {
+  const areas = useMemo(() => {
+    const drawn = (those: Town[], isPale: boolean) => those.flatMap(({ id, name }) => {
+      const polygons = borders?.get(id) ?? [];
+      return polygons.length === 0 ? [] : [{ id, name, polygons, isPale }];
+    });
+    // the pale ones first, so that a collected neighbor's border is drawn over theirs
+    return [...drawn(passed, true), ...drawn(towns, false)];
+  }, [towns, passed, borders]);
   const load = useCallback<LoadMap>(
     async () => {
       const { showTowns } = await import('../activities/trackMap.ts');

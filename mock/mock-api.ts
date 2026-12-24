@@ -35,7 +35,7 @@ import { journalActivity, journalEvents, pastServiceProblems, serviceStates } fr
 import { editorActivities, trackFile } from './wornways.ts';
 import editor from '@tkotosz/wornways-embed/package.json' with { type: 'json' };
 import { activitySummits, summits, summitsStatus } from './summits.ts';
-import { activityTowns, counties, town, towns, townsStatus } from './towns.ts';
+import { activityTowns, counties, passedTowns, town, towns, townsStatus } from './towns.ts';
 import { releaseWindow } from '../src/sync/releases.ts';
 
 const OWNER = 'owner@example.com';
@@ -446,6 +446,7 @@ function mockSchema(): GraphQLSchema {
         summits,
         summitsStatus,
         towns,
+        passedTowns,
         town,
         counties,
         townsStatus,
