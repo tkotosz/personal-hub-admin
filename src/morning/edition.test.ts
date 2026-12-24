@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cutoff, editionDay, mix, shift, stories, type Item } from './edition.ts';
+import { cutoff, editionDay, mix, opening, shift, stories, type Item } from './edition.ts';
 
 const day = '2026-03-29';
 const since = new Date(cutoff(shift(day, -1))).toISOString();
@@ -57,5 +57,12 @@ describe('Budapest mornings', () => {
     expect(cards).toHaveLength(18);
     expect(cards.slice(0, 3).map((s) => s.id)).toEqual(['0', 'v1', 'other']);
     expect(cards.filter((s) => s.section === 'YouTube').map((s) => s.id)).toEqual(['v1', 'v3', 'v2']);
+  });
+
+  it('keeps the edition when a film opening today has no page anywhere', () => {
+    const film = { title: 'Example Film', originalTitle: 'Example Film', day, genres: [], limited: false, imdbId: null, tmdbId: null };
+    const cards = mix([opening(film), ...stories([item('first')], day, 'feed')]);
+    expect(cards.map((s) => s.title)).toEqual(['Title first', 'Example Film']);
+    expect(cards[1].url).toBe('/sources?releases=HU');
   });
 });
