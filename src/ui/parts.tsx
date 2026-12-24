@@ -11,7 +11,7 @@ export function ServiceIcon({ id, sign = service(id).sign }: { id: ServiceId; si
 }
 
 /** `to`: the admin path of the row's own item; a widget card follows it (WidgetCard). `lead`: a small picture before the title. `wrap`: long texts take more lines. */
-export type Row = { key: string; lead?: ReactNode; wrap?: boolean; title: ReactNode; sub?: ReactNode; end?: ReactNode; to?: string };
+export type Row = { key: string; lead?: ReactNode; wrap?: boolean; title: ReactNode; sub?: ReactNode; end?: ReactNode; to?: string; onOpen?: () => void };
 
 /** A list widget's rows (or a page's): a title, a line under it, something at the end. */
 export function Rows({ rows, empty }: { rows: Row[]; empty: string }) {
@@ -29,6 +29,13 @@ export function Rows({ rows, empty }: { rows: Row[]; empty: string }) {
             {r.end !== undefined && <div className="end">{r.end}</div>}
           </>
         );
+        if (r.onOpen !== undefined) {
+          return (
+            <button className="r link" key={r.key} onClick={r.onOpen}>
+              {content}
+            </button>
+          );
+        }
         return r.to === undefined ? (
           <div className="r" key={r.key}>
             {content}

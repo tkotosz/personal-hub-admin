@@ -5,6 +5,7 @@
  */
 import type { Day, Dish, WeekKey } from '../src/lunch/core/types.ts';
 import { addDays, isoWeek, todayInBudapest } from '../src/lunch/core/weeks.ts';
+import { matches } from '../src/food/draft.ts';
 import { addDays as daysAfter, daysBetween } from '../src/ui/days.ts';
 import { inventedDishes } from './lunch-dishes.ts';
 
@@ -27,7 +28,8 @@ export function ordered(date: string) {
     const quantity = index + 1;
     return {
       code: dish.code, name: dish.name, menu: null, quantity, price: dish.price * quantity, kcal: known ? dish.kcal : null, nutrition: {},
-      photo: known ? PHOTO : null, details: known ? 'KNOWN' : 'NONE', courses: [],
+      photo: known ? PHOTO : null, details: known ? 'KNOWN' : 'NONE',
+      courses: known ? dish.components!.map(({ name, kcal, allergens, ingredients }) => ({ name, kcal, photo: PHOTO, allergens: allergens?.map(upper) ?? null, ingredients, nutrition: { protein: 21.5, carbohydrate: 40, fat: 12, saturates: null, sugar: null, fiber: null, salt: null } })) : [],
     };
   });
   const kcal = dishes.some((d) => d.kcal === null) ? null : dishes.reduce((sum, d) => sum + d.kcal! * d.quantity, 0);
@@ -37,6 +39,13 @@ export function ordered(date: string) {
 export const lunchQueries = {
   foodOrderedDays: (_: unknown, { from, through }: { from: string; through: string }) =>
     Array.from({ length: daysBetween(from, through) + 1 }, (_, index) => ordered(daysAfter(from, index))),
+  /** Of the last hundred days and the next two weeks. */
+  foodLunches: (_: unknown, { words, first, skip }: { words: string; first: number; skip: number }) => {
+    const today = todayInBudapest().toISOString().slice(0, 10);
+    const all = Array.from({ length: 114 }, (_day, ago) => ordered(daysAfter(today, 14 - ago))).flatMap(({ day, dishes }) => dishes.map((dish) => ({ day, dish })));
+    const found = all.filter(({ dish }) => matches([dish.name, ...dish.courses.map(({ name }) => name)], words));
+    return { total: found.length, lunches: found.slice(skip, skip + first) };
+  },
   foodTeletalWeeks: () => ({
     weeks: weeks().map((week) => {
       const dishes = inventedDishes(week);

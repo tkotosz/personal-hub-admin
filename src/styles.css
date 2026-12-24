@@ -225,6 +225,8 @@ div.w { cursor: pointer; }
 .sheet .panel { background: #15161a; width: 100%; max-width: 560px; max-height: 86vh; overflow-y: auto; border-radius: 20px 20px 0 0; padding: 14px 16px calc(26px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); }
 .sheet h2 { margin: 4px 0 10px; display: flex; gap: 10px; align-items: center; }
 .sheet h2 .btn { margin-left: auto; }
+/* a course of an ordered lunch: named as Teletál names it */
+.course h3 { text-transform: none; letter-spacing: normal; color: var(--text); font-size: 14px; }
 .cat { display: flex; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); width: 100%; text-align: left; }
 .cat .t { flex: 1; } .cat .t b { display: block; font-weight: 550; } .cat .t span { color: var(--muted); font-size: 12px; }
 .cat .go { color: var(--muted); }

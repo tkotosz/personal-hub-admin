@@ -1,5 +1,6 @@
 import { countdown, shortDay, today } from '../ui/days.ts';
 import { Rows } from '../ui/parts.tsx';
+import { lunchPath } from './lunches.ts';
 import { nextLunch, type OrderedDays } from './ordered.ts';
 import { kcalText } from './words.ts';
 
@@ -23,6 +24,7 @@ export function LunchRows({ data, now }: { data: OrderedDays; now: Date }) {
         empty="Nothing ordered"
         rows={lunch.dishes.map((dish) => ({
           key: dish.code,
+          to: lunchPath({ day: lunch.day, code: dish.code }),
           lead: dish.photo === null ? <span className="thumb" /> : <img className="thumb" src={dish.photo} alt="" loading="lazy" />,
           wrap: true,
           title: dish.name,

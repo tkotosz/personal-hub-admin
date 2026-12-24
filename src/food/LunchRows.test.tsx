@@ -29,6 +29,10 @@ describe('the Home widget "Lunch"', () => {
     expect(html.match(/kcal/g)).toHaveLength(1);
   });
 
+  it('opens a dish at its own address', () => {
+    expect(drawn('2027-01-06T14:00:00', thursday)).toContain('href="/food/lunches?lunch=2027-01-07/P"');
+  });
+
   it('says when nothing is ordered', () => {
     expect(drawn('2027-01-06T15:00:00', wednesday)).toContain('Nothing ordered');
   });

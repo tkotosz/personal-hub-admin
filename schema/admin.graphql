@@ -517,6 +517,10 @@ type Query {
   """
   foodOrderedDays(from: String!, through: String!): [FoodOrderedDay!]!
   """
+  Every dish ordered from Teletál, days to come too, whose name or courses have all of these words, small letters and accents aside (blank: all of them): `first` of them (at most 100) after skipping some.
+  """
+  foodLunches(words: String = "", first: Int = 50, skip: Int = 0): FoodLunches!
+  """
   What was eaten on each day, from one day to another (inclusive, YYYY-MM-DD, at most 400 days).
   """
   foodDays(from: String!, through: String!): [FoodDay!]!
@@ -3160,6 +3164,25 @@ type FoodOrderedDay {
   Forints, of all the portions.
   """
   price: Int!
+}
+
+type FoodLunch {
+  """
+  The day it was ordered for.
+  """
+  day: String!
+  dish: FoodOrderedDish!
+}
+
+type FoodLunches {
+  """
+  How many were found.
+  """
+  total: Int!
+  """
+  Some of them, the newest day first.
+  """
+  lunches: [FoodLunch!]!
 }
 
 type FoodOrderedDish {
