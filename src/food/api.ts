@@ -7,7 +7,7 @@ export type FoodValues = { kcal: number; protein: number | null; carbohydrate: n
 
 /** Something eaten, with the values it was entered with. */
 export type MealLine = { name: string; amount: number | null; unit: FoodUnit | null; values: FoodValues | null; foodId: string | null; dishCode: string | null; dishDay: string | null };
-/** `ordered`: a lunch as it was ordered, nobody told anything else. */
+/** `ordered`: a past day's lunch as it was ordered, nobody told anything of it. Today's is a meal once it is told. */
 export type Meal = { kind: MealKind; ordered: boolean; lines: MealLine[]; kcal: number | null };
 /** What was eaten on a day; `missing` are the meals nobody told of yet; `goal` the calories the owner wants to eat more (below zero: fewer) than they burn. */
 export type FoodDay = { day: string; meals: Meal[]; missing: MealKind[]; values: FoodValues; complete: boolean; goal: number };

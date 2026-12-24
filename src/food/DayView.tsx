@@ -73,7 +73,16 @@ export function DayView({ token, search, navigate, onSessionExpired }: PageProps
         <>
           <Eaten day={current.eaten} burned={burned} now={now} />
           {MEALS.map((kind) => (
-            <MealCard key={kind} kind={kind} meal={mealOf(kind)} busy={busy} onTell={() => void open(kind)} onNothing={() => void change(() => saveMeal(token, day, kind, []))} />
+            <MealCard
+              key={kind}
+              kind={kind}
+              meal={mealOf(kind)}
+              waiting={kind === 'LUNCH' && mealOf(kind) === undefined ? current.ordered : []}
+              busy={busy}
+              onTell={() => void open(kind)}
+              onAte={(dishes) => void change(() => saveMeal(token, day, kind, dishes.map(({ code }) => ({ dishCode: code, dishDay: day, amount: 1 }))))}
+              onNothing={() => void change(() => saveMeal(token, day, kind, []))}
+            />
           ))}
         </>
       )}
@@ -131,20 +140,46 @@ function Eaten({ day, burned, now }: { day: FoodDay; burned: Burned | undefined;
   );
 }
 
-/** One meal of the day: what it was, or that nobody told of it yet. */
-function MealCard({ kind, meal, busy, onTell, onNothing }: { kind: MealKind; meal: Meal | undefined; busy: boolean; onTell: () => void; onNothing: () => void }) {
+type MealCardProps = {
+  kind: MealKind;
+  meal: Meal | undefined;
+  /** The dishes that were ordered for this meal, while nobody told whether they were eaten. */
+  waiting: DayDish[];
+  busy: boolean;
+  onTell: () => void;
+  onAte: (dishes: DayDish[]) => void;
+  onNothing: () => void;
+};
+
+/** One meal of the day: what it was, what was ordered for it, or that nobody told of it yet. */
+function MealCard({ kind, meal, waiting, busy, onTell, onAte, onNothing }: MealCardProps) {
   const name = MEAL_NAMES[kind];
+  const isKnown = meal !== undefined || waiting.length > 0;
   return (
     <section className="card" aria-label={name}>
       <div className="meal-head">
         <h2>{name}</h2>
         {meal !== undefined && meal.lines.length > 0 && <span className="muted">{meal.kcal === null ? 'not known yet' : kcalText(meal.kcal)}</span>}
-        <button className="btn small" disabled={busy} onClick={onTell} aria-label={meal === undefined ? `Add ${name.toLowerCase()}` : `Change ${name.toLowerCase()}`}>
-          {meal === undefined ? 'Add' : 'Change'}
+        <button className="btn small" disabled={busy} onClick={onTell} aria-label={`${isKnown ? 'Change' : 'Add'} ${name.toLowerCase()}`}>
+          {isKnown ? 'Change' : 'Add'}
         </button>
       </div>
+      {waiting.length > 0 && (
+        <>
+          <Rows empty="" rows={dishRows(waiting)} />
+          <p className="muted empty">Ordered, not eaten yet.</p>
+          <div className="opts">
+            <button className="btn primary" disabled={busy} onClick={() => onAte(waiting)}>
+              Ate it
+            </button>
+            <button className="btn quiet" disabled={busy} onClick={onNothing}>
+              Nothing eaten
+            </button>
+          </div>
+        </>
+      )}
       {meal === undefined ? (
-        kind !== 'SNACK' && (
+        kind !== 'SNACK' && waiting.length === 0 && (
           <p className="muted empty">
             Not entered yet.{' '}
             <button className="btn small quiet" disabled={busy} onClick={onNothing}>
@@ -174,17 +209,17 @@ function Coming({ dishes }: { dishes: DayDish[] }) {
   return (
     <section className="card" aria-label="Ordered">
       <h2>Lunch</h2>
-      <Rows
-        empty="Nothing ordered"
-        rows={dishes.map((dish) => ({
-          key: dish.code,
-          lead: dish.photo === null ? undefined : <img className="thumb" src={dish.photo} alt="" loading="lazy" />,
-          wrap: true,
-          title: dish.name,
-          sub: dish.quantity === 1 ? dish.code : `${dish.code} · ${plain(dish.quantity)} portions`,
-          end: dish.kcal === null ? undefined : kcalText(dish.kcal),
-        }))}
-      />
+      <Rows empty="Nothing ordered" rows={dishRows(dishes)} />
     </section>
   );
 }
+
+const dishRows = (dishes: DayDish[]) =>
+  dishes.map((dish) => ({
+    key: dish.code,
+    lead: dish.photo === null ? undefined : <img className="thumb" src={dish.photo} alt="" loading="lazy" />,
+    wrap: true,
+    title: dish.name,
+    sub: dish.quantity === 1 ? dish.code : `${dish.code} · ${plain(dish.quantity)} portions`,
+    end: dish.kcal === null ? undefined : kcalText(dish.kcal),
+  }));

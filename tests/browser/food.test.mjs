@@ -8,8 +8,8 @@ const region = (page, name) => page.getByRole('region', { name, exact: true });
 test('a breakfast is told with the usual meal, changed and forgotten', async (t) => {
   const page = await openApp(t, { path: '/food' });
   const sent = recordMutations(page);
-  await region(page, 'Eaten').getByText(/^Breakfast and dinner not entered yet$/).waitFor();
-  await region(page, 'Lunch').getByText('As ordered').waitFor();
+  await region(page, 'Eaten').getByText(/^Breakfast, lunch and dinner not entered yet$/).waitFor();
+  await region(page, 'Lunch').getByText('Ordered, not eaten yet.').waitFor();
 
   await page.getByRole('button', { name: 'Add breakfast' }).click();
   const sheet = page.getByRole('dialog');
@@ -19,7 +19,7 @@ test('a breakfast is told with the usual meal, changed and forgotten', async (t)
   await sheet.getByLabel('Amount of Egg').fill('2');
   await sheet.getByRole('button', { name: 'Save 474 kcal' }).click();
   await region(page, 'Breakfast').getByText('474 kcal').waitFor();
-  await region(page, 'Eaten').getByText('Dinner not entered yet').waitFor();
+  await region(page, 'Eaten').getByText('Lunch and dinner not entered yet').waitFor();
   assert.deepEqual(sent[0].variables.input.lines, [{ foodId: 'oats', amount: 60 }, { foodId: 'milk', amount: 200 }, { foodId: 'egg', amount: 2 }]);
 
   await page.getByRole('button', { name: 'Change breakfast' }).click();
@@ -36,21 +36,37 @@ test('a breakfast is told with the usual meal, changed and forgotten', async (t)
   await noScreenError(page, 'food');
 });
 
-test('half of the ordered lunch, then back to what was ordered; a dinner skipped', async (t) => {
+test('the ordered lunch counts once it was eaten, and can be taken back', async (t) => {
+  const page = await openApp(t, { path: '/food' });
+  const sent = recordMutations(page);
+  await region(page, 'Eaten').getByText('0 kcal', { exact: true }).waitFor();
+  await region(page, 'Lunch').getByRole('button', { name: 'Ate it' }).click();
+  await region(page, 'Eaten').getByText('Breakfast and dinner not entered yet').waitFor();
+  assert.equal(await region(page, 'Lunch').getByText('Ordered, not eaten yet.').count(), 0);
+  assert.equal(await region(page, 'Eaten').getByText('0 kcal', { exact: true }).count(), 0);
+  const { lines } = sent[0].variables.input;
+  assert.ok(lines.length > 0 && lines.every(({ dishCode, amount }) => dishCode && amount === 1), JSON.stringify(lines));
+
+  await page.getByRole('button', { name: 'Change lunch' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Not eaten yet' }).click();
+  await region(page, 'Lunch').getByRole('button', { name: 'Ate it' }).waitFor();
+  await noScreenError(page, 'food');
+});
+
+test('half of the ordered lunch, then not eaten yet; a dinner skipped', async (t) => {
   const page = await openApp(t, { path: '/food' });
   await page.getByRole('button', { name: 'Change lunch' }).click();
   const sheet = page.getByRole('dialog');
   await sheet.getByLabel(/^Amount of/).first().fill('0,5');
   await sheet.getByRole('button', { name: /^Save/ }).click();
   await region(page, 'Lunch').getByText('half a portion').waitFor();
-  assert.equal(await region(page, 'Lunch').getByText('As ordered').count(), 0);
   await page.getByRole('button', { name: 'Change lunch' }).click();
-  await sheet.getByRole('button', { name: 'Back to what was ordered' }).click();
-  await region(page, 'Lunch').getByText('As ordered').waitFor();
+  await sheet.getByRole('button', { name: 'Not eaten yet' }).click();
+  await region(page, 'Lunch').getByText('Ordered, not eaten yet.').waitFor();
 
   await region(page, 'Dinner').getByRole('button', { name: 'Nothing eaten' }).click();
   await region(page, 'Dinner').getByText('Nothing eaten', { exact: true }).waitFor();
-  await region(page, 'Eaten').getByText('Breakfast not entered yet').waitFor();
+  await region(page, 'Eaten').getByText('Breakfast and lunch not entered yet').waitFor();
 });
 
 test('the days before and after: a day to come has only its order', async (t) => {
@@ -63,6 +79,7 @@ test('the days before and after: a day to come has only its order', async (t) =>
   await page.waitForURL(/\/food$/);
   await page.getByRole('button', { name: 'The day before' }).click();
   await region(page, 'Dinner').getByText('3 pieces').waitFor();
+  await region(page, 'Lunch').getByText('As ordered').waitFor();
   assert.equal(await region(page, 'Eaten').getByText(/not entered/).count(), 0);
 });
 
@@ -77,7 +94,7 @@ test('the goal moves the target, on its page and on the day', async (t) => {
   await page.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => b.textContent === 'Save the goal' && b.disabled));
 
   await page.getByRole('button', { name: 'Day', exact: true }).click();
-  await region(page, 'Eaten').getByText('2,050 kcal').waitFor();
+  await region(page, 'Eaten').getByText('2,050 kcal', { exact: true }).waitFor();
   await region(page, 'Eaten').getByText(/^eaten, [\d,]+ kcal (left|over)$/).waitFor();
   await region(page, 'Eaten').getByText('burned so far').waitFor();
   await page.getByRole('button', { name: 'The day before' }).click();
