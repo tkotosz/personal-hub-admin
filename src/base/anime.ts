@@ -3,6 +3,7 @@ import { event, link } from './routes.ts';
 import { $, set } from './dom.ts';
 import { phase } from './motion.ts';
 import { at, brassLight, cls, coral, dot, gold, grad, ivory, night, oval, paper, path, rect, repeat, steel, teal } from './svg.ts';
+import { type Shelf, shelf } from './media.ts';
 import type { Tower } from './tower.ts';
 
 // The reading room shares the Media service with Library, Cinema and Gaming.
@@ -263,7 +264,14 @@ function animeDrive(tower: Tower): RoomDrive {
     show(id);
   }
   show('anime');
-  return { tick: tower.reduced ? undefined : tick, replays: () => ({ heading: 'Preview · simulated', choices: animeModes }), replay };
+  let latest: string | undefined;
+  /** What was added last decides whether it is an evening with a film or with a book. */
+  function learn({ added: [entry] }: Shelf) {
+    if (entry === undefined || entry.id === latest) return;
+    latest = entry.id;
+    show(entry.kind === 'MANGA' ? 'manga' : 'anime');
+  }
+  return { tick: tower.reduced ? undefined : tick, learn, replays: () => ({ heading: 'Preview', choices: animeModes }), replay };
 }
 
 /** A tatami room with a screen, a shelf of manga and cherry blossoms outside. */
@@ -276,5 +284,7 @@ export const anime: RoomDefinition = {
   color: '#ff9ed2',
   art: () => animeArt,
   routes: [event('anime', 'search', 'Search index update'), link('Planned', 'Linked memories', 'anime', 'brain')],
+  service: 'media',
+  reading: shelf(['ANIME', 'MANGA'], 'title', 'titles', 'Under way'),
   drive: animeDrive,
 };

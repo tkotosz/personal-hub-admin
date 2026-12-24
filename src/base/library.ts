@@ -1,5 +1,6 @@
 import type { RoomDefinition, RoomDrive } from './room.ts';
 import { event, link } from './routes.ts';
+import { shelf } from './media.ts';
 import type { Tower } from './tower.ts';
 import { $, set } from './dom.ts';
 import { clockFace, person } from './figures.ts';
@@ -145,5 +146,7 @@ export const library: RoomDefinition = {
   color: '#ff9ed2',
   art: () => libraryArt,
   routes: [event('library', 'search', 'Search index update'), link('Planned', 'Linked memories', 'library', 'brain')],
+  service: 'media',
+  reading: shelf(['BOOK'], 'book', 'books', 'Reading now'),
   drive: libraryDrive,
 };

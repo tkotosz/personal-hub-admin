@@ -1,8 +1,9 @@
 import type { RoomDefinition, RoomDrive } from './room.ts';
+import { isShelved, shelf } from './media.ts';
 import { event, link } from './routes.ts';
 import { $, find, set } from './dom.ts';
 import { at, cls, coral, dot, gold, grad, ivory, lilac, night, oval, path, rect, repeat, steel, steelLight, teal } from './svg.ts';
-import { type Tower } from './tower.ts';
+import type { Tower } from './tower.ts';
 
 // Original animated previews on a 60 × 28 monitor.
 export const gameDemos: Record<string, { name: string; color: string }> = {
@@ -229,9 +230,13 @@ function gamingDrive(tower: Tower): RoomDrive {
     show(id);
   }
   show('racing');
+  let game = 0;
   return {
     tick: tower.reduced ? undefined : tick,
-    replays: () => ({ heading: 'Choose a game · simulated', choices: Object.fromEntries(Object.entries(gameDemos).map(([id, { name }]) => [id, name])) }),
+    happened: (event) => {
+      if (isShelved('gaming', event)) show(Object.keys(gameDemos)[++game % 3]);
+    },
+    replays: () => ({ heading: 'Choose a game', choices: Object.fromEntries(Object.entries(gameDemos).map(([id, { name }]) => [id, name])) }),
     replay,
   };
 }
@@ -246,5 +251,7 @@ export const gaming: RoomDefinition = {
   color: '#ff9ed2',
   art: () => gamingArt,
   routes: [event('gaming', 'search', 'Search index update'), link('Planned', 'Linked memories', 'gaming', 'brain')],
+  service: 'media',
+  reading: shelf(['GAME'], 'game', 'games', 'Playing now'),
   drive: gamingDrive,
 };

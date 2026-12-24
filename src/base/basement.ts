@@ -1,9 +1,9 @@
-import type { Entry, RoomKey, TowerData } from './demo.ts';
+import type { Entry, HubEvent, RoomKey, TowerData } from './data.ts';
 import { $, set } from './dom.ts';
 import { lampFix, person } from './figures.ts';
 import { MACHINES, machineX } from './layout.ts';
-import { openable } from './room.ts';
-import { at, brassLight, coral, dot, gold, ivory, lilac, night, oval, paper, path, rand, rect, repeat, steel, steelLight, teal, txt } from './svg.ts';
+import { labelOf, lampOf, openable } from './room.ts';
+import { at, brassLight, coral, dot, escaped, gold, ivory, lilac, night, oval, paper, path, rand, rect, repeat, steel, steelLight, teal, txt } from './svg.ts';
 import type { Tower } from './tower.ts';
 
 const DOOR = { x: -17, y: 18, width: 34, height: 42 };
@@ -88,7 +88,7 @@ function linkMachine(metal: string, bronze: string) {
 export function basementRoom(data: TowerData, ground: number) {
   const metal = 'url(#socketSteel)',
     bronze = 'url(#copper)';
-  const room = (key: RoomKey) => openable(key, data.rooms[key].name);
+  const room = (key: RoomKey) => openable(key, labelOf(data, key));
   let s =
     rect(0, 0, 320, 144, '#312635') +
     repeat(14, (row) =>
@@ -114,6 +114,7 @@ export function basementRoom(data: TowerData, ground: number) {
       '<svg x="107" y="4" width="195" height="18" overflow="hidden">' +
       txt(0, 12, '', ivory, 9, 'start', 600, 'id="journal-line"') +
       '</svg>' +
+      lampOf(data, 'journal', 302, 4.5, 1.6) +
       rect(0, 0, 308, 26, 'transparent', 3, 'class="hit"'),
     room('journal'),
   );
@@ -196,6 +197,9 @@ export function basementRoom(data: TowerData, ground: number) {
         rect(-24, 2, 48, 10, bronze, 1) +
         txt(0, 9.5, data.rooms[key].name, night, key === 'preferences' ? 6.7 : 8, 'middle', 800) +
         panels[key] +
+        rect(-21, 69.6, 42, 5.6, night, 1) +
+        lampOf(data, key, -17.5, 72.4, 1.5) +
+        txt(1.5, 74.3, escaped(data.rooms[key].sign), '#ffdf9a', 5, 'middle', 700, `data-sign="${key}" data-fit="32" data-size="5"`) +
         rect(-27, -1, 54, 78, 'transparent', 2, 'class="hit"'),
       room(key),
     );
@@ -213,6 +217,10 @@ export function basementRoom(data: TowerData, ground: number) {
   return at(20, ground + 6, s, 'id="basement"');
 }
 
+/** The safe is opened, closed, and its dial turned once in this many seconds. */
+const SAFE = 12;
+const TICKET = 5;
+
 export function basementDrive(tower: Tower) {
   const line = $<SVGTextElement>('#journal-line'),
     worker = $('#caretaker'),
@@ -223,33 +231,41 @@ export function basementDrive(tower: Tower) {
   const steam = document.querySelectorAll('.pipe-steam');
   let time = 0,
     last: Entry | undefined,
-    age = 0;
+    age = 0,
+    /** Seconds into what the safe and the printer do; at their ends they rest. */
+    safe = SAFE,
+    ticket = TICKET,
+    /** Seconds the search has left to look around, and where its light is. */
+    scanning = 0,
+    sweep = 0;
+  /** A file was stored, a link was made, something was indexed. */
+  function happened({ type, from }: HubEvent) {
+    if (type === 'files.file.created' && safe >= SAFE) safe = 0;
+    if (type === 'shares.share.created') ticket = 0;
+    if (type.includes('.searchDocument.') || from === 'search') scanning = 6;
+  }
   function tick(dt: number) {
-    const event = tower.journal.at(-1)!;
-    if (event !== last) {
+    const event = tower.journal.at(-1);
+    if (event !== undefined && event !== last) {
       last = event;
       age = 0;
       $('#journal-clock').textContent = event.time;
       line.textContent = event.text;
-      set(
-        line,
-        'fill',
-        /fail|offline|refused|error|down/i.test(event.text)
-          ? coral
-          : /sent|updated|finished|created|archived|imported|completed|saved/i.test(event.text + ' ' + event.type)
-            ? teal
-            : ivory,
-      );
+      set(line, 'fill', event.failed ? coral : /sent|updated|finished|created|archived|imported|completed|saved/i.test(event.type) ? teal : ivory);
       set(line, 'font-size', 9);
-      set(line, 'font-size', Math.min(9, 1730 / line.getComputedTextLength()));
+      // A long one gets smaller letters, down to where they can still be read.
+      set(line, 'font-size', Math.max(5.5, Math.min(9, 1730 / line.getComputedTextLength())));
     }
     age += dt;
     if (age <= 200 + dt) set(line, 'y', 12 + (tower.reduced ? 0 : Math.max(0, 14 - age / 14)));
     if (tower.reduced && dt) return;
-    time += dt / 1000;
+    const s = dt / 1000;
+    time += s;
+    safe = Math.min(SAFE, safe + s);
+    ticket = Math.min(TICKET, ticket + s);
+    scanning = Math.max(0, scanning - s);
     const t = time;
     // The safe: dial, wheel, door open for a while, and the same way back.
-    const safe = t % 12;
     const between = (from: number, to: number) => {
       const u = Math.min(1, Math.max(0, (safe - from) / (to - from)));
       return u * u * (3 - 2 * u);
@@ -262,12 +278,16 @@ export function basementDrive(tower: Tower) {
     set($('#vault-door'), 'transform', `skewY(${9 * Math.sin(open * Math.PI * 0.5)}) scale(${1 - 0.84 * open} 1)`);
     for (const i of [0, 1]) set($('#tape-' + i), 'transform', `rotate(${t * 90})`);
     // A ticket is printed, rests, and drops through the tray into the pipe.
-    const phase = (t + 1.6) % 5;
+    const phase = ticket;
     set(slip, 'transform', `translate(0 ${phase < 3 ? Math.min(0, -19 + phase * 24) : Math.min(24, (phase - 3) ** 2 * 90)})`);
     meridians.forEach((line, i) => set(line, 'rx', Math.abs(10 * Math.sin(((t * 0.35 + i / 3) % 1) * Math.PI - Math.PI / 2))));
     set($('#outbound-capsule'), 'x', 100 - (phase - 3.65) * 90);
-    set($('#catalog-scan'), 'transform', `translate(0 ${41 + 24 * Math.sin(t)})`);
-    cards.forEach((card, i) => set(card, 'transform', `translate(0 ${(Math.floor(t / 2) * 5) % 12 === i ? 3 * Math.sin(((t % 2) * Math.PI) / 2) : 0})`));
+    sweep += scanning > 0 ? s : 0;
+    set($('#catalog-scan'), 'transform', `translate(0 ${41 + 24 * Math.sin(sweep)})`);
+    set($('#catalog-scan'), 'opacity', scanning > 0 ? 1 : 0.35);
+    cards.forEach((card, i) =>
+      set(card, 'transform', `translate(0 ${scanning > 0 && (Math.floor(sweep / 2) * 5) % 12 === i ? 3 * Math.sin(((sweep % 2) * Math.PI) / 2) : 0})`),
+    );
     steam.forEach((p, i) => {
       const u = Math.max(0, 1 - ((t % 8) - i * 0.22) / 1.8);
       set(p, 'opacity', u < 1 ? u * 0.38 : 0);
@@ -285,5 +305,11 @@ export function basementDrive(tower: Tower) {
     set($('#torch'), 'transform', `rotate(${-15 + 14 * Math.sin(t * 3)} 9 -14)`);
   }
   tick(0);
-  return tick;
+  /** Acts out what an event would do, and shows it. */
+  function act(type: string) {
+    const from = type.split('.')[0];
+    tower.show($('#room-' + from));
+    happened({ type, from, to: [], text: '', simulated: true });
+  }
+  return { tick, happened, act };
 }

@@ -3,6 +3,7 @@ import { event, link } from './routes.ts';
 import { $, set } from './dom.ts';
 import { phase } from './motion.ts';
 import { at, brass, brassLight, cls, coral, dot, gold, grad, ivory, night, oval, path, rect, repeat, steel, steelLight, teal } from './svg.ts';
+import { isShelved, shelf } from './media.ts';
 import type { Tower } from './tower.ts';
 
 // Three miniature, original films for the shared Media collection.
@@ -228,9 +229,9 @@ function cinemaDrive(tower: Tower): RoomDrive {
   return {
     tick: tower.reduced ? undefined : tick,
     happened: (event) => {
-      if (event.from === 'cinema' && event.type === 'media.searchDocument.updated') change();
+      if (isShelved('cinema', event)) change();
     },
-    replays: () => ({ heading: 'Choose a feature · simulated', choices: cinemaFilms }),
+    replays: () => ({ heading: 'Choose a feature', choices: cinemaFilms }),
     replay,
   };
 }
@@ -245,5 +246,7 @@ export const cinema: RoomDefinition = {
   color: '#ff9ed2',
   art: () => cinemaArt,
   routes: [event('cinema', 'search', 'Search index update'), link('Planned', 'Linked memories', 'cinema', 'brain')],
+  service: 'media',
+  reading: shelf(['MOVIE', 'SERIES'], 'title', 'titles', 'Watching now'),
   drive: cinemaDrive,
 };

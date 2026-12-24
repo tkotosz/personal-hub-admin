@@ -63,20 +63,6 @@ button.active {
   background: #423047;
   color: #ffbac0;
 }
-.demo {
-  color: #b6adc7;
-  font: 11px monospace;
-  white-space: nowrap;
-}
-.demo:before {
-  content: '';
-  display: inline-block;
-  background: #6be8bf;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  margin-right: 6px;
-}
 .ticker {
   flex: 1;
   min-width: 0;
@@ -139,8 +125,10 @@ dialog h4 {
 }
 .state {
   display: flex;
-  align-items: center;
   gap: 8px;
+}
+.state .dot {
+  margin-top: 0.45em;
 }
 .dot {
   width: 10px;
@@ -154,8 +142,21 @@ dialog h4 {
 .dot.warn {
   background: #ffc46b;
 }
+.dot.unknown {
+  background: #9aa1b8;
+}
 .dot.fail {
   background: #ff6f7d;
+}
+/* A login in the details of a mast that has several */
+.login {
+  display: flex;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid #3a3149;
+}
+.login .dot {
+  margin-top: 6px;
 }
 .entry {
   border-top: 1px solid #3a3149;
@@ -171,6 +172,44 @@ dialog h4 {
 .entry code {
   color: #9ee9d8;
   font-size: 12px;
+}
+.entry.failed {
+  color: #ff9aa3;
+}
+.about {
+  margin-top: 14px;
+}
+/* Something the room holds: its page opens on a tap */
+.row {
+  display: block;
+  width: 100%;
+  padding: 8px 0;
+  border-radius: 0;
+  border-top: 1px solid #3a3149;
+  text-align: left;
+  color: #efe8f8;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.row small {
+  display: block;
+  color: #b6adc7;
+  margin-top: 2px;
+}
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  margin: 10px 0;
+}
+.facts dt {
+  color: #b6adc7;
+  font-size: 12px;
+}
+.facts dd {
+  margin: 0;
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
 }
 .open {
   display: block;
@@ -210,6 +249,9 @@ dialog h4 {
     opacity: 0.25;
   }
 }
+.lamp.unknown {
+  fill: #9aa1b8;
+}
 .lamp.off {
   fill: none;
   stroke: #9aa1b8;
@@ -239,7 +281,7 @@ dialog h4 {
 .room.active .needle {
   animation-duration: 0.8s;
 }
-.mast.active .wave {
+.mast.busy .wave {
   animation-duration: 0.5s;
 }
 
@@ -641,9 +683,6 @@ summary {
   color: #b6adc7;
   margin-top: 3px;
 }
-.tracing .demo {
-  display: none;
-}
 .traced .hit {
   stroke: #fff3aa;
   stroke-width: 1.6;
@@ -839,11 +878,36 @@ summary {
 }
 .queue-table :is(td, th) {
   text-align: right;
-  padding: 5px 0;
+  padding: 5px 0 5px 8px;
   border-bottom: 1px solid #ffffff14;
 }
 .queue-table :first-child:is(td, th) {
   text-align: left;
+  padding-left: 0;
+}
+.queue-table em {
+  display: block;
+  margin-left: 2.9em;
+  color: #ff9aa3;
+}
+/* Messages go through it */
+.queue.busy {
+  animation: blink 0.5s steps(2) infinite;
+}
+.agent-beam {
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+.agent-beam.on {
+  opacity: 1;
+}
+.agent-beam.on path:last-child {
+  animation: beam 0.5s linear infinite;
+}
+@keyframes beam {
+  to {
+    stroke-dashoffset: -16;
+  }
 }
 .queue-table small {
   display: inline-block;

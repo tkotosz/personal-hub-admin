@@ -3,15 +3,15 @@ import gemini from './icons/gemini.svg';
 import openai from './icons/openai.svg';
 import { basementRoom } from './basement.ts';
 import { controlRoom } from './control-room.ts';
-import type { TowerData } from './demo.ts';
+import type { TowerData } from './data.ts';
 import { terminal, wire } from './figures.ts';
-import { type Building, CORE_HEIGHT, CORE_IN, CORE_TOP, MACHINES, ROOF, skyHeight, WIRE_L, WIRE_R } from './layout.ts';
+import { type Building, CORE_HEIGHT, CORE_IN, CORE_TOP, keyUsers, MACHINES, ROOF, skyHeight, WIRE_L, WIRE_R } from './layout.ts';
 import { liftShaft, liftStructure } from './lifts.ts';
 import { dispatchArt } from './notifier.ts';
 import { roof } from './roof.ts';
 import { emptyRoom, shell } from './room.ts';
 import { dot, fromSeed, gold, grad, night, oval, path, rand, rect, repeat, W } from './svg.ts';
-import { flightArt, syncPad } from './sync.ts';
+import { deliveryArt, planeArt, syncPad } from './sync.ts';
 import { workshopBoard } from './workshop.ts';
 
 /** The marks on the clouds, by the name of their mask. */
@@ -105,7 +105,7 @@ export function draw(data: TowerData, building: Building): string {
   s += rect(16, ROOF, 328, ground - ROOF + 2, '#20243a', 2);
   s += liftStructure(building, 0) + liftStructure(building, 1);
   s += towerWires(building);
-  s += roof(data);
+  s += planeArt() + roof(data);
   s += controlRoom(data, CORE_TOP, CORE_HEIGHT) + slab(CORE_TOP + CORE_HEIGHT);
   for (const { y, h, rooms, empty } of floors) {
     for (const { room, box } of rooms) s += shell(data, room, box.x, y, box.w, h);
@@ -120,7 +120,7 @@ function foreground(data: TowerData, building: Building): string {
   let s = basementRoom(data, building.ground);
   s += `<g pointer-events="none">${roomWires(building)}${distribution(building)}</g>`;
   s += '<g id="packets" pointer-events="none"></g>';
-  s += liftShaft(building, 0) + liftShaft(building, 1) + dispatchArt(data) + syncPad() + flightArt();
+  s += liftShaft(building, 0) + liftShaft(building, 1) + dispatchArt(data) + syncPad(data) + deliveryArt();
   // Suspend the board in front of the routes and their moving pulses.
   return s + '<g id="trace" pointer-events="none"></g>' + workshopBoard(data);
 }
@@ -141,14 +141,15 @@ export function towerWires({ ports, ceiling, floors }: Building) {
   return s;
 }
 // Gold lines show access to credentials. The grey wires carry broker events.
-export function distribution({ ports, floors, ceiling }: Building) {
+export function distribution(building: Building) {
+  const { ports, ceiling, ground } = building;
   let s = '';
-  const rooms = floors.flatMap((floor) => floor.rooms).filter(({ room }) => room.usesKeys);
-  for (const key of [...rooms.map(({ room }) => room.key), 'sync', 'notifier', 'files']) {
+  for (const key of keyUsers(building)) {
     const [x, y] = ports[key]![0];
     const side = x < 180 ? 4 : 356;
-    const [pinX, pinY] = key === 'files' ? [x + 6, y] : key === 'sync' || key === 'notifier' ? [side, y] : [x, y - 6];
-    const d = key === 'files' ? `M180 168V180H4V${ceiling - 6}H${pinX}V${pinY}` : `M180 168V180H${side}V${pinY}H${pinX}`;
+    const below = key === 'files' || key === 'journal';
+    const [pinX, pinY] = key === 'journal' ? [44, ground + 36] : key === 'files' ? [x + 6, y] : key === 'sync' || key === 'notifier' ? [side, y] : [x, y - 6];
+    const d = below ? `M180 168V180H4V${ceiling - 6}H${pinX}V${pinY}` : `M180 168V180H${side}V${pinY}H${pinX}`;
     s +=
       `<g id="feed-${key}">` +
       path(d, 'none', '#281f31', 4) +

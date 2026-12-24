@@ -39,6 +39,7 @@ when a release needs a new setting, container or event label, which then changes
 - `/graphql`: every operation runs against `schema/admin.graphql` with made-up answers. An operation the real API would refuse is refused here too.
   `savePreferences` keeps what it is given in memory, per `mock-session` cookie. So does the
   made-up mailbox of the sorting page (`mock/mail.ts`) and the kitchen of the Food page (`mock/food.ts`).
+  Operations named `Base…` are answered by `mock/base.ts`, whose events go on happening.
 - Cookies for the browser tests: `mock-session=<id>` (a session of its own), `mock-fail=<operation>,…`
   (those operations answer an error: a failing service), `mock-missing=<field>,…` (those root
   fields are left out of the schema the app inspects: a service that is not running).

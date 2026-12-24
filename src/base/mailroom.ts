@@ -1,9 +1,10 @@
+import { when } from '../ui/format.ts';
+import { facts, reading, row, rows } from './reading.ts';
 import type { RoomDefinition, RoomDrive } from './room.ts';
 import { event, link } from './routes.ts';
-import type { HubEvent } from './demo.ts';
 import { $, find, set } from './dom.ts';
 import { clockFace, lampFix, terminal, wire } from './figures.ts';
-import { at, brassLight, cls, coral, dot, gold, ivory, lilac, night, path, rect, repeat, steelLight, teal } from './svg.ts';
+import { at, brassLight, cls, coral, dot, escaped, gold, ivory, lilac, night, path, rect, repeat, steelLight, teal } from './svg.ts';
 import type { Tower } from './tower.ts';
 
 // Mailroom cutaway. Coordinates are local to the half-width room.
@@ -119,6 +120,49 @@ export function mailroomArt(w: number, h: number, F: number) {
   return s;
 }
 
+type Inbox = { inbox: { conversations: number; unread: number } | null; status: { problem: string | null; lastNotificationAt: string | null } };
+const mailReading = reading<Inbox>({
+  needs: ['mailStatus', 'mailLabelCount'],
+  load: (ask) =>
+    ask<Inbox>('query BaseInbox { inbox: mailLabelCount(labelId: "INBOX") { conversations unread } status: mailStatus { problem lastNotificationAt } }'),
+  sign: ({ inbox }) => (inbox === null ? '' : `${inbox.conversations} in the inbox`),
+  trouble: ({ status }) => (status.problem === null ? null : { lamp: 'warn', why: escaped(status.problem) }),
+  details: ({ inbox, status }) =>
+    (inbox === null
+      ? ''
+      : facts([
+          [inbox.conversations, 'Conversations'],
+          [inbox.unread, 'Unread'],
+        ])) + (status.lastNotificationAt === null ? '' : `<p>Gmail last told of a change ${when(status.lastNotificationAt)}.</p>`),
+  // Subjects are only asked for when somebody wants to read them.
+  async more(ask) {
+    const { mailStatus } = await ask<{ mailStatus: { recentMessages: { messageId: string }[] } }>(
+      'query BaseLetters { mailStatus { recentMessages(first: 6) { messageId } } }',
+    );
+    const ids = mailStatus.recentMessages.map(({ messageId }) => messageId);
+    if (ids.length === 0) return '';
+    type Letter = { messageId: string; subject: string; receivedAt: string; from: { name: string | null; address: string } | null } | null;
+    const letters = await ask<Record<string, Letter>>(
+      `query BaseLetter(${ids.map((_, i) => `$m${i}: String!`).join(', ')}) { ${ids.map((_, i) => `m${i}: mailMessage(messageId: $m${i}) { messageId subject receivedAt from { name address } }`).join(' ')} }`,
+      Object.fromEntries(ids.map((id, i) => [`m${i}`, id])),
+    );
+    return rows(
+      'Latest letters',
+      Object.values(letters).flatMap((letter) =>
+        letter === null
+          ? []
+          : [
+              row(
+                `/mail?message=${encodeURIComponent(letter.messageId)}`,
+                letter.subject || '(no subject)',
+                [letter.from?.name ?? letter.from?.address, when(letter.receivedAt)].filter(Boolean).join(' · '),
+              ),
+            ],
+      ),
+    );
+  },
+});
+
 // Use the tower clock for walking, stamping and filing so Pause freezes the room.
 function mailroomDrive(tower: Tower): RoomDrive {
   const clerk = $('#postal-clerk'),
@@ -165,15 +209,14 @@ function mailroomDrive(tower: Tower): RoomDrive {
     set(monitor, 'fill', '#224852');
     set(flap, 'height', 5);
   }
-  function enqueue(event: HubEvent) {
-    const archive = event.type === 'mail.archive';
-    const important = event.kind !== 'skip';
+  function enqueue(archive: boolean, important: boolean) {
     if (tower.reduced) {
       set(filed, 'opacity', archive ? 0 : 1);
       set(flag, 'opacity', !archive && important ? 1 : 0);
       return;
     }
-    jobs.push({ archive, important });
+    // More letters than the clerk can sort are on the desk already.
+    if (jobs.length < 3) jobs.push({ archive, important });
   }
   function tick(dt: number) {
     if (!jobs.length) return;
@@ -229,9 +272,13 @@ function mailroomDrive(tower: Tower): RoomDrive {
   return {
     tick,
     happened: (event) => {
-      if (event.type === 'mail.message.received') enqueue(event);
+      if (event.type === 'mail.message.received') enqueue(false, event.important ?? false);
+      if (event.type === 'mail.message.archived') enqueue(true, false);
     },
-    arrive: enqueue,
+    arrive: (event) => {
+      // A real one is an event of its own, once Gmail has done it.
+      if (event.type === 'mail.archive' && event.simulated) enqueue(true, false);
+    },
     reset,
     replays: () => (tower.data.coreDown || tower.data.automationsDown ? null : { choices: { archive: 'Watch a letter arrive and get archived' } }),
     replay: () => tower.rule('multi', true),
@@ -256,5 +303,6 @@ export const mail: RoomDefinition = {
     link('Access', 'Archive mail directly', 'automations', 'mail'),
     link('Planned', 'Linked memories', 'mail', 'brain'),
   ],
+  reading: mailReading,
   drive: mailroomDrive,
 };

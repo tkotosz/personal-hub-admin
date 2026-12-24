@@ -1,31 +1,103 @@
+import { when } from '../ui/format.ts';
+import { counted, reading, row, rows } from './reading.ts';
 import type { RoomDefinition, RoomDrive } from './room.ts';
 import { event, link } from './routes.ts';
 import { phase as ease } from './motion.ts';
-import type { HubEvent } from './demo.ts';
 import { $, find, set } from './dom.ts';
 import { deskAt, lampFix, person, win } from './figures.ts';
-import { at, brass, brassLight, coral, dot, ivory, night, oval, paper, path, rect, repeat, steel, teal, txt } from './svg.ts';
+import { at, brass, brassLight, coral, dot, escaped, ivory, night, oval, paper, path, rect, repeat, steel, teal, txt } from './svg.ts';
 import type { Tower } from './tower.ts';
 
-type Flat = { name: string; x: number; color: string; count: number; action: string };
-// Pending means not yet attached to a monthly settlement.
-export const billFlats: Flat[] = [
-  { name: 'A', x: 20, color: '#51c9bc', count: 4, action: 'settle' },
-  { name: 'B', x: 37, color: '#f3b352', count: 3, action: 'settleB' },
-  { name: 'C', x: 54, color: '#bc9bff', count: 2, action: 'settleC' },
-];
-export const billScenes = {
-  arrival: 'New bill',
-  pending: 'Pending bills',
-  ...Object.fromEntries(billFlats.map((f) => [f.action, 'Settle ' + f.name])),
-  clear: 'All settled',
+type Property = { id: string; name: string };
+type BillRow = { id: string; label: string | null; provider: string | null; propertyName: string | null; reason: string | null; createdAt: string };
+type Books = {
+  /** The flats, with how many of their bills are not in a statement yet. */
+  flats: (Property & { count: number })[];
+  unassigned: { totalCount: number; nodes: BillRow[] };
+  unreadable: { totalCount: number; nodes: BillRow[] };
+  drafts: { totalCount: number; nodes: { id: string; propertyName: string | null; month: string }[] };
+  latest: BillRow[];
 };
+const billRow = ({ id, label, provider, propertyName, reason, createdAt }: BillRow) =>
+  row(`/bills?bill=${id}`, label ?? provider ?? 'Not read', [propertyName, reason, when(createdAt)].filter(Boolean).join(' · '));
+
+const booksReading = reading<Books>({
+  needs: ['properties', 'bills', 'statements'],
+  async load(ask) {
+    const { properties } = await ask<{ properties: Property[] }>('query BaseFlats { properties { id name } }');
+    const BILLS = '{ totalCount nodes { id label provider propertyName reason createdAt } }';
+    type Count = { totalCount: number };
+    const answer = await ask<Record<string, Count> & Pick<Books, 'unassigned' | 'unreadable' | 'drafts'> & { latest: { nodes: BillRow[] } }>(
+      `query BaseBills${properties.length > 0 ? `(${properties.map((_, i) => `$p${i}: ID!`).join(', ')})` : ''} {
+        ${properties.map((_, i) => `p${i}: bills(first: 1, filter: { propertyId: $p${i}, inStatement: false }) { totalCount }`).join(' ')}
+        unassigned: bills(first: 5, filter: { state: UNASSIGNED }) ${BILLS} unreadable: bills(first: 5, filter: { state: UNREADABLE }) ${BILLS}
+        latest: bills(first: 5) ${BILLS} drafts: statements(first: 5, filter: { status: DRAFT }) { totalCount nodes { id propertyName month } } }`,
+      Object.fromEntries(properties.map(({ id }, i) => [`p${i}`, id])),
+    );
+    const { unassigned, unreadable, drafts, latest } = answer;
+    return { flats: properties.map((flat, i) => ({ ...flat, count: answer[`p${i}`].totalCount })), unassigned, unreadable, drafts, latest: latest.nodes };
+  },
+  sign({ flats }) {
+    const total = flats.reduce((sum, { count }) => sum + count, 0);
+    return total > 0 ? `${total} pending` : 'Settled';
+  },
+  trouble({ unassigned, unreadable }) {
+    const list = [
+      ...(unreadable.totalCount > 0 ? [`${counted(unreadable.totalCount, 'bill')} could not be read.`] : []),
+      ...(unassigned.totalCount > 0 ? [`${counted(unassigned.totalCount, 'bill')} of no flat yet.`] : []),
+    ];
+    return list.length > 0 ? { lamp: 'warn', why: list.join(' ') } : null;
+  },
+  details: ({ flats, unassigned, unreadable, drafts, latest }) =>
+    rows('Needs you', [...unreadable.nodes, ...unassigned.nodes].map(billRow)) +
+    rows(
+      'Not in a statement yet',
+      flats.map(({ name, count }) => row('/bills?tab=bills', name, counted(count, 'bill'))),
+    ) +
+    rows(
+      'Draft statements',
+      drafts.nodes.map(({ id, propertyName, month }) => row(`/bills?statement=${id}`, propertyName ?? 'Statement', month)),
+    ) +
+    rows('Came last', latest.map(billRow)),
+});
+
+/** The board and the desk have room for this many flats. The details list them all. */
+const ROOM_FOR = 3;
+const PLACES = [[37], [28, 46], [20, 37, 54]];
+const COLORS = ['#51c9bc', '#f3b352', '#bc9bff'];
+type Flat = { id: string; letter: string; x: number; color: string };
+export function flatsOf(all: Property[]): Flat[] {
+  const shown = all.slice(0, ROOM_FOR);
+  const taken = new Set<string>();
+  return shown.map(({ id, name }, i) => {
+    const letters = [...name.toUpperCase()].filter((letter) => /[\p{L}\p{N}]/u.test(letter));
+    const letter = letters.find((one) => !taken.has(one)) ?? String(i + 1);
+    taken.add(letter);
+    return { id, letter, x: PLACES[shown.length - 1][i], color: COLORS[i] };
+  });
+}
+const thisMonth = () => new Date().toLocaleDateString('en-GB', { timeZone: 'Europe/Budapest', month: 'long' }).toUpperCase();
 
 export function billStack(flat: Flat, count: number) {
   return repeat(Math.min(5, count), (i) =>
     at((i % 2) - 1, -3 * i, rect(-7, -3, 14, 3, i % 2 ? paper : ivory, 0.5) + rect(-6, -2, 8, 0.7, '#b8ab90') + rect(3, -3, 3, 3, flat.color, 0.4)),
   );
 }
+
+/** The houses on the board, with how many bills of each are on the desk. */
+const houses = (flats: Flat[], pending: number[]) =>
+  repeat(Math.max(0, flats.length - 1), (i) => rect((flats[i].x + flats[i + 1].x) / 2 - 11.8, 9, 0.6, 20, steel)) +
+  flats
+    .map(({ letter, color, x }, i) =>
+      at(
+        x - 11.5,
+        15,
+        path('M-7 0L0 -6L7 0H5V6H-5V0Z', color) +
+          txt(0, 4, escaped(letter), night, 6, 'middle', 800) +
+          txt(0, 14, String(pending[i]), ivory, 7.5, 'middle', 700),
+      ),
+    )
+    .join('');
 
 export function billingArt(w: number, h: number, F: number) {
   const drawer = rect(0, 0, 28, 11, '#6b7798', 1) + rect(10, 5, 8, 1.6, brassLight, 0.5) + rect(2, 2, 8, 3, ivory, 0.4);
@@ -38,19 +110,8 @@ export function billingArt(w: number, h: number, F: number) {
       rect(-1, -1, 53, 33, night, 2) +
         rect(0, 0, 51, 31, '#252939', 1) +
         rect(0, 0, 51, 7, 'url(#copper)', 1) +
-        txt(25.5, 5.5, 'JUNE', night, 5, 'middle', 800) +
-        repeat(2, (i) => rect(16.7 + i * 17, 9, 0.6, 20, steel)) +
-        billFlats
-          .map(({ name, color, x }) =>
-            at(
-              x - 11.5,
-              15,
-              path('M-7 0L0 -6L7 0H5V6H-5V0Z', color) +
-                txt(0, 4, name, night, 6, 'middle', 800) +
-                txt(0, 14, '0', ivory, 7.5, 'middle', 700, 'class="flat-count"'),
-            ),
-          )
-          .join(''),
+        txt(25.5, 5.5, '', night, 5, 'middle', 800, 'id="bill-month"') +
+        '<g id="bill-flats"></g>',
     ) +
     deskAt(12, F - 16, 76) +
     '<g id="bill-pile"></g>' +
@@ -88,25 +149,28 @@ function billingDrive(tower: Tower): RoomDrive {
     cup = $('#bill-coffee'),
     sleeve = $('#bill-sleeve'),
     hand = $('#bill-hand');
-  const bundle = $('#bill-bundle'),
-    counts = room.querySelectorAll('.flat-count');
-  let pending = billFlats.map((f) => f.count),
+  const bundle = $('#bill-bundle');
+  let flats: Flat[] = [],
+    /** What is on the desk of each flat, and what the hub says there is. */
+    pending: number[] = [],
+    books: Books | null = null,
     time = 0,
     mode = 'idle',
-    selected = false,
-    revision = 0,
+    /** Seconds until what was only acted out is put right again. */
+    pretending = 0,
     flat = 0;
   function show() {
-    const total = pending.reduce((sum, n) => sum + n, 0);
-    const label = total ? total + ' pending' : 'Settled';
-    tower.data.rooms.bills.sign = sign.textContent = label;
-    set(sign, 'fill', total ? ivory : '#9ee07f');
-    set(room, 'aria-label', 'Billing Department, ' + label + ', ' + summary());
-    counts.forEach((el, i) => (el.textContent = String(pending[i])));
-    $('#bill-pile').innerHTML = billFlats.map((f, i) => at(f.x, 74, billStack(f, pending[i]))).join('');
+    const isSettled = books !== null && !pending.some(Boolean);
+    set(sign, 'fill', isSettled ? '#9ee07f' : ivory);
+    $('#bill-month').textContent = thisMonth();
+    $('#bill-flats').innerHTML = houses(flats, pending);
+    $('#bill-pile').innerHTML = flats.map((f, i) => at(f.x, 74, billStack(f, pending[i]))).join('');
   }
-  function summary() {
-    return billFlats.map((f, i) => `Flat ${f.name} · ${pending[i]}`).join('   /   ');
+  /** Puts on the desk what the hub says. */
+  function putRight() {
+    if (books === null) return;
+    flats = flatsOf(books.flats);
+    pending = flats.map((_, i) => books!.flats[i].count);
   }
   function move(el: Element, x: number, y: number, angle = 0) {
     set(el, 'transform', `translate(${x} ${y}) rotate(${angle})`);
@@ -120,7 +184,8 @@ function billingDrive(tower: Tower): RoomDrive {
     move(hand, gripX, gripY);
   }
   function rest() {
-    mode = pending.some(Boolean) ? 'idle' : 'clear';
+    if (pretending <= 0) putRight();
+    mode = books === null || pending.some(Boolean) ? 'idle' : 'clear';
     time = 0;
     show();
     set(sheet, 'opacity', 0);
@@ -136,22 +201,24 @@ function billingDrive(tower: Tower): RoomDrive {
     move(cup, 86 + 3 * sip, 74 - 2 * sip, 16 * sip);
     pose(94, -1, 89 + 3 * sip, 72 - sip);
   }
-  function arrive(event: HubEvent) {
-    if (selected && event.revision !== revision) return;
-    flat = pending.indexOf(Math.min(...pending));
-    if (tower.reduced) {
-      pending[flat]++;
-      return rest();
-    }
+  /** The bills of a flat; the first one stands for those of a flat that is not on the board. */
+  const placeOf = (property: string | undefined) =>
+    Math.max(
+      0,
+      flats.findIndex(({ id }) => id === property),
+    );
+  function arrive(property: string | undefined) {
+    if (flats.length === 0) return;
+    flat = placeOf(property);
+    if (tower.reduced) return rest();
     time = 0;
     mode = 'arrival';
     set(cup, 'opacity', 0);
     move(stamp, 82, 74);
     move(sheet, 70, 72);
     set(sheet, 'opacity', 1);
-    set(mark, 'fill', billFlats[flat].color);
+    set(mark, 'fill', flats[flat].color);
     set(mark, 'opacity', 0);
-    sign.textContent = 'New bill';
   }
   const phase = (start: number, duration: number) => ease(time, start, duration);
   function receive(previous: number) {
@@ -162,7 +229,7 @@ function billingDrive(tower: Tower): RoomDrive {
       sy = 74 - 7 * lift + 3 * press;
     move(stamp, sx, sy);
     set(mark, 'opacity', time >= 1770 ? 1 : 0);
-    const target = billFlats[flat].x;
+    const target = flats[flat].x;
     const grab = phase(2700, 450),
       walk = phase(3150, 1400),
       back = phase(4930, 1500);
@@ -186,7 +253,7 @@ function billingDrive(tower: Tower): RoomDrive {
     if (time >= 6430) rest();
   }
   function archive(previous: number) {
-    const f = billFlats[flat],
+    const f = flats[flat],
       approach = phase(0, 1700),
       walk = phase(2100, 2100);
     const file = phase(4650, 550),
@@ -212,6 +279,10 @@ function billingDrive(tower: Tower): RoomDrive {
     if (time >= 6600) rest();
   }
   function tick(dt: number) {
+    if (pretending > 0) {
+      pretending -= dt / 1000;
+      if (pretending <= 0 && (mode === 'idle' || mode === 'clear')) rest();
+    }
     if (tower.reduced || mode === 'idle') return;
     const previous = time;
     time += dt;
@@ -219,46 +290,44 @@ function billingDrive(tower: Tower): RoomDrive {
     if (mode === 'arrival') receive(previous);
     if (mode === 'archive') archive(previous);
   }
+  /** Takes a flat's bills to the drawer. */
+  function settle(property: string | undefined) {
+    if (flats.length === 0) return;
+    flat = placeOf(property);
+    if (!pending[flat] || tower.reduced) return rest();
+    time = 0;
+    mode = 'archive';
+  }
   function replay(state: string) {
     tower.show(room);
-    selected = true;
-    revision++;
-
-    if (state === 'pending') pending = billFlats.map((f) => f.count);
-    if (state === 'clear') pending.fill(0);
-    rest();
-    if (state === 'arrival' && !tower.data.coreDown) {
-      tower.hold(8000);
-      sign.textContent = 'Incoming';
-      set(room, 'aria-label', 'Billing Department, incoming bill');
-      tower.spawn({ ...tower.data.events.find((e) => e.type === 'files.file.created')!, revision, previewSpeed: 4 });
+    // The desk is as the hub says again a while after what was only acted out.
+    pretending = 25;
+    if (state === 'arrival') return arrive(flats[0]?.id);
+    if (state === 'clear') {
+      pending.fill(0);
+      return rest();
     }
-    const target = billFlats.findIndex((f) => f.action === state);
-    if (target >= 0) {
-      flat = target;
-      if (!pending[flat]) return;
-      if (tower.reduced) {
-        pending[flat] = 0;
-        rest();
-      } else mode = 'archive';
-    }
+    settle(state);
   }
   /** What can be replayed now, by the name `replay` takes. */
   function scenes() {
-    return Object.fromEntries(
-      Object.entries(billScenes).filter(([id]) => {
-        if (id === 'arrival') return !tower.data.coreDown;
-        const target = billFlats.findIndex((f) => f.action === id);
-        return target < 0 || pending[target] > 0;
-      }),
-    );
+    if (flats.length === 0) return {};
+    const settled = flats.flatMap(({ id, letter }, i) => (pending[i] > 0 ? [[id, `Settle ${letter}`]] : []));
+    return { arrival: 'New bill', ...Object.fromEntries(settled), clear: 'All settled' };
   }
   rest();
   return {
     tick,
-    arrive,
-    busy: (event) => selected && event.to.includes('bills'),
-    replays: () => ({ note: `June · ${summary()}`, heading: 'Preview billing · simulated', choices: scenes() }),
+    learn(known: Books) {
+      books = known;
+      if ((mode === 'idle' || mode === 'clear') && pretending <= 0) rest();
+    },
+    happened: ({ type, property }) => {
+      if (mode === 'arrival' || mode === 'archive') return;
+      if (type === 'bills.bill.imported' || type === 'bills.bill.assigned') arrive(property);
+      if (type === 'bills.statement.created' || type === 'bills.statement.sent') settle(property);
+    },
+    replays: () => (flats.length === 0 ? null : { choices: scenes() }),
     replay,
   };
 }
@@ -279,5 +348,6 @@ export const bills: RoomDefinition = {
     event('bills', 'notifier', 'Notification requested'),
     link('Planned', 'Linked memories', 'bills', 'brain'),
   ],
+  reading: booksReading,
   drive: billingDrive,
 };

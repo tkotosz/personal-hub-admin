@@ -32,6 +32,9 @@ export function fromSeed<T>(start: number, draw: () => T): T {
 }
 export const fromStart = <T>(draw: () => T): T => fromSeed(SEED, draw);
 
+/** A text from the hub, safe inside HTML and its attributes. The drawings and dialogs take their texts as HTML. */
+export const escaped = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
 export const rect = (x: number, y: number, w: number, h: number, fill: string, r = 0, extra = '') =>
   `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}" ${extra}/>`;
 export const dot = (x: number, y: number, r: number, fill: string, extra = '') => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" ${extra}/>`;

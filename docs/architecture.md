@@ -251,17 +251,33 @@ It fills the screen, in Hungarian and in its own light colors, and Close returns
 
 `/base` (`src/base/`) draws the hub as a tower: a room per service, the event broker as its glowing core, masts for the
 outside connections, and lights that travel along the wires when something happens. Like Daybreak it fills the screen,
-and Close returns to Home. Everything it shows is made up so far (`demo.ts`); the footer says Demo.
+and Close returns to Home. What it shows and what moves in it is what the hub tells; what is only acted out says that it is
+simulated.
 
 - **React stays outside.** `BasePage.tsx` renders the empty frame once. `startTower` (`tower.ts`) draws the tower as one SVG
   string, moves it, and returns the function that stops it: frames, timers, listeners and observers all end with it.
+- **The hub is asked in one place** (`hub.ts`), for as long as the page is open: the journal's new events and the broker's queues
+  every five seconds, how the services and connections are and what each room shows every minute, a room also soon after an
+  event of its own (`poll.ts`; nothing while the page is hidden). The tower is a `Listener` of it. It starts with
+  `nothingKnown` (`data.ts`): until the hub has said something, lamps are gray and signs are empty. A question that fails makes
+  them so again; a number is never made up. Operations are named `Base…`.
+- **An event** goes from the journal (`events.ts`), with what it was about looked up by its id (`describe.ts`: several in one
+  question, the journal keeps no content), to `take` (`tower.ts`). At most six lights travel at a time and the others wait;
+  routine events only make the core glow; more than fifty at once are history. New items of a source come with the plane
+  (`sync.ts`), finished runs of rules are acted out in the workshop (`runs.ts`, `workshop.ts`), notifications ring the bell.
+  RUN acts out the last real run again: Base never starts a rule.
+- **A reading** (`Reading`, `reading.ts`) is what a room asks the hub and what it makes of the answer: its sign, what needs the
+  owner, its details. Those of the building's parts are in `parts.ts`, a room's in its own file.
+- **How a room is** (`health.ts`) is the worst of how its service is (the journal's `serviceStates`) and what its reading finds.
+  A queue with messages that no running service reads is an issue too. **The details** (`dialogs.ts`) also show the journal's
+  latest entries about a room and lead to its page; a mind opens Brain with that mind chosen.
 - **The building is fixed, the rooms are not.** Roof, control room with the automations workshop, basement, walls, lifts and
   wires are always there. The rooms between them are a list: `buildingOf` (`layout.ts`) calculates the floors, wires, lift stops and
   the tower's height from it. A room takes a whole floor or half of one; beside a half one without a neighbor stands an empty room.
 - **A room is one definition** (`RoomDefinition`, `room.ts`) in a file of its own: name, page, size, colors, drawing (`…Art`),
   its links for the map, and its drive (`…Drive`): what moves, what it does when something happens, what can be replayed. To add a
-  room, write one and put it into the list in `rooms.ts`; its made-up sign and lamp go into `demo.ts`. What a room reaches of the tower
-  around it is the type `Tower`.
+  room, write one and put it into the list in `rooms.ts`. What a room reaches of the tower around it is the type `Tower`; import it
+  with `import type`, or the modules load in a circle.
 - **A room that is not in the tower** gets no light and sends none: events for it end at the core, its own ones start there.
   What needs attention in it is still listed.
 - **Edit rooms** (the pencil, `EditRooms.tsx`) adds, removes and moves rooms on a draft; Save writes it, Cancel drops it. The
@@ -272,8 +288,11 @@ and Close returns to Home. Everything it shows is made up so far (`demo.ts`); th
   (`tileGrid.ts`), never from where the tiles are just now, which made them wobble.
 - **The drawing uses seeded random numbers** (`svg.ts`), so it is the same picture every time. Each room starts from its own
   `seed`, so it looks the same wherever it stands; another call to `rand` or `pick` in it changes its random details drawn after that.
-- **Text goes into HTML unescaped.** That is fine for the made-up data only: escape real names and titles before they get there.
+- **Texts are plain until they go into HTML**, where `escaped` (`svg.ts`) is called: names and titles come from outside. Only
+  `why` of a `Health` and the names of masts are HTML already.
 - **Trouble** can be looked at with `/base?core=down` (the broker is down) and `/base?automations=down`.
 - **Styles** are the page's own (`src/ui/pageStyles.ts`), under `#base`. Where the logos come from is in `icons/README.md`.
 - **The widget** `journal.base` is a still picture and asks for nothing. Page and widget count as Journal's: its events are what
-  the tower will show.
+  the tower shows.
+- **The mock** (`mock/base.ts`) answers the `Base…` operations with an invented afternoon that goes on for as long as somebody
+  looks, so the fixed answers the other pages are tested with stay as they are.

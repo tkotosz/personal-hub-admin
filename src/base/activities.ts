@@ -1,13 +1,127 @@
+import { count, hoursMinutes, km, sportName, when } from '../ui/format.ts';
+import { sayIn } from './entries.ts';
+import { counted, facts, reading, row, rows } from './reading.ts';
 import type { RoomDefinition, RoomDrive } from './room.ts';
 import { event, link } from './routes.ts';
 import { $, set } from './dom.ts';
 import { lampFix } from './figures.ts';
 import { at, brassLight, coral, dot, gold, ivory, night, oval, path, rect, repeat, steelLight, teal, txt } from './svg.ts';
-import { type Tower } from './tower.ts';
+import type { Tower } from './tower.ts';
 
-// Invented replays for the lodge. Distances in km and durations in minutes.
 type Kit = 'bike' | 'hike' | 'ski' | 'run' | 'swim';
-type Outing = { name: string; km: number; min: number; kit: Kit; track?: string; climb?: number; laps?: number; watts?: number };
+/** What the screen shows behind the track: the hills, a lake, a pool, or how hard it was. */
+type Ground = 'land' | 'lake' | 'pool' | 'power';
+/** Distances in km and durations in minutes. */
+type Outing = { name: string; km: number; min: number; kit: Kit; ground: Ground; track?: string; climb?: number; watts?: number };
+
+type Point = { latitude: number | null; longitude: number | null; power: number | null };
+type Activity = {
+  id: string;
+  name: string;
+  sport: string;
+  startedAt: string;
+  durationSeconds: number;
+  distanceMeters: number;
+  elevationGainMeters: number | null;
+};
+type Log = { total: number; latest: Activity[]; points: Point[] };
+
+/** The equipment for a sport as Garmin calls it, and where it is done. Somebody walks for a sport the lodge has nothing for. */
+export function sceneOf(sport: string): { kit: Kit; ground: Ground } {
+  const kit: Kit = /swim/.test(sport)
+    ? 'swim'
+    : /cycl|bik|ride|bmx/.test(sport)
+      ? 'bike'
+      : /ski|snowboard/.test(sport)
+        ? 'ski'
+        : /run|treadmill/.test(sport)
+          ? 'run'
+          : 'hike';
+  if (kit === 'swim') return { kit, ground: /open_water/.test(sport) ? 'lake' : 'pool' };
+  return { kit, ground: /indoor|virtual|treadmill/.test(sport) ? 'power' : 'land' };
+}
+const numbers = (list: (number | null)[]) => list.filter((n) => n !== null);
+
+/** The track as a line on the screen, 122 by 66, north up. Undefined when it was not recorded. */
+export function trackOf(points: Point[]): string | undefined {
+  const places = points.flatMap(({ latitude, longitude }) => (latitude === null || longitude === null ? [] : [[longitude, latitude]]));
+  if (places.length < 2) return undefined;
+  const narrow = Math.cos((places[0][1] * Math.PI) / 180);
+  const xs = places.map(([x]) => x * narrow),
+    ys = places.map(([, y]) => -y);
+  const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const scale = Math.min(102 / (right - left || 1e-9), 48 / (bottom - top || 1e-9));
+  const place = (_: unknown, i: number) =>
+    `${(61 + (xs[i] - (left + right) / 2) * scale).toFixed(1)} ${(33 + (ys[i] - (top + bottom) / 2) * scale).toFixed(1)}`;
+  return 'M' + places.map(place).join('L');
+}
+/** How hard it was, from left to right. */
+function powerOf(points: Point[]): string | undefined {
+  const watts = numbers(points.map(({ power }) => power));
+  if (watts.length < 2) return undefined;
+  const top = Math.max(...watts, 1);
+  return 'M' + watts.map((w, i) => `${(6 + (110 * i) / (watts.length - 1)).toFixed(1)} ${(58 - (44 * w) / top).toFixed(1)}`).join('L');
+}
+export function outingOf({ latest: [activity], points }: Log): Outing | null {
+  if (activity === undefined) return null;
+  const { kit, ground } = sceneOf(activity.sport);
+  const watts = numbers(points.map(({ power }) => power));
+  return {
+    name: activity.name,
+    km: activity.distanceMeters / 1000,
+    min: activity.durationSeconds / 60,
+    kit,
+    ground,
+    climb: activity.elevationGainMeters ?? undefined,
+    watts: ground === 'power' && watts.length > 0 ? Math.round(watts.reduce((a, b) => a + b, 0) / watts.length) : undefined,
+    track: ground === 'power' ? powerOf(points) : ground === 'pool' ? undefined : trackOf(points),
+  };
+}
+
+const lodgeReading = (() => {
+  /** A track never changes: it is only asked for once. */
+  let track: { id: string; points: Point[] } | null = null;
+  return reading<Log>({
+    needs: ['activities', 'activity', 'activityTotals'],
+    async load(ask) {
+      const { activities, totals } = await ask<{ activities: { nodes: Activity[] }; totals: { count: number }[] }>(
+        `query BaseActivities { activities(first: 5) { nodes { id name sport startedAt durationSeconds distanceMeters elevationGainMeters } }
+          totals: activityTotals(groupBy: ALL) { count } }`,
+      );
+      const last = activities.nodes[0];
+      if (last !== undefined && track?.id !== last.id) {
+        const { activity } = await ask<{ activity: { track: { points: Point[] } | null } | null }>(
+          'query BaseTrack($id: ID!) { activity(id: $id) { track(maxPoints: 240) { points { latitude longitude power } } } }',
+          { id: last.id },
+        );
+        track = { id: last.id, points: activity?.track?.points ?? [] };
+      }
+      return { total: totals[0]?.count ?? 0, latest: activities.nodes, points: last === undefined ? [] : track!.points };
+    },
+    sign: ({ total }) => counted(total, 'activity', 'activities'),
+    details({ latest }) {
+      const [last, ...before] = latest;
+      if (last === undefined) return '<p>None yet.</p>';
+      const line = (a: Activity) =>
+        [sportName(a.sport), a.distanceMeters > 0 ? km(a.distanceMeters) : '', hoursMinutes(a.durationSeconds), when(a.startedAt)].filter(Boolean).join(' · ');
+      const page = ({ id }: Activity) => `/activities?activity=${id}`;
+      return (
+        rows('The last one', [row(page(last), last.name, `${sportName(last.sport)} · ${when(last.startedAt)}`)]) +
+        facts([
+          ...(last.distanceMeters > 0 ? [[km(last.distanceMeters), 'Distance'] as [string, string]] : []),
+          [hoursMinutes(last.durationSeconds), 'Time'],
+          ...(last.elevationGainMeters ? [[`${count(last.elevationGainMeters)} m`, 'Ascent'] as [string, string]] : []),
+        ]) +
+        rows(
+          'Before that',
+          before.map((activity) => row(page(activity), activity.name, line(activity))),
+        )
+      );
+    },
+  });
+})();
+
+// Invented ones, to see the lodge's other equipment.
 export const outings: Record<string, Outing> = {
   cycling: {
     name: 'Cycling',
@@ -15,6 +129,7 @@ export const outings: Record<string, Outing> = {
     min: 116,
     climb: 384,
     kit: 'bike',
+    ground: 'land',
     track: 'M13 54L24 45L21 38L37 29L45 33L50 25L60 23L68 15L86 21L96 16L109 26L101 33L87 34L75 46L61 43L46 55L29 52L19 58',
   },
   hiking: {
@@ -23,18 +138,36 @@ export const outings: Record<string, Outing> = {
     min: 232,
     climb: 862,
     kit: 'hike',
+    ground: 'land',
     track: 'M19 54L27 44L33 47L41 40L38 35L51 34L45 29L60 29L54 25L70 20L65 17L80 12L90 15',
   },
-  skiing: { name: 'Skiing', km: 24.8, min: 184, climb: 1420, kit: 'ski', track: 'M83 11Q94 14 84 19T80 26T68 32T67 39T52 45L43 43Q38 49 26 54' },
-  running: { name: 'Running', km: 8.4, min: 46, climb: 65, kit: 'run', track: 'M13 51Q22 45 26 36L39 30L49 32L59 22L83 27L92 35L69 43L54 41L36 54L20 55' },
-  swimming: { name: 'Pool swim', km: 1.5, min: 36, laps: 30, kit: 'swim' },
-  openwater: { name: 'Open-water swim', km: 2.2, min: 49, kit: 'swim', track: 'M31 49L52 23L90 23L96 37L66 48L36 51' },
+  skiing: {
+    name: 'Skiing',
+    km: 24.8,
+    min: 184,
+    climb: 1420,
+    kit: 'ski',
+    ground: 'land',
+    track: 'M83 11Q94 14 84 19T80 26T68 32T67 39T52 45L43 43Q38 49 26 54',
+  },
+  running: {
+    name: 'Running',
+    km: 8.4,
+    min: 46,
+    climb: 65,
+    kit: 'run',
+    ground: 'land',
+    track: 'M13 51Q22 45 26 36L39 30L49 32L59 22L83 27L92 35L69 43L54 41L36 54L20 55',
+  },
+  swimming: { name: 'Pool swim', km: 1.5, min: 36, kit: 'swim', ground: 'pool' },
+  openwater: { name: 'Open-water swim', km: 2.2, min: 49, kit: 'swim', ground: 'lake', track: 'M31 49L52 23L90 23L96 37L66 48L36 51' },
   indoor: {
     name: 'Indoor cycling',
     km: 21.3,
     min: 52,
     watts: 187,
     kit: 'bike',
+    ground: 'power',
     track: 'M6 57L14 50L17 54L24 43L28 40L31 48L35 25L43 22L46 44L50 42L53 17L61 20L65 43L71 44L76 15L84 17L88 43L92 39L98 19L104 21L110 48L118 53',
   },
 };
@@ -130,20 +263,18 @@ export function lodgeRack() {
 }
 
 export const iceBlue = '#88deff';
-export function lodgeMap(key: string) {
-  const a = outings[key];
+export function lodgeMap(a: Outing) {
   let s = rect(0, 0, 122, 66, '#234659');
-  if (a.laps) {
+  if (a.ground === 'pool') {
     s +=
       rect(7, 8, 108, 50, '#2d92ad', 2) +
       repeat(6, (i) => path(`M8 ${8 + i * 10}h106`, 'none', ivory, 1.6, 'stroke-dasharray="4 2"')) +
       repeat(5, (i) => path(`M16 ${13 + i * 10}h90m-89 -2v4m88 -4v4`, 'none', '#185875', 1));
-  } else if (a.watts) {
+  } else if (a.ground === 'power') {
     s +=
       repeat(6, (i) => rect(0, 6 + i * 10, 122, 0.5, '#b2f6ff33')) +
       repeat(12, (i) => rect(6 + i * 10, 0, 0.4, 66, '#b2f6ff33')) +
-      path(a.track + 'V66H6Z', '#4dbeaa55') +
-      txt(7, 12, 'POWER', iceBlue, 6, 'start', 700);
+      (a.track ? path(a.track + 'V66H6Z', '#4dbeaa55') + txt(7, 12, 'POWER', iceBlue, 6, 'start', 700) : '');
   } else {
     s +=
       rect(0, 0, 122, 66, '#305d51') +
@@ -167,10 +298,10 @@ export function lodgeMap(key: string) {
           ),
         )
         .join('') +
-      (key === 'openwater'
+      (a.ground === 'lake'
         ? path('M13 66L19 42L48 15L80 8L112 16L122 49L88 62Z', '#317eaa', '#82c8cf', 1.3)
         : path('M18 -3Q48 9 31 24T41 39Q65 32 73 48T112 69', 'none', '#62b4c7', 3)) +
-      repeat(key === 'openwater' ? 1 : 3, (i) => at(12 + i * 48, 15 + (i % 2) * 34, path('M-4 2L0 -4L4 2Z', '#e0e5c7')));
+      repeat(a.ground === 'lake' ? 1 : 3, (i) => at(12 + i * 48, 15 + (i % 2) * 34, path('M-4 2L0 -4L4 2Z', '#e0e5c7')));
     s += at(112, 10, path('M-3 5L0 -5L3 5L0 2Z', ivory) + path('M0 -5L3 5L0 2Z', coral));
   }
   if (a.track)
@@ -244,7 +375,7 @@ export function lodgeArt(w: number, h: number, F: number) {
     rect(96, 26, 128, 96, night, 2) +
     rect(99, 99, 122, 20, '#243148', 1) +
     rect(100, 126, 120, 12, '#291f25', 2) +
-    txt(160, 134.5, '', ivory, 7.5, 'middle', 700, 'id="activity-name" letter-spacing=".7"') +
+    txt(160, 134.5, '', ivory, 7.5, 'middle', 700, 'id="activity-name" letter-spacing=".7" data-fit="112" data-size="7.5"') +
     '<g id="lodge-display"></g>' +
     at(233, 50, lodgeRack(), 'id="lodge-gear"') +
     rect(245, 126, 4, 16, '#492c28') +
@@ -297,34 +428,36 @@ export function lodgeResident(kit: Kit) {
 function activityDrive(tower: Tower): RoomDrive {
   const display = $('#lodge-display'),
     stage = $('#sport-stage');
-  const fallback = 'cycling';
-  let selected = false,
+  /** Before anything is known: somebody on a bike, and an empty screen. */
+  const nothing: Outing = { name: '', km: 0, min: 0, kit: 'bike', ground: 'land' };
+  /** An invented one goes on for this many seconds, then the last real one is back. */
+  const VISIT = 30;
+  let shown = nothing,
+    latest = nothing,
+    latestId: string | undefined,
+    visiting = false,
     animate: (t: number) => void;
-  let key = fallback,
-    time = 0,
-    pending = false,
+  let time = 0,
     length = 0,
     track: SVGPathElement | null,
     pin: Element,
     stats: NodeListOf<Element>;
-  function show(next: string, replay: boolean) {
-    key = next;
-    const a = outings[key],
-      kit = a.kit;
+  function show(a: Outing, replay: boolean) {
+    shown = a;
+    const { kit } = a;
     time = replay && !tower.reduced ? 0 : 5.5;
-    pending = replay && !tower.data.coreDown;
-    $('#activity-name').textContent = a.name.toUpperCase();
+    sayIn($<SVGTextElement>('#activity-name'), a.name.toUpperCase());
     for (const gear of document.querySelectorAll<SVGElement>('#room-activities [data-kit]')) {
       set(gear, 'visibility', gear.dataset.kit === kit ? 'hidden' : 'visible');
     }
     animate = platformAnimation(stage, kit);
     display.innerHTML =
-      lodgeMap(key) +
+      lodgeMap(a) +
       (
         [
           ['DISTANCE', 118],
           ['TIME', 159],
-          [a.laps ? 'LAPS' : a.watts ? 'POWER' : kit === 'swim' ? 'PACE / 100 m' : 'ASCENT', 201],
+          [kit === 'swim' ? 'PACE / 100 m' : a.ground === 'power' ? (a.watts ? 'POWER' : 'SPEED') : 'ASCENT', 201],
         ] as [string, number][]
       )
         .map(([label, x]) => txt(x, 106, label, '#a3c6d1', 5.5, 'middle', 700) + txt(x, 116, '', ivory, 8, 'middle', 700, 'class="activity-stat"'))
@@ -340,12 +473,16 @@ function activityDrive(tower: Tower): RoomDrive {
     render();
   }
   function drawProgress(a: Outing, f: number) {
-    const minutes = Math.round(a.min * f);
-    const values = [
-      (a.km * f).toFixed(1) + ' km',
-      Math.floor(minutes / 60) + ':' + String(minutes % 60).padStart(2, '0'),
-      a.laps ? String(Math.floor(a.laps * f)) : a.watts ? a.watts + ' W' : a.climb ? Math.round(a.climb * f) + ' m' : '2:14',
-    ];
+    const clock = (n: number) => Math.floor(n / 60) + ':' + String(Math.round(n) % 60).padStart(2, '0');
+    const last =
+      a.kit === 'swim'
+        ? a.km > 0 && clock((a.min * 6) / a.km)
+        : a.ground === 'power'
+          ? a.watts
+            ? a.watts + ' W'
+            : a.km > 0 && ((a.km / a.min) * 60).toFixed(1) + ' km/h'
+          : a.climb !== undefined && Math.round(a.climb * f) + ' m';
+    const values = [a.km > 0 ? (a.km * f).toFixed(1) + ' km' : '–', a.min > 0 ? clock(Math.round(a.min * f)) : '–', last || '–'];
     stats.forEach((v, i) => {
       if (v.textContent !== values[i]) v.textContent = values[i];
     });
@@ -354,15 +491,15 @@ function activityDrive(tower: Tower): RoomDrive {
       const p = track.getPointAtLength(length * f);
       set(pin, 'transform', `translate(${p.x} ${p.y})`);
     } else {
-      const lap = f * (a.laps ?? 0);
+      // Up and down the pool. Without a track there is nothing to follow anywhere else.
+      const lap = f * 6;
+      set(pin, 'opacity', a.ground === 'pool' ? 1 : 0);
       set(pin, 'transform', `translate(${11 + 100 * (1 - Math.abs((lap % 2) - 1))} 33)`);
     }
   }
   function render() {
-    const a = outings[key],
-      t = time;
-    drawProgress(a, Math.min(1, t / 5.5));
-    animate(t);
+    drawProgress(shown, Math.min(1, time / 5.5));
+    animate(time);
   }
   function tick(dt: number) {
     if (!tower.reduced) {
@@ -371,26 +508,36 @@ function activityDrive(tower: Tower): RoomDrive {
       if (tracing) render();
       else animate(time);
     }
-    if (pending && time >= 5.5) {
-      pending = false;
-      const a = outings[key];
-      tower.spawn({ type: 'activities.activity.imported', from: 'activities', via: 'garmin', to: [], text: a.name + ' · ' + a.km + ' km from Garmin' });
+    if (visiting && time > VISIT) {
+      visiting = false;
+      show(latest, false);
     }
+  }
+  /** The last activity has changed, or is known now. */
+  function learn(log: Log) {
+    const id = log.latest[0]?.id;
+    latest = outingOf(log) ?? nothing;
+    const isNew = id !== latestId;
+    latestId = id;
+    if (isNew && !visiting) show(latest, true);
   }
   function replay(next: string) {
     tower.show(null);
-    tower.hold(7000);
-    $('#event').textContent = 'Replaying · ' + outings[next].name + ' · simulated activity';
-    // Keep the chosen sport until the next replay, even when the demo loops.
-    selected = true;
     $('#room-activities').scrollIntoView({ block: 'center' });
-    show(next, true);
+    visiting = next !== 'latest';
+    if (visiting) $('#event').textContent = 'Simulated · ' + outings[next].name;
+    show(visiting ? outings[next] : latest, true);
   }
-  show(fallback, false);
+  show(nothing, false);
   return {
     tick,
-    busy: (event) => selected && event.from === 'activities',
-    replays: () => ({ heading: 'Replay an activity · simulated', choices: Object.fromEntries(Object.entries(outings).map(([id, { name }]) => [id, name])) }),
+    learn,
+    replays: () => ({
+      choices: {
+        ...(latestId === undefined ? {} : { latest: 'The last one again' }),
+        ...Object.fromEntries(Object.entries(outings).map(([id, { name }]) => [id, name])),
+      },
+    }),
     replay,
   };
 }
@@ -613,7 +760,7 @@ export function swimStroke(p: Athlete, t: number) {
 export const activities: RoomDefinition = {
   key: 'activities',
   name: 'Activities',
-  about: 'The lodge shows the latest activity imported from Garmin. Replay a sample to see the equipment, route and stats change.',
+  about: 'The lodge shows your last activity: its route, its numbers, and somebody doing the same on the platform.',
   page: '/activities',
   seed: 201015559,
   height: 148,
@@ -622,5 +769,6 @@ export const activities: RoomDefinition = {
   art: () => lodgeArt,
   usesKeys: true,
   routes: [event('activities', 'search', 'Search index update'), link('Planned', 'Linked memories', 'activities', 'brain')],
+  reading: lodgeReading,
   drive: activityDrive,
 };

@@ -6,23 +6,29 @@ import type { PageProps } from '../shell/Shell.tsx';
 import { usePageStyles } from '../ui/pageStyles.ts';
 import { cachedRooms, loadRooms, sameRooms, saveRooms } from './arrangement.ts';
 import styles from './base.css?inline';
-import { demoData } from './demo.ts';
+import { nothingKnown } from './data.ts';
 import { EditRooms } from './EditRooms.tsx';
+import { type Hub, openHub } from './hub.ts';
+import { READINGS } from './parts.ts';
 import type { RoomDefinition } from './room.ts';
 import { ROOMS } from './rooms.ts';
 import { startTower } from './tower.ts';
 
 const theme = { light: '#141728', dark: '#141728' };
 
-/** Base: the hub as a tower of rooms, full screen. Everything in it is made up so far (demo.ts); which rooms it has is the owner's. */
+/** Base: the hub as a tower of rooms, full screen. What it shows and what moves in it is what the hub tells (hub.ts); which rooms it has is the owner's. */
 export default function BasePage({ token, search, navigate, onSessionExpired }: PageProps) {
   usePageStyles(styles, theme);
-  const saving = canSave(useAvailable());
+  const available = useAvailable();
+  const saving = canSave(available);
   // The arrangement this device knows is drawn at once. Without one the tower waits for the hub's answer.
   const [rooms, setRooms] = useState<RoomDefinition[] | null>(() => cachedRooms() ?? (saving ? null : ROOMS));
   const [read, setRead] = useState<'waiting' | 'done' | 'failed'>('waiting');
   const [editing, setEditing] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const [hub, setHub] = useState<Hub | null>(null);
+  const [brokerDown, setBrokerDown] = useState(false);
+  const [rulesDown, setRulesDown] = useState(false);
 
   const load = useCallback(() => {
     if (!saving) return;
@@ -41,6 +47,19 @@ export default function BasePage({ token, search, navigate, onSessionExpired }: 
   useEffect(load, [load]);
 
   useEffect(() => {
+    const opened = openHub({
+      token,
+      queries: available.queries,
+      readings: READINGS,
+      onBroker: setBrokerDown,
+      onAutomations: setRulesDown,
+      onSessionExpired,
+    });
+    setHub(opened);
+    return opened.close;
+  }, [token, available, onSessionExpired]);
+
+  useEffect(() => {
     if (note === null) return;
     const timer = setTimeout(() => setNote(null), 2000);
     return () => clearTimeout(timer);
@@ -48,7 +67,7 @@ export default function BasePage({ token, search, navigate, onSessionExpired }: 
 
   const startEditing = useCallback(() => setEditing(true), []);
 
-  if (rooms === null) {
+  if (rooms === null || hub === null) {
     return (
       <div id="base">
         <main className="waiting">Loading…</main>
@@ -76,11 +95,12 @@ export default function BasePage({ token, search, navigate, onSessionExpired }: 
   }
   return (
     <>
-      {/* ?core=down and ?automations=down show what no made-up event does */}
+      {/* ?core=down and ?automations=down show what is hoped to be seldom seen */}
       <TowerView
         rooms={rooms}
-        coreDown={search.get('core') === 'down'}
-        automationsDown={search.get('automations') === 'down'}
+        hub={hub}
+        coreDown={brokerDown || search.get('core') === 'down'}
+        automationsDown={rulesDown || search.get('automations') === 'down'}
         navigate={navigate}
         onEdit={startEditing}
       />
@@ -93,13 +113,16 @@ export default function BasePage({ token, search, navigate, onSessionExpired }: 
   );
 }
 
-type Props = { rooms: RoomDefinition[]; coreDown: boolean; automationsDown: boolean; navigate: (to: string) => void; onEdit: () => void };
+type Props = { rooms: RoomDefinition[]; hub: Hub; coreDown: boolean; automationsDown: boolean; navigate: (to: string) => void; onEdit: () => void };
 
 /** The empty elements the tower is drawn into. React leaves them alone afterwards: tower.ts fills and changes them. */
-const TowerView = memo(function TowerView({ rooms, coreDown, automationsDown, navigate, onEdit }: Props) {
+const TowerView = memo(function TowerView({ rooms, hub, coreDown, automationsDown, navigate, onEdit }: Props) {
   const go = useRef(navigate);
   go.current = navigate;
-  useEffect(() => startTower(demoData({ coreDown, automationsDown }), rooms, (address) => go.current(address)), [rooms, coreDown, automationsDown]);
+  useEffect(
+    () => startTower(nothingKnown({ coreDown, automationsDown }), rooms, hub, (address) => go.current(address)).stop,
+    [rooms, hub, coreDown, automationsDown],
+  );
 
   return (
     <div id="base">
@@ -115,7 +138,7 @@ const TowerView = memo(function TowerView({ rooms, coreDown, automationsDown, na
         <nav>
           <button type="button" id="issues" />
           <button type="button" id="skybtn" title="Sky: follows Budapest time" />
-          <button type="button" id="live" className="active" title="Pause or play the simulation">
+          <button type="button" id="live" className="active" title="Pause or play what happens">
             Live
           </button>
           <button type="button" id="log">
@@ -136,7 +159,6 @@ const TowerView = memo(function TowerView({ rooms, coreDown, automationsDown, na
         <div id="tower" />
       </main>
       <footer>
-        <span className="demo">Demo</span>
         <button type="button" id="map">
           Map
         </button>

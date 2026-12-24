@@ -1,7 +1,8 @@
-import { type HubEvent, type RoomKey, STATES, type TowerData } from './demo.ts';
+import { type HubEvent, type RoomKey, STATES, type TowerData } from './data.ts';
 import type { Point } from './layout.ts';
+import type { Reading } from './reading.ts';
 import type { Route } from './routes.ts';
-import { at, dot, fromSeed, ivory, night, path, rect, repeat, steel, txt } from './svg.ts';
+import { at, dot, escaped, fromSeed, ivory, night, path, rect, repeat, steel, txt } from './svg.ts';
 import type { Tower } from './tower.ts';
 
 /** Draws what is inside a room of width `w` and height `h`; its floor is at `F`. */
@@ -16,10 +17,10 @@ export type RoomDrive = {
   tick?: (dt: number) => void;
   /** Something happened anywhere in the hub. */
   happened?: (event: HubEvent) => void;
-  /** A light has reached this room. */
+  /** A light has reached this room: a real event it listens to, or a rule's action. */
   arrive?: (event: HubEvent) => void;
-  /** Whether a made-up event would get in the way of what is replayed here. */
-  busy?: (event: HubEvent) => boolean;
+  /** The hub has told something new of the room; null when it does not answer. */
+  learn?: (known: never) => void;
   /** Drops what is under way, because a rule is about to be acted out alone. */
   reset?: () => void;
   replays?: () => Replays | null;
@@ -37,6 +38,12 @@ export type RoomDefinition = {
   about: string;
   /** The page of the admin app the room stands for. */
   page?: string;
+  /** The service of the hub behind it, when that is called something else. */
+  service?: string;
+  /** What it asks the hub. */
+  reading?: Reading;
+  /** Which of the journal's entries are about it, when not all of its service's are. */
+  isAbout?: (event: HubEvent) => boolean;
   /** A whole floor of this height. Without it the room takes half a floor. */
   height?: number;
   /** The color of the back wall. */
@@ -57,8 +64,18 @@ export type RoomDefinition = {
   drive?: (tower: Tower) => RoomDrive;
 };
 
+/** What a room is read out as: its name, its line and how it is. */
+export function labelOf({ rooms }: TowerData, key: RoomKey): string {
+  const { name, sign, lamp } = rooms[key];
+  return [name, sign, STATES[lamp]].filter(Boolean).join(', ');
+}
+/** The lamp of a room or part, found again by its key when it changes. */
+export const lampOf = ({ rooms }: TowerData, key: RoomKey, x: number, y: number, r: number) =>
+  dot(x, y, r, '', `class="lamp ${rooms[key].lamp}" data-lamp="${key}"`);
+
 /** What makes a group a room one can open, by tap or by keyboard. */
-export const openable = (key: RoomKey, label: string) => `id="room-${key}" class="room" data-key="${key}" tabindex="0" role="button" aria-label="${label}"`;
+export const openable = (key: RoomKey, label: string) =>
+  `id="room-${key}" class="room" data-key="${key}" tabindex="0" role="button" aria-label="${escaped(label)}"`;
 
 /** The frame around a room and its back wall: panels, wainscot, a shadow under the ceiling. */
 function walls(w: number, h: number, color: string): string {
@@ -90,16 +107,16 @@ function floorAndBar(w: number, h: number): string {
 
 /** A room in its place: walls, floor and title bar around what is drawn inside. */
 export function shell(data: TowerData, room: RoomDefinition, x: number, y: number, w: number, h: number): string {
-  const { name, sign, lamp } = data.rooms[room.key];
+  const { name, sign } = data.rooms[room.key];
   const s =
     walls(w, h, room.wall ?? 'url(#wall)') +
     fromSeed(room.seed ?? seedOf(room.key), () => room.art(data)(w, h, h - 6)) +
     floorAndBar(w, h) +
     txt(7, 11, name, ivory, room.nameSize ?? 9.2, 'start', 700) +
-    txt(w - 14, 10.8, sign, '#d2d7e9', 7.7, 'end', 500, 'class="room-sign"') +
-    dot(w - 7, 7.4, 2.6, '', `class="lamp ${lamp}"`) +
+    txt(w - 14, 10.8, escaped(sign), '#d2d7e9', 7.7, 'end', 500, `class="room-sign" data-sign="${room.key}"`) +
+    lampOf(data, room.key, w - 7, 7.4, 2.6) +
     rect(0, 0, w, h, 'transparent', 2.4, 'class="hit"');
-  return at(x, y, s, openable(room.key, `${name}, ${STATES[lamp]}`));
+  return at(x, y, s, openable(room.key, labelOf(data, room.key)));
 }
 const seedOf = (key: string) => [...key].reduce((sum, letter) => sum * 31 + letter.charCodeAt(0), 7) % 2147483646 || 1;
 

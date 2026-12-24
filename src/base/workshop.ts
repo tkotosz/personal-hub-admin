@@ -1,8 +1,12 @@
-import { exampleEvent, type HubEvent, STATES, type TowerData } from './demo.ts';
+import { exampleEvent, type HubEvent, type TowerData } from './data.ts';
 import { $, set } from './dom.ts';
+import { sayIn } from './entries.ts';
 import { clockFace, lampFix, person, terminal, wire } from './figures.ts';
 import { CORE_TOP, directLead, localLeads, type Point } from './layout.ts';
-import { at, brassLight, cls, coral, dot, gold, ivory, lilac, night, paper, path, rect, repeat, steel, steelLight, teal, txt } from './svg.ts';
+import { at, brassLight, cls, coral, dot, escaped, gold, ivory, lilac, night, paper, path, rect, repeat, steel, steelLight, teal, txt } from './svg.ts';
+import { lampOf } from './room.ts';
+import { lastRun, type Rules } from './parts.ts';
+import type { Action, Run } from './runs.ts';
 import type { Tower } from './tower.ts';
 
 export function dispenser() {
@@ -175,7 +179,7 @@ export function workshopArt() {
 }
 
 export function workshopBoard(data: TowerData) {
-  const message = data.automationsDown ? 'Offline' : data.rooms.automations.sign;
+  const message = data.automationsDown ? 'Offline' : escaped(data.rooms.automations.sign);
   const brackets = [77, 243]
     .map((x) => rect(x - 2, 94, 4, 8, 'url(#liftColumn)') + rect(x - 5, 93, 10, 2.5, 'url(#socketSteel)', 0.7) + rect(x - 3, 98, 6, 2, 'url(#copper)', 0.6))
     .join('');
@@ -186,7 +190,9 @@ export function workshopBoard(data: TowerData) {
     rect(60, 101, 200, 14, '#0d1018', 1) +
     rect(60, 101, 200, 14, 'url(#boardPixels)', 1) +
     [58.5, 261.5].map((x) => dot(x, 103, 0.65, steelLight) + dot(x, 113, 0.65, steelLight)).join('');
-  const lettering = txt(160, 111.7, message, data.automationsDown ? coral : gold, 10.4, 'middle', 700, 'id="rule-status"');
+  const lettering =
+    txt(160, 111.7, message, data.automationsDown ? coral : gold, 10.4, 'middle', 700, 'id="rule-status" data-fit="184" data-size="10.4"') +
+    lampOf(data, 'automations', 254, 108.2, 2.2);
   return at(20, CORE_TOP, brackets + frame + lettering, 'id="workshop-board" pointer-events="none"');
 }
 
@@ -202,13 +208,70 @@ export function gear(x: number, y: number, teeth: number) {
   return at(x, y, cls(teeth === 18 ? 'drive-wheel' : 'idler', teeth === 18 ? wheel : '<g transform="rotate(15)">' + wheel + '</g>'));
 }
 
+/** What the machine acts out: a rule's run, as it was or made up. */
+type Job = {
+  from: string | null;
+  by: Run['by'];
+  /** The rule's name, for a real run. */
+  name: string | null;
+  match: boolean;
+  wait: boolean;
+  fail: boolean;
+  actions: Action[];
+  simulated: boolean;
+  text: string;
+  followUp: boolean;
+};
+const NOTIFY: Action = { kind: 'notify' };
+const ARCHIVE: Action = { kind: 'direct', tool: 'mail_archive', to: 'mail' };
+function exampleJob({ from, kind, text, followUp = false }: HubEvent): Job {
+  return {
+    from,
+    by: kind === 'clock' || kind === 'manual' ? kind : 'event',
+    name: null,
+    match: kind !== 'skip',
+    wait: kind === 'wait',
+    fail: kind === 'fail',
+    actions: kind === 'multi' ? [ARCHIVE, NOTIFY] : [NOTIFY],
+    simulated: true,
+    text: kind === 'clock' ? 'Lunch reminder' : kind === 'manual' ? 'Manual test notification' : text,
+    followUp,
+  };
+}
+/** More actions than this are not told apart any more. */
+const ACTIONS = 3;
+function jobOf(run: Run, simulated = false): Job {
+  const fail = run.result === 'failed';
+  return {
+    from: run.from,
+    by: run.by,
+    name: run.rule,
+    match: run.result !== 'nothing',
+    wait: run.waited && !fail && run.actions.length > 0,
+    fail,
+    actions: run.actions.length > 0 ? run.actions.slice(0, ACTIONS) : [NOTIFY],
+    simulated,
+    text: run.rule,
+    followUp: false,
+  };
+}
+/** Runs that wait for the machine; of more, the older ones without a failure are left out. */
+const WAITING = 2;
+/** A rule's notification waits for the machine to send it off, but not longer than this. */
+const HELD = 20_000;
+/** Its run is told a moment after it. */
+const RUN_COMES = 6500;
+
 export function workshopDrive(tower: Tower) {
   const room = $('#control-room');
-  const queue: HubEvent[] = [],
-    parked: { event: HubEvent; remaining: number; lift: number }[] = [];
+  const queue: Job[] = [],
+    parked: { job: Job; remaining: number; lift: number }[] = [];
+  const held: { event: HubEvent; age: number }[] = [];
+  let last: Run | null = null,
+    idle = 0;
   const rack = $('#parked-capsule'),
     meter = $('#delay-meter');
-  const status = $('#rule-status');
+  const status = $<SVGTextElement>('#rule-status');
   const capsule = $('#capsule');
   const light = $('#chamber-light'),
     charge = $('#charge-bar'),
@@ -224,7 +287,8 @@ export function workshopDrive(tower: Tower) {
     sent = 0;
   function showStatus(message: string) {
     if (status.textContent === message) return;
-    status.textContent = message;
+    idle = 0;
+    sayIn(status, message);
     if (!tower.reduced) {
       status.getAnimations().forEach((animation) => animation.cancel());
       status.animate(
@@ -283,38 +347,64 @@ export function workshopDrive(tower: Tower) {
     $('.lens-carriage').removeAttribute('transform');
     $('#manual-key').removeAttribute('transform');
     grip(0);
-    showStatus(tower.data.rooms.automations.sign);
+    showStatus(tower.data.rooms.automations.sign || 'Automations');
   }
-  function failure(active: boolean) {
-    room.classList.toggle('failed', active);
-    const r = tower.data.rooms.automations;
-    r.lamp = active ? 'fail' : 'ok';
-    r.why = active ? 'The mail rule failed. No notification was sent.' : undefined;
-    set($('#room-automations'), 'aria-label', `Control Room · Automations, ${STATES[r.lamp]}`);
-    tower.refreshIssues();
-  }
+  const failure = (active: boolean) => room.classList.toggle('failed', active);
   function finish(message: string) {
     queue.shift();
     reset(false);
     showStatus(message);
   }
-  function dispatch(action: string, event: HubEvent) {
-    if (action === 'archive') {
-      tower.spawn({ type: 'mail.archive', from: 'automations', to: ['mail'], direct: true, output: true, text: 'Archive the processed email' });
-    } else {
-      tower.spawn({
-        type: 'automations.notification.requested',
-        from: 'automations',
-        to: ['notifier'],
-        output: true,
-        text: event.kind === 'clock' ? 'Lunch reminder' : event.kind === 'manual' ? 'Manual test notification' : 'New utility bill · notify you',
-      });
-    }
+  /** Sends off what a rule does. A real notification is an event of its own, which has waited for this. */
+  function dispatch(action: Action, job: Job) {
+    if (action.kind === 'direct') {
+      const text = action.tool.replaceAll('_', ' ');
+      if (action.to === null || !tower.has(action.to)) return;
+      const type = /archive/.test(action.tool) ? 'mail.archive' : 'automations.tool.called';
+      tower.spawn({ type, from: 'automations', to: [action.to], direct: true, output: true, text, simulated: job.simulated, unwritten: !job.simulated });
+    } else if (job.simulated) {
+      tower.spawn({ type: 'automations.notification.requested', from: 'automations', to: ['notifier'], output: true, text: job.text, simulated: true });
+    } else if (held.length > 0) letGo();
+  }
+  const letGo = () => tower.spawn({ ...held.shift()!.event, output: true });
+  /** Keeps a rule's notification until the machine sends it off. */
+  function hold(event: HubEvent) {
+    held.push({ event, age: 0 });
+  }
+  function tickHeld(dt: number) {
+    for (const item of held) item.age += dt;
+    const busy = queue.length > 0 || parked.length > 0;
+    if (held.length > 0 && held[0].age > (busy ? HELD : RUN_COMES)) letGo();
   }
   function enqueue(event: HubEvent) {
-    queue.push(event);
+    // A real event that rules listen to shows up as a run, when one of them did something with it.
+    if (!event.simulated || event.kind === undefined) return;
+    queue.push(exampleJob(event));
     // In the delay demo a newsletter follows the bill through the same broker.
     if (event.followUp) tower.spawn(exampleEvent('skip'));
+  }
+  /** Acts out a rule that ran. */
+  function act(run: Run, event: HubEvent) {
+    if (run.result === 'failed') tower.record(event);
+    if (run.result === 'running') return;
+    if (run.result !== 'nothing' || last === null) last = run;
+    queue.push(jobOf(run));
+    while (queue.length > WAITING + 1) {
+      const spare = queue.findIndex((job, i) => i > 0 && !job.fail);
+      if (spare < 0) break;
+      queue.splice(spare, 1);
+    }
+  }
+  /** What the hub knows of the rules has changed. */
+  function learn() {
+    last ??= tower.data.known.automations ? lastRun(tower.data.known.automations as Rules) : null;
+    if (queue.length === 0 && parked.length === 0) showStatus(tower.data.rooms.automations.sign || 'Automations');
+  }
+  function again(): boolean {
+    if (last === null || tower.data.coreDown || tower.data.automationsDown) return false;
+    reset();
+    queue.push(jobOf(last, true));
+    return true;
   }
 
   // The rack owns its own timer. Only the final lift shares the output lane.
@@ -322,14 +412,14 @@ export function workshopDrive(tower: Tower) {
     if (!parked.length) return;
     for (const item of parked) item.remaining = Math.max(0, item.remaining - dt);
     const item = parked[0];
-    const outletBusy = queue.length && elapsed > 2200 && queue[0].kind !== 'skip';
+    const outletBusy = queue.length && elapsed > 2200 && queue[0].match;
     if (!item.remaining && (item.lift || !outletBusy)) item.lift += dt;
     const rise = clamp(item.lift / 600);
     const send = clamp((item.lift - 600) / 1300);
     set(rack, 'opacity', 1);
     set(meter, 'opacity', 1);
     set(meter, 'width', (50 * item.remaining) / 6000);
-    set($('#parked-color'), 'fill', send ? gold : (tower.colorOf(item.event.from) ?? teal));
+    set($('#parked-color'), 'fill', send ? gold : (tower.colorOf(item.job.from ?? '') ?? teal));
     set($('#pause-mark'), 'opacity', send ? 0 : 1);
     set($('#resume-mark'), 'opacity', send ? 1 : 0);
     const output = send ? receive(send, false) : null;
@@ -345,8 +435,7 @@ export function workshopDrive(tower: Tower) {
       set(rack, 'opacity', 0);
       set(meter, 'opacity', 0);
       receive(0, true);
-      dispatch('notify', item.event);
-      failure(false);
+      for (const action of item.job.actions) dispatch(action, item.job);
       if (!queue.length) showStatus('Delayed action sent');
     }
   }
@@ -354,13 +443,19 @@ export function workshopDrive(tower: Tower) {
   // When the simulation pauses both clocks stop together.
   function tick(dt: number) {
     tickRack(dt);
-    if (!queue.length) return;
-    const event = queue[0],
-      kind = event.kind;
+    tickHeld(dt);
+    if (!queue.length) {
+      // After a while the board says again what there is.
+      idle += dt;
+      if (idle > 5000 && !parked.length) showStatus(tower.data.rooms.automations.sign || 'Automations');
+      return;
+    }
+    const job = queue[0];
+    const { by, match, wait, fail, actions, name } = job;
     elapsed += dt;
     // A local trigger travels to the terminal first. Broker signals arrive
     // there via the main packet simulation, so they can start forming at once.
-    const lead = localLeads[kind ?? ''];
+    const lead = localLeads[by];
     const travel = lead && !tower.reduced ? 550 : 0;
     if (lead && elapsed < travel) {
       const along = (elapsed / travel) * (lead.length - 1);
@@ -370,8 +465,8 @@ export function workshopDrive(tower: Tower) {
         [u, v] = lead[i + 1];
       move(spark, x + (u - x) * k, y + (v - y) * k);
       set(spark, 'opacity', 1);
-      if (kind === 'manual') move($('#manual-key'), 0, 3 * Math.sin((Math.PI * elapsed) / travel));
-      showStatus(kind === 'clock' ? 'Time due' : 'Manual request');
+      if (by === 'manual') move($('#manual-key'), 0, 3 * Math.sin((Math.PI * elapsed) / travel));
+      showStatus(name ?? (by === 'clock' ? 'Time due' : 'Manual request'));
       return;
     }
     set(spark, 'opacity', 0);
@@ -381,19 +476,17 @@ export function workshopDrive(tower: Tower) {
     const input = ramp(0, 480),
       belt = ramp(480, 1150),
       scan = ramp(1630, 1650);
-    const match = kind !== 'skip';
     const lowered = Math.min(ramp(1630, 400), 1 - ramp(2820, 460));
     const turn = scan * scan * (3 - 2 * scan);
     const forming = ramp(-480, 400);
     if (t < 600) release(tower.reduced ? 0 : Math.min(ramp(-130, 180), 1 - ramp(350, 200)), 1 - ramp(0, 440));
     let x = 82 + 78 * belt;
     let y = 145 + 43 * input * input;
-    let color = tower.colorOf(event.from) ?? gold,
+    let color = tower.colorOf(job.from ?? '') ?? gold,
       stamped = false,
       size = forming;
     room.classList.add('running');
-    if (t < 0) showStatus('Forming capsule');
-    else if (t < 1630) showStatus(kind === 'clock' ? 'Time due' : kind === 'manual' ? 'Manual request' : 'Event received');
+    if (t < 1630) showStatus(name ?? (t < 0 ? 'Forming capsule' : by === 'clock' ? 'Time due' : by === 'manual' ? 'Manual request' : 'Event received'));
     else if (t < 3280) showStatus(t < 2820 ? 'Checking rules' : match ? 'Rule matched' : 'No match');
     if (!tower.reduced) {
       wheels.forEach((el) => set(el, 'transform', `rotate(${turn * 360})`));
@@ -412,50 +505,48 @@ export function workshopDrive(tower: Tower) {
       y += drop * 39;
       size = 1 - drop;
       if (t >= 4380) {
-        tower.record({ from: 'automations', to: [], local: true, type: 'demo.noMatch', text: 'No rule matched · no action' });
-        return finish('No action needed');
+        return finish('Nothing to do');
       }
     } else if (t >= 3280) {
       if (t < 4220) showStatus('Matched · sorting');
       x += 74 * ramp(3280, 940);
-      if (kind === 'wait' && t >= 4220) {
+      if (wait && t >= 4220) {
         const lower = ramp(4220, 600);
         y += 30 * lower;
         if (!tower.reduced) grip(6 + 30 * lower);
         showStatus('Parking capsule');
         if (lower === 1) {
-          parked.push({ event, remaining: 6000, lift: 0 });
+          parked.push({ job, remaining: 6000, lift: 0 });
           finish('On hold · belt ready');
           tickRack(0);
           return;
         }
       } else if (t >= 4220) {
-        const actions = kind === 'multi' ? ['archive', 'notify'] : ['notify'];
         const index = Math.min(actions.length - 1, Math.floor((t - 4220) / 2100));
         const action = actions[index];
         const press = 4220 + index * 2100;
         if (!tower.reduced) grip(9 * Math.sin(ramp(press, 660) * Math.PI));
-        if (kind === 'fail' && t >= press + 350) {
-          if (!room.classList.contains('failed')) failure(true);
+        const direct = action.kind === 'direct';
+        if (fail && t >= press + 350) {
+          failure(true);
           showStatus('Action failed');
           if (t >= press + 2700) {
-            tower.spawn({ type: 'automations.run.finished', from: 'automations', to: [], text: 'Mail rule failed · notification skipped' });
-            return finish('Last run failed');
+            failure(false);
+            return finish(name === null ? 'Failed · simulated' : `Failed · ${name}`);
           }
         } else {
-          showStatus(action === 'archive' ? '1/2 · Direct to Mail' : index ? '2/2 · Notify via broker' : 'Notify via broker');
+          showStatus((actions.length > 1 ? `${index + 1}/${actions.length} · ` : '') + (direct ? action.tool.replaceAll('_', ' ') : 'Notify via broker'));
           stamped = t >= press + 330;
-          if (stamped) color = action === 'archive' ? teal : gold;
+          if (stamped) color = direct ? teal : gold;
           if (t >= press + 600 && sent === index) {
-            ({ x, y, size } = receive(ramp(press + 600, 1300), action === 'archive'));
+            ({ x, y, size } = receive(ramp(press + 600, 1300), direct));
           }
           if (t >= press + 1900 && sent === index) {
             receive(0, true);
-            dispatch(action, event);
+            dispatch(action, job);
             sent++;
             if (sent === actions.length) {
-              failure(false);
-              return finish(sent === 2 ? '2 actions sent' : 'Action sent');
+              return finish(actions.length > 1 ? `${actions.length} actions sent` : 'Action sent');
             }
           }
           if (sent > index) size = 0;
@@ -473,5 +564,5 @@ export function workshopDrive(tower: Tower) {
     set($('#stamp'), 'opacity', stamped ? 1 : 0);
     set($('#seam'), 'opacity', stamped ? 0 : 1);
   }
-  return { enqueue, tick, reset };
+  return { enqueue, act, hold, isHolding: () => held.length > 0, learn, again, tick, reset };
 }
