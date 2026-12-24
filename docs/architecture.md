@@ -16,7 +16,7 @@ sends the owner back through the login (`SessionExpired` from `src/api.ts`).
 The composed API holds only the services that are running. At start the shell asks the API for
 its root query and mutation fields (introspection, `src/available.ts`) and keeps them as the
 available set. `src/services.ts` names, per service, the root field that shows it runs, and the pages
-beside a service's main one (Coupons, nilmail, Daybreak, Tálválogató, Base): Apps shows a tile for each. Whatever
+beside a service's main one (Coupons, nilmail, Daybreak, Tálválogató, Wornways, Base): Apps shows a tile for each. Whatever
 belongs to a service that is not running is marked so (the Apps grid) or left out (Quick add,
 Edit Home's catalog); nothing asks a field the API does not have.
 
@@ -250,6 +250,23 @@ It fills the screen, in Hungarian and in its own light colors, and Close returns
 - **The widget `food.lunch`** ("Lunch") shows what is ordered, which is not the plan: the dishes of Teletál's confirmed
   orders, today's until 14:00, then the next lunch within two weeks. It opens `/food/lunches`, a dish its details.
 - The dishes, prices and photos are Teletál's: the tests and the mock use invented ones (`mock/lunch-dishes.ts`).
+
+## Wornways: the video editor
+
+`/wornways` (`src/wornways/`) is the web app of [Wornways](https://github.com/tkotosz/wornways), full screen, with the hub's
+activities as its only source. `?activity=<id>` opens it with one. Close goes back to the page it was opened from.
+
+- **The app is a dependency, not a copy.** `@tkotosz/wornways-embed` holds the built app and `serveWornways`, the host's side
+  of the conversation; the package is attached to every release of Wornways. Vite puts the app's files below `/wornways-app/`
+  (`vite.config.ts`), and the page shows them in a frame. An update of Wornways is a new version of this dependency.
+- **What it is given** (`api.ts`). The list has every activity with a route, by where it starts and ends (`Activity.ends`). A
+  file is downloaded by its path, when an activity is chosen; the newest few are fetched ahead.
+- **Two ways to make a video.** On the device, as on Wornways' site: the hub never sees that one. In the background: the
+  editor's settings go to `renderVideo`, and the hub notifies the owner when the video is in Videos.
+- **One version on both sides.** Videos look the same only with the same release of Wornways, so the background is off, and says
+  why, while `library.wornwaysVersion` is not the package's version. Update the wornways service and this dependency together.
+- **Kept in the browser:** the tracks read from the files. Logging out removes them.
+- **Its own security policy** (`nginx/wornways-headers.inc.template`): only the app itself may show it in a frame.
 
 ## Base: the hub as a tower
 

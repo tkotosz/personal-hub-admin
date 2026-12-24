@@ -43,7 +43,7 @@ when a release needs a new setting, container or event label, which then changes
 - Cookies for the browser tests: `mock-session=<id>` (a session of its own), `mock-fail=<operation>,…`
   (those operations answer an error: a failing service), `mock-missing=<field>,…` (those root
   fields are left out of the schema the app inspects: a service that is not running).
-- `/files/…`, `/ids/…`: uploads accepted, downloads answer a made-up file.
+- `/files/…`, `/ids/…`: uploads accepted, downloads answer a made-up file; an activity's (`mock/wornways.ts`) a made-up track.
 
 ## Layout
 
@@ -73,4 +73,6 @@ when a release needs a new setting, container or event label, which then changes
 - `useEffect` callbacks never return a value: `() => { scrollTo(0, 0); }`, not
   `() => scrollTo(0, 0)` (browsers' scroll methods return a Promise, which React takes for a
   clean-up and crashes on).
+- Wornways' version (`@tkotosz/wornways-embed`, a release's `wornways-embed.tgz`) and the one in the wornways service must be the
+  same, or the hub makes no videos for the editor: update them together.
 - Pin exact package and image versions. No real personal data in tests or mocks.

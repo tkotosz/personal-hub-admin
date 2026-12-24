@@ -87,7 +87,6 @@ const PAGES = [
   '/videos',
   '/videos?tab=deleted',
   '/videos?video=v1',
-  '/videos?new',
   '/mail',
   '/mail?message=m1',
   '/agents',
@@ -167,6 +166,7 @@ test("Apps opens the pages beside a service's main one", async (t) => {
     ['Daybreak', /\/morning$/, page.getByRole('button', { name: 'Close Daybreak' })],
     ['nilmail', /\/mail\/sort$/, page.getByRole('button', { name: 'Close nilmail' })],
     ['Tálválogató', /\/lunch$/, page.getByRole('button', { name: 'Tálválogató bezárása' })],
+    ['Wornways', /\/wornways$/, page.frameLocator('iframe').getByRole('button', { name: 'Close and go back to Personal Hub' })],
     ['Base', /\/base$/, page.getByRole('button', { name: 'Close Base' })],
   ]) {
     await page.goto(APP + '/apps');

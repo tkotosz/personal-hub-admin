@@ -42,6 +42,7 @@ const SortingPage = lazy(() => import('../mail/sort/SortingPage.tsx'));
 const DecisionsPage = lazy(() => import('../decisions/DecisionsPage.tsx'));
 const LunchPage = lazy(() => import('../lunch/LunchPage.tsx'));
 const BasePage = lazy(() => import('../base/BasePage.tsx'));
+const WornwaysPage = lazy(() => import('../wornways/WornwaysPage.tsx'));
 // on its own: it brings the barcode library
 const CouponPages = lazy(() => import('../brain/CouponPages.tsx'));
 
@@ -61,8 +62,8 @@ export type PageProps = {
   onSessionExpired: () => void;
 };
 
-/** Pages outside the shell, full screen, each with a close button that leads back to Home. */
-const FULL_SCREEN = ['/morning', '/mail/sort', '/lunch', '/base'];
+/** Pages outside the shell, full screen, each with a close button that leads back to Home (Wornways: to where it was opened). */
+const FULL_SCREEN = ['/morning', '/mail/sort', '/lunch', '/base', '/wornways'];
 
 /** When the owner last opened Notifications: newer ones light the tab's dot. */
 const SEEN = 'notifications.seen';
@@ -90,10 +91,10 @@ export function Shell({ token, profile, onSignOut, onSessionExpired }: Props) {
 
   const navigate = useCallback((to: string) => {
     if (to === '/' && FULL_SCREEN.includes(location.pathname)) {
-      if (history.state?.fromHome) return history.back();
+      if (history.state?.from === '/') return history.back();
       history.replaceState(null, '', to);
     } else {
-      history.pushState(FULL_SCREEN.includes(to) && location.pathname === '/' ? { fromHome: true } : null, '', to);
+      history.pushState({ from: location.pathname }, '', to);
     }
     setPath(location.pathname);
     setSearch(location.search);
@@ -179,6 +180,13 @@ export function Shell({ token, profile, onSignOut, onSessionExpired }: Props) {
     return (
       <AvailableContext.Provider value={available}>
         <Suspense fallback={<main className="centered muted">Loading Base…</main>}><BasePage {...page} /></Suspense>
+      </AvailableContext.Provider>
+    );
+  }
+  if (path === '/wornways') {
+    return (
+      <AvailableContext.Provider value={available}>
+        <Suspense fallback={<main className="centered muted">Loading Wornways…</main>}><WornwaysPage {...page} /></Suspense>
       </AvailableContext.Provider>
     );
   }

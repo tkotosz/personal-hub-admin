@@ -68,6 +68,10 @@ type Activity {
   """
   weather: ActivityWeather
   """
+  Where it started and ended, read once from the original file soon after it came in; null without positions (indoors), and until then.
+  """
+  ends: ActivityEnds
+  """
   The activity on Garmin Connect, Strava and Ride with GPS, where the hub knows its id there.
   """
   links: ActivityLinks!
@@ -5693,6 +5697,10 @@ type Library {
   activityCount: Int!
   lastSyncAt: DateTime
   lastSyncError: String
+  """
+  The release of Wornways that makes the videos, e.g. 0.15.0.
+  """
+  wornwaysVersion: String!
 }
 
 """
@@ -5746,6 +5754,19 @@ type LibraryPayload {
 enum ActivitySource {
   GARMIN
   STRAVA_EXPORT
+}
+
+type ActivityEnds {
+  start: ActivityPlace!
+  end: ActivityPlace!
+}
+
+"""
+In degrees.
+"""
+type ActivityPlace {
+  latitude: Float!
+  longitude: Float!
 }
 
 enum SummitKind {
@@ -8354,4 +8375,12 @@ input RenderVideoInput {
   Asked for by an automation, not by hand: the admin app deletes the video after it is shared.
   """
   automatic: Boolean = false
+  """
+  Notify the owner when the video is ready, or that it could not be made.
+  """
+  notify: Boolean = false
+  """
+  The time zone whose days and times count, e.g. Europe/Budapest (default: UTC).
+  """
+  timeZone: String
 }

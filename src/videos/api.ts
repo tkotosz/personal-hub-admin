@@ -43,11 +43,14 @@ export type RenderRequest = {
   preset?: string;
   from?: string;
   to?: string;
-  sports?: string[];
+  activityIds?: string[];
   durationSeconds?: number;
   size?: string;
+  camera?: string;
   settings?: { name: string; value: string }[];
-  share?: boolean;
+  timeZone?: string;
+  /** Notify the owner when it is ready, or could not be made. */
+  notify?: boolean;
 };
 
 /** The presets the CLI offers (docs/render-settings.md in Wornways). */
@@ -140,18 +143,6 @@ async function videoMutation(token: string, name: 'deleteVideo' | 'restoreVideo'
 
 export const deleteVideo = (token: string, id: string) => videoMutation(token, 'deleteVideo', id);
 export const restoreVideo = (token: string, id: string) => videoMutation(token, 'restoreVideo', id);
-
-/** "name=value" lines → settings; empty lines are skipped. */
-export function parseSettingLines(text: string): { name: string; value: string }[] {
-  return text
-    .split('\n')
-    .map((line) => line.trim())
-    .filter((line) => line !== '')
-    .map((line) => {
-      const at = line.indexOf('=');
-      return at < 0 ? { name: line.replace(/^--/, ''), value: 'true' } : { name: line.slice(0, at).trim().replace(/^--/, ''), value: line.slice(at + 1).trim() };
-    });
-}
 
 /** 18.2 → "18 s", 75 → "1:15". */
 export function videoLength(seconds: number): string {

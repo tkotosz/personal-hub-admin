@@ -304,6 +304,11 @@ function OpenedActivity({ id, token, navigate, onSessionExpired, onRenamed }: { 
     <>
       {back}
       <PageHead title={activity.name} sub={`${sportName(activity.sport)} · ${new Date(activity.startedAt).toLocaleString('en-GB', { dateStyle: 'full', timeStyle: 'short' })}`}>
+        {activity.ends !== null && activity.filePath !== null && (
+          <button className="btn" onClick={() => navigate(`/wornways?activity=${encodeURIComponent(activity.id)}`)}>
+            Make a video
+          </button>
+        )}
         <button className="btn" onClick={() => setEditing({ name: activity.name, description: activity.description })}>
           Rename
         </button>

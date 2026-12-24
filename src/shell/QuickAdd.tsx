@@ -9,7 +9,7 @@ const ENTRIES: { service: ServiceId; title: string; description: string; to: str
   { service: 'food', title: 'Meal', description: 'what you ate today', to: '/food' },
   { service: 'inventory', title: 'Inventory item', description: 'something you own, with its purchase', to: '/inventory?new' },
   { service: 'media', title: 'Media entry', description: 'a film, book, game or series', to: '/media?new' },
-  { service: 'wornways', title: 'Replay video', description: 'of an activity', to: '/videos?new' },
+  { service: 'wornways', title: 'Replay video', description: 'of your activities', to: '/wornways' },
   { service: 'files', title: 'Upload a file', description: 'into your inbox', to: '/browse?path=inbox&upload' },
   { service: 'bills', title: 'Bill by hand', description: 'one that came on paper', to: '/bills?new' },
 ];
