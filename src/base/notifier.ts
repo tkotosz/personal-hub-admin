@@ -2,7 +2,7 @@ import type { TowerData } from './data.ts';
 import { $, set } from './dom.ts';
 import { ROOF } from './layout.ts';
 import { at, brassLight, dot, escaped, night, oval, path, rect, repeat, steel, steelLight, txt, W } from './svg.ts';
-import { labelOf, lampOf, openable } from './room.ts';
+import { alarmOf, labelOf, lampOf, openable } from './room.ts';
 import type { Tower } from './tower.ts';
 
 // A swinging bronze bell mounted on the right lift's machinery cabinet.
@@ -27,6 +27,8 @@ export function dispatchArt(data: TowerData) {
     rect(-22, -13, 44, 14, 'url(#socketSteel)', 1.5, 'stroke="#161726"') +
     rect(-19, -11.5, 38, 10.5, night, 1) +
     rect(-18.5, -11, 37, 9.5, 'url(#copper)', 1) +
+    rect(-18.5, -11, 37, 9.5, 'none', 1, 'class="plaque"') +
+    alarmOf(-22, -13, 44, 14, 1.5) +
     dot(-16, -6.5, 0.9, '#653729') +
     lampOf(data, 'notifier', 16, -6.5, 1.5) +
     txt(0, -3.6, label, '#ffe2a6', 6.4, 'middle', 800, `data-sign="notifier" ${fit}`) +

@@ -121,6 +121,10 @@ test('Base: rooms show what the hub tells of them, with the entries of the journ
   const page = await openApp(t, { path: '/base' });
   page.setDefaultTimeout(5000);
   await page.locator('[data-sign="brain"]').getByText('1 183 memories').waitFor({ state: 'attached' });
+  // A small part with trouble glows, and the pad says how many sources fail.
+  await page.locator('#room-sync[data-health="warn"] .pad-sign').first().getByText('1 failing').waitFor();
+  assert.ok(await page.locator('#room-sync .alarm').isVisible());
+  assert.ok(!(await page.locator('#room-shares .alarm').isVisible()));
   await openPart(page, 'room-inventory');
   for (const text of ['380 items', 'Cordless drill', 'Purchase created: Example Tools']) await details(page).getByText(text).first().waitFor();
   await details(page).getByRole('button', { name: 'All of it in the Journal' }).click();

@@ -73,6 +73,10 @@ export function labelOf({ rooms }: TowerData, key: RoomKey): string {
 export const lampOf = ({ rooms }: TowerData, key: RoomKey, x: number, y: number, r: number) =>
   dot(x, y, r, '', `class="lamp ${rooms[key].lamp}" data-lamp="${key}"`);
 
+/** The glowing edge of a small part, there only while something is wrong with it. Its room says so (`data-health`). */
+export const alarmOf = (x: number, y: number, w: number, h: number, r: number) =>
+  `<g class="alarm">${rect(x - 2, y - 2, w + 4, h + 4, 'none', r + 2, 'class="halo"')}${rect(x, y, w, h, 'none', r)}</g>`;
+
 /** What makes a group a room one can open, by tap or by keyboard. */
 export const openable = (key: RoomKey, label: string) =>
   `id="room-${key}" class="room" data-key="${key}" tabindex="0" role="button" aria-label="${escaped(label)}"`;

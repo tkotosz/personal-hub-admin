@@ -120,6 +120,21 @@ describe('what the rooms make of their answers', () => {
     expect(flatsOf([])).toEqual([]);
   });
 
+  it('says on the pad how many sources fail, in red once it has been a day', () => {
+    const source = (name: string, hours?: number) => ({
+      name,
+      enabled: true,
+      status: { failingSince: hours === undefined ? null : new Date(Date.now() - hours * 3_600_000).toISOString(), lastProblem: null },
+    });
+    const { sign, trouble } = READINGS.sync!;
+    const known = (...sources: object[]) => ({ sources, items: [] });
+    expect(sign(known(source('a'), source('b')))).toBe('2 sources');
+    expect(trouble!(known(source('a')))).toBeNull();
+    expect(sign(known(source('a'), source('b', 2)))).toBe('1 failing');
+    expect(trouble!(known(source('b', 2)))?.lamp).toBe('warn');
+    expect(trouble!(known(source('b', 2), source('c', 30)))?.lamp).toBe('fail');
+  });
+
   it('drops what a source is about', () => {
     expect(cargoOf('Along the river', 'YOUTUBE')).toBe('video');
     expect(cargoOf('City Journal', 'FEED')).toBe('news');

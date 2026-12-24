@@ -109,16 +109,21 @@ const sync = reading<Sources>({
     );
     return { sources: syncSources.nodes, items: syncItems.nodes };
   },
-  sign: ({ sources }) => counted(sources.filter(({ enabled }) => enabled).length, 'source'),
+  sign(known) {
+    const failing = failingOf(known).length;
+    return failing > 0 ? `${failing} failing` : counted(known.sources.filter(({ enabled }) => enabled).length, 'source');
+  },
+  // A source tries again by itself. One that has failed for a day needs the owner.
   trouble: (known) =>
     trouble(
-      'warn',
+      failingOf(known).some(({ status }) => Date.now() - Date.parse(status.failingSince!) > DAY) ? 'fail' : 'warn',
       failingOf(known).map(
         ({ name, status }) =>
           `${escaped(name)}: ${escaped(status.lastProblem?.message ?? 'it does not answer.')} ${escaped(status.lastProblem?.whatToDo ?? '')}`,
       ),
     ),
   details: (known) =>
+    facts([[known.sources.filter(({ enabled }) => enabled).length, 'Sources on']]) +
     rows(
       'Failing',
       failingOf(known).map(({ id, name, status }) => row(`/sources?source=${id}`, name, `Since ${when(status.failingSince!)}`)),

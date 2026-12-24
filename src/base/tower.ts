@@ -472,7 +472,9 @@ export function startTower(data: TowerData, arrangement: RoomDefinition[], hub: 
         for (const el of document.querySelectorAll(`[data-lamp="${key}"]`)) set(el, 'class', 'lamp ' + lamp);
       }
       const el = document.getElementById('room-' + key);
-      if (el !== null) set(el, 'aria-label', labelOf(data, key));
+      if (el === null) continue;
+      set(el, 'aria-label', labelOf(data, key));
+      set(el, 'data-health', room.lamp);
     }
     shown.refreshIssues();
     shown.refresh();

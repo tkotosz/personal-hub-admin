@@ -2,7 +2,7 @@ import type { Entry, HubEvent, RoomKey, TowerData } from './data.ts';
 import { $, set } from './dom.ts';
 import { lampFix, person } from './figures.ts';
 import { MACHINES, machineX } from './layout.ts';
-import { labelOf, lampOf, openable } from './room.ts';
+import { alarmOf, labelOf, lampOf, openable } from './room.ts';
 import { at, brassLight, coral, dot, escaped, gold, ivory, lilac, night, oval, paper, path, rand, rect, repeat, steel, steelLight, teal, txt } from './svg.ts';
 import type { Tower } from './tower.ts';
 
@@ -114,6 +114,7 @@ export function basementRoom(data: TowerData, ground: number) {
       '<svg x="107" y="4" width="195" height="18" overflow="hidden">' +
       txt(0, 12, '', ivory, 9, 'start', 600, 'id="journal-line"') +
       '</svg>' +
+      alarmOf(0, 0, 308, 26, 3) +
       lampOf(data, 'journal', 302, 4.5, 1.6) +
       rect(0, 0, 308, 26, 'transparent', 3, 'class="hit"'),
     room('journal'),
@@ -198,6 +199,7 @@ export function basementRoom(data: TowerData, ground: number) {
         txt(0, 9.5, data.rooms[key].name, night, key === 'preferences' ? 6.7 : 8, 'middle', 800) +
         panels[key] +
         rect(-21, 69.6, 42, 5.6, night, 1) +
+        alarmOf(-26, 0, 52, 76, 3) +
         lampOf(data, key, -17.5, 72.4, 1.5) +
         txt(1.5, 74.3, escaped(data.rooms[key].sign), '#ffdf9a', 5, 'middle', 700, `data-sign="${key}" data-fit="32" data-size="5"`) +
         rect(-27, -1, 54, 78, 'transparent', 2, 'class="hit"'),
