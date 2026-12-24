@@ -6,6 +6,8 @@ import { ErrorNote, Rows } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
 import { getBurned, getDay, getTable, removeMeal, saveMeal, type Burned, type DayDish, type FoodDay, type FoodTable, type LineInput, type Meal, type MealKind } from './api.ts';
 import { leftOf, leftText, targetOf } from './balance.ts';
+import type { LunchKey } from './lunches.ts';
+import { LunchSheet } from './LunchSheet.tsx';
 import { MealSheet } from './MealSheet.tsx';
 import { amountText, kcalText, MEAL_NAMES, MEALS, missingText, plain, timesText } from './words.ts';
 
@@ -21,6 +23,8 @@ export function DayView({ token, search, navigate, onSessionExpired }: PageProps
   const [burned, setBurned] = useState<Burned | undefined>(undefined);
   const [table, setTable] = useState<FoodTable | null>(null);
   const [telling, setTelling] = useState<MealKind | null>(null);
+  const [looking, setLooking] = useState<LunchKey | null>(null);
+  const lookAt = (code: string, of: string = day) => setLooking({ day: of, code });
 
   const hasBurned = useAvailable().queries.has('burnedDays');
 
@@ -68,7 +72,7 @@ export function DayView({ token, search, navigate, onSessionExpired }: PageProps
       </div>
       <ErrorNote message={telling === null ? error : null} onRetry={() => void reload()} />
       {current === null && error === null && <p className="muted">Loading…</p>}
-      {current !== null && day > now && <Coming dishes={current.ordered} />}
+      {current !== null && day > now && <Coming dishes={current.ordered} onLook={lookAt} />}
       {current !== null && day <= now && (
         <>
           <Eaten day={current.eaten} burned={burned} now={now} />
@@ -80,12 +84,14 @@ export function DayView({ token, search, navigate, onSessionExpired }: PageProps
               waiting={kind === 'LUNCH' && mealOf(kind) === undefined ? current.ordered : []}
               busy={busy}
               onTell={() => void open(kind)}
+              onLook={lookAt}
               onAte={(dishes) => void change(() => saveMeal(token, day, kind, dishes.map(({ code }) => ({ dishCode: code, dishDay: day, amount: 1 }))))}
               onNothing={() => void change(() => saveMeal(token, day, kind, []))}
             />
           ))}
         </>
       )}
+      {looking !== null && <LunchSheet lunch={looking} token={token} onSessionExpired={onSessionExpired} onClose={() => setLooking(null)} />}
       {telling !== null && table !== null && current !== null && (
         <MealSheet
           day={day}
@@ -147,12 +153,14 @@ type MealCardProps = {
   waiting: DayDish[];
   busy: boolean;
   onTell: () => void;
+  /** Opens the details of a dish that was ordered: for this day, or for another. */
+  onLook: (code: string, day?: string) => void;
   onAte: (dishes: DayDish[]) => void;
   onNothing: () => void;
 };
 
 /** One meal of the day: what it was, what was ordered for it, or that nobody told of it yet. */
-function MealCard({ kind, meal, waiting, busy, onTell, onAte, onNothing }: MealCardProps) {
+function MealCard({ kind, meal, waiting, busy, onTell, onLook, onAte, onNothing }: MealCardProps) {
   const name = MEAL_NAMES[kind];
   const isKnown = meal !== undefined || waiting.length > 0;
   return (
@@ -166,7 +174,7 @@ function MealCard({ kind, meal, waiting, busy, onTell, onAte, onNothing }: MealC
       </div>
       {waiting.length > 0 && (
         <>
-          <Rows empty="" rows={dishRows(waiting)} />
+          <Rows empty="" rows={dishRows(waiting, onLook)} />
           <p className="muted empty">Ordered, not eaten yet.</p>
           <div className="opts">
             <button className="btn primary" disabled={busy} onClick={() => onAte(waiting)}>
@@ -196,6 +204,7 @@ function MealCard({ kind, meal, waiting, busy, onTell, onAte, onNothing }: MealC
             title: line.usualMealId === null ? line.name : timesText(line.amount, line.name),
             sub: [line.dishCode, line.usualMealId === null && line.amount !== null && line.unit !== null ? amountText(line.amount, line.unit) : null].filter((part) => part !== null).join(' · ') || undefined,
             end: line.values === null ? '?' : kcalText(line.values.kcal),
+            onOpen: line.dishCode === null ? undefined : () => onLook(line.dishCode!, line.dishDay ?? undefined),
           }))}
         />
       )}
@@ -205,16 +214,16 @@ function MealCard({ kind, meal, waiting, busy, onTell, onAte, onNothing }: MealC
 }
 
 /** A day to come: only what was ordered for it is known. */
-function Coming({ dishes }: { dishes: DayDish[] }) {
+function Coming({ dishes, onLook }: { dishes: DayDish[]; onLook: (code: string) => void }) {
   return (
     <section className="card" aria-label="Ordered">
       <h2>Lunch</h2>
-      <Rows empty="Nothing ordered" rows={dishRows(dishes)} />
+      <Rows empty="Nothing ordered" rows={dishRows(dishes, onLook)} />
     </section>
   );
 }
 
-const dishRows = (dishes: DayDish[]) =>
+const dishRows = (dishes: DayDish[], onLook: (code: string) => void) =>
   dishes.map((dish) => ({
     key: dish.code,
     lead: dish.photo === null ? undefined : <img className="thumb" src={dish.photo} alt="" loading="lazy" />,
@@ -222,4 +231,5 @@ const dishRows = (dishes: DayDish[]) =>
     title: dish.name,
     sub: dish.quantity === 1 ? dish.code : `${dish.code} · ${plain(dish.quantity)} portions`,
     end: dish.kcal === null ? undefined : kcalText(dish.kcal),
+    onOpen: () => onLook(dish.code),
   }));

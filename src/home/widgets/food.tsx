@@ -40,7 +40,7 @@ export const foodWidgets = [
     query: orderedDaysQuery,
     variables: (_option, now) => orderedWindow(now),
     draw: (data, _option, now) => <LunchRows data={data} now={now} />,
-    link: () => '/lunch',
+    link: () => '/food/lunches',
   }),
   defineWidget<LunchAnswer>({
     // From when sync had the menus: saved layouts keep it by this id.

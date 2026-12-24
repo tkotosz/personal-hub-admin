@@ -203,12 +203,16 @@ trailer lead here, and so do the trailers in the list of movies waited for.
 ## Food: what was eaten
 
 `/food` (`src/food/`) shows a day (`?day=2027-01-04`) with its meals and their calories, `/food/weeks` a week with the
-12 up to it (what lunch cost, and the average of the days with every meal entered: `weeks.ts`), `/food/table` the owner's own
-table of foods and the usual meals made of them, `/food/goal` how much they want to eat. A day to come shows only what is ordered for it.
+12 up to it (what lunch cost, and the average of the days with every meal entered: `weeks.ts`), `/food/lunches` every
+lunch ordered from Teletál (`?lunch=2027-01-04/P` opens one), `/food/table` the owner's own table of foods and the usual
+meals made of them, `/food/goal` how much they want to eat. A day to come shows only what is ordered for it.
 
 - **Today's ordered lunch waits until it was eaten**: the day shows its dishes with "Ate it", and it counts from then on,
   one portion of each dish. A past day's lunch counts by itself when nobody told of it (food decides that). What nobody
   told of is named, so a day half entered does not look like a day of eating little.
+- **A lunch** is one dish of one day (`lunches.ts`), not a dish by its name: a menu for the whole day is called the same
+  every time, so its courses are shown and searched too (food's `foodLunches`). Its details open from the list, the day
+  and the widget.
 - **A usual meal is one line**, "2 × Coffee", not its foods; tapped again in the sheet it is one more of it.
 - **A meal keeps the calories it was entered with.** The sheet sends a meal as a whole, so a line whose food was
   corrected or removed since goes back with values of its own (`draftOf` in `draft.ts`), not with the new ones.
@@ -244,7 +248,7 @@ It fills the screen, in Hungarian and in its own light colors, and Close returns
 - **The widget** `sync.lunch` (sync had the menus once, and saved layouts keep an id) counts the planned days of the week
   the page opens on. Only the count is kept on the device.
 - **The widget `food.lunch`** ("Lunch") shows what is ordered, which is not the plan: the dishes of Teletál's confirmed
-  orders, today's until 14:00, then the next lunch within two weeks.
+  orders, today's until 14:00, then the next lunch within two weeks. It opens `/food/lunches`, a dish its details.
 - The dishes, prices and photos are Teletál's: the tests and the mock use invented ones (`mock/lunch-dishes.ts`).
 
 ## Base: the hub as a tower

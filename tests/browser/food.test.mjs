@@ -148,3 +148,45 @@ test('a food is added, corrected and removed, and made part of a usual meal', as
   await sheet.getByRole('button', { name: 'Close' }).click();
   await noScreenError(page, 'foods');
 });
+
+test('a lunch is found by a course, opened, and leads to its day', async (t) => {
+  const page = await openApp(t, { path: '/food/lunches' });
+  const list = region(page, 'Lunches');
+  const rows = list.locator('.rows .r');
+  await rows.first().waitFor();
+  assert.equal(await rows.count(), 30);
+  await list.getByRole('button', { name: 'Show more' }).click();
+  await rows.nth(30).waitFor();
+  assert.equal(await rows.count(), 60);
+
+  await list.getByRole('searchbox').fill('no such thing');
+  await list.getByText('No lunch has these words.').waitFor();
+  await list.getByRole('searchbox').fill('LAZAC zoldseg');
+  await rows.first().waitFor();
+  for (const text of await rows.allTextContents()) assert.match(text, /lazac/i);
+  await rows.first().click();
+  await page.waitForURL(/\/food\/lunches\?lunch=\d{4}-\d\d-\d\d\/Z1[01]$/);
+  const sheet = page.getByRole('dialog');
+  await sheet.getByText('21.5 g protein, 40 g carbohydrate, 12 g fat').first().waitFor();
+  await sheet.getByText('Ingredients').first().waitFor();
+  await sheet.getByRole('button', { name: 'Close' }).click();
+  await sheet.waitFor({ state: 'detached' });
+  assert.equal(await list.getByRole('searchbox').inputValue(), 'LAZAC zoldseg', 'the words stay');
+  await rows.first().click();
+  await sheet.getByRole('button', { name: 'Open the day' }).click();
+  await page.waitForURL(/\/food\?day=/);
+  await noScreenError(page, 'food');
+});
+
+test("a dish of the day opens its details; one that was never ordered says so", async (t) => {
+  const page = await openApp(t, { path: '/food' });
+  await region(page, 'Lunch').locator('.rows .r').first().click();
+  const sheet = page.getByRole('dialog');
+  await sheet.getByText('Allergens').first().waitFor();
+  await sheet.getByRole('button', { name: 'Close' }).click();
+  await region(page, 'Lunch').getByRole('button', { name: 'Ate it' }).click();
+  await region(page, 'Lunch').getByText('1 portion').first().click();
+  await sheet.getByText('Allergens').first().waitFor();
+  await page.goto(new URL('/food/lunches?lunch=2027-01-05/X9', page.url()).href);
+  await sheet.getByText('Nothing with the code X9 was ordered for').waitFor();
+});

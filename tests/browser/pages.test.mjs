@@ -61,6 +61,8 @@ const PAGES = [
   '/food?day=2027-01-04',
   '/food/weeks',
   '/food/weeks?week=2027-01-04',
+  '/food/lunches',
+  '/food/lunches?lunch=2027-01-05/Z10',
   '/food/table',
   '/food/goal',
   '/photos',
