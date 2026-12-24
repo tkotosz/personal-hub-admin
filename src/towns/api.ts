@@ -11,7 +11,9 @@ export type Town = {
 
 export type TownVisit = { activity: { id: string; name: string; sport: string }; enteredAt: string; isFirst: boolean };
 
-export type VisitedTown = Town & { visitCount: number; firstVisitAt: string; lastVisitAt: string; visits: TownVisit[] };
+export type VisitedTown = Town & { visitCount: number; firstVisitAt: string; lastVisitAt: string };
+
+export type OpenedTown = VisitedTown & { visits: TownVisit[] };
 
 /** A town as an activity went into it. */
 export type EnteredTown = { town: Town; enteredAt: string; isFirst: boolean };
@@ -19,6 +21,7 @@ export type EnteredTown = { town: Town; enteredAt: string; isFirst: boolean };
 export type TownsStatus = { countries: { country: string; towns: number; refreshedAt: string }[] };
 
 const TOWN = 'id name country';
+const VISITED = `${TOWN} visitCount firstVisitAt lastVisitAt`;
 /** What an activity's `towns` are asked for. */
 export const ENTERED = `town { ${TOWN} } enteredAt isFirst`;
 
@@ -27,16 +30,29 @@ export async function loadTowns(token: string): Promise<{ towns: VisitedTown[]; 
   return graphql(
     token,
     `query Towns {
-      towns { ${TOWN} visitCount firstVisitAt lastVisitAt visits { activity { id name sport } enteredAt isFirst } }
+      towns { ${VISITED} }
       townsStatus { countries { country towns refreshedAt } }
     }`,
   );
 }
 
+/** One town with its visits, and its border; null: no activity went through it. */
+export async function loadTown(token: string, id: string): Promise<{ town: OpenedTown; borders: Borders } | null> {
+  const { town } = await graphql<{ town: (OpenedTown & { shape: number[][] }) | null }>(
+    token,
+    `query Town($id: ID!) { town(id: $id) { ${VISITED} shape visits { activity { id name sport } enteredAt isFirst } } }`,
+    { id },
+  );
+  return town && { town, borders: new Map([[town.id, polygons(town.shape)]]) };
+}
+
 export type Ring = [longitude: number, latitude: number][];
 
-/** The towns' borders by id, for the map: asked for apart from the list, which need not wait for them. */
-export async function loadBorders(token: string): Promise<Map<string, Ring[][]>> {
+/** Towns' borders by id. */
+export type Borders = Map<string, Ring[][]>;
+
+/** The towns' borders, for the map: asked for apart from the list, which need not wait for them. */
+export async function loadBorders(token: string): Promise<Borders> {
   const { towns } = await graphql<{ towns: { id: string; shape: number[][] }[] }>(token, 'query TownBorders { towns { id shape } }');
   return new Map(towns.map((t) => [t.id, polygons(t.shape)]));
 }

@@ -23,6 +23,8 @@ const visited = TOWNS.map(({ visits, ...town }) => ({
 
 export const towns = () => [...visited].sort((a, b) => b.firstVisitAt.localeCompare(a.firstVisitAt));
 
+export const town = (_: unknown, { id }: { id: string }) => visited.find((t) => t.id === id) ?? null;
+
 export const activityTowns = () => visited.slice(0, 3).map((town, i) => ({ town, enteredAt: town.lastVisitAt, isFirst: i === 1 }));
 
 export const townsStatus = () => ({

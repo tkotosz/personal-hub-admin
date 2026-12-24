@@ -4,7 +4,7 @@ import { count, sportName } from '../ui/format.ts';
 import { MapBox, type LoadMap } from '../ui/MapBox.tsx';
 import { Back, Chips, ErrorNote, PageHead, Pill } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
-import { countryName, inOrder, loadBorders, loadTowns, newPerYear, townPath, yearOf, type Order, type Ring, type Town, type TownsStatus, type VisitedTown } from './api.ts';
+import { countryName, inOrder, loadBorders, loadTown, loadTowns, newPerYear, townPath, yearOf, type Borders, type OpenedTown, type Order, type Town, type TownsStatus, type VisitedTown } from './api.ts';
 
 const ORDERS: { value: Order; label: string }[] = [
   { value: 'newest', label: 'Newest' },
@@ -15,13 +15,17 @@ const ORDERS: { value: Order; label: string }[] = [
 const date = (moment: string) => new Date(moment).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const times = (n: number) => (n === 1 ? '1 visit' : `${count(n)} visits`);
 
-type Borders = Map<string, Ring[][]>;
+/** Towns: the list, or an opened one (`?town=<id>`). */
+export function TownsPage(props: PageProps) {
+  const id = props.search.get('town');
+  return id === null ? <EveryTown {...props} /> : <OneTown key={id} id={id} {...props} />;
+}
 
 /**
- * Towns: the towns and villages the activities went through, filled with color on a map and as a list
- * (`?order=`, `?year=`: the ones new in it), and an opened one (`?town=<id>`) with its visits.
+ * The towns and villages the activities went through, filled with color on a map and as a list
+ * (`?order=`, `?year=`: the ones new in it).
  */
-export function TownsPage({ token, search, navigate, onSessionExpired }: PageProps) {
+function EveryTown({ token, search, navigate, onSessionExpired }: PageProps) {
   const { error, run } = useApi(onSessionExpired);
   const [loaded, setLoaded] = useState<{ towns: VisitedTown[]; townsStatus: TownsStatus } | null>(null);
   const [borders, setBorders] = useState<Borders | null>(null);
@@ -41,18 +45,6 @@ export function TownsPage({ token, search, navigate, onSessionExpired }: PagePro
   const chosen = useMemo(() => (all === undefined ? [] : year === null ? all : all.filter((t) => yearOf(t) === year)), [all, year]);
   const shown = useMemo(() => inOrder(chosen, order), [chosen, order]);
   const open = useCallback((id: string) => navigate(townPath(id)), [navigate]);
-
-  const openedId = search.get('town');
-  if (openedId !== null) {
-    const town = all?.find((t) => t.id === openedId);
-    return (
-      <>
-        <Back to="/towns" label="Towns" navigate={navigate} />
-        <ErrorNote message={error} onRetry={() => void load()} />
-        {all !== undefined && (town === undefined ? <p className="error" role="alert">Not a town you were in.</p> : <OpenedTown town={town} borders={borders} navigate={navigate} />)}
-      </>
-    );
-  }
 
   const show = (next: { order?: Order; year?: number | null }) => {
     const wanted = { order, year, ...next };
@@ -118,7 +110,23 @@ function perCountry(towns: VisitedTown[]): string {
   return `${total}: ${[...counts].sort((a, b) => b[1] - a[1]).map(([country, n]) => `${count(n)} in ${countryName(country)}`).join(', ')}`;
 }
 
-function OpenedTown({ town, borders, navigate }: { town: VisitedTown; borders: Borders | null; navigate: (to: string) => void }) {
+/** An opened town with its visits: asked for alone, as the visits of every town take seconds. */
+function OneTown({ id, token, navigate, onSessionExpired }: PageProps & { id: string }) {
+  const { error, run } = useApi(onSessionExpired);
+  const [opened, setOpened] = useState<{ town: OpenedTown; borders: Borders } | null | undefined>(undefined);
+  const load = useCallback(() => run(async () => setOpened(await loadTown(token, id))), [run, token, id]);
+  useEffect(() => void load(), [load]);
+  return (
+    <>
+      <Back to="/towns" label="Towns" navigate={navigate} />
+      <ErrorNote message={error} onRetry={() => void load()} />
+      {opened === null && <p className="error" role="alert">Not a town you were in.</p>}
+      {opened && <TownWithVisits {...opened} navigate={navigate} />}
+    </>
+  );
+}
+
+function TownWithVisits({ town, borders, navigate }: { town: OpenedTown; borders: Borders; navigate: (to: string) => void }) {
   const alone = useMemo(() => [town], [town]);
   const stay = useCallback(() => {}, []);
   return (
