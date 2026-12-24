@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { shortDay } from '../ui/days.ts';
+import { shortDay, today } from '../ui/days.ts';
 import { ErrorNote, Sheet } from '../ui/parts.tsx';
 import type { DayDish, FoodTable, LineInput, Meal, MealKind } from './api.ts';
 import { dishLine, draftKcal, draftOf, foodLine, inputsOf, lineKcal, matches, onceLine, usualMealLines, type DraftLine } from './draft.ts';
@@ -12,7 +12,7 @@ const UNIT_SIGNS = { GRAM: 'g', PIECE: 'pcs', PORTION: 'portion' };
 type Props = {
   day: string;
   kind: MealKind;
-  /** The meal as it is; none when nobody told of it yet. */
+  /** The meal as it is; none when nobody told of it yet: a lunch then starts with what was ordered. */
   meal: Meal | undefined;
   dishes: DayDish[];
   table: FoodTable;
@@ -25,7 +25,7 @@ type Props = {
 
 /** Tells what a meal was: its lines, then what can be added to it, the usual meals first. */
 export function MealSheet({ day, kind, meal, dishes, table, busy, error, onClose, onSave, onForget }: Props) {
-  const [lines, setLines] = useState<DraftLine[]>(() => (meal === undefined ? [] : draftOf(meal, table)));
+  const [lines, setLines] = useState<DraftLine[]>(() => (meal !== undefined ? draftOf(meal, table) : kind === 'LUNCH' ? dishes.map((dish) => dishLine(dish, day)) : []));
   const [words, setWords] = useState('');
   const [name, setName] = useState('');
   const [kcal, setKcal] = useState('');
@@ -85,7 +85,7 @@ export function MealSheet({ day, kind, meal, dishes, table, busy, error, onClose
         )}
         {meal !== undefined && !meal.ordered && (
           <button className="btn quiet" disabled={busy} onClick={onForget}>
-            {kind === 'LUNCH' && dishes.length > 0 ? 'Back to what was ordered' : 'Not entered'}
+            {kind !== 'LUNCH' || dishes.length === 0 ? 'Not entered' : day === today() ? 'Not eaten yet' : 'Back to what was ordered'}
           </button>
         )}
       </div>

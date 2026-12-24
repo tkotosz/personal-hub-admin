@@ -1,6 +1,6 @@
 /**
  * The meals and the table of foods, one of each per mock session. All of it is invented. Yesterday has every meal,
- * today its ordered lunch only, and days before that nothing but lunches.
+ * today nothing yet but an ordered lunch, and days before that nothing but lunches.
  */
 import { addDays, today } from '../src/ui/days.ts';
 
@@ -54,7 +54,7 @@ export function foodMock(ordered: (day: string) => { dishes: Dish[] }) {
   const dayOf = (kitchen: Kitchen, day: string) => {
     const meals = KINDS.flatMap((kind) => {
       const told = kitchen.meals.get(`${day}/${kind}`);
-      const lines = told ?? (kind === 'LUNCH' && day <= today() ? ordered(day).dishes.map((dish) => dishLine(dish, day, 1)) : null);
+      const lines = told ?? (kind === 'LUNCH' && day < today() ? ordered(day).dishes.map((dish) => dishLine(dish, day, 1)) : null);
       if (lines === null) return [];
       const kcal = lines.some((line) => line.values === null) ? null : lines.reduce((sum, line) => sum + line.values!.kcal, 0);
       return [{ kind, ordered: told === undefined, lines, kcal }];

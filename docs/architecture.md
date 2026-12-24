@@ -206,8 +206,9 @@ trailer lead here, and so do the trailers in the list of movies waited for.
 12 up to it (what lunch cost, and the average of the days with every meal entered: `weeks.ts`), `/food/table` the owner's own
 table of foods and the usual meals made of them, `/food/goal` how much they want to eat. A day to come shows only what is ordered for it.
 
-- **An ordered lunch counts by itself**, one portion of each dish, until the owner tells otherwise. What nobody told of
-  is named, so a day half entered does not look like a day of eating little.
+- **Today's ordered lunch waits until it was eaten**: the day shows its dishes with "Ate it", and it counts from then on,
+  one portion of each dish. A past day's lunch counts by itself when nobody told of it (food decides that). What nobody
+  told of is named, so a day half entered does not look like a day of eating little.
 - **A meal keeps the calories it was entered with.** The sheet sends a meal as a whole, so a line whose food was
   corrected or removed since goes back with values of its own (`draftOf` in `draft.ts`), not with the new ones.
 - **The target** is what the owner usually burns (health's `burnedDays`: the average of the four full weeks before) and

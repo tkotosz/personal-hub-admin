@@ -4,9 +4,9 @@ import type { Burned } from './api.ts';
 import { CaloriesCard, type Calories } from './CaloriesCard.tsx';
 
 const now = new Date(2027, 0, 6, 15);
-const text = (day: Partial<Calories['foodDays'][0]>, burned?: Burned) => {
+const text = (day: Partial<Calories['foodDays'][0]>, burned?: Burned, foodOrderedDays?: Calories['foodOrderedDays']) => {
   const foodDay = { day: '2027-01-06', missing: [], complete: true, goal: -200, values: { kcal: 1500, protein: null, carbohydrate: null, fat: null }, ...day };
-  return renderToStaticMarkup(<CaloriesCard data={{ foodDays: [foodDay], burned }} now={now} />).replace(/<[^>]+>/g, '|').replace(/\|+/g, '|');
+  return renderToStaticMarkup(<CaloriesCard data={{ foodDays: [foodDay], foodOrderedDays, burned }} now={now} />).replace(/<[^>]+>/g, '|').replace(/\|+/g, '|');
 };
 const burned = { day: '2027-01-06', total: 1700, usual: 2400 };
 
@@ -25,6 +25,13 @@ it('shows what was eaten when the watch says nothing', () => {
 
 it('gives nothing left while the calories of something are not known', () => {
   expect(text({ complete: false }, burned)).toMatch(/^\|1,500 kcal eaten\|.*\|The calories of something are not known yet\|$/);
+});
+
+it('says that the ordered lunch waits, until it was eaten', () => {
+  expect(text({ missing: ['LUNCH', 'DINNER'] }, undefined, [{ kcal: 843.8 }])).toBe('|1,500 kcal eaten|Lunch, 844 kcal, not eaten yet|Dinner not entered yet|');
+  expect(text({ missing: ['LUNCH'] }, undefined, [{ kcal: null }])).toBe('|1,500 kcal eaten|Lunch not eaten yet|');
+  expect(text({ missing: ['LUNCH'] }, undefined, [])).toBe('|1,500 kcal eaten|Lunch not entered yet|');
+  expect(text({ missing: ['DINNER'] }, undefined, [{ kcal: 844 }])).toBe('|1,500 kcal eaten|Dinner not entered yet|');
 });
 
 it('names the day of an answer kept from before', () => {

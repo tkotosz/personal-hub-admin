@@ -14,7 +14,7 @@ export const foodWidgets = [
     title: 'Calories',
     description: 'What is left to eat today, what was eaten and burned so far',
     shape: 'visual',
-    query: 'query CaloriesToday($day: String!) { foodDays(from: $day, through: $day) { day missing complete goal values { kcal protein carbohydrate fat } } }',
+    query: 'query CaloriesToday($day: String!) { foodDays(from: $day, through: $day) { day missing complete goal values { kcal protein carbohydrate fat } } foodOrderedDays(from: $day, through: $day) { kcal } }',
     variables: (_option, now) => ({ day: today(now) }),
     // what is burned is health's: without it the card says what was eaten
     more: async (data, ask, _option, queries) => {
