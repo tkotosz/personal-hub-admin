@@ -133,7 +133,8 @@ export function mix(input: Story[], limit = 18) {
   const links = new Set<string>();
   const headlines = new Set<string>();
   const stories = input.filter((item) => {
-    const url = new URL(item.url);
+    // A film without a page of its own links into this app, by path only.
+    const url = new URL(item.url, 'https://hub.invalid');
     url.hash = '';
     for (const key of [...url.searchParams.keys()]) if (/^(utm_|fbclid$|gclid$)/i.test(key)) url.searchParams.delete(key);
     const title = item.section + ':' + item.title.toLowerCase().replace(/\s+/g, ' ').trim();
