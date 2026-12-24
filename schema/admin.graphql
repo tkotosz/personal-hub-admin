@@ -64,6 +64,10 @@ type Activity {
   """
   summits: [ActivitySummit!]!
   """
+  The towns and villages its track went inside the official border of, in the order entered; none for virtual rides and skiing.
+  """
+  towns: [ActivityTown!]!
+  """
   The weather it had, looked up once soon after it came in; null for virtual rides, indoors, and until then.
   """
   weather: ActivityWeather
@@ -251,6 +255,78 @@ type PeakCountry {
 }
 
 """
+A town or village with a local government of its own that the owner was in. The data is from OpenStreetMap (ODbL): whoever shows it names '© OpenStreetMap contributors'.
+"""
+type Town {
+  """
+  OpenStreetMap's id of it, e.g. relation/123.
+  """
+  id: ID!
+  name: String!
+  """
+  ISO code of its country, e.g. HU.
+  """
+  country: String!
+  """
+  Its border, simplified to about 100 meters, to draw it: closed rings, each a list latitude, longitude, latitude, …; a ring within another one is a hole.
+  """
+  shape: [[Float!]!]!
+  """
+  Activities that went through it.
+  """
+  visitCount: Int!
+  firstVisitAt: DateTime!
+  lastVisitAt: DateTime!
+  """
+  Newest first.
+  """
+  visits: [TownVisit!]!
+}
+
+"""
+A town an activity went through.
+"""
+type ActivityTown {
+  town: Town!
+  """
+  When it first went in.
+  """
+  enteredAt: DateTime!
+  """
+  Whether the owner had not been in it before.
+  """
+  isFirst: Boolean!
+}
+
+"""
+An activity that went through a town.
+"""
+type TownVisit {
+  activity: Activity!
+  enteredAt: DateTime!
+  isFirst: Boolean!
+}
+
+"""
+What the hub knows of OpenStreetMap's towns.
+"""
+type TownsStatus {
+  """
+  The countries whose towns were read (the setting PEAK_COUNTRIES), refreshed every 30 days.
+  """
+  countries: [TownCountry!]!
+}
+
+type TownCountry {
+  """
+  ISO code, e.g. HU.
+  """
+  country: String!
+  towns: Int!
+  refreshedAt: DateTime!
+}
+
+"""
 The weather along the track: averages of its start, every half an hour and its end. The data is from Open-Meteo (CC BY 4.0): whoever shows it names 'Weather data by Open-Meteo.com'.
 """
 type ActivityWeather {
@@ -356,6 +432,11 @@ type Query {
   """
   summits: [Summit!]!
   summitsStatus: SummitsStatus!
+  """
+  Every town the owner was in, the one entered first most recently at the top.
+  """
+  towns: [Town!]!
+  townsStatus: TownsStatus!
   titleTargets: [TitleTarget!]!
   """
   The decisions, newest first: in one state or any.

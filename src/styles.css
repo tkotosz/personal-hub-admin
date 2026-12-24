@@ -89,6 +89,8 @@ h2 { font-size: 17px; } h3 { font-size: 12px; text-transform: uppercase; letter-
 .pill { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--card2); white-space: nowrap; }
 .pill.mind { color: var(--mind, var(--muted)); background: color-mix(in srgb, var(--mind, var(--muted)) 16%, transparent); }
 .mind.owner { --mind: var(--accent); } .mind.claude { --mind: #c4a1ff; } .mind.chatgpt { --mind: #4ade80; } .mind.gemini { --mind: #60a5fa; }
+.pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.pills a.pill { color: inherit; font-size: 12px; padding: 5px 10px; } .pills a.pill.ok { color: var(--ok); }
 .pill.bad { color: var(--bad); } .pill.warn { color: var(--warn); } .pill.ok { color: var(--ok); }
 .ic { width: 24px; height: 24px; border-radius: 7px; display: inline-grid; place-items: center; font-size: 12px; flex: none; vertical-align: middle; }
 .form { display: grid; gap: 12px; margin-top: 10px; }
