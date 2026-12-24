@@ -1,4 +1,4 @@
-import { LngLatBounds, Map, Marker, setWorkerUrl } from 'maplibre-gl';
+import { LngLatBounds, Map, Marker, setWorkerUrl, type IControl } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 
@@ -112,7 +112,7 @@ export function showSummits(container: HTMLElement, summits: Place[], onOpen: (i
   return () => map.remove();
 }
 
-/** Fills the towns with color, their names and the lines of the counties on them; a tap on a town opens it. Gives what removes the map. */
+/** Fills the towns with color, their names and the lines of the counties (which a button hides) on them; a tap on a town opens it. Gives what removes the map. */
 export function showTowns(container: HTMLElement, towns: Area[], counties: Coordinate[][], onOpen: (id: string) => void, onFailed: () => void): () => void {
   const color = colorOf(container);
   const map = mapOf(container, towns.flatMap((t) => t.polygons.flatMap((p) => p[0])), onFailed);
@@ -133,7 +133,7 @@ export function showTowns(container: HTMLElement, towns: Area[], counties: Coord
       id: 'counties',
       type: 'line',
       source: 'counties',
-      layout: { 'line-join': 'round' },
+      layout: { 'line-join': 'round', visibility: countiesShown() ? 'visible' : 'none' },
       paint: { 'line-color': '#fff', 'line-opacity': 0.55, 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 0.7, 9, 1.6] },
     });
     if (map.getGlyphs() !== null) {
@@ -147,6 +147,7 @@ export function showTowns(container: HTMLElement, towns: Area[], counties: Coord
       });
     }
   });
+  if (counties.length > 0) map.addControl(countiesButton(map), 'top-right');
   map.on('click', (e) => {
     if (map.getLayer('towns') === undefined) return;
     const id: unknown = map.queryRenderedFeatures(e.point, { layers: ['towns'] })[0]?.properties.id;
@@ -156,6 +157,29 @@ export function showTowns(container: HTMLElement, towns: Area[], counties: Coord
   map.on('mouseleave', 'towns', () => void (map.getCanvas().style.cursor = ''));
 
   return () => map.remove();
+}
+
+/** Whether this device shows the lines of the counties: yes, until they are hidden. */
+const COUNTIES_HIDDEN = 'personal-hub.towns.counties-hidden';
+const countiesShown = () => localStorage.getItem(COUNTIES_HIDDEN) === null;
+
+/** Shows and hides the lines of the counties on the map as it is, without drawing it again. */
+function countiesButton(map: Map): IControl {
+  const box = document.createElement('div');
+  const button = document.createElement('button');
+  box.className = 'maplibregl-ctrl map-switch';
+  button.type = 'button';
+  button.textContent = 'Counties';
+  button.setAttribute('aria-pressed', String(countiesShown()));
+  button.addEventListener('click', () => {
+    if (countiesShown()) localStorage.setItem(COUNTIES_HIDDEN, '1');
+    else localStorage.removeItem(COUNTIES_HIDDEN);
+    button.setAttribute('aria-pressed', String(countiesShown()));
+    // not there yet while the map loads: it is then added as it should be
+    if (map.getLayer('counties') !== undefined) map.setLayoutProperty('counties', 'visibility', countiesShown() ? 'visible' : 'none');
+  });
+  box.append(button);
+  return { onAdd: () => box, onRemove: () => box.remove() };
 }
 
 const TITLES = { start: 'Start', finish: 'Finish', summit: 'Summit' };

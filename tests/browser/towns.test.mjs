@@ -57,6 +57,22 @@ test('towns: a tap on the map opens the town, and without the map the list still
   assert.equal(await without.getByRole('region', { name: 'Every town' }).locator('.r').count(), 4);
 });
 
+test('towns: the lines of the counties are switched off and on, and stay so', async (t) => {
+  const page = await openApp(t, { path: '/towns' });
+  const counties = page.getByRole('region', { name: 'Map of the towns' }).getByRole('button', { name: 'Counties' });
+  const is = async (pressed) => {
+    await page.locator(`.map-switch button[aria-pressed="${pressed}"]`).waitFor();
+  };
+  await is(true);
+  await counties.click();
+  await is(false);
+  await page.reload();
+  await is(false);
+  await counties.click();
+  await is(true);
+  assert.match(page.url(), /\/towns$/, 'the button opens no town under it');
+});
+
 test('an opened activity shows the towns it went through, the new ones marked', async (t) => {
   const page = await openApp(t);
   await page.goto(new URL('/activities?activity=a1', page.url()).href);

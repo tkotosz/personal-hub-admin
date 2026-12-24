@@ -195,6 +195,8 @@ div.w { cursor: pointer; }
 .track-marker.start { background: #fff; }
 .track-marker.finish { background: var(--activities); border-color: #fff; }
 .track-marker.summit { width: 18px; height: 16px; border: 0; border-radius: 0; background: #fff; box-shadow: none; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.map-switch button { border: 1px solid var(--line); background: var(--card); color: var(--muted); border-radius: 999px; padding: 6px 12px; font-size: 12px; }
+.map-switch button[aria-pressed='true'] { background: var(--text); color: #111; border-color: var(--text); font-weight: 600; }
 .empty-map { height: 80px; display: grid; place-items: center; font-size: 12px; }
 .stats { display: flex; gap: 16px; flex-wrap: wrap; }
 .stats div b { display: block; font-size: 15px; }
