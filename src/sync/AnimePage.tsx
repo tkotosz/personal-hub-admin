@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useAvailable } from '../available.ts';
 import type { PageProps } from '../shell/Shell.tsx';
+import { InnerLink } from '../ui/ActOnOpen.tsx';
 import { Back, ErrorNote, PageHead } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
 import {
@@ -86,7 +87,8 @@ export function AnimePage({ token, navigate, search, onSessionExpired }: PagePro
   const [retry, setRetry] = useState(0);
   const { run, error } = useApi(onSessionExpired);
   const add = useApi(onSessionExpired);
-  const canAdd = useAvailable().mutations.has('planAnime');
+  const available = useAvailable();
+  const canAdd = available.mutations.has('planAnime');
   const [listed, setListed] = useState<Listed>({});
   /** The one pressed last: what came of it is told in its day, as the list is long. */
   const [asked, setAsked] = useState<string>();
@@ -111,7 +113,9 @@ export function AnimePage({ token, navigate, search, onSessionExpired }: PagePro
   const nodes = data?.nodes ?? [];
   return <>
     <Back to="/sources" label="Sources" navigate={navigate} />
-    <PageHead title="Upcoming anime" sub="Starting in the next 30 days" />
+    <PageHead title="Upcoming anime" sub="Starting in the next 30 days">
+      {available.queries.has('animeSeason') && <InnerLink to="/anime" navigate={navigate} className="btn">Sort a season</InnerLink>}
+    </PageHead>
     <div className="form">
       <select aria-label="Which anime" value={list} onChange={e => setList(animeList(e.target.value))}>
         <option value="all">Everything</option><option value="planned">Planned only</option>

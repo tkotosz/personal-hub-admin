@@ -41,6 +41,7 @@ import { QuickAdd } from './QuickAdd.tsx';
 const MorningPage = lazy(() => import('../morning/MorningPage.tsx'));
 const SortingPage = lazy(() => import('../mail/sort/SortingPage.tsx'));
 const DecisionsPage = lazy(() => import('../decisions/DecisionsPage.tsx'));
+const SeasonPage = lazy(() => import('../anime/SeasonPage.tsx'));
 const LunchPage = lazy(() => import('../lunch/LunchPage.tsx'));
 const BasePage = lazy(() => import('../base/BasePage.tsx'));
 const WornwaysPage = lazy(() => import('../wornways/WornwaysPage.tsx'));
@@ -309,6 +310,12 @@ function Page({ page, name, onEditing }: { page: PageProps; name: string | null;
     return (
       <Suspense fallback={<p className="muted">Loading…</p>}>
         <DecisionsPage {...page} />
+      </Suspense>
+    );
+  if (path === '/anime')
+    return (
+      <Suspense fallback={<p className="muted">Loading…</p>}>
+        <SeasonPage {...page} />
       </Suspense>
     );
   const decision = decisionRoute(path);

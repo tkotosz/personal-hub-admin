@@ -78,6 +78,7 @@ const MORE_PAGES: AppPage[] = [
   { service: 'sync', name: 'Movie discoveries', sign: '✧', path: '/sources?movies=1', field: 'syncItems' },
   { service: 'sync', name: 'Upcoming releases', sign: '◷', path: '/sources?releases=HU', field: 'syncReleases' },
   { service: 'sync', name: 'Upcoming anime', sign: '❀', path: '/sources?anime=all', field: 'syncUpcomingAnime' },
+  { service: 'sync', name: 'Anime season', sign: '⇆', path: '/anime', field: 'animeSeason' },
   { service: 'journal', name: 'Base', sign: '♜\uFE0E', path: '/base', field: 'journalEvents' },
 ];
 
