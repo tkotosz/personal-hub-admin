@@ -454,6 +454,10 @@ type GarminStatus {
 
 type Query {
   """
+  What the owner's list says of an anime now, asked at MyAnimeList.
+  """
+  animeListEntry(malId: ID!): AnimeListEntryResult!
+  """
   Newest first. from is inclusive, to exclusive.
   """
   activities(first: Int = 20, after: String, from: DateTime, to: DateTime, sport: String): ActivityConnection!
@@ -985,6 +989,10 @@ type Query {
 }
 
 type Mutation {
+  """
+  Puts an anime on the owner's list at MyAnimeList as plan to watch, unless it is on it already.
+  """
+  planAnime(malId: ID!): PlanAnimePayload!
   """
   Names (and describes) an activity; the change goes to Strava and Ride with GPS too.
   """
@@ -8675,4 +8683,52 @@ input RenderVideoInput {
   The time zone whose days and times count, e.g. Europe/Budapest (default: UTC).
   """
   timeZone: String
+}
+
+"""
+Where an anime is on the owner's list at MyAnimeList.
+"""
+enum AnimeListStatus {
+  WATCHING
+  COMPLETED
+  ON_HOLD
+  DROPPED
+  PLAN_TO_WATCH
+}
+
+"""
+An anime on the owner's list.
+"""
+type AnimeListEntry {
+  """
+  MyAnimeList's number for the anime.
+  """
+  malId: ID!
+  status: AnimeListStatus!
+}
+
+type AnimeListEntryResult {
+  """
+  Null when the anime is not on the list, or when it could not be asked (`userErrors`).
+  """
+  entry: AnimeListEntry
+  """
+  Codes: INVALID, NOT_FOUND, NOT_CONNECTED (the owner connects or grants the account), UNAVAILABLE (try again later).
+  """
+  userErrors: [UserError!]!
+}
+
+type PlanAnimePayload {
+  """
+  What the list says now; null when nothing could be done (`userErrors`).
+  """
+  entry: AnimeListEntry
+  """
+  False when the anime was on the list already: it keeps the status it had.
+  """
+  added: Boolean!
+  """
+  Codes: INVALID, NOT_FOUND, NOT_CONNECTED (the owner connects or grants the account), UNAVAILABLE (try again later).
+  """
+  userErrors: [UserError!]!
 }

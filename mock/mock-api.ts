@@ -564,6 +564,11 @@ function mockSchema(): GraphQLSchema {
           guidanceOf(session).delete(input.memoryId);
           return { memoryId: input.memoryId, userErrors: [] };
         },
+        // Snow Town was watched long ago, which the upcoming anime don't tell
+        planAnime: (_: unknown, { malId }: { malId: string }) => malId === '903'
+          ? { entry: { malId, status: 'COMPLETED' }, added: false, userErrors: [] }
+          : malId === '904' ? { entry: null, added: false, userErrors: [{ path: ['malId'], code: 'UNAVAILABLE', message: 'MyAnimeList did not answer. Try again later.' }] }
+          : { entry: { malId, status: 'PLAN_TO_WATCH' }, added: true, userErrors: [] },
         chooseSyncReleaseName: (_: unknown, { input }: { input: { malId: string } }, { session }: Context) => {
           namedAnime.add(session);
           return { anime: { malId: input.malId }, userErrors: [] };
