@@ -9,22 +9,33 @@ import { planAnime } from '../sync/anime.ts';
 import { InnerLink } from '../ui/ActOnOpen.tsx';
 import { Chips, ErrorNote, Facts, PageHead, Sheet } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
-import { bringBackAnime, kindText, loadSeason, passAnime, seasonLabel, sourceText, startsText, which, type Season, type SeasonAnime } from './api.ts';
+import {
+  bringBackAnime, deleteDeck, kindText, loadDeck, loadDecks, loadSeason, passAnime, sourceText, startsText, which, type AnimeDeck, type SeasonAnime, type ToSort,
+} from './api.ts';
 
+const NEXT_SEASON = '/anime';
+const THIS_SEASON = '/anime?season=this';
+const deckAddress = (id: string) => `/anime?deck=${encodeURIComponent(id)}`;
 const SIDES = { left: 'Not for me', right: 'Watchlist' };
 const KEYS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up' } as const;
 /** An answer that did not work, for a card that waits again. */
 type Problem = { key: string; message: string };
 
 /**
- * `/anime`: the anime of the next season (`?season=this`: of this one) as a deck: right puts one on the
+ * `/anime`: the anime of the next season (`?season=this`: of this one) as a deck, and the decks made from
+ * other lists, such as a video's (`?deck=<id>`): right puts one on the
  * owner's list at MyAnimeList, left passes on it, up opens all there is to know. An answer can be undone for a
  * moment before it is sent (decisions/holding.ts), so what is undone never reaches MyAnimeList.
  */
 export default function SeasonPage(props: PageProps) {
-  const { search, navigate, onSessionExpired } = props;
-  const running = useAvailable().queries.has('animeSeason');
-  const season = which(search.get('season'));
+  const { token, search, navigate, onSessionExpired } = props;
+  const { queries } = useAvailable();
+  const deckId = search.get('deck') || null;
+  const running = queries.has(deckId === null ? 'animeSeason' : 'animeDeck');
+  /** The address of what is open, which is also the value of its tab. */
+  const open = deckId !== null ? deckAddress(deckId) : which(search.get('season')) === 'this' ? THIS_SEASON : NEXT_SEASON;
+  const [decks, setDecks] = useState<AnimeDeck[]>([]);
+  const list = useApi(onSessionExpired);
   const [held, setHeld] = useState<Held | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const expired = useRef(onSessionExpired);
@@ -50,24 +61,49 @@ export default function SeasonPage(props: PageProps) {
     };
   }, [answers]);
 
+  const latest = useRef(token);
+  latest.current = token;
+  const hasDecks = queries.has('animeDecks');
+  const readDecks = list.run;
+  const reload = useCallback(
+    () =>
+      readDecks(async () => {
+        // the answer still held may be the last one of its deck
+        await answers.flush();
+        setDecks(await loadDecks(latest.current));
+      }),
+    [readDecks, answers],
+  );
+  // A deck that is sorted has no tab any more once another one is opened.
+  useEffect(() => {
+    if (hasDecks) void reload();
+  }, [hasDecks, reload, open]);
+  // The deck that is open has its tab, also when it is sorted and so not in the list.
+  const [opened, setOpened] = useState<AnimeDeck | null>(null);
+  const tabs = opened === null || opened.id !== deckId || decks.some(({ id }) => id === deckId) ? decks : [opened, ...decks];
+
   return (
     <>
       <PageHead title="Anime season" sub="What to watch, from MyAnimeList" />
-      <Chips
-        label="Season"
-        value={season}
-        choices={[
-          { value: 'next', label: 'Next season' },
-          { value: 'this', label: 'This season' },
-        ]}
-        onChange={(chosen) => {
-          setProblem(null);
-          navigate(chosen === 'this' ? '/anime?season=this' : '/anime');
-        }}
-      />
+      <div className="anime-tabs">
+        <Chips
+          label="Season"
+          value={open}
+          choices={[
+            { value: NEXT_SEASON, label: 'Next season' },
+            { value: THIS_SEASON, label: 'This season' },
+            ...tabs.map(({ id, name }) => ({ value: deckAddress(id), label: name })),
+          ]}
+          onChange={(chosen) => {
+            setProblem(null);
+            navigate(chosen);
+          }}
+        />
+      </div>
+      <ErrorNote message={list.error} onRetry={() => void reload()} />
       <ErrorNote message={problem?.message ?? null} />
       {running ? (
-        <Deck key={season} {...props} season={season} answers={answers} held={held} problem={problem} onAnswer={() => setProblem(null)} />
+        <Deck key={open} {...props} deckId={deckId} onDeck={setOpened} answers={answers} held={held} problem={problem} onAnswer={() => setProblem(null)} />
       ) : (
         <p className="muted">Not available: Anime is not running.</p>
       )}
@@ -75,12 +111,13 @@ export default function SeasonPage(props: PageProps) {
   );
 }
 
-function Deck({ token, navigate, onSessionExpired, season, answers, held, problem, onAnswer }: PageProps & {
-  season: 'next' | 'this'; answers: Holding; held: Held | null; problem: Problem | null; onAnswer: () => void;
+function Deck({ token, search, navigate, onSessionExpired, deckId, onDeck, answers, held, problem, onAnswer }: PageProps & {
+  deckId: string | null; onDeck: (deck: AnimeDeck) => void; answers: Holding; held: Held | null; problem: Problem | null; onAnswer: () => void;
 }) {
+  const season = which(search.get('season'));
   const { error, run } = useApi(onSessionExpired);
   const back = useApi(onSessionExpired);
-  const [data, setData] = useState<Season | null>(null);
+  const [data, setData] = useState<ToSort | null>(null);
   /** The anime still in the deck, the top one first. */
   const [order, setOrder] = useState<SeasonAnime[]>([]);
   const [passed, setPassed] = useState<SeasonAnime[]>([]);
@@ -99,13 +136,14 @@ function Deck({ token, navigate, onSessionExpired, season, answers, held, proble
       run(async () => {
         // an answer still on its way, given on the other tab, changes what is left
         await answers.flush();
-        const found = await loadSeason(latest.current, season);
+        const found = await (deckId === null ? loadSeason(latest.current, season) : loadDeck(latest.current, deckId));
         setData(found);
+        if (found.deck !== null) onDeck(found.deck);
         setOrder(found.toDecide);
         setPassed(found.passed);
         setTurn((n) => n + 1);
       }),
-    [run, answers, season],
+    [run, answers, season, deckId, onDeck],
   );
   useEffect(() => void load(), [load]);
 
@@ -123,11 +161,11 @@ function Deck({ token, navigate, onSessionExpired, season, answers, held, proble
   }, [problem, putBack]);
 
   if (data === null) return error === null ? <p className="muted">Loading…</p> : <ErrorNote message={error} onRetry={() => void load()} />;
-  if (data.season === null) {
+  if (data.name === null) {
     const [refused] = data.userErrors;
     return (
       <>
-        <ErrorNote message={refused?.message ?? 'MyAnimeList could not be read.'} onRetry={() => void load()} />
+        <ErrorNote message={refused?.message ?? 'MyAnimeList could not be read.'} onRetry={refused?.code === 'NOT_FOUND' ? undefined : () => void load()} />
         {refused?.code === 'NOT_CONNECTED' && (
           <p>
             <InnerLink to="/connections" navigate={navigate} className="btn">
@@ -160,10 +198,10 @@ function Deck({ token, navigate, onSessionExpired, season, answers, held, proble
   return (
     <>
       <p className="muted deck-count" aria-live="polite">
-        {seasonLabel(data.season)} · {order.length} to decide
+        {data.name} · {order.length} to decide
       </p>
       {top === undefined ? (
-        <p className="muted">Nothing left to decide in this season.</p>
+        <p className="muted">Nothing left to decide in this {data.deck === null ? 'season' : 'deck'}.</p>
       ) : (
         <div className="deck">
           <div className={next === undefined ? 'deck-cards' : 'deck-cards several'}>
@@ -227,6 +265,7 @@ function Deck({ token, navigate, onSessionExpired, season, answers, held, proble
           </div>
         </details>
       )}
+      {data.deck !== null && <DeckFoot token={token} deck={data.deck} onSessionExpired={onSessionExpired} onGone={() => navigate(NEXT_SEASON)} />}
       {open !== null && (
         <Details
           anime={open}
@@ -238,6 +277,44 @@ function Deck({ token, navigate, onSessionExpired, season, answers, held, proble
         />
       )}
     </>
+  );
+}
+
+/** Where a deck's list is from, and taking the deck away. */
+function DeckFoot({ token, deck, onSessionExpired, onGone }: { token: string; deck: AnimeDeck; onSessionExpired: () => void; onGone: () => void }) {
+  const { busy, error, run, succeeded } = useApi(onSessionExpired);
+  const [confirming, setConfirming] = useState(false);
+  return (
+    <div className="anime-foot">
+      {deck.source !== null && (
+        <a href={deck.source} target="_blank" rel="noreferrer">
+          Where this list is from ↗
+        </a>
+      )}
+      <button className="btn small" onClick={() => setConfirming(true)}>
+        Delete deck
+      </button>
+      {confirming && (
+        <div className="confirm">
+          Delete this deck? What you decided stays.
+          <button
+            className="btn danger"
+            disabled={busy}
+            onClick={() =>
+              void run(() => deleteDeck(token, deck.id)).then((result) => {
+                if (succeeded(result)) onGone();
+              })
+            }
+          >
+            Delete
+          </button>
+          <button className="btn quiet" onClick={() => setConfirming(false)}>
+            Keep
+          </button>
+        </div>
+      )}
+      <ErrorNote message={error} />
+    </div>
   );
 }
 

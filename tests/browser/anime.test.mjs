@@ -1,4 +1,4 @@
-// Anime season: the deck of a season's anime.
+// Anime season: the deck of a season's anime, and the decks made from other lists.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
@@ -108,4 +108,64 @@ test('anime season: Upcoming anime leads to it', async (t) => {
   const page = await openApp(t, { path: '/sources?anime=all' });
   await page.getByRole('link', { name: 'Sort a season' }).click();
   await topCard(page, 'Harbor Stars').waitFor();
+});
+
+for (const viewport of [PHONE, WIDE]) {
+  test('anime season: a deck made from a list has its own tab until it is sorted at ' + viewport.width, async (t) => {
+    const page = await openApp(t, { viewport, path: '/anime' });
+    const sent = recordMutations(page);
+    const tab = page.getByRole('group', { name: 'Season' }).getByRole('button', { name: 'Top 2 of the winter' });
+    await tab.click();
+    await topCard(page, 'Lantern Harbor').waitFor();
+    assert.equal(new URL(page.url()).searchParams.get('deck'), 'deck-1');
+    assert.equal(await tab.getAttribute('aria-pressed'), 'true');
+    await page.getByText('Top 2 of the winter · 2 to decide').waitFor();
+    assert.equal(await page.getByRole('link', { name: /Where this list is from/ }).getAttribute('href'), 'https://video.example/watch?v=top2');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'nothing wider than the screen');
+
+    await swipeTop(page, 200);
+    await topCard(page, 'Paper Comet').waitFor();
+    await swipeTop(page, -200);
+    await page.getByText('Nothing left to decide in this deck.').waitFor();
+    // the last answer is still held: leaving sends it, and the sorted deck loses its tab
+    await page.getByRole('button', { name: 'Next season' }).click();
+    await topCard(page, 'Harbor Stars').waitFor();
+    await tab.waitFor({ state: 'detached' });
+    assert.deepEqual(sent, [{ name: 'PlanAnime', variables: { malId: '931' } }, { name: 'PassAnime', variables: { malId: '932' } }]);
+
+    // its address still works, with its tab
+    await page.goto(APP + '/anime?deck=deck-1');
+    await page.getByText('Nothing left to decide in this deck.').waitFor();
+    await tab.waitFor();
+    await page.getByText('Not for you (1)').click();
+    await page.getByRole('button', { name: 'Bring back Paper Comet' }).click();
+    await topCard(page, 'Paper Comet').waitFor();
+  });
+}
+
+test('anime season: a deck is deleted after a second yes', async (t) => {
+  const page = await openApp(t, { path: '/anime?deck=deck-1' });
+  const sent = recordMutations(page);
+  await topCard(page, 'Lantern Harbor').waitFor();
+  await page.getByRole('button', { name: 'Delete deck' }).click();
+  await page.getByRole('button', { name: 'Keep' }).click();
+  assert.deepEqual(sent, []);
+  await page.getByRole('button', { name: 'Delete deck' }).click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await topCard(page, 'Harbor Stars').waitFor();
+  await page.getByRole('button', { name: 'Top 2 of the winter' }).waitFor({ state: 'detached' });
+  assert.deepEqual(sent, [{ name: 'DeleteAnimeDeck', variables: { id: 'deck-1' } }]);
+
+  await page.goto(APP + '/anime?deck=deck-1');
+  await page.getByText('There is no such deck.').waitFor();
+});
+
+test('anime season: works without the decks, and says when they fail', async (t) => {
+  const older = await openApp(t, { path: '/anime', missing: ['animeDecks', 'animeDeck'] });
+  await topCard(older, 'Harbor Stars').waitFor();
+  assert.equal(await older.getByRole('button', { name: 'Top 2 of the winter' }).count(), 0);
+
+  const failing = await openApp(t, { path: '/anime', fail: ['AnimeDecks'] });
+  await topCard(failing, 'Harbor Stars').waitFor();
+  await failing.getByRole('alert').getByRole('button', { name: 'Retry' }).waitFor();
 });

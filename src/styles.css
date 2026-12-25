@@ -149,6 +149,9 @@ ol.does { padding-left: 1.4em; }
 .anime-cover.none { display: grid; place-items: center; font-size: 40px; color: var(--muted); }
 .anime-synopsis { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; line-clamp: 5; overflow: hidden; margin: 12px 0 6px; white-space: pre-line; }
 @media (max-height: 720px) { .anime-synopsis { -webkit-line-clamp: 2; line-clamp: 2; } }
+.anime-tabs .chips button { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.anime-foot { max-width: 640px; margin: 16px auto 0; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; font-size: 13px; }
+.anime-foot .confirm { flex-basis: 100%; margin-top: 0; }
 .anime-passed { max-width: 640px; margin: 16px auto 0; }
 .anime-passed summary { color: var(--accent); cursor: pointer; padding: 6px 0; }
 
