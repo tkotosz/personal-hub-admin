@@ -179,6 +179,20 @@ for (const viewport of [PHONE, WIDE]) {
     await page.getByText('Snow Town', { exact: true }).waitFor();
     assert.equal(new URL(page.url()).search, '?anime=all');
 
+    // only one that is on neither list can be added
+    assert.equal(await page.getByRole('button', { name: /to the watchlist$/ }).count(), 4);
+    const sentPlan = page.waitForRequest(r => r.postDataJSON()?.query?.includes('mutation PlanAnime'));
+    await page.getByRole('button', { name: 'Add Kumo no Fune to the watchlist' }).click();
+    assert.deepEqual((await sentPlan).postDataJSON().variables, { malId: '901' });
+    await page.getByText('Kumo no Fune is on your watchlist.').waitFor();
+    await page.getByText('✓ planned').waitFor();
+    await page.getByRole('button', { name: 'Add Snow Town to the watchlist' }).click();
+    await page.getByText('Snow Town was on your list already: completed.').waitFor();
+    await page.getByRole('button', { name: 'Add Tea and Lanterns to the watchlist' }).click();
+    // told where it was pressed
+    await page.locator('section', { hasText: 'Tea and Lanterns' }).last().getByText('MyAnimeList did not answer. Try again later.').waitFor();
+    assert.equal(await page.getByRole('button', { name: /to the watchlist$/ }).count(), 2);
+
     const lost = page.getByRole('region', { name: 'Not found on nyaa' });
     await lost.getByLabel(/^Starport/).selectOption('Hoshi Eki');
     const sent = page.waitForRequest(r => r.postDataJSON()?.query?.includes('mutation ChooseSyncReleaseName'));
@@ -352,4 +366,10 @@ test('a feed is given its section of the morning edition', async (t) => {
   const changed = mutation('UpdateSyncSource');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   assert.equal((await changed).postDataJSON().variables.input.topic, 'TECH');
+});
+
+test('Anime: without the anime service nothing can be added', async t => {
+  const page = await openApp(t, { path: '/sources?anime=all', missing: ['planAnime'] });
+  await page.getByText('Snow Town', { exact: true }).waitFor();
+  assert.equal(await page.getByRole('button', { name: /to the watchlist$/ }).count(), 0);
 });

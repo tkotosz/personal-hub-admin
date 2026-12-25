@@ -137,8 +137,20 @@ ol.does { padding-left: 1.4em; }
 .deck-bar .btn { flex: 1; justify-content: center; min-height: 44px; }
 .deck-bar .btn.quiet { flex: none; }
 .deck-held { bottom: calc(var(--tabbar-height) + 86px); display: flex; gap: 12px; align-items: center; max-width: calc(100vw - 28px); }
+.deck-intent.up { left: 50%; transform: translateX(-50%); color: var(--accent); }
 @keyframes deal { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .deck-top { animation: none; } }
+
+/* the deck of a season's anime: a card that fits the screen, its description cut */
+.anime-face { display: grid; grid-template-columns: minmax(110px, 38%) 1fr; gap: 14px; }
+.anime-face h2 { margin: 0 0 6px; font-size: 18px; }
+.anime-face p { margin: 0 0 6px; font-size: 13px; }
+.anime-cover { width: 100%; aspect-ratio: 5 / 7; object-fit: cover; border-radius: 10px; background: var(--card2); }
+.anime-cover.none { display: grid; place-items: center; font-size: 40px; color: var(--muted); }
+.anime-synopsis { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; line-clamp: 5; overflow: hidden; margin: 12px 0 6px; white-space: pre-line; }
+@media (max-height: 720px) { .anime-synopsis { -webkit-line-clamp: 2; line-clamp: 2; } }
+.anime-passed { max-width: 640px; margin: 16px auto 0; }
+.anime-passed summary { color: var(--accent); cursor: pointer; padding: 6px 0; }
 
 /* the journal */
 .journal-filter { flex-wrap: wrap; }

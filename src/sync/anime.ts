@@ -67,6 +67,18 @@ export async function loadUpcomingAnime(token: string, list: AnimeList, now: Dat
   return result;
 }
 
+/** Where an anime is on the owner's list, as the anime service says it. */
+export const listStatuses = { WATCHING: 'watching', COMPLETED: 'completed', ON_HOLD: 'on hold', DROPPED: 'dropped', PLAN_TO_WATCH: 'planned' };
+export type PlannedAnime = { entry: { status: keyof typeof listStatuses } | null; added: boolean; userErrors: UserError[] };
+
+/** Puts an anime on the owner's list at MyAnimeList; one that is on it keeps its status. */
+export async function planAnime(token: string, malId: string) {
+  return (await graphql<{ planAnime: PlannedAnime }>(token,
+    `mutation PlanAnime($malId: ID!) {
+      planAnime(malId: $malId) { entry { status } added userErrors { path code message } }
+    }`, { malId })).planAnime;
+}
+
 export async function loadUnmatchedAnime(token: string) {
   return (await graphql<{ syncUnmatchedAnime: Unmatched }>(token,
     'query UnmatchedAnime { syncUnmatchedAnime { anime { malId title originalTitle } releaseNames } }')).syncUnmatchedAnime;

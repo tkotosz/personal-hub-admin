@@ -24,6 +24,7 @@ import { makeExecutableSchema } from '@graphql-tools/schema';
 import { graphql, isObjectType, type GraphQLSchema } from 'graphql';
 import type { Plugin } from 'vite';
 
+import { animeMutations, animeQueries } from './anime.ts';
 import { baseSchema, isBaseOperation } from './base.ts';
 import { connectionsStatus } from './connections.ts';
 import { foodMock } from './food.ts';
@@ -356,6 +357,7 @@ function mockSchema(): GraphQLSchema {
         syncYouTubeUploads: uploads,
         syncReleases: openings,
         syncUpcomingAnime: upcomingAnime,
+        ...animeQueries,
         syncWaitedMovies: waitedMovies,
         syncManga: (_: unknown, _arguments: unknown, { session }: Context) => manga(session),
         syncUnmatchedAnime: (_: unknown, _arguments: unknown, { session }: Context) => ({
@@ -564,6 +566,7 @@ function mockSchema(): GraphQLSchema {
           guidanceOf(session).delete(input.memoryId);
           return { memoryId: input.memoryId, userErrors: [] };
         },
+        ...animeMutations,
         chooseSyncReleaseName: (_: unknown, { input }: { input: { malId: string } }, { session }: Context) => {
           namedAnime.add(session);
           return { anime: { malId: input.malId }, userErrors: [] };

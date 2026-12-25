@@ -91,6 +91,12 @@ buttons only. An answer is held for five seconds, to be undone, then sent (`hold
 page); one that fails brings its card back. The card moves sideways only, so a long text scrolls. Refusing a
 change of a rule in force saves the approved text back; the rule never stops being in force.
 
+`/anime` ("Anime season", `src/anime/`) is a deck too: the anime that start next season (`?season=this`: this one) and are not
+on the owner's list, from the anime service. Right puts one on the list at MyAnimeList, left passes on it (the hub's
+own note, taken back under "Not for you"), up opens the details; it shares the card (`SwipeCard.tsx`, with `up`) and the five
+seconds to undo with `/decisions`. A card that moves up can't scroll its page, so it cuts the description. Covers come from
+`cdn.myanimelist.net`, which the Content-Security-Policy names.
+
 A question's choices show everything their actions are given, uncut,
 since the answer runs them at once; one that may not be undone asks once more. `/decisions/<id>` is one
 question, and `/decisions/<id>/answer?choice=<n>&key=<key>` the address of a notification's button, which

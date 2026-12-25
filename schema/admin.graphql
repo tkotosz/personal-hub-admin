@@ -487,6 +487,14 @@ type Query {
   townsStatus: TownsStatus!
   titleTargets: [TitleTarget!]!
   """
+  The anime that start in a season, without music videos and advertisements, asked at MyAnimeList each time.
+  """
+  animeSeason(season: AnimeSeasonChoice! = NEXT): AnimeSeasonResult!
+  """
+  What the owner's list says of an anime now, asked at MyAnimeList.
+  """
+  animeListEntry(malId: ID!): AnimeListEntryResult!
+  """
   The decisions, newest first: in one state or any.
   """
   automationDecisions(status: AutomationDecisionStatus, first: Int, after: String): AutomationDecisionConnection!
@@ -1001,6 +1009,18 @@ type Mutation {
   Starts importing a Garmin account export ZIP the owner uploaded to the hub's files (its path there): the activities the hub does not have yet, with their FIT files; ones it has from Garmin are left alone, ones it has from a Strava export are linked to their Garmin id.
   """
   importGarminExport(path: String!): JobPayload!
+  """
+  Puts an anime on the owner's list at MyAnimeList as plan to watch, unless it is on it already.
+  """
+  planAnime(malId: ID!): PlanAnimePayload!
+  """
+  The owner is not interested in an anime: seasons leave it out from now on. Kept in the hub only.
+  """
+  passAnime(malId: ID!): PassAnimePayload!
+  """
+  Takes `passAnime` back.
+  """
+  bringBackAnime(malId: ID!): PassAnimePayload!
   """
   Asks the owner. The question is checked against the catalog: each problem is a userError at its place.
   """
@@ -1558,6 +1578,128 @@ type ActivityPayload {
 
 type JobPayload {
   started: Boolean!
+  userErrors: [UserError!]!
+}
+
+"""
+An anime on the owner's list.
+"""
+type AnimeListEntry {
+  """
+  MyAnimeList's number for the anime.
+  """
+  malId: ID!
+  status: AnimeListStatus!
+}
+
+type AnimeListEntryResult {
+  """
+  Null when the anime is not on the list, or when it could not be asked (`userErrors`).
+  """
+  entry: AnimeListEntry
+  """
+  Codes: INVALID, NOT_FOUND, NOT_CONNECTED (the owner connects or grants the account), UNAVAILABLE (try again later).
+  """
+  userErrors: [UserError!]!
+}
+
+type PlanAnimePayload {
+  """
+  What the list says now; null when nothing could be done (`userErrors`).
+  """
+  entry: AnimeListEntry
+  """
+  False when the anime was on the list already: it keeps the status it had.
+  """
+  added: Boolean!
+  """
+  Codes: INVALID, NOT_FOUND, NOT_CONNECTED (the owner connects or grants the account), UNAVAILABLE (try again later).
+  """
+  userErrors: [UserError!]!
+}
+
+type AnimeSeason {
+  year: Int!
+  name: AnimeSeasonName!
+}
+
+"""
+An anime that starts in a season, as MyAnimeList knows it.
+"""
+type SeasonAnime {
+  """
+  MyAnimeList's number for the anime.
+  """
+  malId: ID!
+  """
+  The English title where there is one.
+  """
+  title: String!
+  originalTitle: String!
+  """
+  MyAnimeList's word: tv, movie, ona, ova, special, tv_special...
+  """
+  format: String!
+  """
+  As exact as it is known: 2027-01-08, 2027-01 or 2027.
+  """
+  startsOn: String
+  """
+  Null when not known yet.
+  """
+  episodes: Int
+  """
+  The mean score, 1 to 10; null while too few people gave one.
+  """
+  score: Float
+  """
+  How many people have it on their list.
+  """
+  members: Int!
+  """
+  What it is made from, in MyAnimeList's word: manga, light_novel, original...
+  """
+  source: String
+  synopsis: String
+  studios: [String!]!
+  genres: [String!]!
+  """
+  The address of its picture at MyAnimeList.
+  """
+  cover: String
+  """
+  Its page at MyAnimeList.
+  """
+  url: String!
+}
+
+type AnimeSeasonResult {
+  """
+  Null when MyAnimeList could not be asked (`userErrors`).
+  """
+  season: AnimeSeason
+  """
+  What the owner has not decided about, the most popular first: not on the list, not passed on.
+  """
+  toDecide: [SeasonAnime!]!
+  """
+  What the owner passed on, the last one first.
+  """
+  passed: [SeasonAnime!]!
+  """
+  Codes: NOT_CONNECTED (the owner connects or grants the account), UNAVAILABLE (try again later).
+  """
+  userErrors: [UserError!]!
+}
+
+type PassAnimePayload {
+  """
+  Null when it was no number of an anime (`userErrors`).
+  """
+  malId: ID
+  """
+  Code: INVALID.
+  """
   userErrors: [UserError!]!
 }
 
@@ -6026,6 +6168,35 @@ enum TotalsGroup {
   WEEK
   SPORT
   ALL
+}
+
+"""
+Where an anime is on the owner's list at MyAnimeList.
+"""
+enum AnimeListStatus {
+  WATCHING
+  COMPLETED
+  ON_HOLD
+  DROPPED
+  PLAN_TO_WATCH
+}
+
+"""
+A season seen from today.
+"""
+enum AnimeSeasonChoice {
+  THIS
+  NEXT
+}
+
+enum AnimeSeasonName {
+  """
+  January to March
+  """
+  WINTER
+  SPRING
+  SUMMER
+  FALL
 }
 
 enum AutomationTriggerKind {
