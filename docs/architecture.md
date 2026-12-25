@@ -95,7 +95,9 @@ change of a rule in force saves the approved text back; the rule never stops bei
 on the owner's list, from the anime service. Right puts one on the list at MyAnimeList, left passes on it (the hub's
 own note, taken back under "Not for you"), up opens the details; it shares the card (`SwipeCard.tsx`, with `up`) and the five
 seconds to undo with `/decisions`. A card that moves up can't scroll its page, so it cuts the description. Covers come from
-`cdn.myanimelist.net`, which the Content-Security-Policy names.
+`cdn.myanimelist.net`, which the Content-Security-Policy names. A deck made from another list, such as a video's (the
+connector's `make_anime_deck`), is one more tab, `?deck=<id>`, sorted the same way. A sorted deck loses its tab, and one can be
+deleted before that; what was decided stays decided.
 
 A question's choices show everything their actions are given, uncut,
 since the answer runs them at once; one that may not be undone asks once more. `/decisions/<id>` is one

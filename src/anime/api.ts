@@ -19,20 +19,57 @@ export type Season = {
   userErrors: UserError[];
 };
 
+/** A deck made from a list of anime, such as those of a video. */
+export type AnimeDeck = {
+  id: string; name: string;
+  /** Where the list is from. */
+  source: string | null;
+};
+
+/** What the page sorts: a season or a deck. */
+export type ToSort = {
+  /** Null when it could not be read (`userErrors`). */
+  name: string | null;
+  /** Null for a season. */
+  deck: AnimeDeck | null;
+  toDecide: SeasonAnime[];
+  passed: SeasonAnime[];
+  userErrors: UserError[];
+};
+
 /** Which season, seen from today: the address's `?season=`. */
 export type Which = 'next' | 'this';
 export const which = (value: string | null): Which => value === 'this' ? 'this' : 'next';
 
-export async function loadSeason(token: string, season: Which) {
-  return (await graphql<{ animeSeason: Season }>(token,
+const CARD = `fragment Card on SeasonAnime {
+      malId title originalTitle format startsOn episodes score members source synopsis studios genres cover url
+    }`;
+
+export async function loadSeason(token: string, chosen: Which): Promise<ToSort> {
+  const { season, ...rest } = (await graphql<{ animeSeason: Season }>(token,
     `query AnimeSeason($season: AnimeSeasonChoice!) {
       animeSeason(season: $season) {
         season { year name } toDecide { ...Card } passed { ...Card } userErrors { path code message }
       }
     }
-    fragment Card on SeasonAnime {
-      malId title originalTitle format startsOn episodes score members source synopsis studios genres cover url
-    }`, { season: season.toUpperCase() })).animeSeason;
+    ${CARD}`, { season: chosen.toUpperCase() })).animeSeason;
+  return { ...rest, name: season && seasonLabel(season), deck: null };
+}
+
+export async function loadDeck(token: string, id: string): Promise<ToSort> {
+  const { animeDeck } = await graphql<{ animeDeck: Omit<ToSort, 'name'> }>(token,
+    `query AnimeDeck($id: ID!) {
+      animeDeck(id: $id) {
+        deck { id name source } toDecide { ...Card } passed { ...Card } userErrors { path code message }
+      }
+    }
+    ${CARD}`, { id });
+  return { ...animeDeck, name: animeDeck.deck?.name ?? null };
+}
+
+/** The decks with something left to decide, the newest first. */
+export async function loadDecks(token: string) {
+  return (await graphql<{ animeDecks: AnimeDeck[] }>(token, 'query AnimeDecks { animeDecks { id name source } }')).animeDecks;
 }
 
 type Changed = { userErrors: UserError[] };
@@ -46,6 +83,12 @@ export async function passAnime(token: string, malId: string) {
 export async function bringBackAnime(token: string, malId: string) {
   return (await graphql<{ bringBackAnime: Changed }>(token,
     'mutation BringBackAnime($malId: ID!) { bringBackAnime(malId: $malId) { userErrors { path code message } } }', { malId })).bringBackAnime;
+}
+
+/** The list is gone; what was decided with it stays decided. */
+export async function deleteDeck(token: string, id: string) {
+  return (await graphql<{ deleteAnimeDeck: Changed }>(token,
+    'mutation DeleteAnimeDeck($id: ID!) { deleteAnimeDeck(id: $id) { userErrors { path code message } } }', { id })).deleteAnimeDeck;
 }
 
 const words = (name: string) => name.charAt(0).toUpperCase() + name.slice(1).toLowerCase().replaceAll('_', ' ');
