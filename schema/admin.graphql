@@ -490,13 +490,22 @@ type Query {
   The anime that start in a season, without music videos and advertisements, asked at MyAnimeList each time.
   """
   animeSeason(season: AnimeSeasonChoice! = NEXT): AnimeSeasonResult!
-  animeSearch(titles: [String!]!): AnimeSearchResult!
-  animeDecks: [AnimeDeck!]!
-  animeDeck(id: ID!): AnimeDeckResult!
   """
   What the owner's list says of an anime now, asked at MyAnimeList.
   """
   animeListEntry(malId: ID!): AnimeListEntryResult!
+  """
+  Which anime are meant by some titles, 1 to 25 of at least three characters, searched at MyAnimeList.
+  """
+  animeSearch(titles: [String!]!): AnimeSearchResult!
+  """
+  The decks made from lists that have something left to decide, the newest first.
+  """
+  animeDecks: [AnimeDeck!]!
+  """
+  One deck; also one with nothing left to decide.
+  """
+  animeDeck(id: ID!): AnimeDeckResult!
   """
   The decisions, newest first: in one state or any.
   """
@@ -1017,14 +1026,20 @@ type Mutation {
   """
   planAnime(malId: ID!): PlanAnimePayload!
   """
-  The owner is not interested in an anime: seasons leave it out from now on. Kept in the hub only.
+  The owner is not interested in an anime: seasons and decks leave it out from now on. Kept in the hub only.
   """
   passAnime(malId: ID!): PassAnimePayload!
   """
   Takes `passAnime` back.
   """
   bringBackAnime(malId: ID!): PassAnimePayload!
+  """
+  Makes a deck of a list of anime, without those the owner decided about before.
+  """
   makeAnimeDeck(input: MakeAnimeDeckInput!): MakeAnimeDeckPayload!
+  """
+  Takes a deck away; what was decided with it stays decided.
+  """
   deleteAnimeDeck(id: ID!): DeleteAnimeDeckPayload!
   """
   Asks the owner. The question is checked against the catalog: each problem is a userError at its place.
@@ -1629,7 +1644,7 @@ type AnimeSeason {
 }
 
 """
-An anime that starts in a season, as MyAnimeList knows it.
+An anime to decide about, as MyAnimeList knows it.
 """
 type SeasonAnime {
   """
@@ -1676,6 +1691,9 @@ type SeasonAnime {
   Its page at MyAnimeList.
   """
   url: String!
+  """
+  Whether it is on the owner's list, with any status.
+  """
   isOnList: Boolean!
 }
 
@@ -1694,6 +1712,99 @@ type AnimeSeasonResult {
   passed: [SeasonAnime!]!
   """
   Codes: NOT_CONNECTED (the owner connects or grants the account), UNAVAILABLE (try again later).
+  """
+  userErrors: [UserError!]!
+}
+
+type AnimeTitleMatches {
+  """
+  As it was asked for.
+  """
+  title: String!
+  """
+  What may be meant by it, the likeliest first, at most five; empty when nothing was found.
+  """
+  matches: [SeasonAnime!]!
+}
+
+type AnimeSearchResult {
+  """
+  In the order of the titles asked for; empty when MyAnimeList could not be asked (`userErrors`).
+  """
+  titles: [AnimeTitleMatches!]!
+  """
+  Codes: INVALID, NOT_CONNECTED (the owner connects or grants the account), UNAVAILABLE (try again later).
+  """
+  userErrors: [UserError!]!
+}
+
+"""
+A deck made from a list of anime, such as a video's.
+"""
+type AnimeDeck {
+  id: ID!
+  name: String!
+  """
+  The address of what the list is from.
+  """
+  source: String
+  madeAt: DateTime!
+  """
+  How many of its anime the owner neither planned nor passed on.
+  """
+  left: Int!
+}
+
+type AnimeDeckResult {
+  """
+  Null when there is no such deck, or when MyAnimeList could not be asked (`userErrors`).
+  """
+  deck: AnimeDeck
+  """
+  What the owner has not decided about, in the list's order: not on the list, not passed on.
+  """
+  toDecide: [SeasonAnime!]!
+  """
+  What the owner passed on, the last one first.
+  """
+  passed: [SeasonAnime!]!
+  """
+  Codes: NOT_FOUND, NOT_CONNECTED (the owner connects or grants the account), UNAVAILABLE (try again later).
+  """
+  userErrors: [UserError!]!
+}
+
+type MakeAnimeDeckPayload {
+  """
+  Null when nothing of the list is left to decide, or when it could not be made (`userErrors`).
+  """
+  deck: AnimeDeck
+  toDecide: [SeasonAnime!]!
+  """
+  Left out: on the owner's list already, with any status.
+  """
+  onList: [SeasonAnime!]!
+  """
+  Left out: the owner passed on them before.
+  """
+  passed: [SeasonAnime!]!
+  """
+  Left out: MyAnimeList has no anime of these numbers.
+  """
+  notFound: [ID!]!
+  """
+  Codes: INVALID, NOT_CONNECTED (the owner connects or grants the account), UNAVAILABLE (try again later).
+  """
+  userErrors: [UserError!]!
+}
+
+type DeleteAnimeDeckPayload {
+  """
+  Null when there was no such deck (`userErrors`).
+  """
+  id: ID
+  """
+  Code: NOT_FOUND.
   """
   userErrors: [UserError!]!
 }
@@ -7210,6 +7321,21 @@ input RenameActivityInput {
   description: String
 }
 
+input MakeAnimeDeckInput {
+  """
+  At most 100 characters.
+  """
+  name: String!
+  """
+  The web address of what the list is from.
+  """
+  source: String
+  """
+  MyAnimeList's numbers, 1 to 50, in the order the deck shall have.
+  """
+  malIds: [ID!]!
+}
+
 input CreateAutomationRuleInput {
   name: String!
   document: JSON!
@@ -8853,70 +8979,3 @@ input RenderVideoInput {
   """
   timeZone: String
 }
-
-"A deck made from a list of anime, such as a video's."
-type AnimeDeck {
-  id: ID!
-  name: String!
-  "The address of what the list is from."
-  source: String
-  madeAt: DateTime!
-  "How many of its anime the owner neither planned nor passed on."
-  left: Int!
-}
-
-type AnimeDeckResult {
-  "Null when there is no such deck, or when MyAnimeList could not be asked (`userErrors`)."
-  deck: AnimeDeck
-  "What the owner has not decided about, in the list's order: not on the list, not passed on."
-  toDecide: [SeasonAnime!]!
-  "What the owner passed on, the last one first."
-  passed: [SeasonAnime!]!
-  "Codes: NOT_FOUND, NOT_CONNECTED (the owner connects or grants the account), UNAVAILABLE (try again later)."
-  userErrors: [UserError!]!
-}
-
-type AnimeTitleMatches {
-  "As it was asked for."
-  title: String!
-  "What may be meant by it, the likeliest first, at most five; empty when nothing was found."
-  matches: [SeasonAnime!]!
-}
-
-type AnimeSearchResult {
-  "In the order of the titles asked for; empty when MyAnimeList could not be asked (`userErrors`)."
-  titles: [AnimeTitleMatches!]!
-  "Codes: INVALID, NOT_CONNECTED (the owner connects or grants the account), UNAVAILABLE (try again later)."
-  userErrors: [UserError!]!
-}
-
-type MakeAnimeDeckPayload {
-  "Null when nothing of the list is left to decide, or when it could not be made (`userErrors`)."
-  deck: AnimeDeck
-  toDecide: [SeasonAnime!]!
-  "Left out: on the owner's list already, with any status."
-  onList: [SeasonAnime!]!
-  "Left out: the owner passed on them before."
-  passed: [SeasonAnime!]!
-  "Left out: MyAnimeList has no anime of these numbers."
-  notFound: [ID!]!
-  "Codes: INVALID, NOT_CONNECTED (the owner connects or grants the account), UNAVAILABLE (try again later)."
-  userErrors: [UserError!]!
-}
-
-type DeleteAnimeDeckPayload {
-  "Null when there was no such deck (`userErrors`)."
-  id: ID
-  "Code: NOT_FOUND."
-  userErrors: [UserError!]!
-}
-
-input MakeAnimeDeckInput {
-  "At most 100 characters."
-  name: String!
-  "The web address of what the list is from."
-  source: String
-  "MyAnimeList's numbers, 1 to 50, in the order the deck shall have."
-  malIds: [ID!]!
-}
-
