@@ -69,7 +69,7 @@ const MORE_PAGES: AppPage[] = [
   { service: 'food', name: 'Tálválogató', sign: '☑\uFE0E', path: '/lunch', field: 'foodTeletalWeeks' },
   { service: 'activities', name: 'Routes', sign: '⌇', path: '/activities/map', field: 'activityOverview' },
   { service: 'activities', name: 'Summits', sign: '▲', path: '/summits', field: 'summits' },
-  { service: 'activities', name: 'Towns', sign: '⌂', path: '/towns', field: 'towns' },
+  { service: 'explore', name: 'Towns', sign: '⌂', path: '/explore/towns', field: 'exploreTowns' },
   { service: 'wornways', name: 'Wornways', sign: '∿', path: '/wornways', field: 'activities' },
   { service: 'automations', name: 'To decide', sign: '⚖\uFE0E', path: '/decisions', field: 'automationDecisions' },
   { service: 'automations', name: 'Reminders', sign: '⏰\uFE0E', path: '/reminders', field: 'automationAgenda' },

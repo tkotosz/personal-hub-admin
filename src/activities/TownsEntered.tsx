@@ -1,4 +1,10 @@
-import { townPath, type EnteredTown } from './api.ts';
+import { townPath } from '../explore/places.ts';
+
+/** A town as an activity went into it, from the activities service. Its id is the one Explore has. */
+export type EnteredTown = { town: { id: string; name: string }; isFirst: boolean };
+
+/** What an activity's `towns` are asked for. */
+export const ENTERED = 'town { id name } isFirst';
 
 /** The towns an opened activity went through, in order, the new ones marked; nothing when there are none. */
 export function TownsEntered({ entered, navigate }: { entered: EnteredTown[]; navigate: (to: string) => void }) {

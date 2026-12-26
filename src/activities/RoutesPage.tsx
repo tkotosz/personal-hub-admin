@@ -5,17 +5,14 @@ import { MapBox, type LoadMap } from '../ui/MapBox.tsx';
 import { ErrorNote } from '../ui/parts.tsx';
 import { FilterBar } from './FilterBar.tsx';
 import { addressWith, isVirtual, matching } from './filters.ts';
-import { useOverview, type Overview } from './overview.ts';
-import { decoded } from './polyline.ts';
-import type { Route, RoutesMap, View } from './trackMap.ts';
+import { hasRoute, routesOf, useOverview, type Overview } from './overview.ts';
+import type { RoutesMap, View } from './trackMap.ts';
 import { useFilters } from './useFilters.ts';
 
 const NO_ACTIVITIES: Overview[] = [];
 
 /** How the map was left, for coming back to it from an activity: with the same filters it is shown so again. */
 let left: { filters: string; view: View | null; picked: string[] } | null = null;
-
-const hasRoute = (a: Overview) => (a.route ?? []).length > 0;
 
 /**
  * The routes of the activities on a map that fills the page (`/activities/map`), with the filters of the list in
@@ -80,7 +77,7 @@ function summary(matched: Overview[], onMap: Overview[]): string {
 
 /** The map: loaded once, its routes changed as the filters do. */
 function Routes({ activities, filters, picked, onPick }: { activities: Overview[]; filters: string; picked: Overview[]; onPick: (ids: string[]) => void }) {
-  const routes = useMemo(() => activities.map(({ id, route }): Route => ({ id, lines: (route ?? []).map(decoded) })), [activities]);
+  const routes = useMemo(() => routesOf(activities), [activities]);
   const ids = useMemo(() => picked.map((a) => a.id), [picked]);
   const map = useRef<RoutesMap | null>(null);
   // As they are when the map is there, and when it goes.

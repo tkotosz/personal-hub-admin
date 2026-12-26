@@ -103,19 +103,22 @@ export const activitiesWidgets = [
     },
     link: () => '/summits',
   }),
-  defineWidget<{ towns: { name: string; firstVisitAt: string }[] }>({
+  // Its id is from before Explore had the towns; saved layouts name it so.
+  defineWidget<{ exploreTowns: { name: string; visited: boolean; firstDay: string | null }[] }>({
     id: 'activities.towns',
     service: 'activities',
     title: 'Towns',
-    description: 'How many towns and villages you collected, and the latest new one',
+    description: 'How many towns and villages you were in, and the latest new one',
     shape: 'tile',
-    query: 'query TownCount { towns { name firstVisitAt } }',
-    draw: ({ towns }, _option, now) => {
-      const fresh = towns.filter((t) => new Date(t.firstVisitAt).getFullYear() === now.getFullYear()).length;
+    query: 'query TownCount { exploreTowns { name visited firstDay } }',
+    draw: ({ exploreTowns }, _option, now) => {
+      // the others were only passed through
+      const towns = exploreTowns.filter((t) => t.visited);
+      const fresh = towns.filter((t) => t.firstDay?.startsWith(`${now.getFullYear()}-`)).length;
       // The one entered first most recently is at the top.
       return <Tile big={count(towns.length)} sub={towns.length === 0 ? 'none yet' : `${count(fresh)} new in ${now.getFullYear()} · latest ${towns[0].name}`} />;
     },
-    link: () => '/towns',
+    link: () => '/explore/towns',
   }),
   defineWidget<{ activityTotals: { key: string; distanceMeters: number }[] }>({
     id: 'activities.weeks',

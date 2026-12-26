@@ -683,6 +683,14 @@ type Query {
   """
   exploreCountry(code: ID!, filter: ExploreFilterInput): ExploreCountry
   exploreRegion(id: ID!, filter: ExploreFilterInput): ExploreRegion
+  """
+  Every town the owner visited or passed through, the one with the latest first day at the top; one only marked by hand is at the end.
+  """
+  exploreTowns(filter: ExploreFilterInput): [ExploreTown!]!
+  """
+  One town, visited or not; null when there is none with this id.
+  """
+  exploreTown(id: ID!, filter: ExploreFilterInput): ExploreTown
   exploreStatus: ExploreStatus!
   """
   Newest first. Deleted files are left out. `prefix` limits to paths starting with it.
@@ -1353,7 +1361,7 @@ type Mutation {
   """
   deleteCredential(id: ID!): DeleteCredentialPayload!
   """
-  Says by hand that the owner was at a place, or was not. A region counts for its country.
+  Says by hand that the owner was at a place, or was not. A town counts for its region and its country, a region for its country. That they were not in a town says nothing of its region.
   """
   markExplored(input: MarkExploredInput!): ExploreMarkPayload!
   """
@@ -3424,6 +3432,11 @@ type ExploreCountry {
   regionCount: Int
   visitedRegionCount: Int!
   """
+  How many towns and villages it has; null while they are not read. They are read for the countries in the service's settings only.
+  """
+  townCount: Int
+  visitedTownCount: Int!
+  """
   Its border, to draw it: closed rings in Google's encoded polyline format (5 decimals, latitude first), exact to a few kilometers. A ring within another is a hole.
   """
   shape: [String!]!
@@ -3456,8 +3469,54 @@ type ExploreRegion {
   """
   shape: [String!]!
   """
+  How many towns and villages it has; null while they are not read, as a country's.
+  """
+  townCount: Int
+  visitedTownCount: Int!
+  """
+  Every town and village of it, by name, also those never visited; empty while they are not read.
+  """
+  towns: [ExploreTown!]!
+  """
   The days the owner was there, the latest first.
   """
+  days(first: Int! = 50, offset: Int! = 0): ExploreDayConnection!
+}
+
+"""
+A town or village with a local government of its own. The numbers count what the filter lets through.
+"""
+type ExploreTown {
+  """
+  Its id in OpenStreetMap, such as relation/123. A city that is a region too has the same id as one.
+  """
+  id: ID!
+  name: String!
+  countryCode: ID!
+  countryName: String!
+  """
+  The region its center is in.
+  """
+  regionId: ID!
+  regionName: String!
+  """
+  An activity or a photo was within a kilometer of its center, inside its border, or the owner said so.
+  """
+  visited: Boolean!
+  """
+  Not visited, and an activity or a photo was inside its border, farther from its center: still to visit. The numbers and days are then those of passing through.
+  """
+  passed: Boolean!
+  dayCount: Int!
+  activityCount: Int!
+  photoCount: Int!
+  firstDay: String
+  lastDay: String
+  mark: ExploreMark
+  """
+  Its border as a country's, exact to about 50 meters; neighbors have the same corners where they meet.
+  """
+  shape: [String!]!
   days(first: Int! = 50, offset: Int! = 0): ExploreDayConnection!
 }
 
@@ -3488,6 +3547,10 @@ type ExploreStatus {
   The countries whose regions are still to be read, by name: until then what is there counts for the country only.
   """
   waitingFor: [String!]!
+  """
+  The countries whose towns are still to be read, by name: until then they have no numbers of towns.
+  """
+  waitingForTowns: [String!]!
   """
   What went wrong the last time something was read; null when all went well.
   """
@@ -8417,7 +8480,7 @@ input ExploreFilterInput {
 
 input MarkExploredInput {
   """
-  A country's code or a region's id.
+  A country's code, or the id of a region or a town.
   """
   place: ID!
   """

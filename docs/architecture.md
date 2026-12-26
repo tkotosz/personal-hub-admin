@@ -267,23 +267,38 @@ It fills the screen, in Hungarian and in its own light colors, and Close returns
   the activities under the finger. Virtual rides are left out until their sport is picked: their roads are in a game.
 - **Back** from an opened activity goes to the list or the map it came from, as it was.
 
-## Explore: the countries and regions
+## Explore: the countries, regions and towns
 
 `/explore` shows the countries the owner was in, `/explore/FR` one with its regions, `/explore/FR/123` a region (OpenStreetMap's
-`relation/123`) with its days. A country without regions is its own one: `/explore/IS/IS`. The explore service finds the places,
+`relation/123`) with its towns and days. A country without regions is its own one: `/explore/IS/IS`. `/explore/towns/123` is a town
+with its days, `/explore/towns` every town at once. The explore service finds the places,
 from the activities, the photos and what the owner says by hand; the page only shows them (`src/explore/`).
 
-- **One page for the three levels** (`LevelPage` in `ExplorePages.tsx`): the filters, the numbers, the map, the list.
+- **One page for every level** (`LevelPage.tsx`): the filters, the numbers, the map, the list.
 - **The filters** are the bar of the activities' pages. A page says which filters it `has`: here source, period and sports. The
   service filters (`filterInput`), so the bar gets the sports from it and does not count. They stay on from level to level.
 - **Borders are asked for apart from the numbers** (`useBorders`): no filter changes them. They are asked for again only when a
-  country on the list has none yet, such as one just added.
+  country on the list has none yet, such as one just added. A region can have 800 towns: a list of them never asks for days or photos.
 - **The map** (`showShaded` in `trackMap.ts`) fills what was visited, stronger with more days, on a logarithmic scale; the other
-  regions have only their border, and open with a tap too. It shows the land that belongs together: an island far away, such as
-  one overseas, is in view only once the owner was there (`viewOf` in `places.ts`).
+  regions have only their border, and open with a tap too. In a country whose towns are read a region is colored by the share of its
+  towns visited, next to the region with the highest share; the legend under the map says which of the two it is. The map shows
+  the land that belongs together: an island far away, such as one overseas, is in view only once the owner was there (`cornersOf`
+  in `places.ts`).
 - **Regions not read yet** (`regionCount` is null): the country is drawn as a whole, and the page says so.
 - **A mark by hand** (`MarkSheet.tsx`) wins over the activities and the photos. A place with nothing but a mark says so.
-- **A region's days** come a page at a time, their photos when a day gets near the screen: thumbnails are most of the data.
+- **Towns** are read for the countries in the service's settings (`townCount` is null for the others). One is visited, or `passed`: only
+  its border was crossed, so it is still to visit, or neither. The map shows these as filled, pale, and with a border only. A city can
+  be a region and a town with the same id, so whatever is kept by id also says which of the two it is.
+- **With a filter on** the words are careful: a town outside the filter may have been visited all the same, so it is "not visited with
+  these filters", not "never visited".
+- **Routes** (`useRoutes.tsx`), a button on a region's map, draws where the activities went over its towns. They are a lot of data, so
+  they are asked for once they are switched on. They follow the page's period and sports; virtual ones are always left out.
+- **All towns** has its order and year in the address beside the filters (`townsAddress` in `places.ts`). The years come from the
+  first days, so they are only there without a period. `/towns` and `/towns?town=relation/123`, the addresses from before, are replaced
+  by the ones of today (`movedTo`, called by the shell): links elsewhere may still have them.
+- **An activity's towns** (`TownsEntered.tsx`) come from the activities service, whose ids are the same, and lead to Explore's pages.
+- **The days of a region or a town** (`PlaceDays.tsx`) come a page at a time, their photos when a day gets near the screen:
+  thumbnails are most of the data.
 - **The last answers are kept** while the app is open (`useKept.ts`), so going up a level or coming back from an activity shows
   the page at once.
 
