@@ -191,6 +191,8 @@ export const exploreQueries = {
     const own = one?.regions?.find((r) => r.id === id);
     return one === undefined || own === undefined ? null : regionOf(one, own, filter ?? {}, session);
   },
+  exploreRegionBorders: (_: unknown, { ids }: { ids: string[] }) =>
+    COUNTRIES.flatMap((c) => c.regions ?? []).filter((r) => ids.includes(r.id)).map(({ id, shape }) => ({ id, shape })),
   exploreTowns: (_: unknown, { filter }: { filter?: Filter }, { session }: Context) =>
     everyTown(filter ?? {}, session).filter((t) => t.visited || t.passed).sort((a, b) => (b.firstDay ?? '').localeCompare(a.firstDay ?? '')),
   exploreTown: (_: unknown, { id, filter }: { id: string; filter?: Filter }, { session }: Context) => everyTown(filter ?? {}, session).find((t) => t.id === id) ?? null,

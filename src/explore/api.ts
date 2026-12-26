@@ -182,15 +182,13 @@ export async function loadTownShape(token: string, id: string): Promise<Shapes> 
   return shapesOf(exploreTown === null ? [] : [exploreTown]);
 }
 
-/** Of every town the owner was in or passed through, whatever the filter, and of the regions of their countries. */
+/** Of every town the owner was in or passed through, whatever the filter, and of the regions they are in. */
 export async function loadTownsShapes(token: string): Promise<Shapes> {
-  const { exploreTowns } = await graphql<{ exploreTowns: (Shape & { countryCode: string })[] }>(token, 'query ExploreTownsShapes { exploreTowns { id countryCode shape } }');
-  // not region by region: for each of those the service works out its whole country
-  const codes = [...new Set(exploreTowns.map((t) => t.countryCode))];
-  if (codes.length === 0) return new Map();
-  const query = `query ExploreRegionsShapes(${codes.map((_, i) => `$code${i}: ID!`).join(', ')}) { ${codes.map((_, i) => `n${i}: exploreCountry(code: $code${i}) { regions { id shape } }`).join(' ')} }`;
-  const countries = await graphql<Record<string, { regions: Shape[] } | null>>(token, query, Object.fromEntries(codes.map((code, i) => [`code${i}`, code])));
-  return shapesOf([...Object.values(countries).flatMap((c) => c?.regions ?? []), ...exploreTowns]);
+  const { exploreTowns } = await graphql<{ exploreTowns: (Shape & { regionId: string })[] }>(token, 'query ExploreTownsShapes { exploreTowns { id regionId shape } }');
+  const ids = [...new Set(exploreTowns.map((t) => t.regionId))];
+  if (ids.length === 0) return new Map();
+  const { exploreRegionBorders } = await graphql<{ exploreRegionBorders: Shape[] }>(token, 'query ExploreRegionBorders($ids: [ID!]!) { exploreRegionBorders(ids: $ids) { id shape } }', { ids });
+  return shapesOf([...exploreRegionBorders, ...exploreTowns]);
 }
 
 // ---- what the owner says by hand ----
