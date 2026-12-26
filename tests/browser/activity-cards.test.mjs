@@ -47,12 +47,11 @@ test('cards: the map waits for the photos, which lie on it', async (t) => {
   await one.getByRole('img', { name: '70 photos' }).waitFor();
 });
 
-test('cards: a virtual ride is only a line, one without a route has no picture', async (t) => {
+test('cards: a virtual ride has its map too, one without a route has no picture', async (t) => {
   const page = await openApp(t, { path: '/activities?sport=virtual_ride,indoor_cycling' });
   const ride = card(page, 'Island laps');
   await ride.scrollIntoViewIfNeeded();
-  await ride.getByRole('img', { name: 'The route', exact: true }).waitFor();
-  assert.equal(await ride.locator('.act-map').count(), 0);
+  await ride.getByRole('img', { name: 'The route on a map' }).waitFor();
   const indoors = card(page, 'Rainy day ride');
   await indoors.getByText('Indoor cycling').waitFor();
   assert.equal(await indoors.locator('.act-picture').count(), 0);

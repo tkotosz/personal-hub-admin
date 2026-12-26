@@ -264,15 +264,15 @@ It fills the screen, in Hungarian and in its own light colors, and Close returns
   link to a period (`?from=YYYY-MM-DD`). A place is not: the address only says there is one (`near=start`), and the
   place itself stays in the browser's session, because the proxy logs addresses and a start is often a home.
 - **The map** (`showRoutes` in `trackMap.ts`) draws the routes see-through, so a road gone often is brighter. A tap lists
-  the activities under the finger. Virtual rides are left out until their sport is picked: their roads are in a game.
+  the activities under the finger. Virtual rides are left out until their sport is picked: nobody was on their roads.
 - **Cards or a list** (`ActivityCards.tsx`): cards at first, for looking back; the compact list is for finding one. The device
   keeps the choice (`localStorage`). A card has its name and numbers at once. Its route, weather, place (the first town it reached), firsts and
   photos are asked for ten cards at a time, when one of them comes near the screen (`cardDetails.ts`), and kept while the app is
   open, so coming back finds the cards at the same height; those of the last two days are asked for again, as their route and
   weather come later. Without photos a card is still whole.
 - **The cards' maps are still pictures** (`stillMap.ts`): a browser allows only a few live maps on a page, so one hidden map draws
-  them one after the other, about 0.2 s each on a phone. Virtual rides, and every route when the map's server does not
-  answer, are a plain line. The map's and the weather's sources are named under the cards.
+  them one after the other, about 0.2 s each on a phone. Virtual rides have one too: most are on real roads. When the map's
+  server does not answer, a route is a plain line. The map's and the weather's sources are named under the cards.
 - **Back** from an opened activity goes to the cards, the list or the map it came from, as it was.
 
 ## Explore: the countries, regions and towns

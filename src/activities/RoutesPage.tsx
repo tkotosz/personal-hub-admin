@@ -17,7 +17,7 @@ let left: { filters: string; view: View | null; picked: string[] } | null = null
 /**
  * The routes of the activities on a map that fills the page (`/activities/map`), with the filters of the list in
  * its address. A tap on a route says which activities went there. Virtual ones are left out until their
- * sport is picked: their roads are in a game.
+ * sport is picked: nobody was on their roads.
  */
 export function RoutesPage({ token, path, search, navigate, onSessionExpired }: PageProps) {
   const { activities, error, reload } = useOverview(token, true, onSessionExpired);

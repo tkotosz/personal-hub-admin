@@ -7,7 +7,6 @@ import { SkySign } from '../weather/parts.tsx';
 import { degrees } from '../weather/words.ts';
 import { inGroups, isRecent, loadDetails, loadPhotosOf, type CardDetails, type CardPhotos } from './cardDetails.ts';
 import { dayAndTime, firsts, numbers } from './cardWords.ts';
-import { isVirtual } from './filters.ts';
 import type { Overview } from './overview.ts';
 import { decoded } from './polyline.ts';
 import { SportSign } from './SportSign.tsx';
@@ -130,8 +129,6 @@ function ActivityCard({ activity, details, photos, onOpen, stillMap }: CardProps
   );
   const strip = photos != null && photos.count > 0 && <PhotoStrip photos={photos} />;
   const weather = details?.weather ?? null;
-  // a virtual ride has no map
-  const Picture = isVirtual(activity.sport) ? RouteLine : RoutePicture;
   const isNew = details === undefined ? [] : firsts(details);
   return (
     <a
@@ -143,9 +140,9 @@ function ActivityCard({ activity, details, photos, onOpen, stillMap }: CardProps
       }}
     >
       {isDrawn && (
-        <div className={`act-picture${isVirtual(activity.sport) ? ' virtual' : ''}`}>
+        <div className="act-picture">
           {/* once it is known whether photos lie on it: the route leaves room for them */}
-          {details !== undefined && photos !== undefined && <Picture id={activity.id} route={details.route} bottom={strip === false ? 44 : 70} stillMap={stillMap} />}
+          {details !== undefined && photos !== undefined && <RoutePicture id={activity.id} route={details.route} bottom={strip === false ? 44 : 70} stillMap={stillMap} />}
           {sport}
           {strip}
         </div>
@@ -242,7 +239,7 @@ function RoutePicture({ id, route, bottom, stillMap }: { id: string; route: stri
 const WIDTH = 360;
 const HEIGHT = 184;
 
-/** Only the line of a route: of one in a game's world, or without the map. */
+/** Only the line of a route, when there is no map to draw it on. */
 function RouteLine({ route, bottom }: { route: string[]; bottom: number }) {
   const lines = useMemo(() => {
     const all = route.map(decoded);

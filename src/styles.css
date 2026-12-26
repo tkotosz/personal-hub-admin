@@ -455,7 +455,6 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; margin:
 .act { display: block; padding: 0; margin: 0; overflow: hidden; }
 .act:hover { border-color: #3a3d45; }
 .act-picture { position: relative; height: 184px; overflow: hidden; background: #14171b; }
-.act-picture.virtual { background: radial-gradient(120% 140% at 20% 0, #2a2036, #15161b 70%); }
 .act-map, .act-line { position: absolute; inset: 0; width: 100%; height: 100%; }
 .act-map img { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .25s; }
 .act-map img.shown { opacity: 1; }
