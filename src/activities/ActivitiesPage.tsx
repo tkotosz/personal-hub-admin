@@ -8,6 +8,7 @@ import { REACHED, type ReachedSummit } from '../summits/api.ts';
 import { SummitsReached } from '../summits/SummitsReached.tsx';
 import { ErrorNote, PageHead, Rows, Sheet } from '../ui/parts.tsx';
 import { WeatherCredit, WeatherStats } from '../weather/ActivityWeather.tsx';
+import { ActivityCards } from './ActivityCards.tsx';
 import { FilterBar } from './FilterBar.tsx';
 import { addressWith, isFiltered, matching } from './filters.ts';
 import { useOverview, type Overview } from './overview.ts';
@@ -47,6 +48,14 @@ async function onMap(token: string, id: string): Promise<OnMap | null> {
 const AT_ONCE = 50;
 const NO_ACTIVITIES: Overview[] = [];
 
+/** How they are shown: as cards, to look back, or as a compact list, to find one. This device keeps the choice. */
+type View = 'cards' | 'list';
+const VIEW = 'activities.view';
+const VIEWS: { value: View; label: string }[] = [
+  { value: 'cards', label: 'Cards' },
+  { value: 'list', label: 'List' },
+];
+
 /** Activities: the list, or one opened (`?activity=<id>`) with its track, summits, towns, links and its name to change. */
 export function ActivitiesPage(page: PageProps) {
   // Here, so the list is as long as it was when an opened activity is closed.
@@ -67,6 +76,7 @@ function ActivityList({ token, path, search, navigate, onSessionExpired, shown, 
   const [garmin, setGarmin] = useState<GarminStatus | null>(null);
   const [targets, setTargets] = useState<TitleTarget[]>([]);
   const [importing, setImporting] = useState(false);
+  const [view, setView] = useState<View>(() => (localStorage.getItem(VIEW) === 'list' ? 'list' : 'cards'));
   const [notice, setNotice] = useState<string | null>(null);
   const found = useMemo(() => matching(activities ?? NO_ACTIVITIES, filters, new Date()), [activities, filters]);
 
@@ -84,6 +94,18 @@ function ActivityList({ token, path, search, navigate, onSessionExpired, shown, 
   const sync = async () => {
     if (succeeded(await run(() => syncActivities(token)))) setNotice('Sync started: new activities show up in a minute.');
   };
+
+  const show = (next: View) => {
+    localStorage.setItem(VIEW, next);
+    setView(next);
+  };
+  const open = useCallback((id: string) => navigate(`/activities?activity=${encodeURIComponent(id)}`), [navigate]);
+  const listed = useMemo(() => found.slice(0, shown), [found, shown]);
+  const more = found.length > shown && (
+    <button className="btn more" onClick={() => onShow(shown + AT_ONCE)}>
+      Show more
+    </button>
+  );
 
   const map = addressWith('/activities/map', filters);
   const total = km(found.reduce((sum, a) => sum + a.distanceMeters, 0));
@@ -129,6 +151,13 @@ function ActivityList({ token, path, search, navigate, onSessionExpired, shown, 
           changeFilters(next);
         }}
       >
+        <div className="view-switch" role="group" aria-label="Show as">
+          {VIEWS.map(({ value, label }) => (
+            <button key={value} aria-pressed={view === value} onClick={() => show(value)}>
+              {label}
+            </button>
+          ))}
+        </div>
         <a
           className="btn"
           href={map}
@@ -141,17 +170,24 @@ function ActivityList({ token, path, search, navigate, onSessionExpired, shown, 
         </a>
       </FilterBar>
 
-      {activities !== undefined && (
+      {activities !== undefined && view === 'cards' && (
+        <>
+          {found.length === 0 && <p className="muted empty">No activities.</p>}
+          <ActivityCards activities={listed} token={token} onOpen={open} onSessionExpired={onSessionExpired} />
+          {more}
+        </>
+      )}
+      {activities !== undefined && view === 'list' && (
         <div className="card list">
           {found.length === 0 && <p className="muted empty">No activities.</p>}
-          {found.slice(0, shown).map((a) => (
+          {listed.map((a) => (
             <a
               key={a.id}
               className="r link"
               href={`/activities?activity=${a.id}`}
               onClick={(e) => {
                 e.preventDefault();
-                navigate(`/activities?activity=${encodeURIComponent(a.id)}`);
+                open(a.id);
               }}
             >
               <div className="t">
@@ -163,11 +199,7 @@ function ActivityList({ token, path, search, navigate, onSessionExpired, shown, 
               <div className="end">{new Date(a.startedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</div>
             </a>
           ))}
-          {found.length > shown && (
-            <button className="btn more" onClick={() => onShow(shown + AT_ONCE)}>
-              Show more
-            </button>
-          )}
+          {more}
         </div>
       )}
 

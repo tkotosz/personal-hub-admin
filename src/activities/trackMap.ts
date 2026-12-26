@@ -7,7 +7,7 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
  * to what is on them. This module is loaded only when a map is shown (ui/MapBox.tsx), so the rest of
  * the app does not carry MapLibre.
  */
-const STYLE = 'https://tiles.openfreemap.org/styles/dark';
+export const STYLE = 'https://tiles.openfreemap.org/styles/dark';
 
 // MapLibre finds its worker next to its own file, which the bundler moves: it is told where it is.
 setWorkerUrl(workerUrl);

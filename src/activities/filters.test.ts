@@ -8,7 +8,7 @@ const north = (meters: number) => ({ latitude: LAKE.latitude + meters / 111_195,
 
 let next = 0;
 const activity = (given: Partial<Overview> = {}): Overview => ({
-  id: `a${++next}`, name: 'Made up', sport: 'cycling', startedAt: NOW.toISOString(), durationSeconds: 3600, distanceMeters: 20_000, ends: { start: LAKE, end: LAKE }, ...given,
+  id: `a${++next}`, name: 'Made up', sport: 'cycling', startedAt: NOW.toISOString(), durationSeconds: 3600, distanceMeters: 20_000, elevationGainMeters: null, ends: { start: LAKE, end: LAKE }, ...given,
 });
 const on = (year: number, month: number, date: number, hour = 12, minute = 0) => activity({ startedAt: new Date(year, month - 1, date, hour, minute).toISOString() });
 const left = (activities: Overview[], filters: Partial<Filters>) => matching(activities, { ...NO_FILTERS, ...filters }, NOW).map((a) => activities.indexOf(a));

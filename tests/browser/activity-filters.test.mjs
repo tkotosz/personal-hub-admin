@@ -3,6 +3,13 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { openApp } from './app.mjs';
 
+/** The activities as the compact list; they open as cards (activity-cards.test.mjs). */
+async function openList(t, options) {
+  const page = await openApp(t, options);
+  await page.getByRole('button', { name: 'List', exact: true }).click();
+  return page;
+}
+
 const rows = (page) => page.locator('.list .r');
 const sheet = (page) => page.getByRole('dialog', { name: 'Filter activities' });
 const openSheet = (page) => page.getByRole('button', { name: 'Filter', exact: true }).click();
@@ -12,7 +19,7 @@ const query = (page) => new URL(page.url()).search;
 const sports = (page) => rows(page).locator('.t > span').evaluateAll((all) => [...new Set(all.map((s) => s.textContent.split(' · ')[0]))]);
 
 test('activities: every one is counted, fifty listed at a time', async (t) => {
-  const page = await openApp(t, { path: '/activities' });
+  const page = await openList(t, { path: '/activities' });
   await page.getByText(/^68 in the hub · 1 \d{3} km$/).waitFor();
   assert.equal(await rows(page).count(), 50);
   await page.getByRole('button', { name: 'Show more' }).click();
@@ -21,7 +28,7 @@ test('activities: every one is counted, fifty listed at a time', async (t) => {
 });
 
 test('activities: filtered by period, sport and distance, and each filter taken off again', async (t) => {
-  const page = await openApp(t, { path: '/activities' });
+  const page = await openList(t, { path: '/activities' });
   await openSheet(page);
   await sheet(page).getByRole('button', { name: 'Hiking' }).click();
   await sheet(page).getByRole('button', { name: 'Running' }).click();
@@ -48,7 +55,7 @@ test('activities: filtered by period, sport and distance, and each filter taken 
 });
 
 test('activities: the distance slider, one end at a time and both at the edge', async (t) => {
-  const page = await openApp(t, { path: '/activities' });
+  const page = await openList(t, { path: '/activities' });
   await openSheet(page);
   const shortest = sheet(page).getByLabel('Shortest distance');
   await shortest.press('End');
@@ -65,7 +72,7 @@ test('activities: the distance slider, one end at a time and both at the edge', 
 });
 
 test('activities: those that start near a place, which stays out of the address', async (t) => {
-  const page = await openApp(t, { path: '/activities' });
+  const page = await openList(t, { path: '/activities' });
   await openSheet(page);
   await sheet(page).getByLabel('Starts near a place').check();
   assert.ok(await sheet(page).getByRole('button', { name: 'Choose the place on the map' }).isDisabled());
@@ -100,7 +107,7 @@ test("activities: a widget's address opens the list from its day on", async (t) 
 });
 
 test('activities: an opened one goes back to the list as it was', async (t) => {
-  const page = await openApp(t, { path: '/activities?sport=hiking' });
+  const page = await openList(t, { path: '/activities?sport=hiking' });
   const found = await rows(page).count();
   await rows(page).nth(1).click();
   await page.waitForURL(/\?activity=/);
@@ -115,7 +122,7 @@ test('activities: an opened one goes back to the list as it was', async (t) => {
 });
 
 test('activities: a list that does not load can be asked for again', async (t) => {
-  const page = await openApp(t, { path: '/activities', fail: ['ActivityOverview'] });
+  const page = await openList(t, { path: '/activities', fail: ['ActivityOverview'] });
   await page.getByRole('alert').getByRole('button', { name: 'Retry' }).waitFor();
   await page.context().clearCookies({ name: 'mock-fail' });
   await page.getByRole('alert').getByRole('button', { name: 'Retry' }).click();
@@ -123,7 +130,7 @@ test('activities: a list that does not load can be asked for again', async (t) =
 });
 
 test('routes: the map has the filters of the list, and leaves virtual rides out until they are picked', async (t) => {
-  const page = await openApp(t, { path: '/activities?sport=hiking' });
+  const page = await openList(t, { path: '/activities?sport=hiking' });
   await page.getByRole('link', { name: 'Map', exact: true }).click();
   await page.waitForURL(/\/activities\/map\?sport=hiking$/);
   await page.getByText(/^17 routes · \d+ km$/).waitFor();
