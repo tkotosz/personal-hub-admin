@@ -22,14 +22,6 @@ export type Activity = {
 /** An opened activity: what the list does not show, too. */
 export type OpenedActivity = Activity & { weather: ActivityWeather | null; ends: { start: { latitude: number } } | null };
 
-export type ActivityPage = {
-  nodes: Activity[];
-  pageInfo: { hasNextPage: boolean; endCursor: string | null };
-  totalCount: number;
-};
-
-export type ActivityFilter = { from: string | null; to: string | null; sport: string | null };
-
 export type GarminStatus = {
   keySet: boolean;
   keyExpiresAt: string | null;
@@ -51,25 +43,6 @@ const OPENED =
   `${FIELDS} weather { temperatureCelsius lowestCelsius highestCelsius feelsLikeCelsius sky daylight wind { metersPerSecond gustsMetersPerSecond directionDegrees } } ends { start { latitude } }`;
 const GARMIN = 'keySet keyExpiresAt lastSyncAt lastSyncAdded lastSyncRenamed lastSyncError';
 const TARGET = 'name connected';
-
-/** Newest first; `from` and `to` are dates (YYYY-MM-DD), `to` exclusive. */
-export async function listActivities(token: string, filter: ActivityFilter, after: string | null): Promise<ActivityPage> {
-  const data = await graphql<{ activities: ActivityPage }>(
-    token,
-    `query Activities($after: String, $from: DateTime, $to: DateTime, $sport: String) {
-      activities(first: 30, after: $after, from: $from, to: $to, sport: $sport) {
-        nodes { ${FIELDS} } pageInfo { hasNextPage endCursor } totalCount
-      }
-    }`,
-    {
-      after,
-      from: filter.from === null ? null : `${filter.from}T00:00:00Z`,
-      to: filter.to === null ? null : `${filter.to}T00:00:00Z`,
-      sport: filter.sport,
-    },
-  );
-  return data.activities;
-}
 
 export async function getActivity(token: string, id: string): Promise<OpenedActivity | null> {
   const data = await graphql<{ activity: OpenedActivity | null }>(token, `query Activity($id: ID!) { activity(id: $id) { ${OPENED} } }`, { id });

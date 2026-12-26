@@ -10,20 +10,20 @@ import { ENTERED, type EnteredTown } from '../towns/api.ts';
 import { TownsEntered } from '../towns/TownsEntered.tsx';
 import { ErrorNote, PageHead, Rows, Sheet } from '../ui/parts.tsx';
 import { WeatherCredit, WeatherStats } from '../weather/ActivityWeather.tsx';
+import { FilterBar } from './FilterBar.tsx';
+import { addressWith, isFiltered, matching } from './filters.ts';
+import { useOverview, type Overview } from './overview.ts';
 import { TrackMap } from './TrackMap.tsx';
+import { useFilters } from './useFilters.ts';
 import { useApi } from '../useApi.ts';
 import {
   getActivity,
   getConnections,
   importGarminExport,
   importStravaExport,
-  listActivities,
   renameActivity,
   syncActivities,
   TARGET_LABEL,
-  type Activity,
-  type ActivityFilter,
-  type ActivityPage,
   type GarminStatus,
   type OpenedActivity as Opened,
   type TitleTarget,
@@ -44,21 +44,32 @@ async function onMap(token: string, id: string): Promise<OnMap | null> {
   return data.activity;
 }
 
+/** How many are listed at first, and more each time. */
+const AT_ONCE = 50;
+const NO_ACTIVITIES: Overview[] = [];
+
+/** Activities: the list, or one opened (`?activity=<id>`) with its track, summits, towns, links and its name to change. */
+export function ActivitiesPage(page: PageProps) {
+  // Here, so the list is as long as it was when an opened activity is closed.
+  const [shown, setShown] = useState(AT_ONCE);
+  const openedId = page.search.get('activity');
+  if (openedId !== null) return <OpenedActivity key={openedId} id={openedId} token={page.token} navigate={page.navigate} onSessionExpired={page.onSessionExpired} />;
+  return <ActivityList {...page} shown={shown} onShow={setShown} />;
+}
+
 /**
- * Activities: the Garmin sync and where names are kept the same, the list with filters
- * (`?from=YYYY-MM-DD` from a widget), an opened activity (`?activity=<id>`) with its track, summits, towns,
- * links and its name to change, and imports of Strava and Garmin exports.
+ * The Garmin sync and where names are kept the same, every activity with filters (in the address:
+ * `?from=YYYY-MM-DD` from a widget), and imports of Strava and Garmin exports.
  */
-export function ActivitiesPage({ token, search, navigate, onSessionExpired }: PageProps) {
+function ActivityList({ token, path, search, navigate, onSessionExpired, shown, onShow }: PageProps & { shown: number; onShow: (shown: number) => void }) {
   const { busy, error, run, succeeded } = useApi(onSessionExpired);
-  const openedId = search.get('activity');
+  const { activities, error: listError, reload } = useOverview(token, false, onSessionExpired);
+  const [filters, changeFilters] = useFilters(path, search, navigate);
   const [garmin, setGarmin] = useState<GarminStatus | null>(null);
   const [targets, setTargets] = useState<TitleTarget[]>([]);
-  const [filter, setFilter] = useState<ActivityFilter>({ from: search.get('from'), to: null, sport: null });
-  const [page, setPage] = useState<ActivityPage | null>(null);
-  const [filtering, setFiltering] = useState(false);
   const [importing, setImporting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const found = useMemo(() => matching(activities ?? NO_ACTIVITIES, filters, new Date()), [activities, filters]);
 
   const reloadStatus = useCallback(
     () =>
@@ -69,29 +80,17 @@ export function ActivitiesPage({ token, search, navigate, onSessionExpired }: Pa
       }),
     [run, token],
   );
-  const reloadList = useCallback(() => run(async () => setPage(await listActivities(token, filter, null))), [run, token, filter]);
   useEffect(() => void reloadStatus(), [reloadStatus]);
-  useEffect(() => void reloadList(), [reloadList]);
-
-  const loadMore = () =>
-    run(async () => {
-      if (page === null) return;
-      const next = await listActivities(token, filter, page.pageInfo.endCursor);
-      setPage({ ...next, nodes: [...page.nodes, ...next.nodes] });
-    });
 
   const sync = async () => {
     if (succeeded(await run(() => syncActivities(token)))) setNotice('Sync started: new activities show up in a minute.');
   };
 
-  if (openedId !== null) {
-    return <OpenedActivity id={openedId} token={token} navigate={navigate} onSessionExpired={onSessionExpired} onRenamed={() => void reloadList()} />;
-  }
-
-  const filtered = filter.from !== null || filter.to !== null || filter.sport !== null;
+  const map = addressWith('/activities/map', filters);
+  const total = km(found.reduce((sum, a) => sum + a.distanceMeters, 0));
   return (
     <>
-      <PageHead title="Activities" sub={page === null ? undefined : `${count(page.totalCount)} ${filtered ? 'found' : 'in the hub'}`}>
+      <PageHead title="Activities" sub={activities === undefined ? undefined : `${count(found.length)} ${isFiltered(filters) ? 'found' : 'in the hub'} · ${total}`}>
         <button className="btn" disabled={busy} onClick={() => void sync()}>
           Sync now
         </button>
@@ -101,6 +100,7 @@ export function ActivitiesPage({ token, search, navigate, onSessionExpired }: Pa
       </PageHead>
       {notice !== null && <p className="ok" role="status">{notice}</p>}
       <ErrorNote message={error} />
+      <ErrorNote message={listError} onRetry={() => void reload()} />
 
       {garmin !== null && (
         <div className="card status-line">
@@ -122,21 +122,30 @@ export function ActivitiesPage({ token, search, navigate, onSessionExpired }: Pa
         </div>
       )}
 
-      <div className="toolbar">
-        <button className={`btn${filtered ? ' primary' : ''}`} onClick={() => setFiltering(true)}>
-          {filtered ? 'Filtered' : 'Filter'}
-        </button>
-        {filtered && (
-          <button className="btn quiet" onClick={() => setFilter({ from: null, to: null, sport: null })}>
-            Clear filter
-          </button>
-        )}
-      </div>
+      <FilterBar
+        activities={activities ?? NO_ACTIVITIES}
+        filters={filters}
+        onChange={(next) => {
+          onShow(AT_ONCE);
+          changeFilters(next);
+        }}
+      >
+        <a
+          className="btn"
+          href={map}
+          onClick={(e) => {
+            e.preventDefault();
+            navigate(map);
+          }}
+        >
+          Map
+        </a>
+      </FilterBar>
 
-      {page !== null && (
+      {activities !== undefined && (
         <div className="card list">
-          {page.nodes.length === 0 && <p className="muted empty">No activities.</p>}
-          {page.nodes.map((a) => (
+          {found.length === 0 && <p className="muted empty">No activities.</p>}
+          {found.slice(0, shown).map((a) => (
             <a
               key={a.id}
               className="r link"
@@ -155,24 +164,14 @@ export function ActivitiesPage({ token, search, navigate, onSessionExpired }: Pa
               <div className="end">{new Date(a.startedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</div>
             </a>
           ))}
-          {page.pageInfo.hasNextPage && (
-            <button className="btn more" disabled={busy} onClick={() => void loadMore()}>
-              Load more
+          {found.length > shown && (
+            <button className="btn more" onClick={() => onShow(shown + AT_ONCE)}>
+              Show more
             </button>
           )}
         </div>
       )}
 
-      {filtering && (
-        <FilterSheet
-          filter={filter}
-          onClose={() => setFiltering(false)}
-          onApply={(next) => {
-            setFilter(next);
-            setFiltering(false);
-          }}
-        />
-      )}
       {importing && (
         <ImportSheet
           onClose={() => setImporting(false)}
@@ -187,33 +186,6 @@ export function ActivitiesPage({ token, search, navigate, onSessionExpired }: Pa
         />
       )}
     </>
-  );
-}
-
-function FilterSheet({ filter, onClose, onApply }: { filter: ActivityFilter; onClose: () => void; onApply: (filter: ActivityFilter) => void }) {
-  const [draft, setDraft] = useState(filter);
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    onApply({ from: draft.from || null, to: draft.to || null, sport: draft.sport?.trim() || null });
-  };
-  return (
-    <Sheet title="Filter activities" onClose={onClose}>
-      <form className="form" onSubmit={submit}>
-        <label>
-          From
-          <input type="date" value={draft.from ?? ''} onChange={(e) => setDraft({ ...draft, from: e.target.value })} />
-        </label>
-        <label>
-          Before
-          <input type="date" value={draft.to ?? ''} onChange={(e) => setDraft({ ...draft, to: e.target.value })} />
-        </label>
-        <label>
-          Sport
-          <input placeholder="cycling, running, hiking…" value={draft.sport ?? ''} onChange={(e) => setDraft({ ...draft, sport: e.target.value })} />
-        </label>
-        <button className="btn primary">Show</button>
-      </form>
-    </Sheet>
   );
 }
 
@@ -251,12 +223,14 @@ function ImportSheet({ busy, onClose, onImport }: { busy: boolean; onClose: () =
 }
 
 /** One activity: its track and numbers, the photos taken during it, where it is elsewhere, its name to change. */
-function OpenedActivity({ id, token, navigate, onSessionExpired, onRenamed }: { id: string; token: string; navigate: (to: string) => void; onSessionExpired: () => void; onRenamed: () => void }) {
+function OpenedActivity({ id, token, navigate, onSessionExpired }: { id: string; token: string; navigate: (to: string) => void; onSessionExpired: () => void }) {
   const { busy, error, run, succeeded } = useApi(onSessionExpired);
   const [activity, setActivity] = useState<Opened | null | undefined>(undefined);
   const [map, setMap] = useState<OnMap | null>(null);
   const [editing, setEditing] = useState<{ name: string; description: string } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  /** The list or the map it was opened from: back goes there as it was, with its filters. */
+  const [from] = useState<unknown>(() => history.state?.from);
   const hasPhotos = useAvailable().queries.has('photos');
 
   useEffect(() => {
@@ -275,10 +249,11 @@ function OpenedActivity({ id, token, navigate, onSessionExpired, onRenamed }: { 
       href="/activities"
       onClick={(e) => {
         e.preventDefault();
-        navigate('/activities');
+        if (from === '/activities' || from === '/activities/map') history.back();
+        else navigate('/activities');
       }}
     >
-      ‹ Activities
+      ‹ {from === '/activities/map' ? 'Routes' : 'Activities'}
     </a>
   );
   if (activity === undefined) return <>{back}<ErrorNote message={error} /></>;
@@ -292,7 +267,6 @@ function OpenedActivity({ id, token, navigate, onSessionExpired, onRenamed }: { 
       setActivity(result.activity);
       setEditing(null);
       setNotice('Renamed: the name goes to Strava and Ride with GPS too.');
-      onRenamed();
     }
   };
 

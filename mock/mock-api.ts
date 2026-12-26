@@ -33,6 +33,7 @@ import { mailMutations, mailQueries } from './mail.ts';
 import { morningMutations, morningQueries } from './morning.ts';
 import { weatherMutations, weatherQueries } from './weather.ts';
 import { journalActivity, journalEvents, pastServiceProblems, serviceStates } from './journal.ts';
+import { activityOverview } from './activities.ts';
 import { editorActivities, trackFile } from './wornways.ts';
 import editor from '@tkotosz/wornways-embed/package.json' with { type: 'json' };
 import { activitySummits, summits, summitsStatus } from './summits.ts';
@@ -453,7 +454,8 @@ function mockSchema(): GraphQLSchema {
         counties,
         townsStatus,
         activities: (_: unknown, { first, after }: { first: number; after?: string }) => paged(editorActivities(), first, after),
-        activity: (_: unknown, { id }: { id: string }) => editorActivities().find((a) => a.id === id) ?? { id },
+        activity: (_: unknown, { id }: { id: string }) => [...editorActivities(), ...activityOverview()].find((a) => a.id === id) ?? { id },
+        activityOverview,
       },
       Activity: {
         summits: activitySummits,

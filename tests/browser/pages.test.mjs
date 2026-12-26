@@ -46,6 +46,8 @@ const PAGES = [
   '/notifications',
   '/activities',
   '/activities?from=2026-12-01',
+  '/activities/map',
+  '/activities/map?sport=hiking',
   '/summits',
   '/summits?order=highest',
   '/summits?summit=node%2F2',

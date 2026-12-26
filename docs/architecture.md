@@ -252,6 +252,21 @@ It fills the screen, in Hungarian and in its own light colors, and Close returns
   orders, today's until 14:00, then the next lunch within two weeks. It opens `/food/lunches`, a dish its details.
 - The dishes, prices and photos are Teletál's: the tests and the mock use invented ones (`mock/lunch-dishes.ts`).
 
+## Activities: the list and the map of the routes
+
+`/activities` lists the activities, `/activities/map` (Routes in Apps) draws where they went. Both have the same filters.
+
+- **Everything is loaded at once** (`overview.ts`, `activityOverview`), and filtered on the device, so a change shows at
+  once and the filters can count. The routes are most of the data, so only the map asks for them. The last answer is
+  kept while the app is open: coming back shows it, and a new one replaces it.
+- **The filters** (`filters.ts`, without React) are those of Wornways: period, sports, distance, and a place where they start
+  or end. They are in the address, so Back undoes one, the list and the map hand them to each other, and a widget can
+  link to a period (`?from=YYYY-MM-DD`). A place is not: the address only says there is one (`near=start`), and the
+  place itself stays in the browser's session, because the proxy logs addresses and a start is often a home.
+- **The map** (`showRoutes` in `trackMap.ts`) draws the routes see-through, so a road gone often is brighter. A tap lists
+  the activities under the finger. Virtual rides are left out until their sport is picked: their roads are in a game.
+- **Back** from an opened activity goes to the list or the map it came from, as it was.
+
 ## Wornways: the video editor
 
 `/wornways` (`src/wornways/`) is the web app of [Wornways](https://github.com/tkotosz/wornways), full screen, with the hub's
