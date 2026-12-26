@@ -81,6 +81,8 @@ export async function reindexSearch(token: string): Promise<{ userErrors: UserEr
  */
 export function adminRoute(link: string): string {
   if (!link.startsWith('/') || link.startsWith('//')) return '/';
+  // a page of its own, not an activity
+  if (link === '/activities/map') return link;
   const short = /^\/(activities|videos|media)\/([^/?#]+)$/.exec(link);
   if (short === null) return link;
   const [, screen, id] = short;

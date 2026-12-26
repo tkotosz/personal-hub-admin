@@ -1,4 +1,4 @@
-import { LngLatBounds, Map, Marker, setWorkerUrl, type IControl } from 'maplibre-gl';
+import { LngLatBounds, Map, Marker, setWorkerUrl, type FilterSpecification, type GeoJSONSource, type IControl } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 
@@ -18,18 +18,33 @@ export type Area = { id: string; name: string; polygons: Coordinate[][][]; isPal
 /** A summit on a map. */
 export type Place = { id: string; name: string; latitude: number; longitude: number };
 
-/** A map fitted to the coordinates; null (after calling `onFailed`) when it can't be shown: no WebGL, or the style not loading. */
-function mapOf(container: HTMLElement, coordinates: Coordinate[], onFailed: () => void): Map | null {
+/** Europe, when there is nothing to go by. */
+const ANYWHERE: Coordinate[] = [[-10, 36], [30, 60]];
+
+function boundsOf(coordinates: Coordinate[]): LngLatBounds {
+  const [first, ...others] = coordinates.length === 0 ? ANYWHERE : coordinates;
+  return others.reduce((b, c) => b.extend(c), new LngLatBounds(first, first));
+}
+
+/** What part of the world a map shows. */
+export type View = { center: Coordinate; zoom: number };
+
+// a single summit is a point: not closer than its surroundings
+const FIT = { padding: { top: 28, left: 36, right: 36, bottom: 48 }, maxZoom: 14 };
+
+/**
+ * A map fitted to the coordinates; null (after calling `onFailed`) when it can't be shown: no WebGL, or the style not
+ * loading. In a page that scrolls, one finger (or the mouse wheel) still scrolls it, and two fingers (or Ctrl) move the
+ * map; one that `fillsPage` moves with one. With a `view` it starts there instead.
+ */
+function mapOf(container: HTMLElement, coordinates: Coordinate[], onFailed: () => void, { fillsPage = false, view = null, fit = FIT }: { fillsPage?: boolean; view?: View | null; fit?: typeof FIT } = {}): Map | null {
   let map: Map;
   try {
     map = new Map({
       container,
       style: STYLE,
-      bounds: coordinates.reduce((b, c) => b.extend(c), new LngLatBounds(coordinates[0], coordinates[0])),
-      // a single summit is a point: not closer than its surroundings
-      fitBoundsOptions: { padding: { top: 28, left: 36, right: 36, bottom: 48 }, maxZoom: 14 },
-      // One finger (or the mouse wheel) still scrolls the page; two fingers (or Ctrl) move the map.
-      cooperativeGestures: true,
+      ...(view ?? { bounds: boundsOf(coordinates), fitBoundsOptions: fit }),
+      cooperativeGestures: !fillsPage,
       attributionControl: { compact: true },
     });
   } catch {
@@ -157,6 +172,145 @@ export function showTowns(container: HTMLElement, towns: Area[], counties: Coord
   map.on('mouseleave', 'towns', () => void (map.getCanvas().style.cursor = ''));
 
   return () => map.remove();
+}
+
+/** Where an activity went: a line for each part without a pause in the recording. */
+export type Route = { id: string; lines: Coordinate[][] };
+
+/** A map whose routes change while it is shown. */
+export type RoutesMap = {
+  /** Draws these routes in place of the others; `isMoving`: and moves the view to them. */
+  draw: (routes: Route[], isMoving: boolean) => void;
+  /** Brings these out, and the others back; none: all are alike again. */
+  mark: (ids: string[]) => void;
+  /** Where it is now, to start there the next time; null when there is no map. */
+  view: () => View | null;
+  remove: () => void;
+};
+
+const ROUTE_OPACITY = 0.5;
+
+/**
+ * Draws the routes see-through, so a road gone often is brighter. A tap gives the ids of every route under the finger, or
+ * none. Fills the page, so one finger moves it. Starts at `view`, or fitted to the routes.
+ */
+export function showRoutes(container: HTMLElement, first: Route[], view: View | null, onPick: (ids: string[]) => void, onFailed: () => void): RoutesMap {
+  const color = colorOf(container);
+  const placesOf = (routes: Route[]) => routes.flatMap((r) => r.lines.flat());
+  let routes = first;
+  let marked: string[] = [];
+  const map = mapOf(container, placesOf(first), onFailed, { fillsPage: true, view });
+  if (map === null) return { draw: () => {}, mark: () => {}, view: () => null, remove: () => {} };
+
+  const data = () => ({
+    type: 'FeatureCollection' as const,
+    features: routes.map(({ id, lines }) => ({ type: 'Feature' as const, properties: { id }, geometry: { type: 'MultiLineString' as const, coordinates: lines } })),
+  });
+  const onlyMarked = (): FilterSpecification => ['in', ['get', 'id'], ['literal', marked]];
+  const opacity = () => (marked.length === 0 ? ROUTE_OPACITY : ROUTE_OPACITY / 2);
+
+  map.on('load', () => {
+    map.addSource('routes', { type: 'geojson', data: data() });
+    const layout = { 'line-join': 'round', 'line-cap': 'round' } as const;
+    map.addLayer({ id: 'routes', type: 'line', source: 'routes', layout, paint: { 'line-color': color, 'line-opacity': opacity(), 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 1.2, 13, 3.5] } });
+    map.addLayer({ id: 'marked', type: 'line', source: 'routes', layout, filter: onlyMarked(), paint: { 'line-color': '#fff', 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 2, 13, 4] } });
+  });
+  map.on('click', ({ point: { x, y } }) => {
+    if (map.getLayer('routes') === undefined) return;
+    // a finger is wider than a line
+    const near = map.queryRenderedFeatures([[x - 8, y - 8], [x + 8, y + 8]], { layers: ['routes'] });
+    onPick([...new Set(near.map((f) => String(f.properties.id)))]);
+  });
+  map.on('mouseenter', 'routes', () => void (map.getCanvas().style.cursor = 'pointer'));
+  map.on('mouseleave', 'routes', () => void (map.getCanvas().style.cursor = ''));
+
+  return {
+    draw: (next, isMoving) => {
+      routes = next;
+      map.getSource<GeoJSONSource>('routes')?.setData(data());
+      const places = placesOf(routes);
+      if (isMoving && places.length > 0) map.fitBounds(boundsOf(places), { ...FIT, duration: 600 });
+    },
+    mark: (ids) => {
+      marked = ids;
+      if (map.getLayer('marked') === undefined) return;
+      map.setFilter('marked', onlyMarked());
+      map.setPaintProperty('routes', 'line-opacity', opacity());
+    },
+    view: () => ({ center: map.getCenter().toArray(), zoom: map.getZoom() }),
+    remove: () => map.remove(),
+  };
+}
+
+/** In a low map the credit takes two lines: the places stay above it. */
+const LOW_FIT = { ...FIT, padding: { ...FIT.padding, bottom: 76 } };
+
+/** A place to choose on a map, and how near counts. */
+export type Circle = { latitude: number; longitude: number; meters: number };
+/** A place to suggest: `label` says how many activities start there. */
+export type Suggestion = { latitude: number; longitude: number; label: string };
+
+/** A map to choose a place on, with the chosen one in its circle. */
+export type PlaceMap = { show: (chosen: Circle | null) => void; remove: () => void };
+
+/** Shows the suggested places, numbered. A tap on one of them, or anywhere on the map, chooses that place. */
+export function showPlaces(container: HTMLElement, suggestions: Suggestion[], first: Circle | null, onPick: (latitude: number, longitude: number) => void, onFailed: () => void): PlaceMap {
+  const color = colorOf(container);
+  const suggested = suggestions.map((s): Coordinate => [s.longitude, s.latitude]);
+  let chosen = first;
+  const map = mapOf(container, chosen !== null ? circle(chosen) : suggested, onFailed, { fit: LOW_FIT });
+  if (map === null) return { show: () => {}, remove: () => {} };
+
+  const data = () => ({ type: 'Feature' as const, properties: {}, geometry: { type: 'Polygon' as const, coordinates: chosen === null ? [] : [circle(chosen)] } });
+  const pin = new Marker({ element: marker('start', 'The chosen place') });
+  const pinned = () => {
+    if (chosen === null) pin.remove();
+    else pin.setLngLat([chosen.longitude, chosen.latitude]).addTo(map);
+  };
+  pinned();
+  map.on('load', () => {
+    map.addSource('near', { type: 'geojson', data: data() });
+    map.addLayer({ id: 'near', type: 'fill', source: 'near', paint: { 'fill-color': color, 'fill-opacity': 0.2 } });
+    map.addLayer({ id: 'near-edge', type: 'line', source: 'near', paint: { 'line-color': color, 'line-width': 1.5 } });
+  });
+  suggestions.forEach((s, i) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'place-marker';
+    button.textContent = String(i + 1);
+    button.title = s.label;
+    // the busiest on top where they overlap
+    button.style.zIndex = String(suggestions.length - i);
+    button.setAttribute('aria-label', s.label);
+    button.addEventListener('click', (e) => {
+      // not a tap on the map below it, too
+      e.stopPropagation();
+      onPick(s.latitude, s.longitude);
+    });
+    new Marker({ element: button }).setLngLat([s.longitude, s.latitude]).addTo(map);
+  });
+  map.on('click', ({ lngLat }) => onPick(lngLat.lat, lngLat.lng));
+
+  return {
+    show: (next) => {
+      const isElsewhere = next !== null && (chosen === null || next.latitude !== chosen.latitude || next.longitude !== chosen.longitude || next.meters !== chosen.meters);
+      chosen = next;
+      pinned();
+      map.getSource<GeoJSONSource>('near')?.setData(data());
+      if (isElsewhere) map.fitBounds(boundsOf(circle(next)), { ...LOW_FIT, duration: 400 });
+    },
+    remove: () => map.remove(),
+  };
+}
+
+/** A closed ring around the place. */
+function circle({ latitude, longitude, meters }: Circle): Coordinate[] {
+  const up = meters / 111_195;
+  const across = up / Math.cos((latitude * Math.PI) / 180);
+  return Array.from({ length: 65 }, (_, i): Coordinate => {
+    const angle = (i / 64) * 2 * Math.PI;
+    return [longitude + across * Math.cos(angle), latitude + up * Math.sin(angle)];
+  });
 }
 
 /** Whether this device shows the lines of the counties: yes, until they are hidden. */

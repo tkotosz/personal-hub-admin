@@ -8,7 +8,7 @@ export type LoadMap = () => Promise<(container: HTMLElement, onFailed: () => voi
  * it, and is run again when it changes (keep it with useCallback). Without WebGL, or when MapLibre or
  * the map's style can't load, the fallback is shown instead.
  */
-export function MapBox({ load, height, label, fallback }: { load: LoadMap; height: number; label: string; fallback: ReactNode }) {
+export function MapBox({ load, height, label, fallback }: { load: LoadMap; height: number | string; label: string; fallback: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
 

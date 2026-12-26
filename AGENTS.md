@@ -43,6 +43,7 @@ when a release needs a new setting, container or event label, which then changes
 - Cookies for the browser tests: `mock-session=<id>` (a session of its own), `mock-fail=<operation>,…`
   (those operations answer an error: a failing service), `mock-missing=<field>,…` (those root
   fields are left out of the schema the app inspects: a service that is not running).
+- `mock/activities.ts`: the invented activities of the list and of the map of the routes.
 - `/files/…`, `/ids/…`: uploads accepted, downloads answer a made-up file; an activity's (`mock/wornways.ts`) a made-up track.
 
 ## Layout
@@ -66,7 +67,7 @@ when a release needs a new setting, container or event label, which then changes
   its own; the card follows it (a list or visual card is not one link, a tile is).
 - Every page has a tile in Apps: a new one that is not its service's main page goes into
   `MORE_PAGES` in `src/services.ts` (`src/services.test.ts` checks the shell's routes).
-- Page addresses are stable (`/reminders`, `/activities?activity=<id>`,
+- Page addresses are stable (`/reminders`, `/activities?activity=<id>`, `/activities?from=YYYY-MM-DD`,
   `/browse?path=…`): notification and search links point at them.
 - A page or widget never fails the whole screen: a widget shows "could not load" with Retry,
   a page its own error with Retry.
