@@ -3370,12 +3370,18 @@ type ExploreMark {
 A day the owner was at a place.
 """
 type ExploreDay {
-  "Such as 2026-05-01, as it was at the place."
+  """
+  Such as 2026-05-01, as it was at the place.
+  """
   day: String!
-  "Null in place of one that was deleted within the last hour: this service has not noticed yet."
+  """
+  Null in place of one that was deleted within the last hour: this service has not noticed yet.
+  """
   activities: [Activity]!
   photoCount: Int!
-  "The ids of its photos (service photos), the first ones taken first."
+  """
+  The ids of its photos (service photos), the first ones taken first.
+  """
   photoIds(first: Int! = 12): [ID!]!
 }
 
@@ -8382,6 +8388,11 @@ input GrantCredentialInput {
   service: String!
 }
 
+input RevokeCredentialGrantInput {
+  id: ID!
+  service: String!
+}
+
 """
 What counts. Without any of it: every activity, every photo and every place marked by hand.
 """
@@ -8417,11 +8428,6 @@ input MarkExploredInput {
   The year they were there, when known.
   """
   year: Int
-}
-
-input RevokeCredentialGrantInput {
-  id: ID!
-  service: String!
 }
 
 input FoodValuesInput {
