@@ -2,12 +2,20 @@ import { useCallback, useMemo, useState, type FormEvent } from 'react';
 import { count, sportName } from '../ui/format.ts';
 import { Chips, Sheet } from '../ui/parts.tsx';
 import { DistanceFilter } from './DistanceFilter.tsx';
-import { isFiltered, isVirtual, matching, NO_FILTERS, PERIODS, sportsToOffer, toggled, type Filters, type Near } from './filters.ts';
+import { ACTIVITY_FILTERS, isFiltered, isVirtual, matching, NO_FILTERS, PERIODS, SOURCES, sportsToOffer, toggled, type FilterKind, type Filters, type Near } from './filters.ts';
 import type { Overview } from './overview.ts';
 import { PlacePicker } from './PlacePicker.tsx';
 
-/** The filters to change, on a copy: the button at the bottom says how many activities are left, and takes them over. */
-export function FilterSheet({ activities, filters, onClose, onApply }: { activities: Overview[]; filters: Filters; onClose: () => void; onApply: (filters: Filters) => void }) {
+/**
+ * Which filters a page has, and what there is to choose from. `activities`: those on the device, which are filtered there.
+ * `sports`: where a service filters instead, the sports it knows, the most frequent first.
+ */
+export type Offer = { has?: readonly FilterKind[]; activities?: Overview[]; sports?: string[] };
+
+const NO_ACTIVITIES: Overview[] = [];
+
+/** The filters to change, on a copy: the button at the bottom takes them over, and says how many activities are left where that is known. */
+export function FilterSheet({ has = ACTIVITY_FILTERS, activities = NO_ACTIVITIES, sports: known, filters, onClose, onApply }: Offer & { filters: Filters; onClose: () => void; onApply: (filters: Filters) => void }) {
   const [draft, setDraft] = useState(filters);
   /** The place filters switched on; one without a place yet keeps the button off. */
   const [places, setPlaces] = useState({ start: filters.startsNear !== null, end: filters.endsNear !== null });
@@ -15,7 +23,8 @@ export function FilterSheet({ activities, filters, onClose, onApply }: { activit
   const change = useCallback((next: Partial<Filters>) => setDraft((d) => ({ ...d, ...next })), []);
 
   const left = useMemo(() => matching(activities, draft, now).length, [activities, draft, now]);
-  const sports = useMemo(() => sportsToOffer(activities, draft, now), [activities, draft, now]);
+  // The picked ones too: they would otherwise hide.
+  const sports = useMemo(() => (known === undefined ? sportsToOffer(activities, draft, now) : [...new Set([...known, ...(draft.sports ?? [])])]), [known, activities, draft, now]);
   // Places are suggested from the period and the sports alone: a place already chosen would leave no other. A game's
   // places are none, unless its sport is picked.
   const { period, from, to, sports: picked } = draft;
@@ -34,45 +43,57 @@ export function FilterSheet({ activities, filters, onClose, onApply }: { activit
   };
 
   return (
-    <Sheet title="Filter activities" onClose={onClose}>
+    <Sheet title={known === undefined ? 'Filter activities' : 'Filter'} onClose={onClose}>
       <form className="form filters" onSubmit={submit}>
-        <div className="field">
-          <span className="muted">Period</span>
-          <Chips label="Period" value={period} choices={PERIODS} onChange={(value) => change({ period: value, from: null, to: null })} />
-          {period === 'custom' && (
-            <div className="two">
-              <label>
-                From
-                <input type="date" value={from ?? ''} max={to ?? undefined} onChange={(e) => change({ from: e.target.value || null })} />
-              </label>
-              <label>
-                To
-                <input type="date" value={to ?? ''} min={from ?? undefined} onChange={(e) => change({ to: e.target.value || null })} />
-              </label>
-            </div>
-          )}
-        </div>
-
-        <div className="field">
-          <span className="muted">Sports</span>
-          <div className="chips" role="group" aria-label="Sports">
-            <button type="button" className={picked === null ? 'on' : ''} aria-pressed={picked === null} onClick={() => change({ sports: null })}>
-              All
-            </button>
-            {sports.map((sport) => {
-              const isOn = picked?.includes(sport) ?? false;
-              return (
-                <button key={sport} type="button" className={isOn ? 'on' : ''} aria-pressed={isOn} onClick={() => change({ sports: toggled(picked, sport) })}>
-                  {sportName(sport)}
-                </button>
-              );
-            })}
+        {has.includes('source') && (
+          <div className="field">
+            <span className="muted">Source</span>
+            {/* a photo has no sport */}
+            <Chips label="Source" value={draft.source} choices={SOURCES} onChange={(source) => change({ source, ...(source === 'photos' && { sports: null }) })} />
           </div>
-        </div>
+        )}
 
-        <DistanceFilter activities={activities} filters={draft} now={now} onChange={change} />
+        {has.includes('period') && (
+          <div className="field">
+            <span className="muted">Period</span>
+            <Chips label="Period" value={period} choices={PERIODS} onChange={(value) => change({ period: value, from: null, to: null })} />
+            {period === 'custom' && (
+              <div className="two">
+                <label>
+                  From
+                  <input type="date" value={from ?? ''} max={to ?? undefined} onChange={(e) => change({ from: e.target.value || null })} />
+                </label>
+                <label>
+                  To
+                  <input type="date" value={to ?? ''} min={from ?? undefined} onChange={(e) => change({ to: e.target.value || null })} />
+                </label>
+              </div>
+            )}
+          </div>
+        )}
 
-        {(['start', 'end'] as const).map((end) => (
+        {has.includes('sports') && draft.source !== 'photos' && (
+          <div className="field">
+            <span className="muted">Sports</span>
+            <div className="chips" role="group" aria-label="Sports">
+              <button type="button" className={picked === null ? 'on' : ''} aria-pressed={picked === null} onClick={() => change({ sports: null })}>
+                All
+              </button>
+              {sports.map((sport) => {
+                const isOn = picked?.includes(sport) ?? false;
+                return (
+                  <button key={sport} type="button" className={isOn ? 'on' : ''} aria-pressed={isOn} onClick={() => change({ sports: toggled(picked, sport) })}>
+                    {sportName(sport)}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {has.includes('distance') && <DistanceFilter activities={activities} filters={draft} now={now} onChange={change} />}
+
+        {has.includes('places') && (['start', 'end'] as const).map((end) => (
           <div className="field" key={end}>
             <label className="check">
               <input type="checkbox" checked={places[end]} onChange={(e) => togglePlace(end, e.target.checked)} />
@@ -98,7 +119,7 @@ export function FilterSheet({ activities, filters, onClose, onApply }: { activit
             </button>
           )}
           <button className="btn primary" disabled={isMissing}>
-            {isMissing ? 'Choose the place on the map' : `Show ${left === 1 ? '1 activity' : `${count(left)} activities`}`}
+            {isMissing ? 'Choose the place on the map' : known !== undefined ? 'Show' : `Show ${left === 1 ? '1 activity' : `${count(left)} activities`}`}
           </button>
         </div>
       </form>

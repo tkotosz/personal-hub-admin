@@ -267,6 +267,26 @@ It fills the screen, in Hungarian and in its own light colors, and Close returns
   the activities under the finger. Virtual rides are left out until their sport is picked: their roads are in a game.
 - **Back** from an opened activity goes to the list or the map it came from, as it was.
 
+## Explore: the countries and regions
+
+`/explore` shows the countries the owner was in, `/explore/FR` one with its regions, `/explore/FR/123` a region (OpenStreetMap's
+`relation/123`) with its days. A country without regions is its own one: `/explore/IS/IS`. The explore service finds the places,
+from the activities, the photos and what the owner says by hand; the page only shows them (`src/explore/`).
+
+- **One page for the three levels** (`LevelPage` in `ExplorePages.tsx`): the filters, the numbers, the map, the list.
+- **The filters** are the bar of the activities' pages. A page says which filters it `has`: here source, period and sports. The
+  service filters (`filterInput`), so the bar gets the sports from it and does not count. They stay on from level to level.
+- **Borders are asked for apart from the numbers** (`useBorders`): no filter changes them. They are asked for again only when a
+  country on the list has none yet, such as one just added.
+- **The map** (`showShaded` in `trackMap.ts`) fills what was visited, stronger with more days, on a logarithmic scale; the other
+  regions have only their border, and open with a tap too. It shows the land that belongs together: an island far away, such as
+  one overseas, is in view only once the owner was there (`viewOf` in `places.ts`).
+- **Regions not read yet** (`regionCount` is null): the country is drawn as a whole, and the page says so.
+- **A mark by hand** (`MarkSheet.tsx`) wins over the activities and the photos. A place with nothing but a mark says so.
+- **A region's days** come a page at a time, their photos when a day gets near the screen: thumbnails are most of the data.
+- **The last answers are kept** while the app is open (`useKept.ts`), so going up a level or coming back from an activity shows
+  the page at once.
+
 ## Wornways: the video editor
 
 `/wornways` (`src/wornways/`) is the web app of [Wornways](https://github.com/tkotosz/wornways), full screen, with the hub's

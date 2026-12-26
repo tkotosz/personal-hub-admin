@@ -675,6 +675,16 @@ type Query {
   """
   connectionsStatus: ConnectionsStatus!
   """
+  The countries the owner was in, the one with the most days first. With `all`, the others too, by name after them.
+  """
+  exploreCountries(filter: ExploreFilterInput, all: Boolean! = false): [ExploreCountry!]!
+  """
+  One country, visited or not; null when there is none with this code.
+  """
+  exploreCountry(code: ID!, filter: ExploreFilterInput): ExploreCountry
+  exploreRegion(id: ID!, filter: ExploreFilterInput): ExploreRegion
+  exploreStatus: ExploreStatus!
+  """
   Newest first. Deleted files are left out. `prefix` limits to paths starting with it.
   """
   files(folder: String, prefix: String, first: Int = 20, after: String): FileConnection!
@@ -1342,6 +1352,14 @@ type Mutation {
   Deletes a connection with its secrets and grants; nothing is revoked at the provider.
   """
   deleteCredential(id: ID!): DeleteCredentialPayload!
+  """
+  Says by hand that the owner was at a place, or was not. A region counts for its country.
+  """
+  markExplored(input: MarkExploredInput!): ExploreMarkPayload!
+  """
+  Takes back what was said by hand.
+  """
+  unmarkExplored(place: ID!): ExploreMarkPayload!
   """
   Soft delete (restorable for 30 days).
   """
@@ -3331,6 +3349,158 @@ type ConnectCredentialPayload {
 
 type DeleteCredentialPayload {
   deletedId: ID
+  userErrors: [UserError!]!
+}
+
+"""
+What the owner said about a place by hand. It wins over what the activities and the photos say.
+"""
+type ExploreMark {
+  """
+  True: they were there. False: they were not, whatever a photo or an activity says.
+  """
+  been: Boolean!
+  """
+  The year they were there, when they said it.
+  """
+  year: Int
+}
+
+"""
+A day the owner was at a place.
+"""
+type ExploreDay {
+  "Such as 2026-05-01, as it was at the place."
+  day: String!
+  "Null in place of one that was deleted within the last hour: this service has not noticed yet."
+  activities: [Activity]!
+  photoCount: Int!
+  "The ids of its photos (service photos), the first ones taken first."
+  photoIds(first: Int! = 12): [ID!]!
+}
+
+type ExploreDayConnection {
+  nodes: [ExploreDay!]!
+  """
+  Of all pages.
+  """
+  totalCount: Int!
+}
+
+"""
+A country. The numbers count what the filter lets through.
+"""
+type ExploreCountry {
+  """
+  ISO 3166-1, such as FR; XK for Kosovo.
+  """
+  code: ID!
+  name: String!
+  """
+  An activity or a photo was there, or the owner said so.
+  """
+  visited: Boolean!
+  """
+  The days with an activity or a photo there.
+  """
+  dayCount: Int!
+  activityCount: Int!
+  photoCount: Int!
+  """
+  Such as 2026-05-01; null when only a mark says that the owner was there.
+  """
+  firstDay: String
+  lastDay: String
+  mark: ExploreMark
+  """
+  How many regions it has; null until its regions were read, soon after the first visit.
+  """
+  regionCount: Int
+  visitedRegionCount: Int!
+  """
+  Its border, to draw it: closed rings in Google's encoded polyline format (5 decimals, latitude first), exact to a few kilometers. A ring within another is a hole.
+  """
+  shape: [String!]!
+  """
+  Every region of it, by name; empty until they were read.
+  """
+  regions: [ExploreRegion!]!
+}
+
+"""
+A county, province, department or state: the part of a country that is explored. The numbers count what the filter lets through.
+"""
+type ExploreRegion {
+  """
+  Its id in OpenStreetMap, such as relation/123; the country's code for a country without regions.
+  """
+  id: ID!
+  name: String!
+  countryCode: ID!
+  countryName: String!
+  visited: Boolean!
+  dayCount: Int!
+  activityCount: Int!
+  photoCount: Int!
+  firstDay: String
+  lastDay: String
+  mark: ExploreMark
+  """
+  Its border as a country's, exact to about 200 meters.
+  """
+  shape: [String!]!
+  """
+  The days the owner was there, the latest first.
+  """
+  days(first: Int! = 50, offset: Int! = 0): ExploreDayConnection!
+}
+
+"""
+How many activities of a sport were somewhere.
+"""
+type ExploreSport {
+  """
+  Garmin's activity type key.
+  """
+  sport: String!
+  activityCount: Int!
+}
+
+"""
+What has been read, and what the filters can offer.
+"""
+type ExploreStatus {
+  """
+  When the activities were last read; null before the first time.
+  """
+  activitiesReadAt: DateTime
+  """
+  When the photos were last read; null before the first time.
+  """
+  photosReadAt: DateTime
+  """
+  The countries whose regions are still to be read, by name: until then what is there counts for the country only.
+  """
+  waitingFor: [String!]!
+  """
+  What went wrong the last time something was read; null when all went well.
+  """
+  problem: String
+  """
+  The day of the first visit; null when there is none.
+  """
+  firstDay: String
+  """
+  The most frequent one first.
+  """
+  sports: [ExploreSport!]!
+}
+
+type ExploreMarkPayload {
+  """
+  The country it is, or is in; null when nothing changed.
+  """
+  country: ExploreCountry
   userErrors: [UserError!]!
 }
 
@@ -6807,6 +6977,14 @@ enum CredentialStatus {
 }
 
 """
+What says that the owner was somewhere.
+"""
+enum ExploreSource {
+  ACTIVITIES
+  PHOTOS
+}
+
+"""
 What a line of the menu is; a set menu has none.
 """
 enum FoodTeletalDishType {
@@ -8202,6 +8380,43 @@ input SetCredentialFieldsInput {
 input GrantCredentialInput {
   id: ID!
   service: String!
+}
+
+"""
+What counts. Without any of it: every activity, every photo and every place marked by hand.
+"""
+input ExploreFilterInput {
+  """
+  Only this source. Places marked by hand have none, so they are left out.
+  """
+  source: ExploreSource
+  """
+  Only activities of these sports (Garmin's activity type keys). Photos and places marked by hand have none, so they are left out.
+  """
+  sports: [String!]
+  """
+  The first day that counts, such as 2026-05-01. A place marked by hand counts in a period only when its year is known and lies wholly in it.
+  """
+  from: String
+  """
+  The last day that counts.
+  """
+  to: String
+}
+
+input MarkExploredInput {
+  """
+  A country's code or a region's id.
+  """
+  place: ID!
+  """
+  True: the owner was there. False: they were not, whatever a photo or an activity says.
+  """
+  been: Boolean! = true
+  """
+  The year they were there, when known.
+  """
+  year: Int
 }
 
 input RevokeCredentialGrantInput {

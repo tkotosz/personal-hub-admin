@@ -34,6 +34,7 @@ import { morningMutations, morningQueries } from './morning.ts';
 import { weatherMutations, weatherQueries } from './weather.ts';
 import { journalActivity, journalEvents, pastServiceProblems, serviceStates } from './journal.ts';
 import { activityOverview } from './activities.ts';
+import { exploreMutations, exploreQueries, exploreTypes } from './explore.ts';
 import { editorActivities, trackFile } from './wornways.ts';
 import editor from '@tkotosz/wornways-embed/package.json' with { type: 'json' };
 import { activitySummits, summits, summitsStatus } from './summits.ts';
@@ -209,6 +210,16 @@ function photos(_: unknown, { first, after, filter }: { first: number; after?: s
     pageInfo: { hasNextPage: offset + first < rows.length, endCursor: String(offset + first) } };
 }
 
+/** A photo of a day of Explore, whose ids are `2026-05-01-3`; the fourth of a day is gone. */
+const photo = (_: unknown, { id }: { id: string }) => {
+  const [, day, number] = /^(\d{4}-\d\d-\d\d)-(\d+)$/.exec(id) ?? [null, '2026-05-01', '0'];
+  const i = Number(number);
+  return i === 3 ? null : {
+    id, link: `https://photos.google.com/photo/example-${id}`, fileName: `IMG_${2000 + i}.jpg`, kind: i === 2 ? 'VIDEO' : 'PHOTO', takenAt: `${day}T1${i % 10}:20:00.000Z`,
+    description: null, durationSeconds: i === 2 ? 75 : null, thumbnail: thumbnails[i % thumbnails.length],
+  };
+};
+
 const photoImports = () => [
   { id: 'running', directory: 'photos/imports/2026-12-20', requestedAt: NOW(), finishedAt: null, parts: 103, partsRead: 41, failedParts: [],
     newPhotos: 19204, photos: 19204, withoutThumbnail: 2, leftOver: null },
@@ -340,6 +351,7 @@ function mockSchema(): GraphQLSchema {
     resolvers: () => ({
       Query: {
         photos,
+        photo,
         photoMonths: () => [['2026-07', 412], ['2026-06', 70], ['2025-12', 1204]].map(([month, count]) => ({ month, count })),
         photoImports,
         weighIns: (_: unknown, { first, after }: { first: number; after?: string }) => paged(weighIns(), first, after),
@@ -446,6 +458,7 @@ function mockSchema(): GraphQLSchema {
         ...lunchQueries,
         ...food.queries,
         ...weatherQueries,
+        ...exploreQueries,
         summits,
         summitsStatus,
         towns,
@@ -454,7 +467,7 @@ function mockSchema(): GraphQLSchema {
         counties,
         townsStatus,
         activities: (_: unknown, { first, after }: { first: number; after?: string }) => paged(editorActivities(), first, after),
-        activity: (_: unknown, { id }: { id: string }) => [...editorActivities(), ...activityOverview()].find((a) => a.id === id) ?? { id },
+        activity: (_: unknown, { id }: { id: string }) => id === 'deleted' ? null : [...editorActivities(), ...activityOverview()].find((a) => a.id === id) ?? { id },
         activityOverview,
       },
       Activity: {
@@ -465,6 +478,7 @@ function mockSchema(): GraphQLSchema {
           wind: { metersPerSecond: 3.6, gustsMetersPerSecond: 8.4, directionDegrees: 325 },
         }),
       },
+      ...exploreTypes,
       // as the video editor in the frame, so the hub can make its videos
       Library: { wornwaysVersion: () => editor.version },
       Mutation: {
@@ -588,6 +602,7 @@ function mockSchema(): GraphQLSchema {
         },
         ...mailMutations,
         ...weatherMutations,
+        ...exploreMutations,
         ...food.mutations,
       },
     }),

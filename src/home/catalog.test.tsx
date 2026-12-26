@@ -41,7 +41,7 @@ describe('the catalog', () => {
       if (w.query === undefined) continue;
       expect(rootFields(w.query).length, w.id).toBeGreaterThan(0);
     }
-    expect(SERVICES.length).toBe(19);
+    expect(SERVICES.length).toBe(20);
   });
 });
 

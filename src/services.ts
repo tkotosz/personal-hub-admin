@@ -8,6 +8,7 @@ import { bell } from './ui/bell.tsx';
  */
 export type ServiceId =
   | 'activities'
+  | 'explore'
   | 'health'
   | 'food'
   | 'weather'
@@ -40,6 +41,7 @@ export type Service = {
 
 export const SERVICES: Service[] = [
   { id: 'activities', name: 'Activities', sign: '⚲', path: '/activities', field: 'activities' },
+  { id: 'explore', name: 'Explore', sign: '⚑\uFE0E', path: '/explore', field: 'exploreCountries' },
   { id: 'health', name: 'Health', sign: '♥\uFE0E', path: '/weight', field: 'weighIns' },
   { id: 'food', name: 'Food', sign: '♨\uFE0E', path: '/food', field: 'foodDays' },
   { id: 'weather', name: 'Weather', sign: '☂\uFE0E', path: '/weather', field: 'weatherPlaces' },

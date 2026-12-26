@@ -1,3 +1,4 @@
+import { encoded, type Place } from './polyline.ts';
 import { editorActivities } from './wornways.ts';
 
 // Invented activities for the list, its filters and the map of the routes: a year and a half of them, from two
@@ -6,7 +7,6 @@ import { editorActivities } from './wornways.ts';
 const DAY = 24 * 3600_000;
 const METERS_PER_DEGREE = 111_320;
 
-type Place = { latitude: number; longitude: number };
 type Kind = { sport: string; name: string; from: Place; kilometers: number; metersPerSecond: number };
 
 const TOWN = { latitude: 47.52, longitude: 19.09 };
@@ -35,26 +35,6 @@ function loop(from: Place, kilometers: number, turn: number): Place[] {
     const y = radius * Math.sin(angle) * wobble;
     return { latitude: from.latitude + x * Math.sin(turn) + y * Math.cos(turn), longitude: from.longitude + (x * Math.cos(turn) - y * Math.sin(turn)) / across };
   });
-}
-
-/** As the service encodes a route: precision 5, latitude first. */
-function encoded(places: Place[]): string {
-  let [text, latitude, longitude] = ['', 0, 0];
-  const add = (difference: number) => {
-    let value = difference < 0 ? ~(difference << 1) : difference << 1;
-    while (value >= 0x20) {
-      text += String.fromCharCode((0x20 | (value & 0x1f)) + 63);
-      value >>= 5;
-    }
-    text += String.fromCharCode(value + 63);
-  };
-  for (const place of places) {
-    const [lat, lon] = [Math.round(place.latitude * 1e5), Math.round(place.longitude * 1e5)];
-    add(lat - latitude);
-    add(lon - longitude);
-    [latitude, longitude] = [lat, lon];
-  }
-  return text;
 }
 
 /** Every activity, newest first. */

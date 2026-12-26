@@ -42,6 +42,7 @@ export function signOf(source: string): ServiceId | null {
     case 'notifier':
       return 'notifications';
     case 'activities':
+    case 'explore':
     case 'wornways':
     case 'media':
     case 'inventory':

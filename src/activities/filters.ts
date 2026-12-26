@@ -1,9 +1,10 @@
-import { sportName } from '../ui/format.ts';
+import { day, sportName } from '../ui/format.ts';
 import type { Overview, Point } from './overview.ts';
 
 /**
  * The filters of the activities, as in Wornways: which period, sports, distance, and near which place
- * they start and end. Everything here works on activities already loaded, so a change shows at once.
+ * they start and end. They work on activities already loaded, so a change shows at once. Explore has some
+ * of them (`has`), and lets its service filter.
  */
 export type Period = 'all' | 'today' | 'yesterday' | 'this-month' | 'last-month' | 'this-year' | 'last-year' | 'custom';
 
@@ -18,10 +19,25 @@ export const PERIODS: { value: Period; label: string }[] = [
   { value: 'custom', label: 'Custom' },
 ];
 
+/** What says that the owner was somewhere (Explore). */
+export type Source = 'activities' | 'photos';
+
+export const SOURCES: { value: Source | null; label: string }[] = [
+  { value: null, label: 'Everything' },
+  { value: 'activities', label: 'Activities' },
+  { value: 'photos', label: 'Photos' },
+];
+
+/** The filters a page can have, and those of the activities' pages. */
+export type FilterKind = 'source' | 'period' | 'sports' | 'distance' | 'places';
+export const ACTIVITY_FILTERS: readonly FilterKind[] = ['period', 'sports', 'distance', 'places'];
+
 /** A place and how close to it counts as near. */
 export type Near = Point & { meters: number };
 
 export type Filters = {
+  /** Null is both. */
+  source: Source | null;
   period: Period;
   /** The custom period's first and last day (YYYY-MM-DD), both in it; null: open on that side. */
   from: string | null;
@@ -34,7 +50,7 @@ export type Filters = {
   endsNear: Near | null;
 };
 
-export const NO_FILTERS: Filters = { period: 'all', from: null, to: null, sports: null, minKm: null, maxKm: null, startsNear: null, endsNear: null };
+export const NO_FILTERS: Filters = { source: null, period: 'all', from: null, to: null, sports: null, minKm: null, maxKm: null, startsNear: null, endsNear: null };
 
 export const isFiltered = (filters: Filters): boolean => activeFilters(filters).length > 0;
 
@@ -70,6 +86,12 @@ export function periodRange({ period, from, to }: Pick<Filters, 'period' | 'from
 function midnight(isoDay: string, daysLater: number): number {
   const [year, month, date] = isoDay.split('-').map(Number);
   return new Date(year, month - 1, date + daysLater).getTime();
+}
+
+/** The first and the last day of a period (YYYY-MM-DD), both in it; left out where it is open. */
+export function periodDays(filters: Pick<Filters, 'period' | 'from' | 'to'>, now: Date): { from?: string; to?: string } {
+  const { from, to } = periodRange(filters, now);
+  return { ...(from > -Infinity && { from: day(new Date(from)) }), ...(to < Infinity && { to: day(new Date(to - 1)) }) };
 }
 
 /** The activities every filter lets through, in the order given. */
@@ -168,8 +190,8 @@ const PLACES = 'personal-hub.activities.places';
 
 const isDay = (text: string | null): text is string => text !== null && /^\d{4}-\d{2}-\d{2}$/.test(text) && !Number.isNaN(Date.parse(text));
 
-/** The filters of an address; what it does not say, or says wrongly, is not filtered. `?from=` alone is a custom period. */
-export function filtersOf(search: URLSearchParams, storage: Pick<Storage, 'getItem'> = sessionStorage): Filters {
+/** The filters of an address; what it does not say, says wrongly or the page does not have, is not filtered. `?from=` alone is a custom period. */
+export function filtersOf(search: URLSearchParams, storage: Pick<Storage, 'getItem'> = sessionStorage, has: readonly FilterKind[] = ACTIVITY_FILTERS): Filters {
   const from = isDay(search.get('from')) ? search.get('from') : null;
   const to = isDay(search.get('to')) ? search.get('to') : null;
   const named = PERIODS.find((p) => p.value === search.get('period') && p.value !== 'custom')?.value;
@@ -181,7 +203,9 @@ export function filtersOf(search: URLSearchParams, storage: Pick<Storage, 'getIt
   };
   const near = (search.get('near') ?? '').split(',');
   const places = near.some((end) => end === 'start' || end === 'end') ? keptPlaces(storage) : {};
-  return {
+  const source = SOURCES.find((s) => s.value !== null && s.value === search.get('source'))?.value ?? null;
+  const said: Filters = {
+    source,
     period,
     from: period === 'custom' ? from : null,
     to: period === 'custom' ? to : null,
@@ -190,6 +214,14 @@ export function filtersOf(search: URLSearchParams, storage: Pick<Storage, 'getIt
     maxKm: kilometers('max'),
     startsNear: (near.includes('start') && places.start) || null,
     endsNear: (near.includes('end') && places.end) || null,
+  };
+  return {
+    ...NO_FILTERS,
+    ...(has.includes('source') && { source: said.source }),
+    ...(has.includes('period') && { period: said.period, from: said.from, to: said.to }),
+    ...(has.includes('sports') && { sports: said.sports }),
+    ...(has.includes('distance') && { minKm: said.minKm, maxKm: said.maxKm }),
+    ...(has.includes('places') && { startsNear: said.startsNear, endsNear: said.endsNear }),
   };
 }
 
@@ -204,6 +236,7 @@ function keptPlaces(storage: Pick<Storage, 'getItem'>): { start?: Near; end?: Ne
 /** The address of a page with these filters (`/activities?period=this-year&sport=cycling`); keeps the places for `filtersOf`. */
 export function addressWith(path: string, filters: Filters, storage: Pick<Storage, 'setItem'> = sessionStorage): string {
   const query: string[] = [];
+  if (filters.source !== null) query.push(`source=${filters.source}`);
   if (filters.period !== 'all' && filters.period !== 'custom') query.push(`period=${filters.period}`);
   if (filters.period === 'custom' && filters.from !== null) query.push(`from=${filters.from}`);
   if (filters.period === 'custom' && filters.to !== null) query.push(`to=${filters.to}`);
@@ -223,7 +256,8 @@ export function addressWith(path: string, filters: Filters, storage: Pick<Storag
 /** The filters that are on, one each, with what takes it off. */
 export function activeFilters(filters: Filters): { key: string; label: string; without: Filters }[] {
   const active: { key: string; label: string; without: Filters }[] = [];
-  const { period, from, to, sports, minKm, maxKm, startsNear, endsNear } = filters;
+  const { source, period, from, to, sports, minKm, maxKm, startsNear, endsNear } = filters;
+  if (source !== null) active.push({ key: 'source', label: SOURCES.find((s) => s.value === source)!.label, without: { ...filters, source: null } });
   if (period !== 'all' && !(period === 'custom' && from === null && to === null)) {
     const label = period === 'custom' ? daysText(from, to) : PERIODS.find((p) => p.value === period)!.label;
     active.push({ key: 'period', label, without: { ...filters, period: 'all', from: null, to: null } });
