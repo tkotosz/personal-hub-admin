@@ -5,21 +5,21 @@ import { PhotoGrid } from '../photos/PhotoGrid.tsx';
 import { sportName } from '../ui/format.ts';
 import { ErrorNote } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
-import { loadDays, loadPhotos, type Day, type Days, type FilterInput } from './api.ts';
+import { loadDays, loadPhotos, type Day, type DayPlace, type Days, type FilterInput } from './api.ts';
 import { dayText, many } from './places.ts';
 
-type Props = { region: string; filter: FilterInput; token: string; navigate: (to: string) => void; onSessionExpired: () => void };
+type Props = { place: DayPlace; filter: FilterInput; token: string; navigate: (to: string) => void; onSessionExpired: () => void };
 
 const AT_ONCE = 20;
 
 /** The days as they were left, for coming back from an activity. */
 const kept = new Map<string, Days>();
 
-/** The days at a region, the latest first, more of them on a tap. Mount it anew (`key`) for another filter. */
-export function RegionDays({ region, filter, token, navigate, onSessionExpired }: Props) {
+/** The days at a region or a town, the latest first, more of them on a tap. Mount it anew (`key`) for another filter. */
+export function PlaceDays({ place, filter, token, navigate, onSessionExpired }: Props) {
   const { busy, error, run } = useApi(onSessionExpired);
-  // Of the region and filter it was mounted with.
-  const [asked] = useState({ region, filter, key: `${region} ${JSON.stringify(filter)}` });
+  // Of the place and filter it was mounted with.
+  const [asked] = useState({ place, filter, key: `${place.at} ${place.id} ${JSON.stringify(filter)}` });
   const [days, setDays] = useState(() => kept.get(asked.key));
   const show = useCallback(
     (next: Days) => {
@@ -32,7 +32,7 @@ export function RegionDays({ region, filter, token, navigate, onSessionExpired }
   const loadFirst = useCallback(
     () =>
       run(async () => {
-        const first = await loadDays(token, asked.region, asked.filter, AT_ONCE, 0);
+        const first = await loadDays(token, asked.place, asked.filter, AT_ONCE, 0);
         // As many as before: nothing is new, and the list stays as long as it was.
         if (kept.get(asked.key)?.totalCount !== first.totalCount) show(first);
       }),
@@ -41,7 +41,7 @@ export function RegionDays({ region, filter, token, navigate, onSessionExpired }
   useEffect(() => void loadFirst(), [loadFirst]);
   const loadMore = (shown: Days) =>
     run(async () => {
-      const next = await loadDays(token, asked.region, asked.filter, AT_ONCE, shown.nodes.length);
+      const next = await loadDays(token, asked.place, asked.filter, AT_ONCE, shown.nodes.length);
       const known = new Set(shown.nodes.map((d) => d.day));
       show({ totalCount: next.totalCount, nodes: [...shown.nodes, ...next.nodes.filter((d) => !known.has(d.day))] });
     });

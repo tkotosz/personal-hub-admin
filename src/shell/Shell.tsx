@@ -18,6 +18,7 @@ import { ConnectionsPage } from '../connections/ConnectionsPage.tsx';
 import { SourcesPage } from '../sync/SourcesPage.tsx';
 import { JournalPage } from '../journal/JournalPage.tsx';
 import { ExplorePages } from '../explore/ExplorePages.tsx';
+import { movedTo } from '../explore/places.ts';
 import { FilesPage } from '../files/FilesPage.tsx';
 import { FoodPage, isFoodPath } from '../food/FoodPage.tsx';
 import { HealthPage, isHealthPath } from '../health/HealthPage.tsx';
@@ -33,7 +34,6 @@ import { ShareScreen } from '../share/ShareScreen.tsx';
 import { SharesPage } from '../shares/SharesPage.tsx';
 import { ErrorNote } from '../ui/parts.tsx';
 import { SummitsPage } from '../summits/SummitsPage.tsx';
-import { TownsPage } from '../towns/TownsPage.tsx';
 import { VideosPage } from '../videos/VideosPage.tsx';
 import { WeatherPage } from '../weather/WeatherPage.tsx';
 import { AppsPage } from './AppsPage.tsx';
@@ -72,6 +72,13 @@ const FULL_SCREEN = ['/morning', '/mail/sort', '/lunch', '/base', '/wornways'];
 /** When the owner last opened Notifications: newer ones light the tab's dot. */
 const SEEN = 'notifications.seen';
 
+/** The address the browser is at; one that has moved is replaced there by the new one. */
+function address(): Location {
+  const moved = movedTo(location.pathname, new URLSearchParams(location.search));
+  if (moved !== null) history.replaceState(history.state, '', moved);
+  return location;
+}
+
 /**
  * The shell: a top bar (the app's name, the account menu), the page of the address, and five
  * places: Home, Search, + (Quick add), Notifications, Apps. Under 700 px wide they are a tab bar at
@@ -81,8 +88,8 @@ const SEEN = 'notifications.seen';
 export function Shell({ token, profile, onSignOut, onSessionExpired }: Props) {
   const [available, setAvailable] = useState<Available | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
-  const [path, setPath] = useState(location.pathname);
-  const [search, setSearch] = useState(location.search);
+  const [path, setPath] = useState(() => address().pathname);
+  const [search, setSearch] = useState(() => address().search);
   const [adding, setAdding] = useState(false);
   const [menu, setMenu] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -100,7 +107,7 @@ export function Shell({ token, profile, onSignOut, onSessionExpired }: Props) {
     } else {
       history.pushState({ from: location.pathname }, '', to);
     }
-    setPath(location.pathname);
+    setPath(address().pathname);
     setSearch(location.search);
     setMenu(false);
     scrollTo(0, 0);
@@ -108,7 +115,7 @@ export function Shell({ token, profile, onSignOut, onSessionExpired }: Props) {
 
   useEffect(() => {
     const onBack = () => {
-      setPath(location.pathname);
+      setPath(address().pathname);
       setSearch(location.search);
     };
     addEventListener('popstate', onBack);
@@ -283,7 +290,6 @@ function Page({ page, name, onEditing }: { page: PageProps; name: string | null;
   if (path === '/activities') return <ActivitiesPage {...page} />;
   if (path === '/activities/map') return <RoutesPage {...page} />;
   if (path === '/summits') return <SummitsPage {...page} />;
-  if (path === '/towns') return <TownsPage {...page} />;
   if (path === '/explore' || path.startsWith('/explore/')) return <ExplorePages {...page} />;
   if (isHealthPath(path)) return <HealthPage {...page} />;
   if (isFoodPath(path)) return <FoodPage {...page} />;

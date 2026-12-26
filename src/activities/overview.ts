@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { graphql } from '../api.ts';
 import { useApi } from '../useApi.ts';
+import { decoded } from './polyline.ts';
+import type { Route } from './trackMap.ts';
 
 export type Point = { latitude: number; longitude: number };
 
@@ -27,11 +29,17 @@ export async function loadOverview(token: string, withRoutes: boolean): Promise<
   return (await graphql<{ activityOverview: Overview[] }>(token, query)).activityOverview;
 }
 
+/** Whether it was somewhere, and the service has read where. */
+export const hasRoute = (a: Overview): boolean => (a.route ?? []).length > 0;
+
+/** The routes of the activities that have one, for a map. */
+export const routesOf = (activities: Overview[]): Route[] => activities.filter(hasRoute).map(({ id, route }) => ({ id, lines: (route ?? []).map(decoded) }));
+
 /** The last answers, for as long as the app is open: coming back to the list or the map shows it at once, where it was left. */
 let kept: { list?: Overview[]; routes?: Overview[] } = {};
 
-/** Every activity, asked for again each time the page opens; what was there before is shown meanwhile. */
-export function useOverview(token: string, withRoutes: boolean, onSessionExpired: () => void) {
+/** Every activity, asked for again each time the page opens; what was there before is shown meanwhile. Not asked for while it is not `isWanted`. */
+export function useOverview(token: string, withRoutes: boolean, onSessionExpired: () => void, isWanted = true) {
   const { error, run } = useApi(onSessionExpired);
   const [activities, setActivities] = useState(withRoutes ? kept.routes : (kept.list ?? kept.routes));
   const reload = useCallback(
@@ -43,6 +51,8 @@ export function useOverview(token: string, withRoutes: boolean, onSessionExpired
       }),
     [run, token, withRoutes],
   );
-  useEffect(() => void reload(), [reload]);
+  useEffect(() => {
+    if (isWanted) void reload();
+  }, [reload, isWanted]);
   return { activities, error, reload };
 }

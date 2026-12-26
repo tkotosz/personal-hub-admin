@@ -6,9 +6,9 @@ export type LoadMap = () => Promise<(container: HTMLElement, onFailed: () => voi
 /**
  * A box with a map in it. `load` brings MapLibre on first use, so the rest of the app does not carry
  * it, and is run again when it changes (keep it with useCallback). Without WebGL, or when MapLibre or
- * the map's style can't load, the fallback is shown instead.
+ * the map's style can't load, the fallback is shown instead. `over` lies on the map, in its top right corner.
  */
-export function MapBox({ load, height, label, fallback }: { load: LoadMap; height: number | string; label: string; fallback: ReactNode }) {
+export function MapBox({ load, height, label, fallback, over }: { load: LoadMap; height: number | string; label: string; fallback: ReactNode; over?: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
 
@@ -30,5 +30,12 @@ export function MapBox({ load, height, label, fallback }: { load: LoadMap; heigh
   }, [load, failed]);
 
   if (failed) return fallback;
-  return <div ref={box} className="track-map" style={{ height }} role="region" aria-label={label} />;
+  const map = <div ref={box} className="track-map" style={{ height }} role="region" aria-label={label} />;
+  if (over === undefined) return map;
+  return (
+    <div className="map-under">
+      {map}
+      <div className="map-over">{over}</div>
+    </div>
+  );
 }

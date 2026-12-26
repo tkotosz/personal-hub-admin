@@ -1,4 +1,4 @@
-import { LngLatBounds, Map, Marker, setWorkerUrl, type ExpressionSpecification, type FilterSpecification, type GeoJSONSource, type IControl } from 'maplibre-gl';
+import { LngLatBounds, Map, Marker, setWorkerUrl, type ExpressionSpecification, type FilterSpecification, type GeoJSONSource } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 
@@ -13,8 +13,6 @@ const STYLE = 'https://tiles.openfreemap.org/styles/dark';
 setWorkerUrl(workerUrl);
 
 export type Coordinate = [longitude: number, latitude: number];
-/** A town on a map: its border as closed rings, a ring inside another being a hole (`polygons`); a pale one is still to visit. */
-export type Area = { id: string; name: string; polygons: Coordinate[][][]; isPale: boolean };
 /** A summit on a map. */
 export type Place = { id: string; name: string; latitude: number; longitude: number };
 
@@ -127,47 +125,6 @@ export function showSummits(container: HTMLElement, summits: Place[], onOpen: (i
   return () => map.remove();
 }
 
-/** Fills the towns with color (a pale one lightly), their names and the lines of the counties (which a button hides) on them; a tap on a town opens it. Gives what removes the map. */
-export function showTowns(container: HTMLElement, towns: Area[], counties: Coordinate[][], onOpen: (id: string) => void, onFailed: () => void): () => void {
-  const color = colorOf(container);
-  const map = mapOf(container, towns.flatMap((t) => t.polygons.flatMap((p) => p[0])), onFailed);
-  if (map === null) return () => {};
-
-  map.on('load', () => {
-    map.addSource('towns', {
-      type: 'geojson',
-      data: {
-        type: 'FeatureCollection',
-        features: towns.map((t) => ({ type: 'Feature', properties: { id: t.id, name: t.name, isPale: t.isPale }, geometry: { type: 'MultiPolygon', coordinates: t.polygons } })),
-      },
-    });
-    map.addLayer({ id: 'towns', type: 'fill', source: 'towns', paint: { 'fill-color': color, 'fill-opacity': ['case', ['get', 'isPale'], 0.1, 0.45] } });
-    map.addLayer({ id: 'town-borders', type: 'line', source: 'towns', paint: { 'line-color': color, 'line-width': 1, 'line-opacity': ['case', ['get', 'isPale'], 0.35, 1] } });
-    map.addSource('counties', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: counties } } });
-    map.addLayer({
-      id: 'counties',
-      type: 'line',
-      source: 'counties',
-      layout: { 'line-join': 'round', visibility: countiesShown() ? 'visible' : 'none' },
-      paint: { 'line-color': '#fff', 'line-opacity': 0.55, 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 0.7, 9, 1.6] },
-    });
-    if (map.getGlyphs() !== null) {
-      map.addLayer({
-        id: 'town-names',
-        type: 'symbol',
-        source: 'towns',
-        minzoom: 8,
-        layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Regular'], 'text-size': 12 },
-        paint: { 'text-color': '#fff', 'text-opacity': ['case', ['get', 'isPale'], 0.6, 1], 'text-halo-color': '#111', 'text-halo-width': 1.5 },
-      });
-    }
-  });
-  if (counties.length > 0) map.addControl(countiesButton(map), 'top-right');
-  opensOnTap(map, 'towns', onOpen);
-
-  return () => map.remove();
-}
-
 /** A tap on an area of the layer opens it. */
 function opensOnTap(map: Map, layer: string, onOpen: (id: string) => void): void {
   map.on('click', (e) => {
@@ -179,11 +136,21 @@ function opensOnTap(map: Map, layer: string, onOpen: (id: string) => void): void
   map.on('mouseleave', layer, () => void (map.getCanvas().style.cursor = ''));
 }
 
-/** A country or a region on a map: how strong its color is, from 0 (light) to 1; null: only its border. */
-export type Shaded = { id: string; name: string; polygons: Coordinate[][][]; strength: number | null };
+/**
+ * A country, a region or a town on a map, its border as closed rings, each polygon's holes after its outer one. How strong its
+ * color is, from 0 (light) to 1; `pale`: lighter than any of them; null: only its border.
+ */
+export type Shaded = { id: string; name: string; polygons: Coordinate[][][]; strength: number | 'pale' | null };
 
-/** Areas and the corners of what the map shows of the world: far islands may be left out of view. */
-export type ShadedView = { areas: Shaded[]; corners: Coordinate[] };
+export type ShadedView = {
+  areas: Shaded[];
+  /** Of what the map shows of the world: far islands may be left out of view. */
+  corners: Coordinate[];
+  /** Stronger lines over the areas: the borders of the regions their towns are in. */
+  outline: Coordinate[][];
+  /** Where activities went, over the areas. */
+  routes: Route[];
+};
 
 /** A map whose areas change color while it is shown. */
 export type ShadedMap = {
@@ -194,40 +161,65 @@ export type ShadedMap = {
 
 /**
  * Fills the areas with color, by their strength, under the names of the map; a tap on one opens it, also on one that has
- * only its border. Not closer than `maxZoom`.
+ * only its border. Not closer than `maxZoom`. `areTowns`: there can be
+ * hundreds, so the lines are finer, and they get their names, as the map itself does not name every village.
  */
-export function showShaded(container: HTMLElement, first: ShadedView, maxZoom: number, onOpen: (id: string) => void, onFailed: () => void): ShadedMap {
+export function showShaded(container: HTMLElement, first: ShadedView, { maxZoom, areTowns }: { maxZoom: number; areTowns: boolean }, onOpen: (id: string) => void, onFailed: () => void): ShadedMap {
   const color = colorOf(container, '--explore');
   const fit = { ...LOW_FIT, maxZoom };
-  let { areas } = first;
+  let view = first;
   const map = mapOf(container, first.corners, onFailed, { fit });
   if (map === null) return { draw: () => {}, remove: () => {} };
 
-  const data = () => ({
+  // As numbers, for the style.
+  const [BORDER_ONLY, PALE] = [-2, -1];
+  const strengthOf = ({ strength }: Shaded) => (strength === null ? BORDER_ONLY : strength === 'pale' ? PALE : strength);
+  const areaData = () => ({
     type: 'FeatureCollection' as const,
     // the ones without color first, so that a neighbor's border is drawn over theirs
-    features: areas.toSorted((a, b) => (a.strength ?? -1) - (b.strength ?? -1)).map(({ id, name, polygons, strength }) => ({
+    features: view.areas.toSorted((a, b) => strengthOf(a) - strengthOf(b)).map((area) => ({
       type: 'Feature' as const,
-      properties: { id, name, strength: strength ?? -1 },
-      geometry: { type: 'MultiPolygon' as const, coordinates: polygons },
+      properties: { id: area.id, name: area.name, strength: strengthOf(area) },
+      geometry: { type: 'MultiPolygon' as const, coordinates: area.polygons },
     })),
   });
+  const outlineData = () => ({ type: 'Feature' as const, properties: {}, geometry: { type: 'MultiLineString' as const, coordinates: view.outline } });
   map.on('load', () => {
     // the first of the names on top of everything else
     const { layers } = map.getStyle();
     const names = layers[layers.findLastIndex((l) => l.type !== 'symbol') + 1]?.id;
-    const isColored: ExpressionSpecification = ['>=', ['get', 'strength'], 0];
-    map.addSource('areas', { type: 'geojson', data: data() });
+    const byKind = <T extends string | number | ExpressionSpecification>(borderOnly: T, pale: T, colored: T): ExpressionSpecification => ['match', ['get', 'strength'], BORDER_ONLY, borderOnly, PALE, pale, colored];
+    map.addSource('areas', { type: 'geojson', data: areaData() });
+    map.addSource('outline', { type: 'geojson', data: outlineData() });
+    map.addSource('routes', { type: 'geojson', data: routeData(view.routes) });
     // one without color is there all the same, to be tapped
-    map.addLayer({ id: 'areas', type: 'fill', source: 'areas', paint: { 'fill-color': color, 'fill-opacity': ['case', isColored, ['+', 0.15, ['*', 0.45, ['get', 'strength']]], 0] } }, names);
-    map.addLayer({ id: 'area-borders', type: 'line', source: 'areas', layout: { 'line-join': 'round' }, paint: { 'line-color': ['case', isColored, color, '#fff'], 'line-opacity': ['case', isColored, 0.9, 0.45], 'line-width': 1 } }, names);
+    map.addLayer({ id: 'areas', type: 'fill', source: 'areas', paint: { 'fill-color': color, 'fill-opacity': byKind<number | ExpressionSpecification>(0, 0.1, ['+', 0.15, ['*', 0.45, ['get', 'strength']]]) } }, names);
+    map.addLayer({ id: 'area-borders', type: 'line', source: 'areas', layout: { 'line-join': 'round' }, paint: { 'line-color': byKind('#fff', color, color), 'line-opacity': byKind(areTowns ? 0.28 : 0.45, 0.45, 0.9), 'line-width': areTowns ? ['interpolate', ['linear'], ['zoom'], 7, 0.5, 11, 1.2] : 1 } }, names);
+    map.addLayer({ id: 'outline', type: 'line', source: 'outline', layout: { 'line-join': 'round' }, paint: { 'line-color': '#fff', 'line-opacity': 0.7, 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 0.7, 9, 2] } }, names);
+    map.addLayer({ id: 'routes', type: 'line', source: 'routes', layout: ROUTE_LAYOUT, paint: { 'line-color': colorOf(container), 'line-opacity': ROUTE_OPACITY, 'line-width': ROUTE_WIDTH } }, names);
+    // Names need the style's fonts; those that don't fit are left out until zoomed in.
+    if (areTowns && map.getGlyphs() !== null) {
+      map.addLayer({
+        id: 'area-names',
+        type: 'symbol',
+        source: 'areas',
+        minzoom: 9,
+        // where there is no room for all, the ones the owner was in
+        layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Regular'], 'text-size': 12, 'symbol-sort-key': ['-', 0, ['get', 'strength']] },
+        paint: { 'text-color': '#fff', 'text-opacity': byKind(0.55, 0.7, 1), 'text-halo-color': '#111', 'text-halo-width': 1.5 },
+      });
+    }
   });
   opensOnTap(map, 'areas', onOpen);
 
   return {
     draw: (next, isMoving) => {
-      areas = next.areas;
-      map.getSource<GeoJSONSource>('areas')?.setData(data());
+      const before = view;
+      view = next;
+      // Each only when it is another one: a region has hundreds of towns, and the owner thousands of routes.
+      if (next.areas !== before.areas) map.getSource<GeoJSONSource>('areas')?.setData(areaData());
+      if (next.outline !== before.outline) map.getSource<GeoJSONSource>('outline')?.setData(outlineData());
+      if (next.routes !== before.routes) map.getSource<GeoJSONSource>('routes')?.setData(routeData(next.routes));
       if (isMoving && next.corners.length > 0) map.fitBounds(boundsOf(next.corners), { ...fit, duration: 600 });
     },
     remove: () => map.remove(),
@@ -248,7 +240,15 @@ export type RoutesMap = {
   remove: () => void;
 };
 
+/** See-through, so a road gone often is brighter. */
 const ROUTE_OPACITY = 0.5;
+const ROUTE_LAYOUT = { 'line-join': 'round', 'line-cap': 'round' } as const;
+const ROUTE_WIDTH: ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], 5, 1.2, 13, 3.5];
+
+const routeData = (routes: Route[]) => ({
+  type: 'FeatureCollection' as const,
+  features: routes.map(({ id, lines }) => ({ type: 'Feature' as const, properties: { id }, geometry: { type: 'MultiLineString' as const, coordinates: lines } })),
+});
 
 /**
  * Draws the routes see-through, so a road gone often is brighter. A tap gives the ids of every route under the finger, or
@@ -262,18 +262,13 @@ export function showRoutes(container: HTMLElement, first: Route[], view: View | 
   const map = mapOf(container, placesOf(first), onFailed, { fillsPage: true, view });
   if (map === null) return { draw: () => {}, mark: () => {}, view: () => null, remove: () => {} };
 
-  const data = () => ({
-    type: 'FeatureCollection' as const,
-    features: routes.map(({ id, lines }) => ({ type: 'Feature' as const, properties: { id }, geometry: { type: 'MultiLineString' as const, coordinates: lines } })),
-  });
   const onlyMarked = (): FilterSpecification => ['in', ['get', 'id'], ['literal', marked]];
   const opacity = () => (marked.length === 0 ? ROUTE_OPACITY : ROUTE_OPACITY / 2);
 
   map.on('load', () => {
-    map.addSource('routes', { type: 'geojson', data: data() });
-    const layout = { 'line-join': 'round', 'line-cap': 'round' } as const;
-    map.addLayer({ id: 'routes', type: 'line', source: 'routes', layout, paint: { 'line-color': color, 'line-opacity': opacity(), 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 1.2, 13, 3.5] } });
-    map.addLayer({ id: 'marked', type: 'line', source: 'routes', layout, filter: onlyMarked(), paint: { 'line-color': '#fff', 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 2, 13, 4] } });
+    map.addSource('routes', { type: 'geojson', data: routeData(routes) });
+    map.addLayer({ id: 'routes', type: 'line', source: 'routes', layout: ROUTE_LAYOUT, paint: { 'line-color': color, 'line-opacity': opacity(), 'line-width': ROUTE_WIDTH } });
+    map.addLayer({ id: 'marked', type: 'line', source: 'routes', layout: ROUTE_LAYOUT, filter: onlyMarked(), paint: { 'line-color': '#fff', 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 2, 13, 4] } });
   });
   map.on('click', ({ point: { x, y } }) => {
     if (map.getLayer('routes') === undefined) return;
@@ -287,7 +282,7 @@ export function showRoutes(container: HTMLElement, first: Route[], view: View | 
   return {
     draw: (next, isMoving) => {
       routes = next;
-      map.getSource<GeoJSONSource>('routes')?.setData(data());
+      map.getSource<GeoJSONSource>('routes')?.setData(routeData(routes));
       const places = placesOf(routes);
       if (isMoving && places.length > 0) map.fitBounds(boundsOf(places), { ...FIT, duration: 600 });
     },
@@ -371,29 +366,6 @@ function circle({ latitude, longitude, meters }: Circle): Coordinate[] {
     const angle = (i / 64) * 2 * Math.PI;
     return [longitude + across * Math.cos(angle), latitude + up * Math.sin(angle)];
   });
-}
-
-/** Whether this device shows the lines of the counties: yes, until they are hidden. */
-const COUNTIES_HIDDEN = 'personal-hub.towns.counties-hidden';
-const countiesShown = () => localStorage.getItem(COUNTIES_HIDDEN) === null;
-
-/** Shows and hides the lines of the counties on the map as it is, without drawing it again. */
-function countiesButton(map: Map): IControl {
-  const box = document.createElement('div');
-  const button = document.createElement('button');
-  box.className = 'maplibregl-ctrl map-switch';
-  button.type = 'button';
-  button.textContent = 'Counties';
-  button.setAttribute('aria-pressed', String(countiesShown()));
-  button.addEventListener('click', () => {
-    if (countiesShown()) localStorage.setItem(COUNTIES_HIDDEN, '1');
-    else localStorage.removeItem(COUNTIES_HIDDEN);
-    button.setAttribute('aria-pressed', String(countiesShown()));
-    // not there yet while the map loads: it is then added as it should be
-    if (map.getLayer('counties') !== undefined) map.setLayoutProperty('counties', 'visibility', countiesShown() ? 'visible' : 'none');
-  });
-  box.append(button);
-  return { onAdd: () => box, onRemove: () => box.remove() };
 }
 
 const TITLES = { start: 'Start', finish: 'Finish', summit: 'Summit' };

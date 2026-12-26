@@ -210,11 +210,11 @@ div.w { cursor: pointer; }
 .track-marker.start { background: #fff; }
 .track-marker.finish { background: var(--activities); border-color: #fff; }
 .track-marker.summit { width: 18px; height: 16px; border: 0; border-radius: 0; background: #fff; box-shadow: none; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
-.still-to-visit summary { cursor: pointer; }
-.still-to-visit summary i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 4px; border: 1px solid color-mix(in srgb, var(--activities) 50%, transparent); background: color-mix(in srgb, var(--activities) 15%, transparent); }
-.still-to-visit .pills { margin-top: 12px; }
+.map-under { position: relative; }
+.map-over { position: absolute; top: 10px; right: 10px; z-index: 2; }
 .map-switch button { border: 1px solid var(--line); background: var(--card); color: var(--muted); border-radius: 999px; padding: 6px 12px; font-size: 12px; }
 .map-switch button[aria-pressed='true'] { background: var(--text); color: #111; border-color: var(--text); font-weight: 600; }
+.map-switch button[aria-busy='true'] { opacity: .6; }
 .empty-map { height: 80px; display: grid; place-items: center; font-size: 12px; }
 .stats { display: flex; gap: 16px; flex-wrap: wrap; }
 .stats div b { display: block; font-size: 15px; }
@@ -419,7 +419,7 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; margin:
   .routes-picked { left: auto; width: 360px; }
 }
 
-/* Explore: the countries and regions the owner was in */
+/* Explore: the countries, regions and towns the owner was in */
 .explore { transition: opacity .15s; }
 .explore.old { opacity: .55; }
 .explore-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 22px; margin: 12px 0 10px; }
@@ -430,8 +430,15 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; margin:
 .explore-problem { font-size: 12px; margin-top: 18px; }
 .map-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; font-size: 12px; margin-bottom: 14px; }
 .map-foot .credit { margin: 0; }
-.shades { display: inline-flex; align-items: center; gap: 6px; }
-.shades i { width: 64px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, color-mix(in srgb, var(--explore) 15%, transparent), color-mix(in srgb, var(--explore) 60%, transparent)); }
+.shades { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
+.shades i:not(.swatch) { width: 64px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, color-mix(in srgb, var(--explore) 15%, transparent), color-mix(in srgb, var(--explore) 60%, transparent)); }
+/* as the map draws a town: visited, only passed, never there */
+.swatch { display: inline-block; flex: none; width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--explore); background: color-mix(in srgb, var(--explore) 45%, transparent); }
+.swatch.passed { border-color: color-mix(in srgb, var(--explore) 45%, transparent); background: color-mix(in srgb, var(--explore) 10%, transparent); }
+.swatch.other { border-color: rgba(255, 255, 255, .45); background: none; }
+.shades .swatch:not(:first-child) { margin-left: 6px; }
+.town-names .swatch { vertical-align: -1px; margin-right: 4px; }
+.town-names .pills { margin-top: 12px; }
 .day h3 { margin-top: 0; }
 .day .photos { margin-top: 6px; }
 .photos .awaited { aspect-ratio: 1; border-radius: 8px; background: var(--card2); }

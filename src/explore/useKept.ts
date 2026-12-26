@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Ring } from '../towns/api.ts';
 import { useApi } from '../useApi.ts';
 import type { Shapes } from './api.ts';
 import { drawable } from './places.ts';
+import type { Ring } from './shapes.ts';
 
 /** The last answers, for as long as the app is open: going up a level or coming back shows them at once. */
 const kept = new Map<string, unknown>();
@@ -34,7 +34,7 @@ export function useKept<T>(key: string, ask: () => Promise<T>, onSessionExpired:
   return { value: own ?? (error === null ? before.current : undefined), isOld, error, reload };
 }
 
-/** Borders by a country's code or a region's id, ready to draw. */
+/** Borders by a country's code or the id of a region or a town, ready to draw. */
 export type Borders = Map<string, Ring[][]>;
 const keptBorders = new Map<string, Borders>();
 
