@@ -243,7 +243,7 @@ test('explore: a town has its days, with activities and photos', async (t) => {
 
 test('explore: a town whose border was only crossed says so, until it is marked', async (t) => {
   const page = await openApp(t, { path: '/explore/towns/1104' });
-  await page.getByText('You crossed its border, but never came within a kilometer of its center.').waitFor();
+  await page.getByText('You crossed its border, but never came within a kilometer of its center, and there are fewer than 20 photos.').waitFor();
   assert.ok((await page.getByRole('region', { name: 'Days' }).getByRole('article').count()) > 0, 'the days of passing');
   const sent = recordMutations(page);
   await page.getByRole('button', { name: 'Mark by hand' }).click();
