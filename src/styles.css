@@ -4,7 +4,7 @@
 :root {
   --bg: #0e0f11; --card: #17181c; --card2: #1d1f24; --line: #26282e; --text: #eceef2;
   --muted: #8b8f99; --accent: #f97316; --ok: #4ade80; --warn: #fbbf24; --bad: #f87171;
-  --activities: #fb923c; --wornways: #f97362; --media: #f472b6; --photos: #4fd1c5;
+  --activities: #fb923c; --explore: #56d364; --wornways: #f97362; --media: #f472b6; --photos: #4fd1c5;
   --inventory: #34d399; --bills: #facc15; --mail: #60a5fa; --files: #38bdf8; --shares: #fdba74;
   --notifications: #c084fc; --automations: #2dd4bf; --connections: #94a3b8; --search: #e5e7eb;
   --sync: #a3e635; --brain: #e879f9; --journal: #a5b4fc; --health: #8f7cf7; --food: #d6b28a; --weather: #7dd3fc;
@@ -171,7 +171,7 @@ ol.does { padding-left: 1.4em; }
 .r.problem .t p { margin: 4px 0 0; font-size: 13px; overflow-wrap: anywhere; }
 
 /* the services' colors */
-.svc-activities { --svc: var(--activities); } .svc-wornways { --svc: var(--wornways); }
+.svc-activities { --svc: var(--activities); } .svc-explore { --svc: var(--explore); } .svc-wornways { --svc: var(--wornways); }
 .svc-media { --svc: var(--media); } .svc-photos { --svc: var(--photos); } .svc-inventory { --svc: var(--inventory); } .svc-bills { --svc: var(--bills); }
 .svc-mail { --svc: var(--mail); } .svc-files { --svc: var(--files); } .svc-shares { --svc: var(--shares); }
 .svc-notifications { --svc: var(--notifications); } .svc-automations { --svc: var(--automations); }
@@ -418,3 +418,22 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; margin:
   .routes-map .track-map { border-radius: 14px; }
   .routes-picked { left: auto; width: 360px; }
 }
+
+/* Explore: the countries and regions the owner was in */
+.explore { transition: opacity .15s; }
+.explore.old { opacity: .55; }
+.explore-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 22px; margin: 12px 0 10px; }
+.explore-head p { margin: 0; }
+.explore-head > .muted { flex-basis: 100%; font-size: 13px; }
+.explore-number { color: var(--muted); font-size: 15px; }
+.explore-number b { color: var(--text); font-size: 30px; line-height: 1.1; letter-spacing: -0.5px; margin-right: 2px; }
+.explore-problem { font-size: 12px; margin-top: 18px; }
+.map-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; font-size: 12px; margin-bottom: 14px; }
+.map-foot .credit { margin: 0; }
+.shades { display: inline-flex; align-items: center; gap: 6px; }
+.shades i { width: 64px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, color-mix(in srgb, var(--explore) 15%, transparent), color-mix(in srgb, var(--explore) 60%, transparent)); }
+.day h3 { margin-top: 0; }
+.day .photos { margin-top: 6px; }
+.photos .awaited { aspect-ratio: 1; border-radius: 8px; background: var(--card2); }
+.more-photos { margin: 6px 0 0; font-size: 12px; }
+.countries { margin-top: 8px; min-height: 40vh; }

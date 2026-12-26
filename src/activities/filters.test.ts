@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activeFilters, addressWith, distanceScale, filtersOf, frequentPlaces, isFiltered, matching, metersBetween, NO_FILTERS, sportsToOffer, toggled, type Filters } from './filters.ts';
+import { activeFilters, addressWith, distanceScale, filtersOf, frequentPlaces, isFiltered, matching, metersBetween, NO_FILTERS, periodDays, sportsToOffer, toggled, type Filters } from './filters.ts';
 import type { Overview } from './overview.ts';
 
 const NOW = new Date(2026, 2, 15, 12); // 15 March 2026, noon
@@ -35,6 +35,17 @@ describe('the period', () => {
   it('goes over the turn of the year', () => {
     expect(matching([on(2025, 12, 5), on(2026, 1, 5)], { ...NO_FILTERS, period: 'last-month' }, new Date(2026, 0, 10))).toHaveLength(1);
   });
+});
+
+describe('the days of a period', () => {
+  it.each([
+    [{ period: 'all' }, {}],
+    [{ period: 'yesterday' }, { from: '2026-03-14', to: '2026-03-14' }],
+    [{ period: 'last-month' }, { from: '2026-02-01', to: '2026-02-28' }],
+    [{ period: 'last-year' }, { from: '2025-01-01', to: '2025-12-31' }],
+    [{ period: 'custom', from: '2026-03-09' }, { from: '2026-03-09' }],
+    [{ period: 'custom', to: '2026-03-29' }, { to: '2026-03-29' }],
+  ] as [Partial<Filters>, object][])('%j', (given, days) => expect(periodDays({ ...NO_FILTERS, ...given }, NOW)).toEqual(days));
 });
 
 describe('sports, distance and places', () => {
@@ -116,6 +127,14 @@ describe('the address', () => {
   it('is plain without filters, and never holds a place', () => {
     expect(addressWith('/activities', NO_FILTERS, storage())).toBe('/activities');
     expect(addressWith('/activities/map', { ...NO_FILTERS, sports: ['cycling', 'hiking'], startsNear: { ...LAKE, meters: 1000 } }, storage())).toBe('/activities/map?sport=cycling,hiking&near=start');
+  });
+
+  it('has only the filters of the page', () => {
+    const address = query('?source=photos&period=this-year&sport=hiking&min=5');
+    expect(filtersOf(address, storage())).toEqual({ ...NO_FILTERS, period: 'this-year', sports: ['hiking'], minKm: 5 });
+    expect(filtersOf(address, storage(), ['source', 'period'])).toEqual({ ...NO_FILTERS, source: 'photos', period: 'this-year' });
+    expect(filtersOf(query('?source=dreams'), storage(), ['source'])).toEqual(NO_FILTERS);
+    expect(addressWith('/explore/FR', { ...NO_FILTERS, source: 'photos', period: 'this-year' }, storage())).toBe('/explore/FR?source=photos&period=this-year');
   });
 
   it('takes the day of a widget, and leaves out what it does not understand', () => {

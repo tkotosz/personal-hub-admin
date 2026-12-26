@@ -1,4 +1,4 @@
-import { LngLatBounds, Map, Marker, setWorkerUrl, type FilterSpecification, type GeoJSONSource, type IControl } from 'maplibre-gl';
+import { LngLatBounds, Map, Marker, setWorkerUrl, type ExpressionSpecification, type FilterSpecification, type GeoJSONSource, type IControl } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 
@@ -57,7 +57,7 @@ function mapOf(container: HTMLElement, coordinates: Coordinate[], onFailed: () =
   return map;
 }
 
-const colorOf = (container: HTMLElement) => getComputedStyle(container).getPropertyValue('--activities').trim() || '#f97316';
+const colorOf = (container: HTMLElement, name = '--activities') => getComputedStyle(container).getPropertyValue(name).trim() || '#f97316';
 
 /** Draws the track, and the summits it reached, on a map in the container. Gives what removes the map. */
 export function showTrack(container: HTMLElement, track: Coordinate[], summits: Place[], onFailed: () => void): () => void {
@@ -163,15 +163,75 @@ export function showTowns(container: HTMLElement, towns: Area[], counties: Coord
     }
   });
   if (counties.length > 0) map.addControl(countiesButton(map), 'top-right');
-  map.on('click', (e) => {
-    if (map.getLayer('towns') === undefined) return;
-    const id: unknown = map.queryRenderedFeatures(e.point, { layers: ['towns'] })[0]?.properties.id;
-    if (typeof id === 'string') onOpen(id);
-  });
-  map.on('mouseenter', 'towns', () => void (map.getCanvas().style.cursor = 'pointer'));
-  map.on('mouseleave', 'towns', () => void (map.getCanvas().style.cursor = ''));
+  opensOnTap(map, 'towns', onOpen);
 
   return () => map.remove();
+}
+
+/** A tap on an area of the layer opens it. */
+function opensOnTap(map: Map, layer: string, onOpen: (id: string) => void): void {
+  map.on('click', (e) => {
+    if (map.getLayer(layer) === undefined) return;
+    const id: unknown = map.queryRenderedFeatures(e.point, { layers: [layer] })[0]?.properties.id;
+    if (typeof id === 'string') onOpen(id);
+  });
+  map.on('mouseenter', layer, () => void (map.getCanvas().style.cursor = 'pointer'));
+  map.on('mouseleave', layer, () => void (map.getCanvas().style.cursor = ''));
+}
+
+/** A country or a region on a map: how strong its color is, from 0 (light) to 1; null: only its border. */
+export type Shaded = { id: string; name: string; polygons: Coordinate[][][]; strength: number | null };
+
+/** Areas and the corners of what the map shows of the world: far islands may be left out of view. */
+export type ShadedView = { areas: Shaded[]; corners: Coordinate[] };
+
+/** A map whose areas change color while it is shown. */
+export type ShadedMap = {
+  /** Draws these in place of the others; `isMoving`: and moves the view to them. */
+  draw: (view: ShadedView, isMoving: boolean) => void;
+  remove: () => void;
+};
+
+/**
+ * Fills the areas with color, by their strength, under the names of the map; a tap on one opens it, also on one that has
+ * only its border. Not closer than `maxZoom`.
+ */
+export function showShaded(container: HTMLElement, first: ShadedView, maxZoom: number, onOpen: (id: string) => void, onFailed: () => void): ShadedMap {
+  const color = colorOf(container, '--explore');
+  const fit = { ...LOW_FIT, maxZoom };
+  let { areas } = first;
+  const map = mapOf(container, first.corners, onFailed, { fit });
+  if (map === null) return { draw: () => {}, remove: () => {} };
+
+  const data = () => ({
+    type: 'FeatureCollection' as const,
+    // the ones without color first, so that a neighbor's border is drawn over theirs
+    features: areas.toSorted((a, b) => (a.strength ?? -1) - (b.strength ?? -1)).map(({ id, name, polygons, strength }) => ({
+      type: 'Feature' as const,
+      properties: { id, name, strength: strength ?? -1 },
+      geometry: { type: 'MultiPolygon' as const, coordinates: polygons },
+    })),
+  });
+  map.on('load', () => {
+    // the first of the names on top of everything else
+    const { layers } = map.getStyle();
+    const names = layers[layers.findLastIndex((l) => l.type !== 'symbol') + 1]?.id;
+    const isColored: ExpressionSpecification = ['>=', ['get', 'strength'], 0];
+    map.addSource('areas', { type: 'geojson', data: data() });
+    // one without color is there all the same, to be tapped
+    map.addLayer({ id: 'areas', type: 'fill', source: 'areas', paint: { 'fill-color': color, 'fill-opacity': ['case', isColored, ['+', 0.15, ['*', 0.45, ['get', 'strength']]], 0] } }, names);
+    map.addLayer({ id: 'area-borders', type: 'line', source: 'areas', layout: { 'line-join': 'round' }, paint: { 'line-color': ['case', isColored, color, '#fff'], 'line-opacity': ['case', isColored, 0.9, 0.45], 'line-width': 1 } }, names);
+  });
+  opensOnTap(map, 'areas', onOpen);
+
+  return {
+    draw: (next, isMoving) => {
+      areas = next.areas;
+      map.getSource<GeoJSONSource>('areas')?.setData(data());
+      if (isMoving && next.corners.length > 0) map.fitBounds(boundsOf(next.corners), { ...fit, duration: 600 });
+    },
+    remove: () => map.remove(),
+  };
 }
 
 /** Where an activity went: a line for each part without a pause in the recording. */

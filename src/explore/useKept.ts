@@ -1,0 +1,69 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Ring } from '../towns/api.ts';
+import { useApi } from '../useApi.ts';
+import type { Shapes } from './api.ts';
+import { drawable } from './places.ts';
+
+/** The last answers, for as long as the app is open: going up a level or coming back shows them at once. */
+const kept = new Map<string, unknown>();
+
+/**
+ * An answer of the service, asked for each time the page opens or its `key` changes; what was there before is shown
+ * meanwhile, and so is the answer of the key before (`isOld`): a changed filter does not empty the page.
+ */
+export function useKept<T>(key: string, ask: () => Promise<T>, onSessionExpired: () => void) {
+  const { error, run } = useApi(onSessionExpired);
+  const [, redraw] = useState(0);
+  const asking = useRef(ask);
+  asking.current = ask;
+  const before = useRef<T | undefined>(undefined);
+  const reload = useCallback(
+    () =>
+      run(async () => {
+        kept.set(key, await asking.current());
+        redraw((n) => n + 1);
+      }),
+    [run, key],
+  );
+  useEffect(() => void reload(), [reload]);
+
+  const own = kept.get(key) as T | undefined;
+  if (own !== undefined) before.current = own;
+  const isOld = own === undefined && before.current !== undefined;
+  // after a failure the numbers of another filter would pass for this one's
+  return { value: own ?? (error === null ? before.current : undefined), isOld, error, reload };
+}
+
+/** Borders by a country's code or a region's id, ready to draw. */
+export type Borders = Map<string, Ring[][]>;
+const keptBorders = new Map<string, Borders>();
+
+/**
+ * The borders of a map: asked for once, whatever the filters, and again only when one of the `needed` is not there (a
+ * country just added). `needed` is undefined until it is known.
+ */
+export function useBorders(key: string, ask: () => Promise<Shapes>, needed: string[] | undefined, onSessionExpired: () => void) {
+  const { busy, error, run } = useApi(onSessionExpired);
+  const [borders, setBorders] = useState(() => keptBorders.get(key));
+  const asking = useRef(ask);
+  asking.current = ask;
+  /** What was needed when it was last asked: what the service does not have is not asked for again and again. */
+  const askedFor = useRef<string | null>(null);
+  const wanted = needed?.join() ?? '';
+  const load = useCallback(
+    () =>
+      run(async () => {
+        const loaded = drawable(await asking.current());
+        keptBorders.set(key, loaded);
+        setBorders(loaded);
+      }),
+    [run, key],
+  );
+  useEffect(() => {
+    if (busy || askedFor.current === wanted) return;
+    if (borders !== undefined && wanted.split(',').every((id) => id === '' || borders.has(id))) return;
+    askedFor.current = wanted;
+    void load();
+  }, [busy, borders, wanted, load]);
+  return { borders, error, reload: load };
+}
