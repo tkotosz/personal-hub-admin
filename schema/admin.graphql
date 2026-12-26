@@ -622,6 +622,10 @@ type Query {
   exploreCountry(code: ID!, filter: ExploreFilterInput): ExploreCountry
   exploreRegion(id: ID!, filter: ExploreFilterInput): ExploreRegion
   """
+  The borders of some regions of any country, to draw them without their numbers, which take longer. One that does not exist is left out.
+  """
+  exploreRegionBorders(ids: [ID!]!): [ExploreBorder!]!
+  """
   Every town the owner visited or passed through, the one with the latest first day at the top; one only marked by hand is at the end.
   """
   exploreTowns(filter: ExploreFilterInput): [ExploreTown!]!
@@ -3419,6 +3423,17 @@ type ExploreRegion {
   The days the owner was there, the latest first.
   """
   days(first: Int! = 50, offset: Int! = 0): ExploreDayConnection!
+}
+
+"""
+The border of a region, on its own.
+"""
+type ExploreBorder {
+  id: ID!
+  """
+  As the `shape` of ExploreRegion.
+  """
+  shape: [String!]!
 }
 
 """
