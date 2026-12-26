@@ -461,7 +461,7 @@ function mockSchema(): GraphQLSchema {
         summits,
         summitsStatus,
         activities: (_: unknown, { first, after }: { first: number; after?: string }) => paged(editorActivities(), first, after),
-        activity: (_: unknown, { id }: { id: string }) => id === 'deleted' ? null : [...editorActivities(), ...activityOverview()].find((a) => a.id === id) ?? { id },
+        activity: (_: unknown, { id }: { id: string }) => id === 'deleted' ? null : activityOverview().find((a) => a.id === id) ?? { id },
         activityOverview,
       },
       Activity: {

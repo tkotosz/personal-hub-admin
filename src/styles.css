@@ -444,3 +444,39 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; margin:
 .photos .awaited { aspect-ratio: 1; border-radius: 8px; background: var(--card2); }
 .more-photos { margin: 6px 0 0; font-size: 12px; }
 .countries { margin-top: 8px; min-height: 40vh; }
+
+/* Activities as cards: the route on a map, then what it was */
+.view-switch { display: flex; flex: none; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--card); }
+.view-switch button { padding: 7px 10px; font-size: 13px; color: var(--muted); }
+.view-switch button[aria-pressed='true'] { background: var(--card2); color: var(--text); font-weight: 600; }
+.act-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 12px; align-items: start; }
+.act-group { display: contents; }
+.act-error { grid-column: 1 / -1; }
+.act { display: block; padding: 0; margin: 0; overflow: hidden; }
+.act:hover { border-color: #3a3d45; }
+.act-picture { position: relative; height: 184px; overflow: hidden; background: #14171b; }
+.act-picture.virtual { background: radial-gradient(120% 140% at 20% 0, #2a2036, #15161b 70%); }
+.act-map, .act-line { position: absolute; inset: 0; width: 100%; height: 100%; }
+.act-map img { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .25s; }
+.act-map img.shown { opacity: 1; }
+.act-line { fill: none; stroke: var(--activities); stroke-width: 4; stroke-linejoin: round; stroke-linecap: round; }
+.act-sport { display: inline-flex; align-items: center; gap: 5px; justify-self: start; padding: 4px 9px 4px 7px; border-radius: 999px; background: var(--card2); font-size: 12px; font-weight: 600; }
+.act-picture .act-sport { position: absolute; left: 10px; bottom: 10px; background: #0e0f11d9; }
+.sport-sign { width: 15px; height: 15px; flex: none; color: var(--activities); }
+.act-photos { position: absolute; right: 10px; bottom: 10px; display: flex; gap: 5px; }
+.act-photos span { position: relative; width: 46px; height: 46px; border-radius: 9px; border: 1.5px solid var(--bg); background: var(--card2); overflow: hidden; }
+.act-photos img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.act-photos em { position: absolute; inset: 0; display: grid; place-items: center; background: #0009; font-size: 13px; font-style: normal; font-weight: 650; }
+.act-body { display: grid; gap: 12px; padding: 12px 14px 14px; }
+.act h2 { margin: 0; font-size: 17px; font-weight: 650; line-height: 1.25; overflow-wrap: anywhere; text-wrap: balance; }
+.act p { margin: 3px 0 0; font-size: 12.5px; }
+.act-weather { white-space: nowrap; }
+.act-numbers { display: flex; gap: 26px; }
+.act-numbers b { display: block; font-size: 18px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.act-numbers span { color: var(--muted); font-size: 11.5px; }
+.act-firsts { display: grid; gap: 4px; border-top: 1px solid var(--line); padding-top: 10px; font-size: 13px; }
+.act-firsts div { display: flex; gap: 7px; }
+.act-firsts i { flex: none; color: var(--warn); font-style: normal; }
+.act-credit { text-align: center; }
+/* the map that draws the cards' pictures */
+body > .still-map { position: fixed; top: 0; left: -4000px; visibility: hidden; }

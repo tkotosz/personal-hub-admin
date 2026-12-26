@@ -15,13 +15,15 @@ export type Overview = {
   startedAt: string;
   durationSeconds: number;
   distanceMeters: number;
+  /** Climbed; null when it was not recorded. */
+  elevationGainMeters: number | null;
   /** Where it started and ended; null without positions (indoors). */
   ends: { start: Point; end: Point } | null;
   /** Where it went, as encoded lines (`polyline.ts`): null until the service has read its file, empty without positions. Only on the map. */
   route?: string[] | null;
 };
 
-const FIELDS = 'id name sport startedAt durationSeconds distanceMeters ends { start { latitude longitude } end { latitude longitude } }';
+const FIELDS = 'id name sport startedAt durationSeconds distanceMeters elevationGainMeters ends { start { latitude longitude } end { latitude longitude } }';
 
 /** Every activity, newest first. */
 export async function loadOverview(token: string, withRoutes: boolean): Promise<Overview[]> {

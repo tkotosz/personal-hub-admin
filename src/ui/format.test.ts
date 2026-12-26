@@ -12,6 +12,7 @@ describe('numbers', () => {
     expect(size(512)).toBe('512 B');
     expect(size(3165708)).toBe('3.0 MB');
     expect(sportName('trail_running')).toBe('Trail running');
+    expect(sportName('made_up_v2')).toBe('Made up');
   });
 });
 

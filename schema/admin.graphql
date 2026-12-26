@@ -76,6 +76,10 @@ type Activity {
   """
   ends: ActivityEnds
   """
+  Its route, to draw it, as in ActivityOverview.
+  """
+  route: [String!]
+  """
   The activity on Garmin Connect, Strava and Ride with GPS, where the hub knows its id there.
   """
   links: ActivityLinks!

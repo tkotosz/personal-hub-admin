@@ -89,8 +89,8 @@ export function size(bytes: number): string {
   return `${value.toFixed(value < 10 ? 1 : 0)} ${units[unit]}`;
 }
 
-/** `cycling`, `trail_running` → `Cycling`, `Trail running`. */
+/** `cycling`, `trail_running` → `Cycling`, `Trail running`; Garmin numbers some (`…_v2`), which says nothing. */
 export function sportName(sport: string): string {
-  const words = sport.replace(/_/g, ' ').toLowerCase();
+  const words = sport.replace(/_v\d+$/, '').replace(/_/g, ' ').toLowerCase();
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
