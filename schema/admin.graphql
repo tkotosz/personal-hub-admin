@@ -3453,11 +3453,11 @@ type ExploreTown {
   regionId: ID!
   regionName: String!
   """
-  An activity or a photo was within a kilometer of its center, inside its border, or the owner said so.
+  An activity or a photo was within a kilometer of its center, inside its border, or 20 or more of the photos the filter lets through were inside its border, or the owner said so.
   """
   visited: Boolean!
   """
-  Not visited, and an activity or a photo was inside its border, farther from its center: still to visit. The numbers and days are then those of passing through.
+  Not visited, and an activity or a photo was inside its border: still to visit. The numbers and days are then those of passing through.
   """
   passed: Boolean!
   dayCount: Int!

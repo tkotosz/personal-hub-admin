@@ -144,7 +144,7 @@ export function OneTown(props: LevelProps & { id: string }) {
       {town && (
         <>
           {town.passed && (
-            <p className="page-note">{isFiltered(filters) ? 'With these filters you only crossed its border.' : 'You crossed its border, but never came within a kilometer of its center.'}</p>
+            <p className="page-note">{isFiltered(filters) ? 'With these filters you only crossed its border.' : 'You crossed its border, but never came within a kilometer of its center, and there are fewer than 20 photos.'}</p>
           )}
           <PlaceDays key={filterKey} place={{ at: 'town', id }} filter={filter} token={token} navigate={navigate} onSessionExpired={onSessionExpired} />
           <p>

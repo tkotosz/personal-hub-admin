@@ -7,7 +7,7 @@ import { inOrder, townPath } from './places.ts';
 
 type ListProps = { towns: Town[] } & Pick<LevelProps, 'filters' | 'to' | 'navigate'>;
 
-/** The towns whose border was crossed, but whose center the owner did not come near: the pale ones on the map. */
+/** The towns whose border was crossed, but that are not visited for all that: the pale ones on the map. */
 export function PassedTowns({ filters, ...list }: ListProps) {
   if (isFiltered(filters)) return <TownNames {...list} kind="passed" text="where you only crossed the border" more="with these filters" />;
   return <TownNames {...list} kind="passed" text="still to visit" more="you only crossed their border" />;

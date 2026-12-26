@@ -286,9 +286,10 @@ from the activities, the photos and what the owner says by hand; the page only s
   in `places.ts`).
 - **Regions not read yet** (`regionCount` is null): the country is drawn as a whole, and the page says so.
 - **A mark by hand** (`MarkSheet.tsx`) wins over the activities and the photos. A place with nothing but a mark says so.
-- **Towns** are read for the countries in the service's settings (`townCount` is null for the others). One is visited, or `passed`: only
-  its border was crossed, so it is still to visit, or neither. The map shows these as filled, pale, and with a border only. A city can
-  be a region and a town with the same id, so whatever is kept by id also says which of the two it is.
+- **Towns** are read for the countries in the service's settings (`townCount` is null for the others). One is visited (near its
+  center, or 20 or more photos inside its border), or `passed`: only its border was crossed, so it is still to visit, or neither. The
+  map shows these as filled, pale, and with a border only. A city can be a region and a town with the same id, so whatever is kept by
+  id also says which of the two it is.
 - **With a filter on** the words are careful: a town outside the filter may have been visited all the same, so it is "not visited with
   these filters", not "never visited".
 - **Routes** (`useRoutes.tsx`), a button on a region's map, draws where the activities went over its towns. They are a lot of data, so
