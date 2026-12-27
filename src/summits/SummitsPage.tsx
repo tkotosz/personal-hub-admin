@@ -1,10 +1,14 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import type { View } from '../activities/trackMap.ts';
 import type { PageProps } from '../shell/Shell.tsx';
 import { count, sportName } from '../ui/format.ts';
 import { MapBox, type LoadMap } from '../ui/MapBox.tsx';
 import { Back, Chips, ErrorNote, PageHead, Pill } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
-import { inOrder, loadSummits, newPerYear, summitPath, yearOf, type Order, type Summit, type SummitsStatus, type VisitedSummit } from './api.ts';
+import {
+  countryName, countryPath, heightSteps, inOrder, loadPeaks, loadSummits, newPerYear, ofHeight, stillToReach, summitPath, yearOf,
+  type Order, type Peak, type SummitsStatus, type VisitedSummit,
+} from './api.ts';
 import { about } from './SummitsReached.tsx';
 
 const ORDERS: { value: Order; label: string }[] = [
@@ -13,14 +17,20 @@ const ORDERS: { value: Order; label: string }[] = [
   { value: 'visits', label: 'Most visited' },
 ];
 
+/** How many peaks still to reach are listed at once. */
+const AT_ONCE = 50;
+
 const date = (moment: string) => new Date(moment).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const times = (n: number) => (n === 1 ? '1 visit' : `${count(n)} visits`);
 
 /**
  * Summits: the peaks and passes the activities reached, on a map and as a list (`?order=`, `?year=`:
- * the ones new in it), and an opened one (`?summit=<id>`) with its visits.
+ * the ones new in it); every peak of a country with those still to reach (`?country=HU`, `&height=500`: of
+ * at least that many meters); and an opened one (`?summit=<id>`) with its visits.
  */
 export function SummitsPage({ token, search, navigate, onSessionExpired }: PageProps) {
+  /** What each map showed when it was left, so that coming back from a summit does not lose the place. */
+  const views = useRef(new Map<string, View>());
   const { error, run } = useApi(onSessionExpired);
   const [loaded, setLoaded] = useState<{ summits: VisitedSummit[]; summitsStatus: SummitsStatus } | null>(null);
   const load = useCallback(() => run(async () => setLoaded(await loadSummits(token))), [run, token]);
@@ -32,14 +42,39 @@ export function SummitsPage({ token, search, navigate, onSessionExpired }: PageP
   const shown = useMemo(() => (all === undefined ? [] : inOrder(year === null ? all : all.filter((s) => yearOf(s) === year), order)), [all, order, year]);
   const open = useCallback((id: string) => navigate(summitPath(id)), [navigate]);
 
+  const code = search.get('country') ?? '';
+  const country = /^[A-Z]{2}$/.test(code) ? code : null;
+  const ofCountry = usePeaks(token, country, onSessionExpired);
   const openedId = search.get('summit');
   if (openedId !== null) {
     const summit = all?.find((s) => s.id === openedId);
+    const left = ofCountry.peaks?.find((p) => p.id === openedId);
+    const isLooking = all === undefined || (country !== null && ofCountry.peaks === undefined);
     return (
       <>
-        <Back to="/summits" label="Summits" navigate={navigate} />
+        <Back to={country === null ? '/summits' : countryPath(country, heightIn(search))} label={country === null ? 'Summits' : countryName(country)} navigate={navigate} />
         <ErrorNote message={error} onRetry={() => void load()} />
-        {all !== undefined && (summit === undefined ? <p className="error" role="alert">Not a summit you reached.</p> : <OpenedSummit summit={summit} navigate={navigate} />)}
+        <ErrorNote message={ofCountry.error} onRetry={ofCountry.reload} />
+        {summit !== undefined && <OpenedSummit summit={summit} navigate={navigate} />}
+        {all !== undefined && summit === undefined && left !== undefined && <OpenedPeak peak={left} />}
+        {!isLooking && summit === undefined && left === undefined && <p className="error" role="alert">{country === null ? 'Not a summit you reached.' : 'Not a peak the hub knows here.'}</p>}
+      </>
+    );
+  }
+
+  const countries = (loaded?.summitsStatus.countries ?? []).map((c) => ({ value: c.country, label: countryName(c.country) })).sort((a, b) => a.label.localeCompare(b.label));
+  const places = countries.length > 0 && (
+    <Chips<string | null> label="Show" value={country} choices={[{ value: null, label: 'Reached' }, ...countries]} onChange={(value) => navigate(value === null ? '/summits' : countryPath(value))} />
+  );
+  if (country !== null) {
+    return (
+      <>
+        <CountryPeaks key={country} country={country} height={heightIn(search)} peaks={ofCountry.peaks} views={views.current} navigate={navigate}>
+          <ErrorNote message={error} onRetry={() => void load()} />
+          <ErrorNote message={ofCountry.error} onRetry={ofCountry.reload} />
+          {places}
+        </CountryPeaks>
+        <Credit />
       </>
     );
   }
@@ -62,6 +97,7 @@ export function SummitsPage({ token, search, navigate, onSessionExpired }: PageP
           {loaded.summitsStatus.countries.length === 0 && (
             <p className="page-note">No peaks are known yet: they come from OpenStreetMap for the countries in the server's settings, within an hour or two.</p>
           )}
+          {places}
           {years.length > 1 && (
             <Chips
               label="New in"
@@ -70,7 +106,7 @@ export function SummitsPage({ token, search, navigate, onSessionExpired }: PageP
               onChange={(value) => show({ year: value })}
             />
           )}
-          {shown.length > 0 && <SummitsMap summits={shown} onOpen={open} height={320} />}
+          {shown.length > 0 && <SummitsMap summits={shown} views={views.current} viewKey={`reached ${year ?? ''}`} onOpen={open} height={320} />}
           {all.length > 0 && <Chips label="Order" value={order} choices={ORDERS} onChange={(value) => show({ order: value })} />}
           <div className="card list" role="region" aria-label="Every summit">
             {shown.length === 0 && <p className="muted empty">No summits{year === null ? ' yet' : ` new in ${year}`}.</p>}
@@ -100,9 +136,111 @@ export function SummitsPage({ token, search, navigate, onSessionExpired }: PageP
   );
 }
 
+/** The least height asked for in the address; null: any. */
+const heightIn = (search: URLSearchParams): number | null => (/^\d{1,4}$/.test(search.get('height') ?? '') ? Number(search.get('height')) : null);
+
+/** The peaks of a country, asked for once while the page is open; undefined until they are there. */
+function usePeaks(token: string, country: string | null, onSessionExpired: () => void) {
+  const { error, run } = useApi(onSessionExpired);
+  const [peaks, setPeaks] = useState<Record<string, Peak[]>>({});
+  const known = country === null ? undefined : peaks[country];
+  const load = useCallback(() => {
+    if (country !== null) void run(async () => {
+      const loaded = await loadPeaks(token, country);
+      setPeaks((all) => ({ ...all, [country]: loaded }));
+    });
+  }, [run, token, country]);
+  const isMissing = country !== null && known === undefined;
+  useEffect(() => {
+    if (isMissing) load();
+  }, [isMissing, load]);
+  return { peaks: known, error: isMissing ? error : null, reload: load };
+}
+
+/** Every peak of a country on the map, the reached ones green, and a list of those still to reach. */
+function CountryPeaks({ country, height, peaks, views, navigate, children }: {
+  country: string; height: number | null; peaks: Peak[] | undefined; views: Map<string, View>; navigate: (to: string) => void; children: ReactNode;
+}) {
+  const [listed, setListed] = useState(AT_ONCE);
+  const shown = useMemo(() => ofHeight(peaks ?? [], height), [peaks, height]);
+  const left = useMemo(() => stillToReach(shown), [shown]);
+  const steps = useMemo(() => heightSteps(peaks ?? []), [peaks]);
+  const open = useCallback((id: string) => navigate(countryPath(country, height, id)), [navigate, country, height]);
+  return (
+    <>
+      <PageHead title="Summits" sub={peaks === undefined ? undefined : `${count(shown.length - left.length)} of ${count(shown.length)} reached in ${countryName(country)}`} />
+      {children}
+      {peaks !== undefined && (
+        <>
+          {steps.length > 0 && (
+            <Chips<number | null>
+              label="Height"
+              value={height}
+              choices={[{ value: null, label: 'Any height' }, ...steps.map((m) => ({ value: m, label: `${count(m)} m+` }))]}
+              onChange={(value) => {
+                setListed(AT_ONCE);
+                navigate(countryPath(country, value));
+              }}
+            />
+          )}
+          {shown.length > 0 && <SummitsMap summits={shown} views={views} viewKey={country} onOpen={open} height={420} />}
+          <h3>Still to reach</h3>
+          <div className="card list" role="region" aria-label="Still to reach">
+            {left.length === 0 && <p className="muted empty">{shown.length === 0 ? 'No peaks are known here.' : 'None: you reached them all.'}</p>}
+            {left.slice(0, listed).map((p) => (
+              <a
+                key={p.id}
+                className="r link"
+                href={countryPath(country, height, p.id)}
+                onClick={(e) => {
+                  e.preventDefault();
+                  open(p.id);
+                }}
+              >
+                <div className="t">
+                  <b>{p.name}</b>
+                </div>
+                <div className="end">{about(p)}</div>
+              </a>
+            ))}
+          </div>
+          {left.length > listed && (
+            <button className="btn more" onClick={() => setListed(listed + AT_ONCE)}>
+              Show more
+            </button>
+          )}
+        </>
+      )}
+    </>
+  );
+}
+
+function OpenedPeak({ peak }: { peak: Peak }) {
+  const alone = useMemo(() => [peak], [peak]);
+  return (
+    <>
+      <PageHead title={peak.name} sub={[about(peak), 'not reached yet'].filter((part) => part !== '').join(' · ')} />
+      <SummitsMap summits={alone} onOpen={stay} height={320} />
+      <OnOpenStreetMap id={peak.id} />
+      <Credit />
+    </>
+  );
+}
+
+const stay = () => {};
+
+function OnOpenStreetMap({ id }: { id: string }) {
+  return (
+    <p>
+      <a href={`https://www.openstreetmap.org/${id}`} target="_blank" rel="noreferrer">
+        On OpenStreetMap ↗
+      </a>
+    </p>
+  );
+}
+
 function OpenedSummit({ summit, navigate }: { summit: VisitedSummit; navigate: (to: string) => void }) {
   const alone = useMemo(() => [summit], [summit]);
-  const stay = useCallback(() => {}, []);
   return (
     <>
       <PageHead title={summit.name} sub={[about(summit), times(summit.visitCount)].filter((part) => part !== '').join(' · ')} />
@@ -131,23 +269,22 @@ function OpenedSummit({ summit, navigate }: { summit: VisitedSummit; navigate: (
           );
         })}
       </div>
-      <p>
-        <a href={`https://www.openstreetmap.org/${summit.id}`} target="_blank" rel="noreferrer">
-          On OpenStreetMap ↗
-        </a>
-      </p>
+      <OnOpenStreetMap id={summit.id} />
       <Credit />
     </>
   );
 }
 
-function SummitsMap({ summits, onOpen, height }: { summits: Summit[]; onOpen: (id: string) => void; height: number }) {
+/** The map; with `views` it starts where it was left under that key. */
+function SummitsMap({ summits, onOpen, height, views, viewKey = '' }: { summits: (VisitedSummit | Peak)[]; onOpen: (id: string) => void; height: number; views?: Map<string, View>; viewKey?: string }) {
   const load = useCallback<LoadMap>(
     async () => {
       const { showSummits } = await import('../activities/trackMap.ts');
-      return (container, onFailed) => showSummits(container, summits, onOpen, onFailed);
+      const places = summits.map((s) => ({ ...s, isReached: 'isReached' in s ? s.isReached : true }));
+      return (container, onFailed) =>
+        showSummits(container, places, { view: views?.get(viewKey) ?? null, onOpen, onLeave: (view) => void views?.set(viewKey, view) }, onFailed);
     },
-    [summits, onOpen],
+    [summits, onOpen, views, viewKey],
   );
   return <MapBox load={load} height={height} label="Map of the summits" fallback={<p className="muted">The map can't be shown now.</p>} />;
 }

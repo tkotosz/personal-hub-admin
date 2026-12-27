@@ -105,6 +105,10 @@ question, and `/decisions/<id>/answer?choice=<n>&key=<key>` the address of a not
 answers on opening; without the key, which only the notification has, it does nothing. A new kind of thing to
 decide is one more entry in `SOURCES`; a rule or an agent needs none, it asks a question.
 
+`/summits` shows the summits the activities reached; `?country=<code>` every peak of a country, the reached ones as green
+triangles and the others gray, `&height=<meters>` those of at least that height. A country can have tens of thousands: it is
+loaded when it is chosen, and the map draws the highest of those that would overlap (`showSummits`, `src/activities/trackMap.ts`).
+
 The brain's memories are at `/brain/memories`: one mind at a time (the owner's, or `?mind=<agent>`), the highest
 score first, of every kind or one, or found by words and by meaning. Each has its page at
 `/brain/memories/<mind>/<uuid>`, the address search results give. A memory's page shows its notes, files,

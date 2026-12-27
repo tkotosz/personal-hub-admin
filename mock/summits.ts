@@ -20,9 +20,24 @@ const visited = PEAKS.map(({ visits, ...peak }) => ({
 
 export const summits = () => [...visited].sort((a, b) => b.firstVisitAt.localeCompare(a.firstVisitAt));
 
+/** The peaks of a made-up country around them: the reached ones, and a ring of others lower and lower. */
+const LEFT = ['Anvil Top', 'Birch Knob', 'Cinder Peak', 'Drum Hill', 'Ember Rock'];
+const ring = Array.from({ length: 60 }, (_, i) => ({
+  id: `node/${100 + i}`,
+  name: i < LEFT.length ? LEFT[i] : `Ridge ${i}`,
+  // the last few have no height on the map
+  elevationMeters: i >= 57 ? null : 1190 - i * 18,
+  latitude: 47.5 + 0.12 * Math.sin(i / 3) * (0.4 + i / 100),
+  longitude: 19.04 + 0.2 * Math.cos(i / 3) * (0.4 + i / 100),
+  isReached: false,
+}));
+
+export const peaks = (_: unknown, { country }: { country: string }) =>
+  country !== 'HU' ? [] : [...PEAKS.filter((p) => p.kind === 'PEAK').map(({ kind: _kind, visits: _visits, ...peak }) => ({ ...peak, isReached: true })), ...ring];
+
 export const activitySummits = () => visited.slice(0, 2).map((summit, i) => ({ summit, reachedAt: summit.lastVisitAt, distanceMeters: 12.5, isFirst: i === 1 }));
 
 export const summitsStatus = () => ({
-  countries: [{ country: 'HU', peaks: 4000, refreshedAt: at(year, -5) }],
+  countries: [{ country: 'AT', peaks: 0, refreshedAt: at(year, -5) }, { country: 'HU', peaks: 64, refreshedAt: at(year, -5) }],
   activitiesWithoutPeaksAround: [{ id: 'a9', name: 'Beach run', startedAt: at(year - 1, 60) }],
 });

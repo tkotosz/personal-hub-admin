@@ -36,6 +36,53 @@ test('summits: a summit shows its visits, and a visit opens its activity', async
   await page.waitForURL(/\/activities\?activity=a1$/);
 });
 
+test("summits: a country's peaks, those still to reach by height, and one opened", async (t) => {
+  const page = await openApp(t, { path: '/summits' });
+  await page.getByRole('button', { name: 'Hungary' }).click();
+  await page.waitForURL(/\/summits\?country=HU$/);
+  await page.getByText('3 of 63 reached in Hungary').waitFor();
+  await page.getByRole('region', { name: 'Map of the summits' }).locator('canvas.maplibregl-canvas').waitFor();
+  const left = page.getByRole('region', { name: 'Still to reach' }).locator('.r');
+  assert.equal(await left.count(), 50);
+  assert.match(await left.first().textContent(), /^Anvil Top1\s190 m$/);
+  await page.getByRole('button', { name: 'Show more' }).click();
+  assert.equal(await left.count(), 60);
+
+  await page.getByRole('button', { name: '700 m+' }).click();
+  await page.waitForURL(/country=HU&height=700$/);
+  // of the reached ones only Copper Top is that high; Lantern Rock has no height
+  await page.getByText('1 of 29 reached in Hungary').waitFor();
+  assert.equal(await left.count(), 28);
+
+  await left.first().click();
+  await page.waitForURL(/country=HU&height=700&summit=node%2F100$/);
+  await page.getByRole('heading', { name: 'Anvil Top' }).waitFor();
+  await page.getByText(/^1\s190 m · not reached yet$/).waitFor();
+  await page.getByRole('link', { name: 'Hungary' }).click();
+  await page.waitForURL(/country=HU&height=700$/);
+  await page.getByRole('button', { name: 'Reached' }).click();
+  await page.waitForURL(/\/summits$/);
+  await page.getByText('4 reached, 7 visits').waitFor();
+});
+
+test('summits: a reached and an unreached peak open from their own address, a country without peaks says so', async (t) => {
+  const page = await openApp(t, { path: '/summits?country=HU&summit=node%2F1' });
+  await page.getByRole('region', { name: 'Visits' }).waitFor();
+  await page.goto(new URL('/summits?country=HU&summit=node%2F104', page.url()).href);
+  await page.getByRole('heading', { name: 'Ember Rock' }).waitFor();
+  await page.goto(new URL('/summits?country=HU&summit=node%2F9', page.url()).href);
+  await page.getByText('Not a peak the hub knows here.').waitFor();
+  await page.goto(new URL('/summits?country=AT', page.url()).href);
+  await page.getByText('No peaks are known here.').waitFor();
+});
+
+test("summits: a country's peaks that can't be loaded say so, and the choice of the country stays", async (t) => {
+  const page = await openApp(t, { path: '/summits?country=HU', fail: ['Peaks'] });
+  await page.getByRole('button', { name: 'Retry' }).waitFor();
+  await page.getByRole('button', { name: 'Reached' }).click();
+  await page.getByText('4 reached, 7 visits').waitFor();
+});
+
 test('summits: a tap on the map opens the summit, and without the map the list still works', async (t) => {
   const page = await openApp(t);
   // the one summit new this year, in the middle of its map

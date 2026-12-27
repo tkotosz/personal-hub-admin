@@ -50,6 +50,7 @@ const PAGES = [
   '/activities/map?sport=hiking',
   '/summits',
   '/summits?order=highest',
+  '/summits?country=HU&height=500',
   '/summits?summit=node%2F2',
   '/towns',
   '/towns?town=relation%2F1101',

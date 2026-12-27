@@ -80,37 +80,77 @@ export function showTrack(container: HTMLElement, track: Coordinate[], summits: 
   return () => map.remove();
 }
 
-/** Draws the summits as dots with their names; a tap on one opens it. Gives what removes the map. */
-export function showSummits(container: HTMLElement, summits: Place[], onOpen: (id: string) => void, onFailed: () => void): () => void {
-  const color = colorOf(container);
-  const map = mapOf(container, summits.map((s) => [s.longitude, s.latitude]), onFailed);
+/** A summit on the map of all of them. */
+export type PeakPlace = Place & { elevationMeters: number | null; isReached: boolean };
+
+/** A triangle for the map, as many pixels wide and high as `size`, drawn twice as large for sharp screens. */
+function triangle(size: number, fill: string, edge: string): ImageData {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size * 2;
+  const c = canvas.getContext('2d')!;
+  c.scale(2, 2);
+  c.beginPath();
+  c.moveTo(size / 2, 2);
+  c.lineTo(size - 1.5, size - 2);
+  c.lineTo(1.5, size - 2);
+  c.closePath();
+  c.lineJoin = 'round';
+  c.lineWidth = 2.5;
+  c.strokeStyle = edge;
+  c.stroke();
+  c.fillStyle = fill;
+  c.fill();
+  return c.getImageData(0, 0, canvas.width, canvas.height);
+}
+
+/**
+ * Draws the summits as triangles with their names, green when reached and gray when not; a tap on one opens it. Every
+ * reached one is drawn. Of the others those that fit, the highest first: the rest, and more names, come when zooming in.
+ * With a `view` the map starts there; `onLeave` is given what it showed when it is removed. Gives what removes the map.
+ */
+export function showSummits(container: HTMLElement, summits: PeakPlace[], { view, onOpen, onLeave }: { view: View | null; onOpen: (id: string) => void; onLeave: (view: View) => void }, onFailed: () => void): () => void {
+  const map = mapOf(container, summits.map((s) => [s.longitude, s.latitude]), onFailed, { view });
   if (map === null) return () => {};
+  const LAYERS = ['summits-left', 'summits-reached'];
 
   map.on('load', () => {
+    map.addImage('reached', triangle(20, colorOf(container, '--ok'), '#fff'), { pixelRatio: 2 });
+    map.addImage('left', triangle(15, colorOf(container, '--muted'), '#111'), { pixelRatio: 2 });
     map.addSource('summits', {
       type: 'geojson',
       data: {
         type: 'FeatureCollection',
-        features: summits.map((s) => ({ type: 'Feature', properties: { id: s.id, name: s.name }, geometry: { type: 'Point', coordinates: [s.longitude, s.latitude] } })),
+        features: summits.map((s) => ({
+          type: 'Feature',
+          properties: { id: s.id, name: s.name, isReached: s.isReached, height: s.elevationMeters ?? 0 },
+          geometry: { type: 'Point', coordinates: [s.longitude, s.latitude] },
+        })),
       },
     });
-    map.addLayer({ id: 'summits', type: 'circle', source: 'summits', paint: { 'circle-color': color, 'circle-radius': 6, 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5 } });
-    // Names need the style's fonts; those that don't fit are left out until zoomed in.
+    const highestFirst: ExpressionSpecification = ['-', 0, ['get', 'height']];
+    const reached: FilterSpecification = ['==', ['get', 'isReached'], true];
+    const left: FilterSpecification = ['==', ['get', 'isReached'], false];
+    // What is on top finds its place first: the reached ones, then the others, then the names. Names need the style's fonts.
     if (map.getGlyphs() !== null) {
-      map.addLayer({
-        id: 'summit-names',
-        type: 'symbol',
-        source: 'summits',
-        layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Regular'], 'text-size': 12, 'text-offset': [0, 0.8], 'text-anchor': 'top', 'text-optional': true },
-        paint: { 'text-color': '#fff', 'text-halo-color': '#111', 'text-halo-width': 1.5 },
-      });
+      for (const [id, filter, color] of [['left', left, '#b6bac4'], ['reached', reached, '#fff']] as const) {
+        map.addLayer({
+          id: `summit-names-${id}`,
+          type: 'symbol',
+          source: 'summits',
+          filter,
+          layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Regular'], 'text-size': 12, 'text-offset': [0, 0.8], 'text-anchor': 'top', 'symbol-sort-key': highestFirst },
+          paint: { 'text-color': color, 'text-halo-color': '#111', 'text-halo-width': 1.5 },
+        });
+      }
     }
+    map.addLayer({ id: 'summits-left', type: 'symbol', source: 'summits', filter: left, layout: { 'icon-image': 'left', 'icon-padding': 0, 'symbol-sort-key': highestFirst } });
+    map.addLayer({ id: 'summits-reached', type: 'symbol', source: 'summits', filter: reached, layout: { 'icon-image': 'reached', 'icon-allow-overlap': true, 'icon-padding': 0 } });
   });
-  // A finger is wider than a dot: the nearest one around the tap.
+  // A finger is wider than a triangle: the nearest one around the tap.
   map.on('click', (e) => {
-    if (map.getLayer('summits') === undefined) return;
+    if (map.getLayer(LAYERS[1]) === undefined) return;
     const { x, y } = e.point;
-    const near = map.queryRenderedFeatures([[x - 14, y - 14], [x + 14, y + 14]], { layers: ['summits'] });
+    const near = map.queryRenderedFeatures([[x - 14, y - 14], [x + 14, y + 14]], { layers: LAYERS });
     const away = (s: Place) => {
       const at = map.project([s.longitude, s.latitude]);
       return Math.hypot(at.x - x, at.y - y);
@@ -119,10 +159,15 @@ export function showSummits(container: HTMLElement, summits: Place[], onOpen: (i
     const nearest = summits.filter((s) => ids.has(s.id)).sort((a, b) => away(a) - away(b))[0];
     if (nearest !== undefined) onOpen(nearest.id);
   });
-  map.on('mouseenter', 'summits', () => void (map.getCanvas().style.cursor = 'pointer'));
-  map.on('mouseleave', 'summits', () => void (map.getCanvas().style.cursor = ''));
+  for (const layer of LAYERS) {
+    map.on('mouseenter', layer, () => void (map.getCanvas().style.cursor = 'pointer'));
+    map.on('mouseleave', layer, () => void (map.getCanvas().style.cursor = ''));
+  }
 
-  return () => map.remove();
+  return () => {
+    onLeave({ center: map.getCenter().toArray(), zoom: map.getZoom() });
+    map.remove();
+  };
 }
 
 /** A tap on an area of the layer opens it. */

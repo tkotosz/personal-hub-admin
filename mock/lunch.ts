@@ -1,5 +1,5 @@
 /**
- * What the food service answers: a made-up order for every day, and weekly menus for Tálválogató (src/lunch/), the next
+ * What the food service answers: a made-up order for every day, and weekly menus for Tálválogató (src/lunch/) of
  * two weeks, with invented dishes, prices and allergens (lunch-dishes.ts). Teletál gives no details of the main course F2
  * the first time a session asks for it.
  */
@@ -9,7 +9,11 @@ import { matches } from '../src/food/draft.ts';
 import { addDays as daysAfter, daysBetween } from '../src/ui/days.ts';
 import { inventedDishes } from './lunch-dishes.ts';
 
-const weeks = (): WeekKey[] => [1, 2].map((ahead) => isoWeek(addDays(todayInBudapest(), ahead * 7)));
+/**
+ * Two weeks whose every day can still be ordered for. That takes two days, so on a Sunday they are not the next two: its Monday
+ * is too soon.
+ */
+const weeks = (): WeekKey[] => [1, 2].map((ahead) => isoWeek(addDays(todayInBudapest(), ahead * 7 + 1)));
 const menuOf = (week: WeekKey): Dish[] | null => (weeks().includes(week) ? inventedDishes(week) : null);
 const upper = (value: string | null | undefined) => value?.toUpperCase() ?? null;
 
