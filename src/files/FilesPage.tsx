@@ -359,7 +359,7 @@ function FileSheet({
           Delete
         </button>
       </div>
-      <PublicLink token={token} fileId={file.id} onSessionExpired={onSessionExpired} />
+      <PublicLink token={token} fileId={file.id} mediaType={file.mediaType} onSessionExpired={onSessionExpired} />
       {moving !== null && (
         <form
           className="form"

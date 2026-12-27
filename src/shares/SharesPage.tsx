@@ -47,7 +47,7 @@ export function SharesPage({ token, search, navigate, onSessionExpired }: PagePr
 
   return (
     <>
-      <PageHead title="Shares" sub="Public links to your files: anyone with a link can download the file." />
+      <PageHead title="Shares" sub="Public links to your files: anyone with a link can download the file, or see it when the link is a page." />
       <ErrorNote message={error} onRetry={page === null ? () => void reload() : undefined} />
       {notice !== null && (
         <p className="ok" role="status">
@@ -73,6 +73,7 @@ export function SharesPage({ token, search, navigate, onSessionExpired }: PagePr
                 <div className="t">
                   <b>{s.fileName}</b>
                   <span>
+                    {s.asPage && 'page · '}
                     {s.views} {s.views === 1 ? 'view' : 'views'}
                     {s.lastViewedAt !== null && `, last ${when(s.lastViewedAt)}`} · by {s.createdBy}
                   </span>
@@ -95,6 +96,7 @@ export function SharesPage({ token, search, navigate, onSessionExpired }: PagePr
           <Facts
             facts={[
               ['State', <Pill tone={TONE[shareState(opened)]}>{shareState(opened)}</Pill>],
+              ['Opens as', opened.asPage ? 'a page' : 'a file'],
               ['Made', `${at(opened.createdAt)} by ${opened.createdBy}`],
               ['Works until', opened.revokedAt !== null ? `revoked ${at(opened.revokedAt)}` : (at(opened.expiresAt) ?? 'no end')],
               ['Views', `${opened.views}${opened.lastViewedAt === null ? '' : `, last ${at(opened.lastViewedAt)}`}`],
@@ -129,7 +131,7 @@ export function SharesPage({ token, search, navigate, onSessionExpired }: PagePr
           </div>
           {confirmRevoke && (
             <div className="confirm" role="alert">
-              Stop this link now? Whoever has it can no longer download the file.
+              Stop this link now? Whoever has it can no longer open it.
               <button className="btn danger" disabled={busy} onClick={() => void revoke(opened)}>
                 Really revoke
               </button>
