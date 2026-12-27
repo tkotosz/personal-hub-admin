@@ -3,7 +3,7 @@ import { count } from '../ui/format.ts';
 import { summitPath, type ReachedSummit, type Summit } from './api.ts';
 
 /** `437 m`, `437 m · pass`; nothing for a peak of unknown height. */
-export function about(summit: Summit): string {
+export function about(summit: Pick<Summit, 'elevationMeters'> & { kind?: Summit['kind'] }): string {
   return [summit.elevationMeters === null ? null : `${count(summit.elevationMeters)} m`, summit.kind === 'PASS' ? 'pass' : null].filter((part) => part !== null).join(' · ');
 }
 

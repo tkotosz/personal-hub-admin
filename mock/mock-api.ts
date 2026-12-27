@@ -37,7 +37,7 @@ import { activityOverview } from './activities.ts';
 import { activityTowns, exploreMutations, exploreQueries, exploreTypes } from './explore.ts';
 import { editorActivities, trackFile } from './wornways.ts';
 import editor from '@tkotosz/wornways-embed/package.json' with { type: 'json' };
-import { activitySummits, summits, summitsStatus } from './summits.ts';
+import { activitySummits, peaks, summits, summitsStatus } from './summits.ts';
 import { releaseWindow } from '../src/sync/releases.ts';
 
 const OWNER = 'owner@example.com';
@@ -459,6 +459,7 @@ function mockSchema(): GraphQLSchema {
         ...weatherQueries,
         ...exploreQueries,
         summits,
+        peaks,
         summitsStatus,
         activities: (_: unknown, { first, after }: { first: number; after?: string }) => paged(editorActivities(), first, after),
         activity: (_: unknown, { id }: { id: string }) => id === 'deleted' ? null : activityOverview().find((a) => a.id === id) ?? { id },

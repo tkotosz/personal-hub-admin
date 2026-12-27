@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { inOrder, newPerYear, summitPath, type VisitedSummit } from './api.ts';
+import { countryName, countryPath, heightSteps, inOrder, newPerYear, ofHeight, stillToReach, summitPath, type Peak, type VisitedSummit } from './api.ts';
 
 const summit = (id: string, elevationMeters: number | null, visitCount: number, firstVisitAt: string): VisitedSummit => ({
   id, kind: 'PEAK', name: id, elevationMeters, latitude: 47, longitude: 19, visitCount, firstVisitAt, lastVisitAt: firstVisitAt, visits: [],
@@ -25,5 +25,35 @@ describe('summits', () => {
 
   it("keep the slash of OpenStreetMap's id out of the address", () => {
     expect(summitPath('node/7')).toBe('/summits?summit=node%2F7');
+  });
+});
+
+const peak = (name: string, elevationMeters: number | null, isReached = false): Peak => ({ id: name, name, elevationMeters, latitude: 47, longitude: 19, isReached });
+const names = (peaks: Peak[]) => peaks.map((p) => p.name);
+
+describe("a country's peaks", () => {
+  const PEAKS = [peak('unknown', null), peak('low', 210), peak('b', 700), peak('reached', 800, true), peak('a', 700)];
+
+  it('still to reach are the highest first, those of unknown height last', () => {
+    expect(names(stillToReach(PEAKS))).toEqual(['a', 'b', 'low', 'unknown']);
+  });
+
+  it('of a least height leave out those of unknown height', () => {
+    expect(names(ofHeight(PEAKS, null))).toHaveLength(5);
+    expect(names(ofHeight(PEAKS, 700))).toEqual(['b', 'reached', 'a']);
+  });
+
+  it('have heights to choose from that suit the highest', () => {
+    expect(heightSteps([])).toEqual([]);
+    expect(heightSteps([peak('hill', 330), peak('unknown', null)])).toEqual([]);
+    expect(heightSteps(PEAKS)).toEqual([500, 700]);
+    expect(heightSteps([peak('high', 2400)])).toEqual([1000, 1500, 2000]);
+    expect(heightSteps([peak('highest', 4100)])).toEqual([1000, 2000, 3000]);
+  });
+
+  it('have an address with the height and the opened one', () => {
+    expect(countryPath('HU')).toBe('/summits?country=HU');
+    expect(countryPath('HU', 500, 'node/7')).toBe('/summits?country=HU&height=500&summit=node%2F7');
+    expect(countryName('HU')).toBe('Hungary');
   });
 });

@@ -344,6 +344,18 @@ type SummitsStatus {
   activitiesWithoutPeaksAround: [Activity!]!
 }
 
+"""
+A named peak of the map. The data is from OpenStreetMap (ODbL): whoever shows it names '© OpenStreetMap contributors'.
+"""
+type Peak {
+  id: ID!
+  name: String!
+  elevationMeters: Int
+  latitude: Float!
+  longitude: Float!
+  isReached: Boolean!
+}
+
 type PeakCountry {
   """
   ISO code, e.g. HU.
@@ -465,6 +477,10 @@ type Query {
   Every summit reached, the one reached first most recently at the top.
   """
   summits: [Summit!]!
+  """
+  Every named peak of a country (ISO code) in OpenStreetMap, reached or not, without passes; none for a country that is not in summitsStatus. A second entry of a summit already reached is left out.
+  """
+  peaks(country: String!): [Peak!]!
   summitsStatus: SummitsStatus!
   townsStatus: TownsStatus!
   titleTargets: [TitleTarget!]!
