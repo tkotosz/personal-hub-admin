@@ -39,6 +39,42 @@ test('a link to a file that is gone says so and shows its folder', async (t) => 
   assert.equal(await page.getByRole('dialog').count(), 0);
 });
 
+test('an HTML file is shared as a page only when that is chosen for the link', async (t) => {
+  const page = await openApp(t, { path: '/browse?path=inbox&file=page' });
+  const asked = [];
+  page.on('request', (request) => {
+    if (request.url().endsWith('/graphql') && /mutation CreateShare/.test(request.postData() ?? '')) asked.push(request.postDataJSON().variables);
+  });
+  const file = page.getByRole('dialog', { name: 'picnic.html' });
+  const asPage = file.getByLabel('Show as a page');
+  assert.equal(await asPage.isChecked(), false, 'a download unless chosen');
+  await file.getByText('Anyone with the link downloads the file.').waitFor();
+  await asPage.check();
+  await file.getByText('Anyone with the link sees the page, and its scripts run.').waitFor();
+  await file.getByRole('button', { name: 'A link for 7 days' }).click();
+  await file.getByLabel('The public link').waitFor();
+
+  await page.goto(`${APP}/browse?path=inbox&file=page`);
+  await file.getByRole('button', { name: 'A link for 30 days' }).click();
+  await file.getByLabel('The public link').waitFor();
+  assert.deepEqual(asked, [{ fileId: 'page', expiresInDays: 7, asPage: true }, { fileId: 'page', expiresInDays: 30, asPage: false }]);
+});
+
+test('another file is never offered as a page', async (t) => {
+  const page = await openApp(t, { path: '/browse?path=inbox&file=f1' });
+  await page.getByRole('dialog').getByRole('button', { name: 'A link for 7 days' }).waitFor();
+  assert.equal(await page.getByLabel('Show as a page').count(), 0);
+});
+
+test('the Shares page says which links open as a page', async (t) => {
+  const page = await openApp(t, { path: '/shares' });
+  await page.locator('button.r', { hasText: 'notes.txt' }).getByText(/^3 views/).waitFor();
+  const row = page.locator('button.r', { hasText: 'picnic.html' });
+  await row.getByText(/^page · 3 views/).waitFor();
+  await row.click();
+  await page.getByRole('dialog', { name: 'picnic.html' }).getByText('a page', { exact: true }).waitFor();
+});
+
 const PAGES = [
   '/apps',
   '/search',

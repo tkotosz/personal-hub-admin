@@ -1,10 +1,11 @@
 import { graphql, type UserError } from '../api.ts';
 
-/** A public link to one file, from the shares service. */
+/** A public link to one file, from the shares service. `asPage`: it opens the HTML file instead of downloading it. */
 export type Share = {
   id: string;
   url: string;
   fileName: string;
+  asPage: boolean;
   file: { id: string; path: string };
   createdBy: string;
   createdAt: string;
@@ -30,7 +31,7 @@ export const EXPIRY_CHOICES: { label: string; days: number | null }[] = [
   { label: 'Never', days: null },
 ];
 
-const FIELDS = 'id url fileName file { id path } createdBy createdAt expiresAt revokedAt views lastViewedAt active';
+const FIELDS = 'id url fileName asPage file { id path } createdBy createdAt expiresAt revokedAt views lastViewedAt active';
 const PAYLOAD = `share { ${FIELDS} } userErrors { path code message }`;
 
 /** Newest first: every link (active, expired and revoked), or only those that work now. */
@@ -43,11 +44,11 @@ export async function listShares(token: string, after: string | null, activeOnly
   return data.shares;
 }
 
-export async function createShare(token: string, fileId: string, expiresInDays: number | null): Promise<SharePayload> {
+export async function createShare(token: string, fileId: string, expiresInDays: number | null, asPage = false): Promise<SharePayload> {
   const data = await graphql<{ createShare: SharePayload }>(
     token,
-    `mutation CreateShare($fileId: ID!, $expiresInDays: Int) { createShare(input: { fileId: $fileId, expiresInDays: $expiresInDays }) { ${PAYLOAD} } }`,
-    { fileId, expiresInDays },
+    `mutation CreateShare($fileId: ID!, $expiresInDays: Int, $asPage: Boolean) { createShare(input: { fileId: $fileId, expiresInDays: $expiresInDays, asPage: $asPage }) { ${PAYLOAD} } }`,
+    { fileId, expiresInDays, asPage },
   );
   return data.createShare;
 }
@@ -60,6 +61,9 @@ export async function revokeShare(token: string, id: string): Promise<SharePaylo
   );
   return data.revokeShare;
 }
+
+/** Only an HTML file can open as a page: the shares service refuses every other one. */
+export const canBePage = (mediaType: string): boolean => mediaType.split(';', 1)[0].trim().toLowerCase() === 'text/html';
 
 /** Active, Expired or Revoked. */
 export function shareState(share: Share): 'active' | 'expired' | 'revoked' {

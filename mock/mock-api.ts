@@ -297,6 +297,12 @@ const paged = <T>(all: T[], first: number, after?: string) => {
 };
 const healthStatus = () => ({ lastSyncAt: NOW(), lastSuccessAt: NOW(), failingSince: null, problem: null, historyRead: true, syncAsked: false });
 
+/** A made-up public link: a page (`asPage`) or a file to download. */
+const share = ({ id, asPage = false }: { id: string; asPage?: boolean }) => ({
+  id, url: `https://share.example.com/${id}`, fileName: asPage ? 'picnic.html' : 'notes.txt', asPage, file: { id: asPage ? 'page' : 'f1', path: asPage ? 'inbox/picnic.html' : 'inbox/notes.txt' },
+  createdBy: 'owner', createdAt: NOW(), expiresAt: null, revokedAt: null, views: 3, lastViewedAt: NOW(), active: true,
+});
+
 /** The snapshot with made-up answers; every mutation succeeds (no user errors). */
 function mockSchema(): GraphQLSchema {
   const typeDefs = readFileSync(new URL('../schema/admin.graphql', import.meta.url), 'utf8');
@@ -415,9 +421,10 @@ function mockSchema(): GraphQLSchema {
           id, source: 'ncore', title: 'Paper.Kites.2026.1080p', url: 'https://ncore.pro/torrents.php?action=details&id=42',
           publishedAt: NOW(), firstSeenAt: NOW(), fields: [{ name: 'category', values: ['Film (HUN HD)'] }],
         }),
-        // `moved` is a file whose link names the folder it was in before; `gone` was purged
+        shares: () => { const nodes = [share({ id: 'link-page', asPage: true }), share({ id: 'link-file' })]; return { nodes, totalCount: nodes.length, pageInfo: { hasNextPage: false, endCursor: null } }; },
+        // `page` is an HTML file; `moved` is a file whose link names the folder it was in before; `gone` was purged
         file: (_: unknown, { id }: { id: string }) => id === 'gone' ? null : ({
-          id, name: 'notes.txt', path: id === 'moved' ? 'brain/note/new/notes.txt' : 'inbox/notes.txt', size: 21, mediaType: 'text/plain', updatedAt: NOW(), deletedAt: null, restorable: true }),
+          id, name: id === 'page' ? 'picnic.html' : 'notes.txt', path: id === 'moved' ? 'brain/note/new/notes.txt' : id === 'page' ? 'inbox/picnic.html' : 'inbox/notes.txt', size: 21, mediaType: id === 'page' ? 'text/html' : 'text/plain', updatedAt: NOW(), deletedAt: null, restorable: true }),
         brainGuidance: (_: unknown, _arguments: unknown, { session }: Context) => [...guidanceOf(session).values()],
         brainCore: (_: unknown, { mind }: { mind?: string }, { session }: Context) => coreOf(session, mind ?? 'OWNER'),
         brainMemories: (_: unknown, { mind = 'OWNER', kind, order }: { mind?: string; kind?: string; order?: string }, { session }: Context) => {
@@ -535,6 +542,7 @@ function mockSchema(): GraphQLSchema {
           changeMemory(session, withNote(session, input.noteId), (m) => ({ notes: m.notes.map((n) => (n.id === input.noteId ? { ...n, text: input.text } : n)) })),
         removeBrainNote: (_: unknown, { input }: { input: { noteId: string } }, { session }: Context) =>
           changeMemory(session, withNote(session, input.noteId), (m) => ({ notes: m.notes.filter((n) => n.id !== input.noteId) })),
+        createShare: (_: unknown, { input }: { input: { asPage?: boolean } }) => ({ share: share({ id: 'link-new', asPage: input.asPage ?? false }), userErrors: [] }),
         attachBrainFile: (_: unknown, { input }: { input: { memoryId: string; fileId: string; path: string; name: string } }, { session }: Context) =>
           changeMemory(session, input.memoryId, (m) => ({ references: [...m.references, memoryReference(`hub://files/${input.fileId}`, { name: input.name, path: input.path })] })),
         addBrainReference: (_: unknown, { input }: { input: { memoryId: string; address: string; smallCopy?: object } }, { session }: Context) =>
