@@ -60,7 +60,7 @@ type Activity {
   """
   pendingTitlePushes: [PendingTitlePush!]!
   """
-  The peaks and passes its track came within 70 meters of, in the order reached; none for virtual rides and skiing.
+  The peaks and passes its track came within 70 meters of (100 at the height of the summit), in the order reached; none for virtual rides and skiing.
   """
   summits: [ActivitySummit!]!
   """
@@ -253,6 +253,24 @@ type Summit {
 }
 
 """
+A named peak of the map. The data is from OpenStreetMap (ODbL): whoever shows it names '© OpenStreetMap contributors'.
+"""
+type Peak {
+  """
+  OpenStreetMap's id of it, e.g. node/123; a reached one is the Summit with the same id.
+  """
+  id: ID!
+  name: String!
+  """
+  Meters above sea level; null when OpenStreetMap does not say.
+  """
+  elevationMeters: Int
+  latitude: Float!
+  longitude: Float!
+  isReached: Boolean!
+}
+
+"""
 A summit an activity reached.
 """
 type ActivitySummit {
@@ -342,18 +360,6 @@ type SummitsStatus {
   Activities with no known peak within about 50 km: their country is probably missing from the setting.
   """
   activitiesWithoutPeaksAround: [Activity!]!
-}
-
-"""
-A named peak of the map. The data is from OpenStreetMap (ODbL): whoever shows it names '© OpenStreetMap contributors'.
-"""
-type Peak {
-  id: ID!
-  name: String!
-  elevationMeters: Int
-  latitude: Float!
-  longitude: Float!
-  isReached: Boolean!
 }
 
 type PeakCountry {
