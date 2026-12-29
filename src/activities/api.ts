@@ -60,6 +60,25 @@ export async function renameActivity(token: string, id: string, name: string, de
   return data.renameActivity;
 }
 
+const NAME_STATE = 'pendingTitlePushes { target attempts nextAttemptAt lastError } links { garmin strava ridewithgps }';
+type NameState = Pick<Activity, 'pendingTitlePushes' | 'links'>;
+
+/** The hub sends the activity's name to Strava and Ride with GPS again, also when it was sent already. */
+export async function resendActivityName(token: string, id: string): Promise<Payload<'activity', NameState>> {
+  const data = await graphql<{ resendActivityName: Payload<'activity', NameState> }>(
+    token,
+    `mutation ResendActivityName($id: ID!) { resendActivityName(id: $id) { activity { ${NAME_STATE} } userErrors { path code message } } }`,
+    { id },
+  );
+  return data.resendActivityName;
+}
+
+/** Where the activity's name still has to go, and where the activity is. */
+export async function getNameState(token: string, id: string): Promise<NameState | null> {
+  const data = await graphql<{ activity: NameState | null }>(token, `query ActivityNameState($id: ID!) { activity(id: $id) { ${NAME_STATE} } }`, { id });
+  return data.activity;
+}
+
 /** The Garmin connection and the title targets, for the screen's top. */
 export async function getConnections(token: string): Promise<{ garminStatus: GarminStatus; titleTargets: TitleTarget[] }> {
   return graphql(token, `query Connections { garminStatus { ${GARMIN} } titleTargets { ${TARGET} } }`);

@@ -473,6 +473,7 @@ function mockSchema(): GraphQLSchema {
         activityOverview,
       },
       Activity: {
+        pendingTitlePushes: ({ pendingTitlePushes }: { pendingTitlePushes?: object[] }) => pendingTitlePushes ?? [],
         summits: activitySummits,
         towns: activityTowns,
         weather: () => ({
@@ -485,6 +486,11 @@ function mockSchema(): GraphQLSchema {
       Library: { wornwaysVersion: () => editor.version },
       Mutation: {
         ...morningMutations,
+        // still to go to both; the next look at the activity finds it sent
+        resendActivityName: (_: unknown, { id }: { id: string }) => ({
+          activity: { id, pendingTitlePushes: ['strava', 'ridewithgps'].map((target) => ({ target, attempts: 0, nextAttemptAt: null, lastError: null })) },
+          userErrors: [],
+        }),
         answerAutomationDecision: (_: unknown, { input }: { input: { id: string; choice: number; comment?: string; buttonKey?: string } }, { session }: Context) => {
           const asked = decisionsOf(session).get(input.id);
           const refused = (code: string, message: string) => ({ decision: null, userErrors: [{ path: ['input'], code, message }] });
