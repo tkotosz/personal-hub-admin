@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { graphql } from '../api.ts';
 import { useAvailable } from '../available.ts';
 import { PhotosDuring } from '../photos/PhotoGrid.tsx';
@@ -13,6 +13,7 @@ import { FilterBar } from './FilterBar.tsx';
 import { addressWith, isFiltered, matching } from './filters.ts';
 import { useOverview, type Overview } from './overview.ts';
 import { ENTERED, TownsEntered, type EnteredTown } from './TownsEntered.tsx';
+import { sendAgain } from './resend.ts';
 import { TrackMap } from './TrackMap.tsx';
 import { useFilters } from './useFilters.ts';
 import { useApi } from '../useApi.ts';
@@ -262,6 +263,8 @@ function OpenedActivity({ id, token, navigate, onSessionExpired }: { id: string;
   const [notice, setNotice] = useState<string | null>(null);
   /** The list or the map it was opened from: back goes there as it was, with its filters. */
   const [from] = useState<unknown>(() => history.state?.from);
+  const [sending, setSending] = useState(false);
+  const isOpen = useRef(true);
   const hasPhotos = useAvailable().queries.has('photos');
 
   useEffect(() => {
@@ -270,6 +273,13 @@ function OpenedActivity({ id, token, navigate, onSessionExpired }: { id: string;
       setMap(await onMap(token, id));
     });
   }, [run, token, id]);
+
+  useEffect(() => {
+    isOpen.current = true;
+    return () => {
+      isOpen.current = false;
+    };
+  }, []);
 
   // Kept between renders: a new list would draw the map again.
   const places = useMemo(() => map?.summits.map((s) => s.summit), [map]);
@@ -301,6 +311,17 @@ function OpenedActivity({ id, token, navigate, onSessionExpired }: { id: string;
     }
   };
 
+  const resend = async () => {
+    setNotice(null);
+    setSending(true);
+    const result = await run(() => sendAgain(token, activity.id, () => isOpen.current));
+    setSending(false);
+    if (!succeeded(result) || !result?.state) return;
+    const { state, words } = result;
+    setActivity((shown) => (shown ? { ...shown, ...state } : shown));
+    setNotice(words);
+  };
+
   const links = [
     ['Garmin Connect', activity.links.garmin],
     ['Strava', activity.links.strava],
@@ -318,6 +339,9 @@ function OpenedActivity({ id, token, navigate, onSessionExpired }: { id: string;
         )}
         <button className="btn" onClick={() => setEditing({ name: activity.name, description: activity.description })}>
           Rename
+        </button>
+        <button className="btn" disabled={busy} title="To Strava and Ride with GPS, when the name there is not the hub's" onClick={() => void resend()}>
+          {sending ? 'Sending…' : 'Send name again'}
         </button>
       </PageHead>
       {notice !== null && <p className="ok" role="status">{notice}</p>}

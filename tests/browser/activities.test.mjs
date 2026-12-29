@@ -164,3 +164,21 @@ test('an activity shows the photos taken during it, and none when photos is not 
   const without = await openApp(t, { path: '/activities?activity=a1', missing: ['photos'] });
   assert.equal(await without.getByRole('region', { name: 'Photos' }).count(), 0);
 });
+
+test("an activity's name is sent again to Strava and Ride with GPS, and the page says how it went", async (t) => {
+  const page = await openApp(t, { path: '/activities?activity=a1' });
+  const sent = recordMutations(page);
+  await page.getByRole('button', { name: 'Send name again' }).click();
+  await page.getByRole('button', { name: 'Sending…' }).waitFor();
+  await page.getByRole('status').getByText('Name sent to Strava and Ride with GPS.').waitFor();
+  assert.deepEqual(sent, [{ name: 'ResendActivityName', variables: { id: 'a1' } }]);
+  assert.equal(await page.getByText('Name still to send').count(), 0);
+  assert.equal(await page.getByRole('button', { name: 'Send name again' }).isEnabled(), true);
+});
+
+test('when the name cannot be sent again the page says so', async (t) => {
+  const page = await openApp(t, { path: '/activities?activity=a1', fail: ['ResendActivityName'] });
+  await page.getByRole('button', { name: 'Send name again' }).click();
+  await page.getByRole('alert').waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Send name again' }).isEnabled(), true);
+});
