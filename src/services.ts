@@ -70,6 +70,7 @@ const MORE_PAGES: AppPage[] = [
   { service: 'activities', name: 'Routes', sign: '⌇', path: '/activities/map', field: 'activityOverview' },
   { service: 'activities', name: 'Summits', sign: '▲', path: '/summits', field: 'summits' },
   { service: 'explore', name: 'Towns', sign: '⌂', path: '/explore/towns', field: 'exploreTowns' },
+  { service: 'explore', name: 'Places to visit', sign: '◎', path: '/places', field: 'spots' },
   { service: 'wornways', name: 'Wornways', sign: '∿', path: '/wornways', field: 'activities' },
   { service: 'automations', name: 'To decide', sign: '⚖\uFE0E', path: '/decisions', field: 'automationDecisions' },
   { service: 'automations', name: 'Reminders', sign: '⏰\uFE0E', path: '/reminders', field: 'automationAgenda' },

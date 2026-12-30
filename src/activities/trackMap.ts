@@ -1,6 +1,7 @@
 import { LngLatBounds, Map, Marker, setWorkerUrl, type ExpressionSpecification, type FilterSpecification, type GeoJSONSource } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
+import { KINDS, type SpotKind } from '../spots/kinds.ts';
 
 /**
  * The app's maps: OpenFreeMap's dark vector tiles (no key; MapLibre shows the attribution), fitted
@@ -344,6 +345,131 @@ export function showRoutes(container: HTMLElement, first: Route[], view: View | 
 
 /** In a low map the credit takes two lines: the places stay above it. */
 const LOW_FIT = { ...FIT, padding: { ...FIT.padding, bottom: 76 } };
+
+/** A place to visit on the map of all of them. */
+export type SpotPlace = Place & { kind: SpotKind; been: boolean };
+
+/** A map whose spots change while it is shown. */
+export type SpotsOnMap = {
+  /** Draws these in place of the others; `isMoving`: and moves the view to them. */
+  draw: (spots: SpotPlace[], isMoving: boolean) => void;
+  remove: () => void;
+};
+
+const PIN = 34;
+/** A pin with the sign of its kind, drawn twice as large for sharp screens: filled, or only a ring once the owner was there. */
+function pin(kind: SpotKind, been: boolean): ImageData {
+  const { color, sign } = KINDS[kind];
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = PIN * 2;
+  const c = canvas.getContext('2d')!;
+  c.scale(2, 2);
+  c.beginPath();
+  c.arc(PIN / 2, PIN / 2, PIN / 2 - 2, 0, 2 * Math.PI);
+  c.fillStyle = been ? '#17181c' : color;
+  c.fill();
+  c.lineWidth = 2;
+  c.strokeStyle = been ? color : '#0e0f11';
+  c.stroke();
+  // the sign's box of 24, made smaller, in the middle
+  const scale = 0.75;
+  c.translate((PIN - 24 * scale) / 2, (PIN - 24 * scale) / 2);
+  c.scale(scale, scale);
+  c.lineWidth = 2.4;
+  c.lineCap = c.lineJoin = 'round';
+  c.strokeStyle = been ? color : '#0e0f11';
+  c.stroke(new Path2D(sign));
+  return c.getImageData(0, 0, canvas.width, canvas.height);
+}
+
+/**
+ * Draws the spots as pins with the sign of their kind, those close together as one circle with their number. A tap on a pin
+ * opens it, one on a circle moves to what is in it.
+ */
+export function showSpots(container: HTMLElement, first: SpotPlace[], onOpen: (id: string) => void, onFailed: () => void): SpotsOnMap {
+  // the names under the pins stay above the credit, too
+  const fit = { padding: { ...LOW_FIT.padding, bottom: 104 }, maxZoom: 10 };
+  const LAYERS = ['spot-groups', 'spots'];
+  let spots = first;
+  const placesOf = () => spots.map((s): Coordinate => [s.longitude, s.latitude]);
+  const map = mapOf(container, placesOf(), onFailed, { fit });
+  if (map === null) return { draw: () => {}, remove: () => {} };
+
+  const image = ({ kind, been }: SpotPlace) => (been ? `${kind} been` : kind);
+  const data = () => ({
+    type: 'FeatureCollection' as const,
+    features: spots.map((s) => ({ type: 'Feature' as const, properties: { id: s.id, name: s.name, image: image(s) }, geometry: { type: 'Point' as const, coordinates: [s.longitude, s.latitude] } })),
+  });
+  map.on('load', () => {
+    for (const kind of Object.keys(KINDS) as SpotKind[]) {
+      for (const been of [false, true]) map.addImage(been ? `${kind} been` : kind, pin(kind, been), { pixelRatio: 2 });
+    }
+    map.addSource('spots', { type: 'geojson', data: data(), cluster: true, clusterRadius: 44, clusterMaxZoom: 11 });
+    const isGroup: FilterSpecification = ['has', 'point_count'];
+    // Numbers and names need the style's fonts.
+    const hasFonts = map.getGlyphs() !== null;
+    map.addLayer({
+      id: 'spots',
+      type: 'symbol',
+      source: 'spots',
+      filter: ['!', isGroup],
+      layout: {
+        'icon-image': ['get', 'image'],
+        'icon-allow-overlap': true,
+        ...(hasFonts && { 'text-field': ['step', ['zoom'], '', 5, ['get', 'name']], 'text-font': ['Noto Sans Regular'], 'text-size': 12, 'text-offset': [0, 1.5], 'text-anchor': 'top', 'text-max-width': 9, 'text-optional': true }),
+      },
+      paint: { 'text-color': '#fff', 'text-halo-color': '#111', 'text-halo-width': 1.5 },
+    });
+    map.addLayer({
+      id: 'spot-groups',
+      type: 'circle',
+      source: 'spots',
+      filter: isGroup,
+      paint: { 'circle-color': '#eceef2', 'circle-radius': ['step', ['get', 'point_count'], 15, 10, 17, 50, 20], 'circle-stroke-color': '#0e0f11', 'circle-stroke-width': 2 },
+    });
+    if (hasFonts) {
+      map.addLayer({
+        id: 'spot-counts',
+        type: 'symbol',
+        source: 'spots',
+        filter: isGroup,
+        layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-font': ['Noto Sans Bold'], 'text-size': 13, 'text-allow-overlap': true },
+        paint: { 'text-color': '#111' },
+      });
+    }
+  });
+  // A finger is wider than a pin: the nearest one around the tap.
+  map.on('click', ({ point: { x, y } }) => {
+    if (map.getLayer(LAYERS[0]) === undefined) return;
+    const [nearest] = map
+      .queryRenderedFeatures([[x - 10, y - 10], [x + 10, y + 10]], { layers: LAYERS })
+      .flatMap(({ geometry, properties }) => {
+        if (geometry.type !== 'Point') return [];
+        const center = geometry.coordinates as Coordinate;
+        const at = map.project(center);
+        return [{ center, properties, away: Math.hypot(at.x - x, at.y - y) }];
+      })
+      .sort((a, b) => a.away - b.away);
+    if (nearest === undefined) return;
+    const { center, properties } = nearest;
+    if (properties.cluster_id === undefined) return onOpen(String(properties.id));
+    // it fails when the spots changed meanwhile: then there is nothing to move to
+    void map.getSource<GeoJSONSource>('spots')?.getClusterExpansionZoom(properties.cluster_id).then((zoom) => map.easeTo({ center, zoom }), () => undefined);
+  });
+  for (const layer of LAYERS) {
+    map.on('mouseenter', layer, () => void (map.getCanvas().style.cursor = 'pointer'));
+    map.on('mouseleave', layer, () => void (map.getCanvas().style.cursor = ''));
+  }
+
+  return {
+    draw: (next, isMoving) => {
+      spots = next;
+      map.getSource<GeoJSONSource>('spots')?.setData(data());
+      if (isMoving && spots.length > 0) map.fitBounds(boundsOf(placesOf()), { ...fit, duration: 600 });
+    },
+    remove: () => map.remove(),
+  };
+}
 
 /** A place to choose on a map, and how near counts. */
 export type Circle = { latitude: number; longitude: number; meters: number };

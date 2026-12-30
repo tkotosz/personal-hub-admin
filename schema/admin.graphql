@@ -661,6 +661,20 @@ type Query {
   exploreTown(id: ID!, filter: ExploreFilterInput): ExploreTown
   exploreStatus: ExploreStatus!
   """
+  The places the owner wants to visit, the one saved last first. `been`: false for those still to visit, true for the
+  others; without it, all. `text` is looked for in the names, the notes and the titles of the references.
+  """
+  spots(been: Boolean, countryCode: ID, kind: SpotKind, text: String): [Spot!]!
+  """
+  One spot; null when there is none with this id.
+  """
+  spot(id: ID!): Spot
+  """
+  Looks up a place in OpenStreetMap by its name, best with the town, region or country beside it. Only these words are
+  sent. The map allows one search a second, so several at once wait for each other.
+  """
+  mapPlaces(query: String!, countryCode: ID): MapPlacesPayload!
+  """
   Newest first. Deleted files are left out. `prefix` limits to paths starting with it.
   """
   files(folder: String, prefix: String, first: Int = 20, after: String): FileConnection!
@@ -1340,6 +1354,16 @@ type Mutation {
   Takes back what was said by hand.
   """
   unmarkExplored(place: ID!): ExploreMarkPayload!
+  saveSpot(input: SaveSpotInput!): SaveSpotPayload!
+  changeSpot(input: ChangeSpotInput!): SpotPayload!
+  """
+  Two spots that are one place: `keep` gets the references of `merge`, and what it lacks itself; `merge` is removed.
+  """
+  mergeSpots(keep: ID!, merge: ID!): SpotPayload!
+  """
+  Removes a spot with its references, for good.
+  """
+  removeSpot(id: ID!): RemoveSpotPayload!
   """
   Soft delete (restorable for 30 days).
   """
@@ -3557,6 +3581,122 @@ type ExploreMarkPayload {
   The country it is, or is in; null when nothing changed.
   """
   country: ExploreCountry
+  userErrors: [UserError!]!
+}
+
+"""
+A place the owner wants to visit, with what made them want to: videos, posts, articles.
+"""
+type Spot {
+  """
+  A UUID.
+  """
+  id: ID!
+  name: String!
+  kind: SpotKind!
+  latitude: Float!
+  longitude: Float!
+  """
+  What it is in OpenStreetMap, such as relation/123, way/123 or node/123; null when it is not known there.
+  """
+  mapId: String
+  """
+  ISO 3166-1, such as FR; null at sea.
+  """
+  countryCode: ID
+  countryName: String
+  """
+  What is worth knowing about it, or why it looked good.
+  """
+  note: String
+  """
+  True once the owner was there: no longer a place to visit, but kept.
+  """
+  been: Boolean!
+  """
+  The latest first.
+  """
+  references: [SpotReference!]!
+  savedAt: DateTime!
+}
+
+"""
+A video, a post or a page about a spot. One address can be on many spots, once on each.
+"""
+type SpotReference {
+  """
+  Its own on this spot: a UUID.
+  """
+  id: ID!
+  url: String!
+  """
+  The title of the video, or what it says.
+  """
+  title: String
+  """
+  Where it is from: youtube, tiktok, instagram, or the host's name.
+  """
+  site: String!
+  addedAt: DateTime!
+}
+
+"""
+A place OpenStreetMap knows.
+"""
+type MapPlace {
+  """
+  Such as relation/123, way/123 or node/123.
+  """
+  mapId: String!
+  name: String!
+  """
+  With the town, the region and the country it is in.
+  """
+  fullName: String!
+  """
+  What the map says it is, in its own words, such as waterfall.
+  """
+  type: String!
+  latitude: Float!
+  longitude: Float!
+  countryCode: ID
+  """
+  The spot it is saved as already; null when it is new.
+  """
+  savedAs: Spot
+}
+
+type MapPlacesPayload {
+  """
+  The best match first, at most ten.
+  """
+  places: [MapPlace!]!
+  """
+  The code UNAVAILABLE when the map did not answer: try again later.
+  """
+  userErrors: [UserError!]!
+}
+
+type SaveSpotPayload {
+  outcome: SaveSpotOutcome!
+  spot: Spot
+  """
+  The nearest first; only with the outcome SIMILAR.
+  """
+  similar: [Spot!]!
+  userErrors: [UserError!]!
+}
+
+type SpotPayload {
+  spot: Spot
+  """
+  The code NOT_FOUND when there is no such spot.
+  """
+  userErrors: [UserError!]!
+}
+
+type RemoveSpotPayload {
+  removedId: ID
   userErrors: [UserError!]!
 }
 
@@ -7045,6 +7185,50 @@ enum ExploreSource {
 }
 
 """
+What kind of place it is, for its sign on the map and to filter by.
+"""
+enum SpotKind {
+  WATERFALL
+  WATER
+  BEACH
+  MOUNTAIN
+  VIEWPOINT
+  GORGE
+  CAVE
+  NATURE
+  TOWN
+  CASTLE
+  SIGHT
+  FOOD
+  STAY
+  ACTIVITY
+  OTHER
+}
+
+enum SaveSpotOutcome {
+  """
+  It is new.
+  """
+  CREATED
+  """
+  It was there already, and got something new.
+  """
+  ADDED
+  """
+  It was there already, with all of it.
+  """
+  UNCHANGED
+  """
+  Nothing was saved: it may be one of `similar`. Save again with `addTo`, or with `isAnother`.
+  """
+  SIMILAR
+  """
+  Nothing was saved: see `userErrors`.
+  """
+  REFUSED
+}
+
+"""
 What a line of the menu is; a set menu has none.
 """
 enum FoodTeletalDishType {
@@ -8482,6 +8666,66 @@ input MarkExploredInput {
   The year they were there, when known.
   """
   year: Int
+}
+
+input SpotReferenceInput {
+  """
+  A web address. What only tracks who shared it is left out.
+  """
+  url: String!
+  title: String
+}
+
+"""
+Saves a spot, or adds to the one it already is: the one named by `addTo`, with the same `mapId`, or with the same
+name within two kilometers.
+"""
+input SaveSpotInput {
+  name: String!
+  kind: SpotKind! = OTHER
+  latitude: Float!
+  longitude: Float!
+  mapId: String
+  """
+  Left out, it is worked out from the position, near a border not exactly.
+  """
+  countryCode: ID
+  """
+  Added to a spot that is there already only when it has none.
+  """
+  note: String
+  references: [SpotReferenceInput!]! = []
+  """
+  The id of the spot it is, when that is known.
+  """
+  addTo: ID
+  """
+  True: it is none of the similar ones, which would be asked about otherwise.
+  """
+  isAnother: Boolean! = false
+}
+
+"""
+What is left out stays as it is.
+"""
+input ChangeSpotInput {
+  id: ID!
+  name: String
+  kind: SpotKind
+  """
+  Both or none.
+  """
+  latitude: Float
+  longitude: Float
+  """
+  An empty text takes it away.
+  """
+  note: String
+  been: Boolean
+  """
+  The ids of references to take away.
+  """
+  removeReferences: [ID!]! = []
 }
 
 input FoodValuesInput {
