@@ -453,8 +453,18 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; margin:
 .spot-sign svg { width: 17px; height: 17px; }
 .r.been .t > b { color: var(--muted); }
 .r.been .spot-sign { opacity: .7; }
+/* what it looks around: beside the distances when its name is short, else over them */
+.spots-near { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+.spots-near .btn { max-width: 100%; min-height: 36px; border-color: var(--accent); }
+.spots-near .btn span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.spots-near .chips { flex: none; margin: 0; padding: 0; }
 .spot-about { margin: 0 0 10px; color: var(--muted); }
 .spot-about .spot-sign { margin-right: 4px; }
+.spot-note { overflow-wrap: anywhere; }
+.spot-note a { color: var(--accent); }
+.spot-near-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; }
+.spot-near-head h3 { margin: 0; }
+.spot-line { margin: 0; }
 .spot-actions { margin-top: 16px; }
 .spot-actions .btn { min-height: 40px; }
 .taken { opacity: .5; text-decoration: line-through; }

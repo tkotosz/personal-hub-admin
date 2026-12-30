@@ -24,3 +24,25 @@ export function decoded(line: string): Coordinate[] {
   }
   return places;
 }
+
+/** A line in the same format, from places longitude first. */
+export function encoded(places: Coordinate[]): string {
+  let text = '';
+  const add = (difference: number) => {
+    let value = difference < 0 ? ~(difference << 1) : difference << 1;
+    while (value >= 0x20) {
+      text += String.fromCharCode((0x20 | (value & 0x1f)) + 63);
+      value >>= 5;
+    }
+    text += String.fromCharCode(value + 63);
+  };
+  // the differences of the rounded places: those of the places themselves would add up their rounding
+  let [latitude, longitude] = [0, 0];
+  for (const place of places) {
+    const [east, north] = [Math.round(place[0] * 1e5), Math.round(place[1] * 1e5)];
+    add(north - latitude);
+    add(east - longitude);
+    [latitude, longitude] = [north, east];
+  }
+  return text;
+}

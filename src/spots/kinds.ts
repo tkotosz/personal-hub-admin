@@ -1,15 +1,15 @@
 /** What kinds of places there are, as the explore service names them. */
 export type SpotKind =
   | 'WATERFALL' | 'WATER' | 'BEACH' | 'MOUNTAIN' | 'VIEWPOINT' | 'GORGE' | 'CAVE' | 'NATURE'
-  | 'TOWN' | 'CASTLE' | 'SIGHT' | 'FOOD' | 'STAY' | 'ACTIVITY' | 'OTHER';
+  | 'TOWN' | 'CASTLE' | 'SIGHT' | 'FOOD' | 'STAY' | 'ACTIVITY' | 'ROUTE' | 'OTHER';
 
-/** What is alike shares a color: 15 colors could not be told apart on a map. */
-const [WATER, LAND, BUILT, DOING, OTHER] = ['#5cc8ff', '#56d364', '#fbbf24', '#f58fc4', '#c3c8d2'];
+/** What is alike shares a color: 16 colors could not be told apart on a map. A route's is also the color of its line. */
+const [WATER, LAND, BUILT, DOING, WAY, OTHER] = ['#5cc8ff', '#56d364', '#fbbf24', '#f58fc4', '#b18cff', '#c3c8d2'];
 
 /**
  * The kinds in the order they are offered: a name, the color of what it is like, and a sign, the outline of an SVG path in a
  * box of 24 (a list draws it as SVG, the map on a canvas). The water, tree, mountain, eye, house, castle, landmark,
- * utensils, bed, ticket and pin are Lucide's (https://lucide.dev, ISC license, © Lucide Icons and Contributors).
+ * utensils, bed, ticket, route and pin are Lucide's (https://lucide.dev, ISC license, © Lucide Icons and Contributors).
  */
 export const KINDS: Record<SpotKind, { label: string; color: string; sign: string }> = {
   WATERFALL: { label: 'Waterfall', color: WATER, sign: 'M3 3h18M7 3v10M12 3v12M17 3v10M2 19q2.5 2 5 0t5 0 5 0 5 0' },
@@ -26,6 +26,7 @@ export const KINDS: Record<SpotKind, { label: string; color: string; sign: strin
   FOOD: { label: 'Food', color: DOING, sign: 'M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2zm0 0v7' },
   STAY: { label: 'Place to stay', color: DOING, sign: 'M2 4v16M2 8h18a2 2 0 0 1 2 2v10M2 17h20M6 8v9' },
   ACTIVITY: { label: 'Something to do', color: DOING, sign: 'M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2ZM13 5v2M13 17v2M13 11v2' },
+  ROUTE: { label: 'Route', color: WAY, sign: 'M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15M6 16a3 3 0 1 0 0 6 3 3 0 0 0 0-6M18 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6' },
   OTHER: { label: 'Other', color: OTHER, sign: 'M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0M12 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6' },
 };
 

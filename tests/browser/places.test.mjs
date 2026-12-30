@@ -1,5 +1,6 @@
 // Places to visit: the list and its filters, the card of a place from the list, the map and its address, and what is changed there.
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { APP, openApp, PHONE, recordMutations, TILES, WIDE } from './app.mjs';
 
@@ -7,33 +8,38 @@ const list = (page) => page.getByRole('region', { name: 'Places', exact: true })
 const names = (page) => list(page).locator('.r .t > b').allTextContents();
 const card = (page, name) => page.getByRole('dialog', { name, exact: true });
 const LONG = "The Old Lighthouse Keeper's Footpath above the Bay of a Thousand Lanterns";
+/** Those in France with a line, still to visit. */
+const ROUTES = ['The Copper Kettle Road', 'Seven Mills Ride', 'Goose Feather Trail', 'Sleepy Canal Path'];
+const near = (page, name) => card(page, name).getByRole('region', { name: 'Near this' });
+const gpx = (content) => ({ name: 'ride.gpx', mimeType: 'application/octet-stream', buffer: Buffer.from(`<?xml version="1.0"?><gpx xmlns="http://www.topografix.com/GPX/1/1">${content}</gpx>`) });
+const track = (...points) => `<trk><trkseg>${points.map(([lat, lon]) => `<trkpt lat="${lat}" lon="${lon}"><ele>1</ele></trkpt>`).join('')}</trkseg></trk>`;
 
 test('places: those still to visit, the filters, and Back undoes one', async (t) => {
   const page = await openApp(t, { path: '/places' });
-  await page.getByText('7 still to visit · 1 been').waitFor();
-  assert.deepEqual(await names(page), ['Silverthread Falls', LONG, 'Kettle Gorge', 'Sunken Bell Reef', 'Moss Cathedral', 'The Soup Stairs', 'Château du Brouillard']);
+  await page.getByText('12 still to visit · 2 been').waitFor();
+  assert.deepEqual(await names(page), ['Silverthread Falls', LONG, 'Kettle Gorge', 'Sunken Bell Reef', 'Moss Cathedral', 'The Soup Stairs', 'Château du Brouillard', ...ROUTES, 'Paper Boat Coast Path']);
   assert.match(await list(page).locator('.r').first().textContent(), /^Silverthread FallsWaterfall · France\s*2 links$/);
   await page.getByRole('region', { name: 'Map of the places' }).locator('canvas.maplibregl-canvas').waitFor();
   await page.getByRole('link', { name: 'OpenStreetMap contributors' }).waitFor();
 
   const country = page.getByLabel('Country');
-  assert.deepEqual(await country.locator('option').allTextContents(), ['Every country', 'France (3)', 'Japan (2)', 'New Zealand (1)', 'No country (1)']);
+  assert.deepEqual(await country.locator('option').allTextContents(), ['Every country', 'France (7)', 'Japan (3)', 'New Zealand (1)', 'No country (1)']);
   await country.selectOption('FR');
   await page.waitForURL(/\/places\?country=FR$/);
-  assert.deepEqual(await names(page), ['Silverthread Falls', 'Kettle Gorge', 'Château du Brouillard']);
+  assert.deepEqual(await names(page), ['Silverthread Falls', 'Kettle Gorge', 'Château du Brouillard', ...ROUTES]);
   await page.getByLabel('Kind').selectOption({ label: 'Gorge (1)' });
   await page.waitForURL(/\/places\?country=FR&kind=gorge$/);
   assert.deepEqual(await names(page), ['Kettle Gorge']);
   await page.goBack();
   await page.waitForURL(/\/places\?country=FR$/);
-  assert.equal((await names(page)).length, 3);
+  assert.equal((await names(page)).length, 7);
 
   await page.goto(`${APP}/places?show=been`);
   await list(page).locator('.r').first().waitFor();
-  assert.deepEqual(await names(page), ['Gufudalur Hot River']);
+  assert.deepEqual(await names(page), ['Gufudalur Hot River', 'Whistling Ridge']);
   await page.getByRole('button', { name: 'All', exact: true }).click();
   await page.waitForURL(/\/places\?show=all$/);
-  assert.equal((await names(page)).length, 8);
+  assert.equal((await names(page)).length, 14);
   await list(page).getByRole('link', { name: /^Gufudalur/ }).getByText('been', { exact: true }).waitFor();
   await page.goto(`${APP}/places?country=IS`);
   await page.getByText('No places with these filters.').waitFor();
@@ -85,7 +91,7 @@ test('places: a tap on a pin opens its place, and without the map the list still
   await without.context().route(TILES, (route) => route.fulfill({ status: 404 }));
   await without.goto(`${APP}/places`);
   await without.getByText("The map can't be shown now.").waitFor();
-  assert.equal((await names(without)).length, 7);
+  assert.equal((await names(without)).length, 12);
 });
 
 test('places: one is marked as been, and as still to visit again', async (t) => {
@@ -94,7 +100,7 @@ test('places: one is marked as been, and as still to visit again', async (t) => 
   const kettle = card(page, 'Kettle Gorge');
   await kettle.getByRole('button', { name: "I've been here" }).click();
   await kettle.getByRole('button', { name: 'Still to visit' }).waitFor();
-  await page.getByText('6 still to visit · 2 been').waitFor();
+  await page.getByText('11 still to visit · 3 been').waitFor();
   assert.ok(!(await names(page)).includes('Kettle Gorge'));
   await kettle.getByRole('button', { name: 'Still to visit' }).click();
   await kettle.getByRole('button', { name: "I've been here" }).waitFor();
@@ -138,7 +144,7 @@ test('places: a place is removed once that is confirmed', async (t) => {
   await soup.getByRole('button', { name: 'Really remove' }).click();
   await page.getByText('The Soup Stairs is removed.').waitFor();
   await page.waitForURL(/\/places$/);
-  await page.getByText('6 still to visit · 1 been').waitFor();
+  await page.getByText('11 still to visit · 2 been').waitFor();
   assert.ok(!(await names(page)).includes('The Soup Stairs'));
 });
 
@@ -166,10 +172,169 @@ test('places: the Home widget counts them, and a row opens its place', async (t)
   await page.getByRole('button', { name: 'Add Places to visit' }).click();
   await page.getByRole('button', { name: 'Save' }).click();
   const widget = page.locator('.home [data-widget="explore.spots"]');
-  await widget.getByText('7 still to visit').waitFor();
+  await widget.getByText('12 still to visit').waitFor();
   assert.equal(await widget.locator('.r').count(), 3);
   await widget.getByRole('link', { name: /^Kettle Gorge/ }).click();
   await page.waitForURL(/\/places\?place=kettle$/);
   await card(page, 'Kettle Gorge').getByRole('button', { name: 'Close' }).click();
   await page.waitForURL(/\/places$/);
+});
+
+test('places: routes are a kind like the others, with their length, and a rough one says so', async (t) => {
+  const page = await openApp(t, { path: '/places' });
+  await page.getByLabel('Kind').selectOption({ label: 'Route (5)' });
+  await page.waitForURL(/\/places\?kind=route$/);
+  assert.deepEqual(await names(page), [...ROUTES, 'Paper Boat Coast Path']);
+  await list(page).getByText('Route · France · 34 km').waitFor();
+  await list(page).getByRole('link', { name: /^Seven Mills Ride/ }).click();
+  await card(page, 'Seven Mills Ride').getByText('Route · France · over 369 km').waitFor();
+  await card(page, 'Seven Mills Ride').getByText(/The line is only rough/).waitFor();
+});
+
+test('places: the web addresses in a note are links', async (t) => {
+  const page = await openApp(t, { path: '/places?place=copper' });
+  const note = card(page, 'The Copper Kettle Road').locator('.spot-note');
+  const links = note.getByRole('link');
+  assert.deepEqual(await links.evaluateAll((all) => all.map((a) => [a.href, a.target, a.rel])), [
+    ['https://rides.example.com/copper-kettle', '_blank', 'noopener noreferrer'],
+    ['https://huts.example.com/map?road=copper', '_blank', 'noopener noreferrer'],
+  ]);
+  assert.match(await note.textContent(), /^Five days, or three long ones\.\nThe file is from https:\/\/rides\.example\.com\/copper-kettle, the huts/);
+});
+
+test('places: a card lists what is near, which opens; Back leads to the card before, Close to the list', async (t) => {
+  const page = await openApp(t, { path: '/places?country=FR' });
+  await list(page).getByRole('link', { name: /^The Copper Kettle Road/ }).click();
+  const around = near(page, 'The Copper Kettle Road');
+  await around.getByRole('link', { name: /Seven Mills Ride\s*Crosses it at about km \d+$/ }).waitFor();
+  assert.equal(await around.getByRole('link').count(), 3);
+  await around.getByRole('button', { name: 'Show all 5' }).click();
+  assert.equal(await around.getByRole('link').count(), 5);
+  await around.getByRole('link', { name: /^Whistling Ridge.*been$/ }).waitFor();
+  await around.getByRole('link', { name: /Sleepy Canal Path\s*Its start is 3\.2 km away, near the end of this route/ }).click();
+  await page.waitForURL(/\/places\?country=FR&place=canal$/);
+  await near(page, 'Sleepy Canal Path').getByRole('link', { name: /^The Copper Kettle Road/ }).waitFor();
+  await page.goBack();
+  await near(page, 'The Copper Kettle Road').getByRole('link', { name: /^Sleepy Canal Path/ }).click();
+  await near(page, 'Sleepy Canal Path').getByRole('link', { name: /^Silverthread Falls/ }).click();
+  await card(page, 'Silverthread Falls').getByRole('button', { name: 'Close' }).click();
+  await page.waitForURL(/\/places\?country=FR$/);
+  assert.equal(await page.getByRole('dialog').count(), 0);
+
+  // a place with nothing near says nothing of it, and one with a line only that
+  await page.goto(`${APP}/places?place=moss`);
+  await card(page, 'Moss Cathedral').waitFor();
+  await page.waitForLoadState('networkidle');
+  assert.equal(await near(page, 'Moss Cathedral').count(), 0);
+
+  // without the answer the rest of the card is there
+  const failing = await openApp(t, { path: '/places?place=copper', fail: ['SpotsNear'] });
+  await near(failing, 'The Copper Kettle Road').getByRole('alert').getByRole('button', { name: 'Retry' }).waitFor();
+  await card(failing, 'The Copper Kettle Road').getByRole('button', { name: "I've been here" }).click();
+  await card(failing, 'The Copper Kettle Road').getByRole('button', { name: 'Still to visit' }).waitFor();
+});
+
+test('places: only what is near a place, on the map and in the list, with the other filters and a way out', async (t) => {
+  const page = await openApp(t, { path: '/places' });
+  await list(page).getByRole('link', { name: /^The Copper Kettle Road/ }).click();
+  await near(page, 'The Copper Kettle Road').getByRole('button', { name: 'Show on map' }).click();
+  await page.waitForURL(/\/places\?near=copper$/);
+  assert.equal(await page.getByRole('dialog').count(), 0);
+  await list(page).getByText(/^Crosses it at about km/).waitFor();
+  const those = await names(page);
+  assert.equal(those[0], 'The Copper Kettle Road');
+  assert.deepEqual(those.toSorted(), ['Goose Feather Trail', 'Seven Mills Ride', 'Silverthread Falls', 'Sleepy Canal Path', 'The Copper Kettle Road']);
+
+  await page.getByRole('button', { name: '100 km' }).click();
+  await page.waitForURL(/\/places\?near=copper&within=100$/);
+  await list(page).getByText('Château du Brouillard').waitFor();
+  await page.getByRole('button', { name: 'Been', exact: true }).click();
+  await page.waitForURL(/\/places\?show=been&near=copper&within=100$/);
+  assert.deepEqual(await names(page), ['The Copper Kettle Road', 'Whistling Ridge']);
+  await page.goBack();
+  await page.goBack();
+  await page.waitForURL(/\/places\?near=copper$/);
+
+  // a card opened here closes to here
+  await list(page).getByRole('link', { name: /^Sleepy Canal Path/ }).click();
+  await card(page, 'Sleepy Canal Path').getByRole('button', { name: 'Close' }).click();
+  await page.waitForURL(/\/places\?near=copper$/);
+  await page.getByRole('button', { name: 'Leave: near The Copper Kettle Road' }).click();
+  await page.waitForURL(/\/places$/);
+  assert.equal((await names(page)).length, 12);
+
+  await page.goto(`${APP}/places?near=lanterns&within=25`);
+  await page.getByText('Nothing else within 25 km.').waitFor();
+  await page.goto(`${APP}/places?near=missing`);
+  await page.getByRole('button', { name: 'Leave: near a place that is not in the hub' }).waitFor();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing wider than the screen');
+  const failing = await openApp(t, { path: '/places?near=copper', fail: ['SpotsNear'] });
+  await failing.getByRole('alert').getByRole('button', { name: 'Retry' }).waitFor();
+  assert.deepEqual(await names(failing), ['The Copper Kettle Road']);
+});
+
+test('places: the map shows a whole route, and a tap on its line opens it', async (t) => {
+  // only this route is let through: its pin is at the left, its other end at the right
+  const page = await openApp(t, { path: '/places?near=copper&kind=cave' });
+  const map = page.getByRole('region', { name: 'Map of the places' });
+  await map.locator('canvas.maplibregl-canvas').waitFor();
+  const { x, y, width, height } = await map.boundingBox();
+  for (let tries = 0; tries < 6 && !/place=/.test(page.url()); tries++) {
+    for (let down = height - 110; down > 20 && !/place=/.test(page.url()); down -= 12) {
+      await page.mouse.click(x + width - 75, y + down);
+      await page.waitForTimeout(30);
+    }
+  }
+  await page.waitForURL(/near=copper&place=copper$/);
+  await card(page, 'The Copper Kettle Road').waitFor();
+});
+
+test('places: a GPX file gives a place its line, another one replaces it, and it is taken away', async (t) => {
+  const page = await openApp(t, { path: '/places?place=paper' });
+  const sent = recordMutations(page);
+  const paper = card(page, 'Paper Boat Coast Path');
+  await paper.getByLabel('GPX file').setInputFiles(gpx('<wpt lat="34" lon="136"/>'));
+  await paper.getByRole('alert').getByText(/No line was found in this file/).waitFor();
+  assert.deepEqual(sent, []);
+  await paper.getByLabel('GPX file').setInputFiles(gpx(track([34.6, 136.4], [34.7, 136.4], [34.8, 136.5])));
+  await paper.getByText('Route · Japan · 26 km').waitFor();
+  assert.equal(await paper.getByRole('alert').count(), 0);
+  assert.deepEqual(sent, [{ name: 'SetSpotRoute', variables: { input: { id: 'paper', lines: ['_ydrE_so_Y_pR?_pR_pR'] } } }]);
+  assert.equal(await paper.getByRole('button', { name: 'Add a GPX file' }).count(), 0);
+  await near(page, 'Paper Boat Coast Path').getByRole('button', { name: 'Show on map' }).waitFor();
+
+  await paper.getByRole('button', { name: 'Edit' }).click();
+  const form = card(page, 'Edit Paper Boat Coast Path');
+  await form.getByLabel('Name').fill('Paper Boat Path');
+  await form.getByLabel('GPX file').setInputFiles(gpx(track([34.6, 136.4], [34.7, 136.4]).replaceAll('trkpt', 'rtept').replaceAll('trkseg', 'rte')));
+  await form.getByRole('status').getByText('The line is replaced.').waitFor();
+  assert.equal(await form.getByLabel('Name').inputValue(), 'Paper Boat Path');
+  await form.getByRole('button', { name: 'Take the line away' }).click();
+  await form.getByRole('button', { name: 'Keep', exact: true }).click();
+  await form.getByRole('button', { name: 'Take the line away' }).click();
+  await form.getByRole('button', { name: 'Really take away' }).click();
+  await form.getByRole('button', { name: 'Take the line away' }).waitFor({ state: 'detached' });
+  await form.getByRole('button', { name: 'Save' }).click();
+  await card(page, 'Paper Boat Path').getByText('Route · Japan', { exact: true }).waitFor();
+  assert.deepEqual(sent.slice(1).map((m) => m.name), ['SetSpotRoute', 'RemoveSpotRoute', 'ChangeSpot']);
+});
+
+test('places: an exact line is downloaded as a GPX file, a rough one waits for a better one', async (t) => {
+  const page = await openApp(t, { path: '/places?place=canal' });
+  const waiting = page.waitForEvent('download');
+  await card(page, 'Sleepy Canal Path').getByRole('button', { name: 'Download GPX' }).click();
+  const download = await waiting;
+  assert.equal(download.suggestedFilename(), 'Sleepy Canal Path.gpx');
+  const text = await readFile(await download.path(), 'utf8');
+  assert.match(text, /<trk><name>Sleepy Canal Path<\/name>\n<trkseg>\n<trkpt lat="45\.04500" lon="5\.80000"\/>/);
+  // as any program reads it
+  const root = await page.evaluate((xml) => {
+    const { documentElement } = new DOMParser().parseFromString(xml, 'application/xml');
+    return [documentElement.namespaceURI, documentElement.nodeName, documentElement.querySelectorAll('trkpt').length];
+  }, text);
+  assert.deepEqual(root, ['http://www.topografix.com/GPX/1/1', 'gpx', 91]);
+
+  await page.goto(`${APP}/places?place=mills`);
+  await card(page, 'Seven Mills Ride').getByRole('button', { name: 'Add a GPX file' }).waitFor();
+  assert.equal(await card(page, 'Seven Mills Ride').getByRole('button', { name: 'Download GPX' }).count(), 0);
 });

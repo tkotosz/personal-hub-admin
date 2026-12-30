@@ -45,7 +45,7 @@ when a release needs a new setting, container or event label, which then changes
   fields are left out of the schema the app inspects: a service that is not running).
 - `mock/activities.ts`: the invented activities of the list and of the map of the routes.
 - `mock/explore.ts`: invented countries, regions and towns (a country with towns, one still waiting for them, one without); marks are kept per session, and the session `explore-problem` has a reading problem, `explore-deleted` a deleted activity on every day.
-- `mock/spots.ts`: invented places to visit; changes are kept per session, and the session `spots-none` has none.
+- `mock/spots.ts`: invented places to visit, some of them routes (long, crossing, rough, one without its line); what is near is measured as the service does. Changes are kept per session, and the session `spots-none` has none.
 - `/files/…`, `/ids/…`: uploads accepted, downloads answer a made-up file; an activity's (`mock/wornways.ts`) a made-up track.
 
 ## Layout
