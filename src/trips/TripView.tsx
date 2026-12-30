@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { WithLinks } from '../ui/parts.tsx';
+import { WithLinks } from '../ui/WithLinks.tsx';
 import type { Trip, TripPhoto } from './api.ts';
 import { Day, Facts, type DayTools } from './Day.tsx';
 import { Picture, Pictures, type LoadPicture } from './pictures.tsx';

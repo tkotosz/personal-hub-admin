@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { FilterBar } from '../activities/FilterBar.tsx';
 import type { Filters } from '../activities/filters.ts';
 import { count } from '../ui/format.ts';
+import { Link } from '../ui/Link.tsx';
 import { ErrorNote, PageHead } from '../ui/parts.tsx';
 import { EXPLORE_FILTERS, type Explored, type FilterInput, type Status } from './api.ts';
 import { markSentence, MarkSheet } from './MarkSheet.tsx';
@@ -51,21 +52,6 @@ export function LevelPage({ up, title, sub, actions, head, map, isOld = false, e
       </div>
       {status !== undefined && status.problem !== null && <p className="muted explore-problem">Not everything could be read the last time: {status.problem}</p>}
     </>
-  );
-}
-
-export function Link({ to, navigate, className, children }: { to: string; navigate: (to: string) => void; className: string; children: ReactNode }) {
-  return (
-    <a
-      className={className}
-      href={to}
-      onClick={(e) => {
-        e.preventDefault();
-        navigate(to);
-      }}
-    >
-      {children}
-    </a>
   );
 }
 

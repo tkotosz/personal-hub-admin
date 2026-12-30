@@ -10,7 +10,7 @@ const day = (more: Partial<TripDay> = {}): TripDay => ({
   distanceMeters: 0, durationSeconds: 0, elevationGainMeters: 0, weather: null, towns: [], summits: [], photos: [], photoCount: 0, ...more,
 });
 const photo = (id: string, more: Partial<TripPhoto> = {}): TripPhoto => ({ id, takenAt: '2026-05-01T08:00:00Z', isVideo: false, caption: null, position: null, width: 1600, height: 1067, thumbnail: null, large: null, ...more });
-const trip = (days: TripDay[], more: Partial<Trip> = {}): Trip => ({ id: 't', name: 'T', from: '2026-05-01', to: '2026-05-02', timeZone: 'Europe/Paris', text: null, cover: null, days, distanceMeters: 0, elevationGainMeters: 0, newTownCount: 0, newSummitCount: 0, ...more });
+const trip = (days: TripDay[], more: Partial<Trip> = {}): Trip => ({ id: 't', name: 'T', from: '2026-05-01', to: '2026-05-02', timeZone: 'Europe/Paris', text: null, cover: null, days, distanceMeters: 0, elevationGainMeters: 0, newTownCount: 0, newSummitCount: 0, share: null, ...more });
 
 test('the days of a trip in words', () => {
   expect(spanOf('2026-05-01', '2026-05-09')).toBe('1 to 9 May 2026');

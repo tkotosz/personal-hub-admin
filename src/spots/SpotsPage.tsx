@@ -1,8 +1,8 @@
 import { useCallback, useMemo, useState } from 'react';
-import { Link } from '../explore/LevelPage.tsx';
 import { useKept } from '../explore/useKept.ts';
 import type { PageProps } from '../shell/Shell.tsx';
 import { count } from '../ui/format.ts';
+import { Link } from '../ui/Link.tsx';
 import { Chips, ErrorNote, PageHead, Pill } from '../ui/parts.tsx';
 import { loadSpots, type Spot } from './api.ts';
 import type { SpotKind } from './kinds.ts';

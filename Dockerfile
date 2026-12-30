@@ -1,4 +1,4 @@
-# admin: Vite builds the app; nginx serves the files.
+# admin: Vite builds the app and the page for guests of a shared trip; nginx serves the files, each on a port of its own.
 FROM node:26.15.0-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -7,7 +7,8 @@ COPY . .
 RUN npm run build
 
 FROM nginx:1.31.11-alpine
-COPY nginx/default.conf.template nginx/security-headers.inc.template nginx/wornways-headers.inc.template /etc/nginx/templates/
+COPY nginx/default.conf.template nginx/security-headers.inc.template nginx/wornways-headers.inc.template nginx/guest-headers.inc.template /etc/nginx/templates/
 COPY --from=build /app/dist /usr/share/nginx/html
-EXPOSE 8080
+COPY --from=build /app/dist-guest /usr/share/nginx/guest
+EXPOSE 8080 8081
 HEALTHCHECK --interval=5s --retries=20 CMD wget -q -O /dev/null http://127.0.0.1:8080/ || exit 1

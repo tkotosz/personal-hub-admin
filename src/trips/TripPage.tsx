@@ -5,16 +5,17 @@ import { downloadFile } from '../files/api.ts';
 import type { PageProps } from '../shell/Shell.tsx';
 import { ErrorNote, Sheet } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
-import { captionTripPhoto, changeTrip, changeTripDay, changeTripHead, chooseTripPhotos, leaveOutTripActivity, loadTrip, removeTrip, type Trip, type TripChanges, type TripDay } from './api.ts';
+import { captionTripPhoto, changeTrip, changeTripDay, changeTripHead, chooseTripPhotos, leaveOutTripActivity, loadTrip, removeTrip, shareTrip, stopSharingTrip, type Shown, type Trip, type TripChanges, type TripDay, type TripShared } from './api.ts';
 import { DayForm, forgetDraft, type DayChange } from './DayForm.tsx';
 import { ICONS } from './icons.tsx';
 import { PhotoPicker } from './PhotoPicker.tsx';
+import { ShareForm } from './ShareForm.tsx';
 import { TripForm, type TripWords } from './TripForm.tsx';
 import { TripView } from './TripView.tsx';
 import { useOver } from './useOver.ts';
 import { withCaption, withDayWords } from './words.ts';
 
-type Over = { what: 'trip' } | { what: 'day' | 'photos'; day: TripDay };
+type Over = { what: 'trip' | 'share' } | { what: 'day' | 'photos'; day: TripDay };
 
 /** A trip for its owner (`/trips/<id>`): the page a guest would see, with what the owner writes and chooses. */
 export default function TripPage({ token, id, navigate, onSessionExpired }: PageProps & { id: string }) {
@@ -53,9 +54,14 @@ export default function TripPage({ token, id, navigate, onSessionExpired }: Page
       </a>
       <span className="spacer" />
       {trip && (
-        <button type="button" className="btn" onClick={() => turnTo({ what: 'trip' })}>
-          {ICONS.pen} Edit
-        </button>
+        <>
+          <button type="button" className="btn" onClick={() => turnTo({ what: 'share' })}>
+            {ICONS.share} {trip.share === null ? 'Share' : 'Shared'}
+          </button>
+          <button type="button" className="btn" onClick={() => turnTo({ what: 'trip' })}>
+            {ICONS.pen} Edit
+          </button>
+        </>
       )}
     </nav>
   );
@@ -90,6 +96,11 @@ export default function TripPage({ token, id, navigate, onSessionExpired }: Page
     setChoice({ day, ids });
     if (await change(() => chooseTripPhotos(token, id, day.day, ids), whole)) setChoice(null);
   };
+  const sharing = (now: Trip, answer: TripShared | null): Trip => ({ ...now, share: answer?.share ?? null });
+  const share = (shown: Shown) => change(() => shareTrip(token, id, shown), sharing);
+  const stopSharing = async () => {
+    if (await change(() => stopSharingTrip(token, id), sharing)) close();
+  };
   const remove = async () => {
     if (succeeded(await run(() => removeTrip(token, id)))) navigate('/trips');
   };
@@ -121,6 +132,12 @@ export default function TripPage({ token, id, navigate, onSessionExpired }: Page
           <TripForm first={{ ...trip, text: trip.text ?? '' }} hasText busy={busy} action="Save" onSave={(words) => void saveTrip(words)}>
             <Removal busy={busy} onRemove={() => void remove()} />
           </TripForm>
+          <ErrorNote message={problem} />
+        </Sheet>
+      )}
+      {over?.what === 'share' && (
+        <Sheet title="Share the trip" onClose={close}>
+          <ShareForm name={trip.name} share={trip.share} busy={busy} onShare={(shown) => void share(shown)} onStop={() => void stopSharing()} />
           <ErrorNote message={problem} />
         </Sheet>
       )}

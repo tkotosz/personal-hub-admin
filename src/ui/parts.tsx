@@ -1,6 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
 import { service, type ServiceId } from '../services.ts';
-import { textParts } from './links.ts';
 
 /** The service's sign (or the one given, a page's own) on its color: widgets, Apps, Quick add. */
 export function ServiceIcon({ id, sign = service(id).sign }: { id: ServiceId; sign?: ReactNode }) {
@@ -173,19 +172,6 @@ export function Chips<T extends string | number | null>({ label, value, choices,
         </button>
       ))}
     </div>
-  );
-}
-
-/** A text with its web addresses as links. */
-export function WithLinks({ text }: { text: string }) {
-  return textParts(text).map((part, i) =>
-    part.href === null ? (
-      part.text
-    ) : (
-      <a key={i} href={part.href} target="_blank" rel="noopener noreferrer">
-        {part.text}
-      </a>
-    ),
   );
 }
 

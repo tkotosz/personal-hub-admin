@@ -13,5 +13,7 @@ export const ICONS = {
   rest: icon(<path d="M17 8h1a4 4 0 0 1 0 8h-1M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4ZM7 2v2M11 2v2" />),
   photo: icon(<><rect x="3" y="3" width="18" height="18" rx="3" /><circle cx="9" cy="9" r="1.8" /><path d="m21 15-4.5-4.5L6 21" /></>),
   whole: icon(<path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5" />),
+  /** A box with an arrow out of it. */
+  share: icon(<path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M16 6l-4-4-4 4M12 2v13" />),
   pen: icon(<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />),
 };

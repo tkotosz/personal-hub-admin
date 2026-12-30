@@ -1,9 +1,9 @@
 import { useCallback, useState } from 'react';
-import { Link } from '../explore/LevelPage.tsx';
 import { useKept } from '../explore/useKept.ts';
 import { downloadFile } from '../files/api.ts';
 import type { PageProps } from '../shell/Shell.tsx';
 import { today } from '../ui/days.ts';
+import { Link } from '../ui/Link.tsx';
 import { ErrorNote, PageHead, Sheet } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
 import { createTrip, loadTrips } from './api.ts';
@@ -46,6 +46,7 @@ export function TripsPage({ token, navigate, onSessionExpired }: PageProps) {
               <b>{t.name}</b>
               <span className="muted">
                 {spanOf(t.from, t.to)} · {daysText(t.from, t.to)}
+                {t.isShared && ' · shared'}
               </span>
             </Link>
           ))}

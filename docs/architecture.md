@@ -346,6 +346,11 @@ what the owner wrote and chose and puts the rest together from the activities an
 
 - **For a guest, too.** `TripView` draws a trip from its data and a way to load large pictures, and nothing else: whatever only the
   owner has comes in as `tools`, null for everyone else. `TripPage` is the owner's: it loads the trip and saves changes.
+- **Sharing** (`ShareForm.tsx`) makes a link everyone can open, with or without the photos and the texts, and ends it. The guest's
+  page (`trip.html`, `src/guest/`) is a build of its own (`vite.guest.config.ts`), served on a port of its own: on the public address
+  there is nothing of this app but the trip's view. It takes no login and knows no GraphQL; `trips` gives it the copy for guests
+  (`/trip/<address>/data`), and `copy.ts` fills in what only the owner's trip has. What `src/guest/` imports ends up in public: it
+  must not bring other pages or the list of services along.
 - **Two layouts.** On a phone the map stays on top and the days go by under it; from 900 px the days are on the left and the
   map on the right. The strip with the heights has a part for each day and is the way to it.
 - **The day that is read** (`useReading.ts`) is the last one whose top is above a line in the window. The line goes to the bottom with

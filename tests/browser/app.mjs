@@ -48,33 +48,47 @@ async function theBrowser(t) {
 }
 
 /**
- * Opens the app logged in, in a new browser context with the given cookies. Fails the test on
- * any error in the browser console, except the made-up failures a test asks for and the pictures the
- * frame of an email refuses.
+ * A page in a new browser context with the given cookies. Fails the test on any error in the browser console, except the
+ * made-up failures a test asks for and the pictures the frame of an email refuses.
  */
-export async function openApp(t, { viewport = PHONE, session = randomUUID(), fail = [], missing = [], path = '/' } = {}) {
+async function newPage(t, viewport, cookies) {
   const context = await (await theBrowser(t)).newContext({ viewport, hasTouch: viewport === PHONE });
-  const cookies = [{ name: 'mock-session', value: session }];
-  if (fail.length > 0) cookies.push({ name: 'mock-fail', value: fail.join(',') });
-  if (missing.length > 0) cookies.push({ name: 'mock-missing', value: missing.join(',') });
   await context.addCookies(cookies.map((c) => ({ ...c, url: APP })));
   await context.route(TILES, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: EMPTY_STYLE }));
   const page = await context.newPage();
   const problems = [];
   page.on('console', (message) => {
-    if (message.type() === 'error' && !/made-up failure|status of 4\d\d|"img-src data:"/.test(message.text())) problems.push(message.text());
+    if (message.type() === 'error' && !/made-up failure|status of [45]\d\d|"img-src data:"/.test(message.text())) problems.push(message.text());
   });
   page.on('pageerror', (error) => problems.push(error.message));
   t.after(async () => {
     await context.close();
     assert.deepEqual(problems, [], 'no errors in the browser console');
   });
+  return page;
+}
+
+/** Opens the app logged in, in a browser context of its own. */
+export async function openApp(t, { viewport = PHONE, session = randomUUID(), fail = [], missing = [], path = '/' } = {}) {
+  const cookies = [{ name: 'mock-session', value: session }];
+  if (fail.length > 0) cookies.push({ name: 'mock-fail', value: fail.join(',') });
+  if (missing.length > 0) cookies.push({ name: 'mock-missing', value: missing.join(',') });
+  const page = await newPage(t, viewport, cookies);
   await page.goto(APP + path);
   const [address] = path.split('?');
   // Wornways is an app of its own, in a frame.
   await (address === '/wornways' ? page.frameLocator('iframe') : page).getByRole(...landmark(address)).waitFor();
   await page.waitForLoadState('networkidle');
   return page;
+}
+
+/** Opens a public address as someone without a login; `asked`: the paths the page asks this server for. */
+export async function openGuest(t, url, { viewport = PHONE, fail = [] } = {}) {
+  const page = await newPage(t, viewport, fail.length > 0 ? [{ name: 'mock-fail', value: fail.join(',') }] : []);
+  const asked = [];
+  page.on('request', (request) => request.url().startsWith(APP) && asked.push(new URL(request.url()).pathname));
+  await page.goto(url);
+  return { page, asked };
 }
 
 /** The widget ids on Home, in order. */

@@ -2,6 +2,8 @@
    colors and plain elements it uses; so does the page a guest gets. */
 .trip, .trip-none { min-height: 100vh; font-size: 15px; line-height: 1.5; }
 .trip-none { padding: 0 16px; }
+.trip-closed { display: grid; justify-items: center; align-content: center; gap: 10px; text-align: center; }
+.trip-closed h1, .trip-closed p { margin: 0; }
 .trip h1, .trip h2, .trip p { margin: 0; }
 .trip h1 { font-size: 27px; line-height: 1.15; letter-spacing: -.015em; text-wrap: balance; overflow-wrap: anywhere; }
 .trip h2 { font-size: 19px; line-height: 1.25; letter-spacing: -.01em; text-wrap: balance; overflow-wrap: anywhere; }
@@ -110,6 +112,8 @@
 .trip.wide { display: grid; grid-template-columns: minmax(420px, 46fr) 54fr; }
 .trip.wide main { display: grid; gap: 20px; align-content: start; min-width: 0; padding: 0 34px; }
 .trip.wide .trip-bar { margin: 0 -14px 0 -8px; padding: 12px 14px 0 0; }
+/* a guest's page has no bar above */
+.trip.wide main > :is(.trip-cover, .trip-heading):first-child { margin-top: 24px; }
 .trip.wide h1 { font-size: 32px; } .trip.wide h2 { font-size: 22px; }
 .trip.wide aside { position: sticky; top: 0; height: 100vh; }
 .trip.wide .trip-map { height: 100%; }

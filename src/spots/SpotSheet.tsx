@@ -1,10 +1,11 @@
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { decoded } from '../activities/polyline.ts';
 import type { UserError } from '../api.ts';
-import { Link } from '../explore/LevelPage.tsx';
 import { when } from '../ui/format.ts';
 import { webAddress } from '../ui/links.ts';
-import { ErrorNote, Pill, Sheet, WithLinks } from '../ui/parts.tsx';
+import { Link } from '../ui/Link.tsx';
+import { ErrorNote, Pill, Sheet } from '../ui/parts.tsx';
+import { WithLinks } from '../ui/WithLinks.tsx';
 import { useApi } from '../useApi.ts';
 import { changeSpot, removeSpot, removeSpotRoute, setSpotRoute, type Spot, type SpotReference } from './api.ts';
 import { encodedLines, gpxFileName, gpxOf } from './gpx.ts';
