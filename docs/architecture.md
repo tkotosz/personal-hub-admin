@@ -350,8 +350,10 @@ what the owner wrote and chose and puts the rest together from the activities an
   map on the right. The strip with the heights has a part for each day and is the way to it.
 - **The day that is read** (`useReading.ts`) is the last one whose top is above a line in the window. The line goes to the bottom with
   the end of the page, else the last short days would never get their turn. The days passed on the way to one that was tapped don't count.
-- **The map** (`showTrip` in `tripMap.ts`) shows every route, and the day that is read stands out. Numbers, summits and photos are
-  elements over it: numbers that would cover each other stand side by side, and photos close together are one with their number.
+- **The map** (`showTrip` in `tripMap.ts`) shows every route in the color of its day (`dayColors.ts`; the day's number, sign and
+  heights have it, too). The day that is read stands out, and so does the one the mouse is on, on the map or on the heights. A tap
+  beside the routes shows the whole trip again. Numbers, summits and photos are elements over the map: numbers that would cover
+  each other stand side by side, and photos close together are one with their number.
 - **Pictures.** The small ones (400 pixels) come with the trip. A large one is a file of its own, loaded when it comes near the
   screen and kept while the page is open (`pictures.tsx`). Until the hub has it the small one stays.
 - **Changes** bring back only what they change: words without the days, other photos or dates with the whole trip. `keep` of `useKept`

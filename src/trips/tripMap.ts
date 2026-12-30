@@ -1,5 +1,6 @@
 import { Marker, type ExpressionSpecification, type GeoJSONSource, type PaddingOptions } from 'maplibre-gl';
-import { boundsOf, colorOf, lighten, mapOf, type Coordinate } from '../activities/trackMap.ts';
+import { boundsOf, lighten, mapOf, type Coordinate } from '../activities/trackMap.ts';
+import { dayColor } from './dayColors.ts';
 import { placesOf, type DayOnMap } from './onMap.ts';
 
 /** A trip's map while it is shown. */
@@ -8,9 +9,13 @@ export type TripOnMap = {
   draw: (days: DayOnMap[]) => void;
   /** Moves to a day and dims the others; null: the whole trip. */
   show: (day: number | null) => void;
+  /** The day the mouse is on, here or elsewhere on the page: its route stands out. */
+  point: (day: number | null) => void;
   photosShown: (shown: boolean) => void;
   remove: () => void;
 };
+
+type TripTaps = { onDay: (day: number | null) => void; onPoint: (day: number | null) => void; onPhotos: (ids: string[]) => void };
 
 type Start = {
   days: DayOnMap[];
@@ -47,15 +52,17 @@ function button(className: string, label: string, children: (Node | string)[], o
 
 const routeData = (days: DayOnMap[]) => ({
   type: 'FeatureCollection' as const,
-  features: days.filter((d) => d.lines.length > 0).map((d) => ({ type: 'Feature' as const, properties: { day: d.number }, geometry: { type: 'MultiLineString' as const, coordinates: d.lines } })),
+  features: days.filter((d) => d.lines.length > 0).map((d) => ({ type: 'Feature' as const, properties: { day: d.number, color: dayColor(d.number) }, geometry: { type: 'MultiLineString' as const, coordinates: d.lines } })),
 });
 
 /**
  * Draws a trip: every day's route, the days' numbers where they start, the summits reached for the first time, and the photos
- * where they were taken. `onDay`: a tap on a route or a number; `onPhotos`: on a photo or a group of them, with their ids.
+ * where they were taken. `onDay`: a tap on a route or a number, null on none of them; `onPoint`: the same for the mouse on its
+ * way; `onPhotos`: a tap on a photo or a group of them, with their ids.
  */
-export function showTrip(container: HTMLElement, start: Start, { onDay, onPhotos }: { onDay: (day: number) => void; onPhotos: (ids: string[]) => void }, onFailed: () => void): TripOnMap {
+export function showTrip(container: HTMLElement, start: Start, { onDay, onPoint, onPhotos }: TripTaps, onFailed: () => void): TripOnMap {
   let { days, day, withPhotos } = start;
+  let pointed: number | null = null;
   let pins: Marker[] = [];
   let fixed: Marker[] = [];
   let numbers: { of: DayOnMap; marker: Marker; element: HTMLElement }[] = [];
@@ -68,7 +75,7 @@ export function showTrip(container: HTMLElement, start: Start, { onDay, onPhotos
     return own.length > 0 ? own : days.flatMap(placesOf);
   };
   const map = mapOf(container, around(), onFailed, { fillsPage: true, fit });
-  if (map === null) return { draw: () => {}, show: () => {}, photosShown: () => {}, remove: () => {} };
+  if (map === null) return { draw: () => {}, show: () => {}, point: () => {}, photosShown: () => {}, remove: () => {} };
   map.touchZoomRotate.disableRotation();
   map.dragRotate.disable();
 
@@ -84,6 +91,9 @@ export function showTrip(container: HTMLElement, start: Start, { onDay, onPhotos
     numbers = days.flatMap((d) => {
       if (d.at === null) return [];
       const number = button(`trip-number${d.isRest ? ' rest' : ''}`, `Day ${d.number}`, [String(d.number)], () => onDay(d.number));
+      number.style.setProperty('--day', dayColor(d.number));
+      number.addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && onPoint(d.number));
+      number.addEventListener('pointerleave', () => onPoint(null));
       return [{ of: d, element: number, marker: new Marker({ element: number }).setLngLat(d.at).addTo(map!) }];
     });
     const end = days.findLast((d) => d.lines.length > 0)?.lines.at(-1)?.at(-1);
@@ -127,12 +137,15 @@ export function showTrip(container: HTMLElement, start: Start, { onDay, onPhotos
   function paint() {
     for (const { of, element: number } of numbers) {
       number.classList.toggle('on', of.number === day);
-      number.classList.toggle('dim', day !== null && of.number !== day);
+      number.classList.toggle('pointed', of.number === pointed);
+      number.classList.toggle('dim', day !== null && of.number !== day && of.number !== pointed);
     }
     if (map!.getLayer('trip') === undefined) return;
-    const ifShown = (yes: number, no: number): ExpressionSpecification => ['case', ['==', ['get', 'day'], day], yes, no];
-    map!.setPaintProperty('trip', 'line-opacity', day === null ? 1 : ifShown(1, 0.32));
-    map!.setPaintProperty('trip', 'line-width', day === null ? 3.5 : ifShown(5, 3));
+    const byDay = (isPointed: number, isShown: number, isOther: number): ExpressionSpecification => ['match', ['get', 'day'], pointed ?? -1, isPointed, ...(day === pointed ? [] : [day ?? -2, isShown]), isOther];
+    map!.setPaintProperty('trip', 'line-opacity', byDay(1, 1, day !== null ? 0.32 : pointed !== null ? 0.5 : 1));
+    map!.setPaintProperty('trip', 'line-width', byDay(6.5, 5, day === null ? 3.5 : 3));
+    // where days took the same road, the one that is read lies on top
+    map!.setLayoutProperty('trip', 'line-sort-key', ['match', ['get', 'day'], day ?? -1, 1, 0]);
   }
 
   placeFixed();
@@ -143,7 +156,7 @@ export function showTrip(container: HTMLElement, start: Start, { onDay, onPhotos
     map.addSource('trip', { type: 'geojson', data: routeData(days) });
     const line = { type: 'line' as const, source: 'trip', layout: { 'line-join': 'round' as const, 'line-cap': 'round' as const } };
     map.addLayer({ ...line, id: 'trip-edge', paint: { 'line-color': '#0b0c0e', 'line-width': 7, 'line-opacity': 0.7 } });
-    map.addLayer({ ...line, id: 'trip', paint: { 'line-color': colorOf(container), 'line-width': 3.5 } });
+    map.addLayer({ ...line, id: 'trip', paint: { 'line-color': ['get', 'color'], 'line-width': 3.5 } });
     paint();
   });
   const arrange = () => {
@@ -153,12 +166,25 @@ export function showTrip(container: HTMLElement, start: Start, { onDay, onPhotos
   arrange();
   paint();
   map.on('zoomend', arrange);
-  map.on('click', ({ point: { x, y } }) => {
-    if (map.getLayer('trip') === undefined) return;
-    // a finger is wider than a line
-    const [near] = map.queryRenderedFeatures([[x - 10, y - 10], [x + 10, y + 10]], { layers: ['trip'] });
-    if (near !== undefined) onDay(Number(near.properties.day));
-  });
+  const dayNear = ({ x, y }: { x: number; y: number }, reach: number): number | null => {
+    if (map.getLayer('trip') === undefined) return null;
+    const [near] = map.queryRenderedFeatures([[x - reach, y - reach], [x + reach, y + reach]], { layers: ['trip'] });
+    return near === undefined ? null : Number(near.properties.day);
+  };
+  // a finger is wider than a line
+  map.on('click', ({ point }) => onDay(dayNear(point, 10)));
+  // a touch counts as a mouse too, and would leave its route standing out
+  if (matchMedia('(hover: hover)').matches) {
+    map.on('mousemove', ({ point, originalEvent }) => {
+      // over a number or a photo it is on that, not on what lies under it; a number tells by itself
+      const isOnMap = originalEvent.target === map.getCanvas();
+      if (!isOnMap && (originalEvent.target as Element).closest('.trip-number') !== null) return;
+      const near = isOnMap ? dayNear(point, 6) : null;
+      map.getCanvas().style.cursor = near === null ? '' : 'pointer';
+      onPoint(near);
+    });
+    map.on('mouseout', () => onPoint(null));
+  }
   // The box gets its size, or another one, after the map was made.
   let size = `${container.clientWidth} ${container.clientHeight}`;
   const resized = new ResizeObserver(() => {
@@ -183,6 +209,10 @@ export function showTrip(container: HTMLElement, start: Start, { onDay, onPhotos
       paint();
       placePhotos();
       move(true);
+    },
+    point: (next) => {
+      pointed = next;
+      paint();
     },
     photosShown: (next) => {
       withPhotos = next;
