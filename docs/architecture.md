@@ -16,7 +16,7 @@ sends the owner back through the login (`SessionExpired` from `src/api.ts`).
 The composed API holds only the services that are running. At start the shell asks the API for
 its root query and mutation fields (introspection, `src/available.ts`) and keeps them as the
 available set. `src/services.ts` names, per service, the root field that shows it runs, and the pages
-beside a service's main one (Coupons, nilmail, Daybreak, Tálválogató, Wornways, Base): Apps shows a tile for each. Whatever
+beside a service's main one (Places to visit, Coupons, nilmail, Daybreak, Tálválogató, Wornways, Base): Apps shows a tile for each. Whatever
 belongs to a service that is not running is marked so (the Apps grid) or left out (Quick add,
 Edit Home's catalog); nothing asks a field the API does not have.
 
@@ -314,6 +314,21 @@ from the activities, the photos and what the owner says by hand; the page only s
   thumbnails are most of the data.
 - **The last answers are kept** while the app is open (`useKept.ts`), so going up a level or coming back from an activity shows
   the page at once.
+
+## Places to visit
+
+`/places` (`src/spots/`) shows the places the owner saw in videos and wants to go to. In the code and in the explore service's API
+one is a **spot**: there a place is a country, a region or a town. An agent saves them; the page is for looking and small
+corrections. Explore, which shows where the owner has been, knows nothing of them.
+
+- **Every spot is loaded at once** and filtered on the device (`spots.ts`): still to visit, been or all, a country, a kind. The
+  filters are in the address, and so is an opened spot (`&place=<id>`), so Back closes its card. `/places?place=<id>` is its
+  address for links from elsewhere, whatever the filters.
+- **The map** (`showSpots` in `trackMap.ts`) has a pin per spot with the sign of its kind (`kinds.ts`, the same in the list);
+  alike kinds share a color. Pins close together are one circle with their number. It moves when the filters change, not when a
+  spot does.
+- **Links** come from outside: only an address with `http` or `https` becomes one (`webAddress`).
+- **The widget** `explore.spots` counts those still to visit and lists the last saved.
 
 ## Wornways: the video editor
 

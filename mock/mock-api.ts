@@ -35,6 +35,7 @@ import { weatherMutations, weatherQueries } from './weather.ts';
 import { journalActivity, journalEvents, pastServiceProblems, serviceStates } from './journal.ts';
 import { activityOverview } from './activities.ts';
 import { activityTowns, exploreMutations, exploreQueries, exploreTypes } from './explore.ts';
+import { spotMutations, spotQueries } from './spots.ts';
 import { editorActivities, trackFile } from './wornways.ts';
 import editor from '@tkotosz/wornways-embed/package.json' with { type: 'json' };
 import { activitySummits, peaks, summits, summitsStatus } from './summits.ts';
@@ -465,6 +466,7 @@ function mockSchema(): GraphQLSchema {
         ...food.queries,
         ...weatherQueries,
         ...exploreQueries,
+        ...spotQueries,
         summits,
         peaks,
         summitsStatus,
@@ -612,6 +614,7 @@ function mockSchema(): GraphQLSchema {
         ...mailMutations,
         ...weatherMutations,
         ...exploreMutations,
+        ...spotMutations,
         ...food.mutations,
       },
     }),

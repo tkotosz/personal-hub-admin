@@ -105,6 +105,10 @@ const PAGES = [
   '/explore/towns/1101',
   '/explore/towns/1104',
   '/explore/towns/1106',
+  '/places',
+  '/places?show=all&country=FR&kind=waterfall',
+  '/places?place=lanterns',
+  '/places?place=missing',
   '/browse',
   '/browse?path=inbox',
   '/weight',
@@ -214,6 +218,7 @@ test("Apps opens the pages beside a service's main one", async (t) => {
   for (const [name, address, shown] of [
     ['Summits', /\/summits$/, page.getByRole('heading', { name: 'Summits' })],
     ['Towns', /\/explore\/towns$/, page.getByRole('heading', { name: 'Towns' })],
+    ['Places to visit', /\/places$/, page.getByRole('heading', { name: 'Places to visit' })],
     ['Explore', /\/explore$/, page.getByRole('heading', { name: 'Explore' })],
     ['To decide', /\/decisions$/, page.getByRole('heading', { name: 'To decide' })],
     ['Reminders', /\/reminders$/, page.getByRole('heading', { name: 'Reminders' })],

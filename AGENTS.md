@@ -45,6 +45,7 @@ when a release needs a new setting, container or event label, which then changes
   fields are left out of the schema the app inspects: a service that is not running).
 - `mock/activities.ts`: the invented activities of the list and of the map of the routes.
 - `mock/explore.ts`: invented countries, regions and towns (a country with towns, one still waiting for them, one without); marks are kept per session, and the session `explore-problem` has a reading problem, `explore-deleted` a deleted activity on every day.
+- `mock/spots.ts`: invented places to visit; changes are kept per session, and the session `spots-none` has none.
 - `/files/…`, `/ids/…`: uploads accepted, downloads answer a made-up file; an activity's (`mock/wornways.ts`) a made-up track.
 
 ## Layout
@@ -68,7 +69,7 @@ when a release needs a new setting, container or event label, which then changes
   its own; the card follows it (a list or visual card is not one link, a tile is).
 - Every page has a tile in Apps: a new one that is not its service's main page goes into
   `MORE_PAGES` in `src/services.ts` (`src/services.test.ts` checks the shell's routes).
-- Page addresses are stable (`/reminders`, `/activities?activity=<id>`, `/activities?from=YYYY-MM-DD`,
+- Page addresses are stable (`/reminders`, `/places?place=<id>`, `/activities?activity=<id>`, `/activities?from=YYYY-MM-DD`,
   `/browse?path=…`): notification and search links point at them.
 - A page or widget never fails the whole screen: a widget shows "could not load" with Retry,
   a page its own error with Retry.

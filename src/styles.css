@@ -443,6 +443,28 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; margin:
 .day .photos { margin-top: 6px; }
 .photos .awaited { aspect-ratio: 1; border-radius: 8px; background: var(--card2); }
 .more-photos { margin: 6px 0 0; font-size: 12px; }
+
+/* Places to visit: the map over the list, on wide screens beside it */
+.spots { --spots-map: 340px; }
+.spots-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+.spots-filters .chips { grid-column: 1 / -1; margin: 0; }
+.spot-sign { display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--kind); background: var(--kind); color: #0e0f11; vertical-align: middle; }
+.spot-sign.been { background: none; color: var(--kind); }
+.spot-sign svg { width: 17px; height: 17px; }
+.r.been .t > b { color: var(--muted); }
+.r.been .spot-sign { opacity: .7; }
+.spot-about { margin: 0 0 10px; color: var(--muted); }
+.spot-about .spot-sign { margin-right: 4px; }
+.spot-actions { margin-top: 16px; }
+.spot-actions .btn { min-height: 40px; }
+.taken { opacity: .5; text-decoration: line-through; }
+@media (min-width: 1000px) {
+  .spots { --spots-map: calc(100vh - 250px); display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; align-items: start; }
+  .spots-map { position: sticky; top: 60px; }
+  .spots-map .track-map { margin-top: 0; }
+  .spots-filters { grid-template-columns: 1fr 200px 200px; align-items: center; }
+  .spots-filters .chips { grid-column: auto; }
+}
 .countries { margin-top: 8px; min-height: 40vh; }
 
 /* Activities as cards: the route on a map, then what it was */
