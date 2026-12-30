@@ -4,6 +4,10 @@ updates:
   directory: /
   schedule:
     interval: daily
+  # Our own packages are offered at once; others only some days after their release (Dependabot's default).
+  cooldown:
+    exclude:
+    - '@tkotosz/*'
   groups:
     security-fixes:
       applies-to: security-updates
