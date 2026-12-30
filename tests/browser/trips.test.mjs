@@ -1,0 +1,234 @@
+// Trips: the list, a trip on a phone and on a wide screen, its photos, and what the owner writes and chooses.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { APP, noScreenError, openApp, PHONE, recordMutations, WIDE } from './app.mjs';
+
+const day = (page, number) => page.getByRole('region', { name: `Day ${number}`, exact: true });
+const ribbon = (page) => page.getByRole('group', { name: 'Days' });
+const map = (page) => page.getByRole('region', { name: 'Map of the trip' });
+const viewer = (page) => page.getByRole('dialog', { name: 'Photos of the trip' });
+/** The day the page says is read: on the heights and beside its text. */
+const read = async (page) => [await ribbon(page).locator('[aria-pressed="true"]').allTextContents(), await page.locator('.trip-day.on').evaluateAll((all) => all.map((d) => d.dataset.day))];
+const waitForDay = (page, number) => page.locator(`.trip-day.on[data-day="${number}"]`).waitFor();
+
+test('trips: the list, and a new trip from a name and two dates', async (t) => {
+  const page = await openApp(t, { path: '/trips' });
+  assert.deepEqual(await page.locator('.trip-card b').allTextContents(), ['The Copper Kettle Way', 'A weekend with the Lighthouse Keepers of the Bay of a Thousand Lanterns']);
+  await page.getByText('31 December 2025 to 1 January 2026 · 2 days').waitFor();
+  const sent = recordMutations(page);
+  await page.getByRole('button', { name: 'New trip' }).click();
+  const form = page.getByRole('dialog', { name: 'New trip' });
+  await form.getByRole('textbox', { name: 'Name' }).fill('Two days in the fog');
+  await form.getByLabel('First day').fill('2032-03-28');
+  assert.equal(await form.getByLabel('Last day').inputValue(), '2032-03-28', 'the last day is not before the first');
+  await form.getByLabel('Last day').fill('2032-03-29');
+  await form.getByLabel('Time zone of the trip').selectOption('Atlantic/Reykjavik');
+  await form.getByRole('button', { name: 'Make the trip' }).click();
+  await page.waitForURL(/\/trips\/[\w-]{36}$/);
+  await page.getByRole('heading', { name: 'Two days in the fog' }).waitFor();
+  await day(page, 2).getByText('No photos of this day').waitFor();
+  assert.deepEqual(sent, [{ name: 'CreateTrip', variables: { input: { name: 'Two days in the fog', from: '2032-03-28', to: '2032-03-29', timeZone: 'Atlantic/Reykjavik' } } }]);
+  await page.getByRole('link', { name: 'Trips' }).click();
+  await page.waitForURL(/\/trips$/);
+  assert.equal(await page.locator('.trip-card').count(), 3);
+});
+
+test('trips: without any the page says what one is, and an unknown one says so', async (t) => {
+  const page = await openApp(t, { path: '/trips', session: 'trips-none' });
+  await page.getByText('No trips yet.').waitFor();
+  await page.goto(`${APP}/trips/gone`);
+  await page.getByText('There is no such trip.').waitFor();
+  await page.getByRole('link', { name: 'Trips' }).click();
+  await page.waitForURL(/\/trips$/);
+});
+
+test('a trip on a phone: the map stays and follows the day that is read, and the heights lead to a day', async (t) => {
+  const page = await openApp(t, { path: '/trips' });
+  await page.getByRole('link', { name: /^The Copper Kettle Way/ }).click();
+  await page.getByRole('heading', { name: 'The Copper Kettle Way' }).waitFor();
+  await map(page).locator('canvas.maplibregl-canvas').waitFor();
+  assert.deepEqual(await page.locator('.trip-totals > div').allTextContents(), ['5days', '210 kmdistance', '2 310 mclimb', '13new towns', '2new summits']);
+  assert.deepEqual(await read(page), [[], []], 'the whole trip first');
+  await day(page, 1).getByText('Fri 1 May · 08:30 to 13:45').waitFor();
+  await day(page, 1).getByText('12 new towns: Lower Whistle').waitFor();
+  assert.equal(await day(page, 1).getByText('Copperton').count(), 0);
+  await day(page, 1).getByRole('button', { name: '4 more' }).click();
+  await day(page, 1).getByText('Copperton').waitFor();
+  await day(page, 2).getByText('First time on Kettle Hill, 1 345 m').waitFor();
+  await day(page, 3).getByRole('heading', { name: 'A day without an activity' }).waitFor();
+
+  await ribbon(page).getByRole('button', { name: 'Day 4, Down to the harbor' }).click();
+  await waitForDay(page, 4);
+  await day(page, 4).getByRole('heading').waitFor();
+  await page.waitForFunction(() => {
+    const [top, under] = [document.querySelector('[data-day="4"]').getBoundingClientRect().top, document.querySelector('.trip-stuck').getBoundingClientRect()];
+    return under.top === 0 && top >= under.bottom - 1 && top < under.bottom + 60;
+  });
+  await page.waitForTimeout(400);
+  assert.deepEqual(await read(page), [['4'], ['4']], 'the days passed on the way are not the one read');
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  await waitForDay(page, 5);
+  await page.evaluate(() => scrollTo(0, 0));
+  await page.waitForFunction(() => document.querySelector('.trip-day.on') === null);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), PHONE.width, 'nothing is wider than the phone');
+
+  await page.getByRole('link', { name: 'Trips' }).click();
+  await page.waitForURL(/\/trips$/);
+});
+
+test('a trip on the map: its days, summits and photos, which can be hidden', async (t) => {
+  const page = await openApp(t, { path: '/trips/kettle', viewport: WIDE });
+  await map(page).locator('canvas.maplibregl-canvas').waitFor();
+  assert.deepEqual((await map(page).locator('.trip-number').allTextContents()).sort(), ['1', '2', '3', '4', '5']);
+  assert.deepEqual(await map(page).locator('.trip-peak').allTextContents(), ['Kettle Hill', 'Fog Pass']);
+  const pins = map(page).locator('.trip-pin');
+  assert.ok((await pins.count()) > 1);
+  await page.getByRole('button', { name: 'Photos', exact: true }).click();
+  assert.equal(await pins.count(), 0);
+  await page.getByRole('button', { name: 'Photos', exact: true }).click();
+  // a number leads to its day, where only its own photos are left
+  await map(page).getByRole('button', { name: 'Day 5' }).click();
+  await waitForDay(page, 5);
+  assert.equal(await pins.count(), 0, 'day 5 has no photos');
+  await page.getByRole('button', { name: 'The whole trip' }).click();
+  assert.deepEqual(await read(page), [[], []]);
+  await pins.first().click();
+  await viewer(page).getByText(/^1 of \d+$/).waitFor();
+});
+
+test('a trip on a wide screen: the days beside a map that stays, the cover, and a photo that stands for the rest', async (t) => {
+  const page = await openApp(t, { path: '/trips/kettle', viewport: WIDE });
+  await page.waitForFunction(() => document.querySelector('.trip-cover img')?.naturalWidth === 1600);
+  assert.equal(await day(page, 1).locator('.trip-shot').count(), 5);
+  await day(page, 1).locator('.trip-shot').last().getByText('+2').waitFor();
+  await day(page, 1).getByRole('button', { name: 'The kettle at the crossroads' }).waitFor();
+  const [left, right] = [await day(page, 1).boundingBox(), await map(page).boundingBox()];
+  assert.ok(left.x + left.width <= right.x && right.height === WIDE.height);
+  await page.evaluate(() => scrollTo(0, 1500));
+  assert.equal((await map(page).boundingBox()).y, 0);
+  await noScreenError(page, 'a trip');
+});
+
+test('the photos of a day: one after the other, a caption and the cover, and Back closes them', async (t) => {
+  const page = await openApp(t, { path: '/trips/kettle' });
+  const sent = recordMutations(page);
+  await day(page, 1).getByRole('button', { name: 'The kettle at the crossroads' }).click();
+  await viewer(page).getByText('2 of 6').waitFor();
+  await viewer(page).getByText('Day 1, Fri 1 May at 09:12').waitFor();
+  await page.waitForFunction(() => document.querySelectorAll('.trip-slide img')[1].naturalWidth === 1600);
+  await page.keyboard.press('ArrowRight');
+  await viewer(page).getByText('3 of 6').waitFor();
+  await viewer(page).getByRole('button', { name: 'Write a caption' }).click();
+  await viewer(page).getByLabel('Caption').fill('The heron again');
+  await viewer(page).getByRole('button', { name: 'Save' }).click();
+  await viewer(page).getByText('The heron again').waitFor();
+  await viewer(page).getByRole('button', { name: 'Make it the cover' }).click();
+  await viewer(page).getByText('The cover of the trip').waitFor();
+  assert.deepEqual(sent, [
+    { name: 'CaptionTripPhoto', variables: { input: { tripId: 'kettle', photoId: '2026-05-01-31', caption: 'The heron again' } } },
+    { name: 'ChangeTrip', variables: { input: { id: 'kettle', coverPhotoId: '2026-05-01-31' } } },
+  ]);
+  await page.goBack();
+  assert.equal(await viewer(page).count(), 0);
+  assert.match(page.url(), /\/trips\/kettle$/);
+  await day(page, 1).getByRole('button', { name: 'The heron again' }).click();
+  await page.keyboard.press('Escape');
+  await viewer(page).waitFor({ state: 'detached' });
+  await page.reload();
+  await day(page, 1).getByRole('button', { name: 'The heron again' }).waitFor();
+});
+
+test('choosing the photos of a day, and trying again when it could not be saved', async (t) => {
+  const page = await openApp(t, { path: '/trips/kettle' });
+  const sent = recordMutations(page);
+  await day(page, 2).getByRole('button', { name: '4 of 120 photos shown' }).click();
+  const picker = page.getByRole('dialog', { name: 'Photos of day 2' });
+  const all = picker.locator('.trip-picks button');
+  await all.nth(119).waitFor();
+  assert.equal(await all.count(), 120);
+  assert.equal(await picker.locator('.trip-picks [aria-pressed="true"]').count(), 4);
+  await picker.getByRole('button', { name: 'Photo at 08:00' }).click();
+  await all.nth(40).click();
+  await picker.getByText('4 of 120 shown.').waitFor();
+  await picker.getByRole('button', { name: 'Done' }).click();
+  await day(page, 2).locator('.trip-shot').nth(3).waitFor();
+  await page.waitForFunction(() => document.querySelector('[data-day="2"] .trip-tools button').textContent === '4 of 120 photos shown');
+  assert.deepEqual(sent.map((s) => s.variables.input.photoIds.toSorted()), [['2026-05-02-0', '2026-05-02-66', '2026-05-02-8', '2026-05-02-90']]);
+
+  // closed without a change nothing is sent
+  await day(page, 2).getByRole('button', { name: '4 of 120 photos shown' }).click();
+  await page.goBack();
+  await picker.waitFor({ state: 'detached' });
+  assert.equal(sent.length, 1);
+
+  await page.context().addCookies([{ name: 'mock-fail', value: 'ChooseTripPhotos', url: APP }]);
+  await day(page, 3).getByRole('button', { name: '1 of 120 photos shown' }).click();
+  await page.locator('.trip-picks button').nth(2).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+  await page.getByText('The photos of day 3 are not saved').waitFor();
+  await page.context().addCookies([{ name: 'mock-fail', value: '', url: APP }]);
+  await page.getByRole('button', { name: 'Retry' }).click();
+  await day(page, 3).getByRole('button', { name: '2 of 120 photos shown' }).waitFor();
+  assert.equal(await page.getByText('are not saved').count(), 0);
+});
+
+test('a day gets a title and a note, and an activity is taken out or put back', async (t) => {
+  const page = await openApp(t, { path: '/trips/kettle' });
+  const sent = recordMutations(page);
+  const form = page.getByRole('dialog', { name: 'Day 4' });
+  await day(page, 4).getByRole('button', { name: 'Write something about this day' }).click();
+  await form.getByLabel('How was it?').fill('Wind from behind.\nAll day.');
+  // closed by accident, what was written is still there
+  await page.goBack();
+  await form.waitFor({ state: 'detached' });
+  await day(page, 4).getByRole('button', { name: 'Edit the day' }).click();
+  assert.equal(await form.getByLabel('How was it?').inputValue(), 'Wind from behind.\nAll day.');
+  await form.getByLabel('Title').fill('To the lanterns');
+  await form.getByLabel('Evening walk').uncheck();
+  await form.getByLabel('A swim before dinner').check();
+  await form.getByRole('button', { name: 'Save' }).click();
+  await form.waitFor({ state: 'detached' });
+  await day(page, 4).getByRole('heading', { name: 'To the lanterns' }).waitFor();
+  await day(page, 4).getByText('Wind from behind.').waitFor();
+  assert.deepEqual(await page.getByRole('list', { name: 'Activities of day 4' }).getByRole('link').allTextContents(), ['Down to the harbor', 'A swim before dinner']);
+  assert.deepEqual(sent.map((s) => s.variables.input), [
+    { tripId: 'kettle', day: '2026-05-04', title: 'To the lanterns', note: 'Wind from behind.\nAll day.' },
+    { tripId: 'kettle', activityId: 'k4c', leftOut: true },
+    { tripId: 'kettle', activityId: 'k4b', leftOut: false },
+  ]);
+  await day(page, 5).getByRole('link', { name: 'Open the activity' }).click();
+  await page.waitForURL(/\/activities\?activity=k5$/);
+  await page.goBack();
+  await page.waitForURL(/\/trips\/kettle$/);
+});
+
+test('a trip gets another name, text and dates, and is removed', async (t) => {
+  const page = await openApp(t, { path: '/trips/kettle' });
+  const form = page.getByRole('dialog', { name: 'Edit the trip' });
+  const edit = () => page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await edit();
+  await form.getByRole('textbox', { name: 'Name' }).fill('The Kettle Way');
+  await form.getByLabel('About the trip').fill('');
+  await form.getByRole('button', { name: 'Save' }).click();
+  await form.waitFor({ state: 'detached' });
+  await page.getByRole('heading', { name: 'The Kettle Way' }).waitFor();
+  assert.equal(await page.getByText('From the old mill').count(), 0);
+  await edit();
+  await form.getByLabel('Last day').fill('2026-05-02');
+  await form.getByRole('button', { name: 'Save' }).click();
+  await form.waitFor({ state: 'detached' });
+  assert.equal(await page.locator('.trip-day').count(), 2);
+  await edit();
+  await form.getByRole('button', { name: 'Remove…' }).click();
+  await form.getByRole('button', { name: 'Remove', exact: true }).click();
+  await page.waitForURL(/\/trips$/);
+  await page.waitForFunction(() => document.querySelectorAll('.trip-card').length === 1);
+});
+
+test('a trip that can not be loaded offers to try again', async (t) => {
+  const page = await openApp(t, { path: '/trips/kettle', fail: ['Trip'] });
+  await page.getByText(/made-up failure/).waitFor();
+  await page.context().addCookies([{ name: 'mock-fail', value: '', url: APP }]);
+  await page.getByRole('button', { name: 'Retry' }).click();
+  await page.getByRole('heading', { name: 'The Copper Kettle Way' }).waitFor();
+});

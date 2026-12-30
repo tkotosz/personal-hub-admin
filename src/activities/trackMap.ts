@@ -20,7 +20,7 @@ export type Place = { id: string; name: string; latitude: number; longitude: num
 /** Europe, when there is nothing to go by. */
 const ANYWHERE: Coordinate[] = [[-10, 36], [30, 60]];
 
-function boundsOf(coordinates: Coordinate[]): LngLatBounds {
+export function boundsOf(coordinates: Coordinate[]): LngLatBounds {
   const [first, ...others] = coordinates.length === 0 ? ANYWHERE : coordinates;
   return others.reduce((b, c) => b.extend(c), new LngLatBounds(first, first));
 }
@@ -36,7 +36,7 @@ const FIT = { padding: { top: 28, left: 36, right: 36, bottom: 48 }, maxZoom: 14
  * loading. In a page that scrolls, one finger (or the mouse wheel) still scrolls it, and two fingers (or Ctrl) move the
  * map; one that `fillsPage` moves with one. With a `view` it starts there instead.
  */
-function mapOf(container: HTMLElement, coordinates: Coordinate[], onFailed: () => void, { fillsPage = false, view = null, fit = FIT }: { fillsPage?: boolean; view?: View | null; fit?: typeof FIT } = {}): Map | null {
+export function mapOf(container: HTMLElement, coordinates: Coordinate[], onFailed: () => void, { fillsPage = false, view = null, fit = FIT }: { fillsPage?: boolean; view?: View | null; fit?: typeof FIT } = {}): Map | null {
   let map: Map;
   try {
     map = new Map({
@@ -56,7 +56,21 @@ function mapOf(container: HTMLElement, coordinates: Coordinate[], onFailed: () =
   return map;
 }
 
-const colorOf = (container: HTMLElement, name = '--activities') => getComputedStyle(container).getPropertyValue(name).trim() || '#f97316';
+/** The style a little lighter: in a small map, or behind photos, its roads and water can hardly be told apart. */
+export function lighten(map: Map): void {
+  for (const { id, type } of map.getStyle().layers) {
+    if (type === 'background') map.setPaintProperty(id, 'background-color', '#1b1e23');
+    if (type === 'symbol') map.setPaintProperty(id, 'text-color', '#949aa6');
+    if (type === 'line' && /highway|road/.test(id)) map.setPaintProperty(id, 'line-color', '#3a3f48');
+    if (type === 'fill' && /water/.test(id)) map.setPaintProperty(id, 'fill-color', '#1d3547');
+    if (type === 'fill' && /wood|park|forest/.test(id)) {
+      map.setPaintProperty(id, 'fill-color', '#1f2b25');
+      map.setPaintProperty(id, 'fill-opacity', 1);
+    }
+  }
+}
+
+export const colorOf = (container: HTMLElement, name = '--activities') => getComputedStyle(container).getPropertyValue(name).trim() || '#f97316';
 
 /** Draws the track, and the summits it reached, on a map in the container. Gives what removes the map. */
 export function showTrack(container: HTMLElement, track: Coordinate[], summits: Place[], onFailed: () => void): () => void {

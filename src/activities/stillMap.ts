@@ -1,6 +1,6 @@
 import { LngLatBounds, Map as LiveMap, type FilterSpecification, type GeoJSONSource } from 'maplibre-gl';
 import { decoded } from './polyline.ts';
-import { STYLE, type Coordinate } from './trackMap.ts';
+import { lighten, STYLE, type Coordinate } from './trackMap.ts';
 
 /**
  * Still pictures of routes on a map, for the cards: a page can only have a few live maps, so one that nobody sees draws
@@ -110,19 +110,5 @@ async function start(color: string): Promise<{ map: LiveMap; box: HTMLElement }>
   } catch (e) {
     box.remove();
     throw e;
-  }
-}
-
-/** The app's dark map, a little lighter: at a card's size its roads and water can hardly be told apart. */
-function lighten(map: LiveMap): void {
-  for (const { id, type } of map.getStyle().layers) {
-    if (type === 'background') map.setPaintProperty(id, 'background-color', '#1b1e23');
-    if (type === 'symbol') map.setPaintProperty(id, 'text-color', '#949aa6');
-    if (type === 'line' && /highway|road/.test(id)) map.setPaintProperty(id, 'line-color', '#3a3f48');
-    if (type === 'fill' && /water/.test(id)) map.setPaintProperty(id, 'fill-color', '#1d3547');
-    if (type === 'fill' && /wood|park|forest/.test(id)) {
-      map.setPaintProperty(id, 'fill-color', '#1f2b25');
-      map.setPaintProperty(id, 'fill-opacity', 1);
-    }
   }
 }

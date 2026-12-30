@@ -9,7 +9,8 @@ const kept = new Map<string, unknown>();
 
 /**
  * An answer of the service, asked for each time the page opens or its `key` changes; what was there before is shown
- * meanwhile, and so is the answer of the key before (`isOld`): a changed filter does not empty the page.
+ * meanwhile, and so is the answer of the key before (`isOld`): a changed filter does not empty the page. `keep` puts what a
+ * change made of the answer in its place, without asking again.
  */
 export function useKept<T>(key: string, ask: () => Promise<T>, onSessionExpired: () => void) {
   const { error, run } = useApi(onSessionExpired);
@@ -17,13 +18,27 @@ export function useKept<T>(key: string, ask: () => Promise<T>, onSessionExpired:
   const asking = useRef(ask);
   asking.current = ask;
   const before = useRef<T | undefined>(undefined);
+  /** How often it was changed: an answer asked for before a change does not know of it. */
+  const changes = useRef(0);
   const reload = useCallback(
     () =>
       run(async () => {
-        kept.set(key, await asking.current());
+        const changed = changes.current;
+        const answer = await asking.current();
+        if (changed === changes.current) kept.set(key, answer);
         redraw((n) => n + 1);
       }),
     [run, key],
+  );
+  const keep = useCallback(
+    (change: (now: T) => T) => {
+      const now = kept.get(key);
+      if (now === undefined) return;
+      changes.current++;
+      kept.set(key, change(now as T));
+      redraw((n) => n + 1);
+    },
+    [key],
   );
   useEffect(() => void reload(), [reload]);
 
@@ -31,7 +46,7 @@ export function useKept<T>(key: string, ask: () => Promise<T>, onSessionExpired:
   if (own !== undefined) before.current = own;
   const isOld = own === undefined && before.current !== undefined;
   // after a failure the numbers of another filter would pass for this one's
-  return { value: own ?? (error === null ? before.current : undefined), isOld, error, reload };
+  return { value: own ?? (error === null ? before.current : undefined), isOld, error, reload, keep };
 }
 
 /** Borders by a country's code or the id of a region or a town, ready to draw. */
