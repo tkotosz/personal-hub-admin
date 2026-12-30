@@ -96,6 +96,37 @@ test('a trip on the map: its days, summits and photos, which can be hidden', asy
   await viewer(page).getByText(/^1 of \d+$/).waitFor();
 });
 
+test('the routes on the map: a color for each day, one stands out under the mouse, and a click beside them shows the whole trip', async (t) => {
+  const page = await openApp(t, { path: '/trips/kettle', viewport: WIDE });
+  await map(page).locator('canvas.maplibregl-canvas').waitFor();
+  const colors = await ribbon(page).getByRole('button').evaluateAll((all) => all.map((b) => b.style.getPropertyValue('--day')));
+  assert.equal(new Set(colors).size, 5);
+  const pointed = async () => [await map(page).locator('.trip-number.pointed').allTextContents(), await ribbon(page).locator('.pointed').allTextContents()];
+  await ribbon(page).getByRole('button', { name: 'Day 2, Up Kettle Hill' }).hover();
+  assert.deepEqual(await pointed(), [['2'], ['2']], 'from the heights');
+
+  // the route of day 5 leaves its number somewhere
+  const number = await map(page).getByRole('button', { name: 'Day 5' }).boundingBox();
+  const around = Array.from({ length: 48 }, (_, i) => [number.x + 11 + 24 * Math.cos((i * Math.PI) / 24), number.y + 11 + 24 * Math.sin((i * Math.PI) / 24)]);
+  let onRoute = null;
+  for (const place of around) {
+    await page.mouse.move(...place);
+    if ((await pointed())[0][0] !== '5') continue;
+    onRoute = place;
+    break;
+  }
+  assert.ok(onRoute, 'the route stands out under the mouse');
+  assert.deepEqual(await pointed(), [['5'], ['5']]);
+  assert.deepEqual(await read(page), [[], []], 'only a click leads there');
+  await page.mouse.click(...onRoute);
+  await waitForDay(page, 5);
+  const box = await map(page).boundingBox();
+  await page.waitForTimeout(1200);
+  await page.mouse.click(box.x + 12, box.y + box.height / 2);
+  assert.deepEqual(await read(page), [[], []]);
+  assert.deepEqual(await pointed(), [[], []]);
+});
+
 test('a trip on a wide screen: the days beside a map that stays, the cover, and a photo that stands for the rest', async (t) => {
   const page = await openApp(t, { path: '/trips/kettle', viewport: WIDE });
   await page.waitForFunction(() => document.querySelector('.trip-cover img')?.naturalWidth === 1600);

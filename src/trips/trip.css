@@ -1,6 +1,6 @@
 /* A trip's page. Everything is below .trip (or starts with trip-), so it can stay loaded beside the app's styles, whose
    colors and plain elements it uses; so does the page a guest gets. */
-.trip, .trip-none { --route: #fb923c; min-height: 100vh; font-size: 15px; line-height: 1.5; }
+.trip, .trip-none { min-height: 100vh; font-size: 15px; line-height: 1.5; }
 .trip-none { padding: 0 16px; }
 .trip h1, .trip h2, .trip p { margin: 0; }
 .trip h1 { font-size: 27px; line-height: 1.15; letter-spacing: -.015em; text-wrap: balance; overflow-wrap: anywhere; }
@@ -26,11 +26,11 @@
 .trip-day { position: relative; display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 0 12px; padding-bottom: 34px; scroll-margin-top: calc(38vh + 66px); }
 .trip-day::before { content: ''; position: absolute; left: 16px; top: 34px; bottom: 0; width: 2px; background: var(--line); }
 .trip-day:last-child::before { display: none; }
-.trip-day-sign { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--card2); color: var(--route); transition: background .2s, color .2s; }
+.trip-day-sign { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--card2); color: var(--day); transition: background .2s, color .2s; }
 .trip-day-sign svg { width: 18px; height: 18px; color: inherit; }
-.trip-day.on .trip-day-sign { background: var(--route); color: #111; }
+.trip-day.on .trip-day-sign { background: var(--day); color: #111; }
 .trip-day > div { display: grid; gap: 12px; min-width: 0; }
-.trip .trip-which { margin-bottom: -12px; padding-top: 1px; color: var(--route); font-weight: 650; font-size: 13px; }
+.trip .trip-which { margin-bottom: -12px; padding-top: 1px; color: var(--day); font-weight: 650; font-size: 13px; }
 .trip-add-note { width: 100%; padding: 12px 14px; border: 1px dashed #3a3d45; border-radius: 12px; color: var(--muted); text-align: left; }
 .trip-activities { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 14px; }
 .trip-activities li { display: flex; align-items: center; gap: 8px; }
@@ -62,13 +62,13 @@
 
 /* the heights of every day */
 .trip-ribbon { display: flex; gap: 2px; height: 58px; }
-.trip-ribbon button { position: relative; flex: 1 1 0; min-width: 20px; border-bottom: 2px solid #5b4630; border-radius: 2px 2px 0 0; }
+.trip-ribbon button { position: relative; flex: 1 1 0; min-width: 20px; border-bottom: 2px solid color-mix(in srgb, var(--day) 40%, var(--bg)); border-radius: 2px 2px 0 0; }
 .trip-ribbon svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.trip-ribbon path { fill: #6b4d2f; transition: fill .2s; }
+.trip-ribbon path { fill: color-mix(in srgb, var(--day) 45%, var(--bg)); transition: fill .2s; }
 .trip-ribbon span { position: absolute; left: 4px; top: 1px; color: var(--muted); font-size: 12px; font-weight: 650; }
-.trip-ribbon button:hover path { fill: #96683a; }
-.trip-ribbon button[aria-pressed='true'] { border-color: var(--route); }
-.trip-ribbon button[aria-pressed='true'] path { fill: var(--route); }
+.trip-ribbon button.pointed path { fill: color-mix(in srgb, var(--day) 75%, var(--bg)); }
+.trip-ribbon button[aria-pressed='true'] { border-color: var(--day); }
+.trip-ribbon button[aria-pressed='true'] path { fill: var(--day); }
 .trip-ribbon button[aria-pressed='true'] span { color: var(--text); }
 
 /* the map */
@@ -79,9 +79,9 @@
 .trip-chip { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 13px; border: 1px solid var(--line); border-radius: 999px; background: #17181cee; color: var(--muted); font-size: 13px; }
 .trip-chip.icon { justify-content: center; width: 34px; padding: 0; color: var(--text); }
 .trip-chip[aria-pressed='true'] { background: var(--text); border-color: var(--text); color: #111; font-weight: 600; }
-.trip-number { display: grid; place-items: center; width: 22px; height: 22px; border: 2px solid var(--route); border-radius: 50%; background: var(--bg); color: var(--text); font-size: 11.5px; font-weight: 700; line-height: 1; z-index: 2; }
+.trip-number { display: grid; place-items: center; width: 22px; height: 22px; border: 2px solid var(--day); border-radius: 50%; background: var(--bg); color: var(--text); font-size: 11.5px; font-weight: 700; line-height: 1; z-index: 2; }
 .trip-number.rest { border-style: dotted; }
-.trip-number.on { background: var(--route); color: #111; z-index: 3; }
+.trip-number:is(.on, .pointed) { background: var(--day); color: #111; z-index: 3; }
 .trip-number.dim { opacity: .55; }
 .trip-finish { width: 14px; height: 14px; border: 3px solid var(--bg); border-radius: 50%; background: #fff; }
 .trip-peak { display: flex; align-items: center; gap: 4px; color: #d9f7e4; font-size: 12px; font-weight: 650; white-space: nowrap; text-shadow: 0 0 3px #000, 0 0 3px #000; pointer-events: none; z-index: 1; }

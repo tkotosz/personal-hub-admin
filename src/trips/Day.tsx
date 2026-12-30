@@ -4,6 +4,7 @@ import { Link } from '../explore/LevelPage.tsx';
 import { km, sportName } from '../ui/format.ts';
 import { WithLinks } from '../ui/parts.tsx';
 import type { Trip, TripDay, TripPhoto } from './api.ts';
+import { inDayColor } from './dayColors.ts';
 import { ICONS } from './icons.tsx';
 import { Picture } from './pictures.tsx';
 import { aboutDay, firstSummits, firstTowns, mosaicOf, numbersOf, photosText, titleOf, type Fact } from './words.ts';
@@ -23,7 +24,7 @@ type Props = { trip: Trip; day: TripDay; isWide: boolean; isRead: boolean; tools
 export function Day({ trip, day, isWide, isRead, tools, onDay, onPhoto }: Props) {
   const numbers = numbersOf(day);
   return (
-    <section className={isRead ? 'trip-day on' : 'trip-day'} data-day={day.number} aria-label={`Day ${day.number}`}>
+    <section className={isRead ? 'trip-day on' : 'trip-day'} data-day={day.number} style={inDayColor(day.number)} aria-label={`Day ${day.number}`}>
       <button type="button" className="trip-day-sign" aria-label={`Show day ${day.number} on the map`} onClick={() => onDay(day.number)}>
         {day.sport === null ? ICONS.rest : <SportSign sport={day.sport} />}
       </button>

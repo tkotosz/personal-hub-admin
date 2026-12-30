@@ -25,14 +25,16 @@ const onWidth = (changed: () => void) => {
 export function TripView({ trip, load, bar, tools }: { trip: Trip; load: LoadPicture; bar: ReactNode; tools: (DayTools & PhotoTools) | null }) {
   const isWide = useSyncExternalStore(onWidth, () => wide.matches);
   const [day, setDay] = useState<number | null>(null);
+  /** The day the mouse is on, on the map or on the heights. */
+  const [pointed, setPointed] = useState<number | null>(null);
   const [viewed, view, closeViewer] = useOver<{ ids: string[]; first: string }>();
   const page = useRef<HTMLDivElement>(null);
   const stuck = useRef<HTMLDivElement>(null);
   const lineAt = useCallback(() => (stuck.current === null ? innerHeight * 0.35 : stuck.current.offsetHeight + 90), []);
   const goTo = useReading(page, lineAt, setDay);
 
-  const map = <TripMap trip={trip} day={day} isWide={isWide} onDay={goTo} onWhole={() => setDay(null)} onPhotos={(ids) => view({ ids, first: ids[0] })} />;
-  const ribbon = <Ribbon days={trip.days} day={day} onDay={goTo} />;
+  const map = <TripMap trip={trip} day={day} pointed={pointed} isWide={isWide} onDay={goTo} onWhole={() => setDay(null)} onPoint={setPointed} onPhotos={(ids) => view({ ids, first: ids[0] })} />;
+  const ribbon = <Ribbon days={trip.days} day={day} pointed={pointed} onDay={goTo} onPoint={setPointed} />;
   const heading = (
     <div className="trip-heading">
       <h1>{trip.name}</h1>
