@@ -30,7 +30,8 @@ test('trips: the list, and a new trip from a name and two dates', async (t) => {
   assert.deepEqual(sent, [{ name: 'CreateTrip', variables: { input: { name: 'Two days in the fog', from: '2032-03-28', to: '2032-03-29', timeZone: 'Atlantic/Reykjavik' } } }]);
   await page.getByRole('link', { name: 'Trips' }).click();
   await page.waitForURL(/\/trips$/);
-  assert.equal(await page.locator('.trip-card').count(), 3);
+  // the list as it was is there at once, the new one follows
+  await page.locator('.trip-card').nth(2).waitFor();
 });
 
 test('trips: without any the page says what one is, and an unknown one says so', async (t) => {
