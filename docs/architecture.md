@@ -321,14 +321,15 @@ from the activities, the photos and what the owner says by hand; the page only s
 activities as its only source. `?activity=<id>` opens it with one. Close goes back to the page it was opened from.
 
 - **The app is a dependency, not a copy.** `@tkotosz/wornways-embed` holds the built app and `serveWornways`, the host's side
-  of the conversation; the package is attached to every release of Wornways. Vite puts the app's files below `/wornways-app/`
+  of the conversation; every release of Wornways publishes the package on npm. Vite puts the app's files below `/wornways-app/`
   (`vite.config.ts`), and the page shows them in a frame. An update of Wornways is a new version of this dependency.
 - **What it is given** (`api.ts`). The list has every activity with a route, by where it starts and ends (`Activity.ends`). A
   file is downloaded by its path, when an activity is chosen; the newest few are fetched ahead.
 - **Two ways to make a video.** On the device, as on Wornways' site: the hub never sees that one. In the background: the
   editor's settings go to `renderVideo`, and the hub notifies the owner when the video is in Videos.
 - **One version on both sides.** Videos look the same only with the same release of Wornways, so the background is off, and says
-  why, while `library.wornwaysVersion` is not the package's version. Update the wornways service and this dependency together.
+  why, while `library.wornwaysVersion` is not the package's version. Dependabot raises
+  this dependency; the wornways service is raised by hand, and both are deployed together.
 - **Kept in the browser:** the tracks read from the files. Logging out removes them.
 - **Its own security policy** (`nginx/wornways-headers.inc.template`): only the app itself may show it in a frame.
 

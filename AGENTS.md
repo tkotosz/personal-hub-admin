@@ -75,6 +75,7 @@ when a release needs a new setting, container or event label, which then changes
 - `useEffect` callbacks never return a value: `() => { scrollTo(0, 0); }`, not
   `() => scrollTo(0, 0)` (browsers' scroll methods return a Promise, which React takes for a
   clean-up and crashes on).
-- Wornways' version (`@tkotosz/wornways-embed`, a release's `wornways-embed.tgz`) and the one in the wornways service must be the
-  same, or the hub makes no videos for the editor: update them together.
+- Wornways' version (`@tkotosz/wornways-embed`) and the one in the wornways service (`WORNWAYS_TAG` in its Dockerfile) must be
+  the same, or the hub makes no videos for the editor. Dependabot raises only the package, and its pull request merges by
+  itself: before releasing this app, compare the two, and release and deploy the service with it when they differ.
 - Pin exact package and image versions. No real personal data in tests or mocks.
