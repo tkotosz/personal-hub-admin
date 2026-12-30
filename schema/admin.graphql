@@ -785,6 +785,15 @@ type Query {
   """
   purchases(filter: PurchaseFilter, first: Int = 20, after: String): PurchaseConnection!
   """
+  The orders the owner waits for.
+  """
+  pendingOrders: PendingInventoryOrders!
+  inventoryOrder(id: ID!): InventoryOrder
+  """
+  The closed orders, the latest closed first.
+  """
+  closedOrders(first: Int = 20, after: String): InventoryOrderConnection!
+  """
   The owner's categories, by name.
   """
   itemCategories: [ItemCategory!]!
@@ -1468,6 +1477,35 @@ type Mutation {
   Removes a purchase for good; its items stay, without it.
   """
   deletePurchase(id: ID!): PurchasePayload!
+  """
+  Gives a mail to be read for what it says about an order; one that names no order or parcel is not kept.
+  """
+  readOrderMail(input: ReadOrderMailInput!): ReadOrderMailPayload!
+  """
+  Adds an order by hand, when no mail tells of it.
+  """
+  addOrder(input: AddOrderInput!): InventoryOrderPayload!
+  updateOrder(id: ID!, input: UpdateOrderInput!): InventoryOrderPayload!
+  """
+  The owner has it in hand; it waits to be put away. on: YYYY-MM-DD, today by default.
+  """
+  markOrderArrived(id: ID!, on: String): InventoryOrderPayload!
+  """
+  What stays of an order becomes a purchase with its items, and the order is closed.
+  """
+  putAwayOrder(input: PutAwayOrderInput!): InventoryOrderPayload!
+  """
+  Closes an order without putting anything away.
+  """
+  closeOrder(id: ID!, as: InventoryOrderEnd!): InventoryOrderPayload!
+  """
+  Waits again for an order closed by mistake (not for one with a purchase).
+  """
+  reopenOrder(id: ID!): InventoryOrderPayload!
+  """
+  Says which order a stray (known only from a courier's mail) belongs to; gives that order.
+  """
+  mergeOrder(id: ID!, into: ID!): InventoryOrderPayload!
   createItem(input: CreateItemInput!): ItemPayload!
   updateItem(id: ID!, input: UpdateItemInput!): ItemPayload!
   markItemGone(input: MarkItemGoneInput!): ItemPayload!
@@ -4734,6 +4772,126 @@ type Purchase {
 }
 
 """
+Something ordered online that the owner waits for, known from the mails about it (or added by
+hand): the shop, the products, where its parcels are. Once it arrived, what stays is put away as a
+purchase with its items, which closes the order.
+"""
+type InventoryOrder {
+  id: ID!
+  shop: String!
+  orderNumber: String
+  orderedOn: String!
+  """
+  The day the shop said it should come.
+  """
+  expectedOn: String
+  """
+  The day it should be there: the latest its parcels on their way name, else expectedOn.
+  """
+  dueOn: String
+  """
+  The day it arrived: every parcel delivered, or the owner said so.
+  """
+  arrivedOn: String
+  status: InventoryOrderStatus!
+  """
+  It should have been there by now (3 days after dueOn, or 21 days after it was ordered when no day is known).
+  """
+  isLate: Boolean!
+  """
+  Its mails could not be read, or do not add up: look at them.
+  """
+  needsLook: Boolean!
+  """
+  What it cost in all, shipping included.
+  """
+  total: InventoryMoney
+  products: [InventoryOrderProduct!]!
+  parcels: [InventoryOrderParcel!]!
+  """
+  The mails that told of it, the oldest first.
+  """
+  mails: [InventoryOrderMail!]!
+  """
+  Known only from a courier's mail: the open orders of the same shop it may belong to (mergeOrder).
+  """
+  isStray: Boolean!
+  mayBelongTo: [InventoryOrder!]!
+  """
+  What was put away of it.
+  """
+  purchase: Purchase
+  closedAt: DateTime
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+
+"""
+A product of an order, as the shop's mail names it.
+"""
+type InventoryOrderProduct {
+  """
+  Its place in the list, from 0 (for putAwayOrder).
+  """
+  line: Int!
+  name: String!
+  quantity: Int!
+  """
+  What all of them cost.
+  """
+  price: InventoryMoney
+  """
+  A guess: it stays in the household (true) or gets used up.
+  """
+  keeps: Boolean!
+  """
+  A guess: the name of the owner's category it belongs to.
+  """
+  category: String
+  """
+  It became an item already.
+  """
+  putAway: Boolean!
+}
+
+type InventoryOrderParcel {
+  number: String
+  courier: String
+  status: InventoryParcelStatus!
+  expectedOn: String
+  pickupPlace: String
+  pickupCode: String
+  pickupLastDay: String
+  deliveredOn: String
+  """
+  When the mail came that says so.
+  """
+  toldAt: DateTime!
+}
+
+type InventoryOrderMail {
+  """
+  Its id in the owner's mailbox.
+  """
+  messageId: ID!
+  subject: String!
+  sender: String!
+  kind: InventoryOrderMailKind!
+  receivedAt: DateTime!
+}
+
+"""
+The orders not closed (to put away first, then to pick up, out for delivery, late, then by the day they should come).
+"""
+type PendingInventoryOrders {
+  orders: [InventoryOrder!]!
+  """
+  Mails about orders not read yet: more may come of them.
+  """
+  mailsWaiting: Int!
+}
+
+"""
 An amount: a decimal with two places (412300.00) and an ISO 4217 currency. Never converted.
 """
 type InventoryMoney {
@@ -4833,6 +4991,12 @@ type PurchaseConnection {
   totalCount: Int!
 }
 
+type InventoryOrderConnection {
+  nodes: [InventoryOrder!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
 type ItemPayload {
   item: Item
   userErrors: [UserError!]!
@@ -4840,6 +5004,16 @@ type ItemPayload {
 
 type PurchasePayload {
   purchase: Purchase
+  userErrors: [UserError!]!
+}
+
+type InventoryOrderPayload {
+  order: InventoryOrder
+  userErrors: [UserError!]!
+}
+
+type ReadOrderMailPayload {
+  taken: OrderMailTaken
   userErrors: [UserError!]!
 }
 
@@ -7828,6 +8002,54 @@ enum ItemStatus {
   BROKEN
 }
 
+enum InventoryOrderStatus {
+  ORDERED
+  SHIPPED
+  OUT_FOR_DELIVERY
+  READY_TO_PICK_UP
+  ARRIVED
+  PUT_AWAY
+  CANCELED
+  NEVER_CAME
+}
+
+enum InventoryParcelStatus {
+  SHIPPED
+  OUT_FOR_DELIVERY
+  READY_TO_PICK_UP
+  DELIVERED
+}
+
+enum InventoryOrderMailKind {
+  ORDERED
+  SHIPPED
+  DATE_CHANGED
+  OUT_FOR_DELIVERY
+  READY_TO_PICK_UP
+  DELIVERED
+  CANCELED
+  INVOICE
+  OTHER
+}
+
+"""
+What became of an order: nothing of it stays, the shop or the owner canceled it, or it never came.
+"""
+enum InventoryOrderEnd {
+  PUT_AWAY
+  CANCELED
+  NEVER_CAME
+}
+
+"""
+WAITING: it is read within minutes; IGNORED: it is not about an order; KNOWN: it was given before.
+"""
+enum OrderMailTaken {
+  WAITING
+  IGNORED
+  KNOWN
+}
+
 enum ItemStatusFilter {
   IN_USE
   GONE
@@ -9528,6 +9750,100 @@ input MarkItemGoneInput {
   The refund of a return, or what a sale brought.
   """
   amount: InventoryMoneyInput
+}
+
+"""
+A mail of the owner's mailbox, as the mail service gives it.
+"""
+input ReadOrderMailInput {
+  messageId: ID!
+  """
+  The sender's name.
+  """
+  sender: String
+  """
+  The sender's address.
+  """
+  address: String
+  subject: String
+  text: String
+  """
+  The attachments' file names.
+  """
+  attachments: [String!]
+  """
+  ISO 8601.
+  """
+  receivedAt: String!
+}
+
+input AddOrderInput {
+  shop: String!
+  orderNumber: String
+  """
+  YYYY-MM-DD.
+  """
+  orderedOn: String!
+  """
+  The day it should come, YYYY-MM-DD.
+  """
+  expectedOn: String
+  total: InventoryMoneyInput
+  """
+  At most 100.
+  """
+  products: [OrderProductInput!]
+}
+
+input OrderProductInput {
+  name: String!
+  """
+  1 by default.
+  """
+  quantity: Int
+  """
+  What all of them cost.
+  """
+  price: InventoryMoneyInput
+  """
+  It stays in the household: true by default.
+  """
+  keeps: Boolean
+  category: String
+}
+
+"""
+The fields to change; those left out stay, those given null are cleared.
+"""
+input UpdateOrderInput {
+  shop: String
+  orderNumber: String
+  orderedOn: String
+  expectedOn: String
+  total: InventoryMoneyInput
+}
+
+input PutAwayOrderInput {
+  orderId: ID!
+  """
+  What stays, each an item; none: nothing of it stays. At most 100.
+  """
+  items: [PutAwayItemInput!]
+  """
+  More of the order is still to come: it stays open.
+  """
+  restToCome: Boolean = false
+}
+
+"""
+An item of an order: as PurchaseItemInput (acquiredOn by default the day the order arrived).
+"""
+input PutAwayItemInput {
+  """
+  The order's product it is (InventoryOrderProduct.line); left out: none of them.
+  """
+  line: Int
+  item: PurchaseItemInput!
 }
 
 input CreateItemCategoryInput {
