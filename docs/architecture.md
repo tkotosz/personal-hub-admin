@@ -16,7 +16,7 @@ sends the owner back through the login (`SessionExpired` from `src/api.ts`).
 The composed API holds only the services that are running. At start the shell asks the API for
 its root query and mutation fields (introspection, `src/available.ts`) and keeps them as the
 available set. `src/services.ts` names, per service, the root field that shows it runs, and the pages
-beside a service's main one (Places to visit, Coupons, nilmail, Daybreak, Tálválogató, Wornways, Base): Apps shows a tile for each. Whatever
+beside a service's main one (Orders, Places to visit, Coupons, nilmail, Daybreak, Tálválogató, Wornways, Base): Apps shows a tile for each. Whatever
 belongs to a service that is not running is marked so (the Apps grid) or left out (Quick add,
 Edit Home's catalog); nothing asks a field the API does not have.
 
@@ -314,6 +314,17 @@ from the activities, the photos and what the owner says by hand; the page only s
   thumbnails are most of the data.
 - **The last answers are kept** while the app is open (`useKept.ts`), so going up a level or coming back from an activity shows
   the page at once.
+
+## Orders
+
+`/orders` (`src/orders/`) shows what was ordered online, which the inventory service reads from the mails: to put away, on the
+way, and the closed ones (`?show=earlier`). `?new` adds one by hand. `/orders/<id>` is one order; the notifications link to it.
+
+- **Arrived** opens the list of its products at once (`PutAway.tsx`). Ticked is what the mail's reader took for something that
+  stays. The ticked ones become items of a new purchase; nothing ticked only closes the order. "More is still to come" keeps it open.
+- **A stray** is a parcel only its courier wrote about. The owner picks its order; the page then moves to that order's address.
+- **Tracking links** (`trackingLink`, `orders.ts`) exist only for couriers whose page is known to take the number in its address.
+- What an order's state is called and how it is colored is in `standing` (`orders.ts`), for the pages and the Home widget alike.
 
 ## Places to visit
 

@@ -525,3 +525,13 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; margin:
 .act-credit { text-align: center; }
 /* the map that draws the cards' pictures */
 body > .still-map { position: fixed; top: 0; left: -4000px; visibility: hidden; }
+
+/* an order: the locker's opening code, and what stays of it */
+.pickup-code { margin: 0 0 8px; font-size: 13px; }
+.pickup-code b { font-size: 30px; letter-spacing: .06em; font-variant-numeric: tabular-nums; margin-left: 6px; user-select: all; }
+.parcel .facts a { color: var(--accent); }
+.put-away fieldset { display: grid; gap: 10px; min-width: 0; margin: 0; padding: 10px 0 0; border: 0; border-top: 1px solid var(--line); }
+.put-away .thing { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+.put-away .check small { display: block; color: var(--muted); font-size: 12px; }
+.put-away .check span { min-width: 0; overflow-wrap: anywhere; font-size: 14px; }
+.put-away > .btn { justify-self: start; }

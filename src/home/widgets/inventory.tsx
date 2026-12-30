@@ -1,9 +1,45 @@
 import { money, type Money } from '../../inventory/api.ts';
+import { PENDING, type Pending } from '../../orders/api.ts';
+import { orderPath, standing, underShop } from '../../orders/orders.ts';
+import { today } from '../../ui/days.ts';
 import { count } from '../../ui/format.ts';
 import { Pill, Rows, Tile } from '../../ui/parts.tsx';
 import { defineWidget } from '../widget.ts';
 
+const ORDERS_SHOWN = 5;
+
 export const inventoryWidgets = [
+  defineWidget<{ pendingOrders: Pending }>({
+    id: 'inventory.orders',
+    service: 'inventory',
+    title: 'Orders',
+    description: 'What you ordered and wait for, or have to put away',
+    shape: 'list',
+    query: `query HomePendingOrders { ${PENDING} }`,
+    draw: ({ pendingOrders: { orders, mailsWaiting } }, _option, now) => {
+      const arrived = orders.filter((o) => o.status === 'ARRIVED').length;
+      const more = orders.length - ORDERS_SHOWN;
+      const counts = [
+        orders.length > arrived ? `${orders.length - arrived} on the way` : null,
+        arrived > 0 ? `${arrived} to put away` : null,
+        mailsWaiting > 0 ? `${mailsWaiting} ${mailsWaiting === 1 ? 'mail' : 'mails'} to read` : null,
+        more > 0 ? `${ORDERS_SHOWN} shown` : null,
+      ].filter((part) => part !== null);
+      return (
+        <>
+          {counts.length > 0 && <p className="muted empty">{counts.join(' · ')}</p>}
+          <Rows
+            empty="Nothing is on its way"
+            rows={orders.slice(0, ORDERS_SHOWN).map((o) => {
+              const { text, tone } = standing(o, today(now));
+              return { key: o.id, to: orderPath(o.id), title: o.shop, sub: underShop(o), end: <Pill tone={tone}>{text}</Pill> };
+            })}
+          />
+        </>
+      );
+    },
+    link: () => '/orders',
+  }),
   defineWidget<{ warrantiesEnding: { kind: 'WARRANTY' | 'RETURN'; date: string; daysLeft: number; item: { id: string; name: string } }[] }>({
     id: 'inventory.warranties',
     service: 'inventory',

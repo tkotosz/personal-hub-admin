@@ -28,6 +28,7 @@ import { MailPage } from '../mail/MailPage.tsx';
 import { MediaPage } from '../media/MediaPage.tsx';
 import { bell } from '../ui/bell.tsx';
 import { NotificationsPage } from '../notifications/NotificationsPage.tsx';
+import { OrdersPage } from '../orders/OrdersPage.tsx';
 import { PhotosPage } from '../photos/PhotosPage.tsx';
 import { SearchPage } from '../search/SearchPage.tsx';
 import { ShareScreen } from '../share/ShareScreen.tsx';
@@ -312,6 +313,7 @@ function Page({ page, name, onEditing }: { page: PageProps; name: string | null;
   // A link with a filter (`?status=`, `?kind=`, `?order=`) starts the list afresh with it.
   if (path === '/media') return <MediaPage key={['status', 'kind', 'order'].map((k) => page.search.get(k)).join('|')} {...page} />;
   if (path === '/inventory') return <InventoryPage {...page} />;
+  if (path === '/orders' || path.startsWith('/orders/')) return <OrdersPage {...page} />;
   if (path === '/bills') return <BillsPage key={page.search.get('status') ?? ''} {...page} />;
   if (path === '/videos') return <VideosPage {...page} />;
   if (path === '/photos') return <PhotosPage {...page} />;
