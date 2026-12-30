@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { SportSign } from '../activities/SportSign.tsx';
-import { Link } from '../explore/LevelPage.tsx';
 import { km, sportName } from '../ui/format.ts';
-import { WithLinks } from '../ui/parts.tsx';
+import { Link } from '../ui/Link.tsx';
+import { WithLinks } from '../ui/WithLinks.tsx';
 import type { Trip, TripDay, TripPhoto } from './api.ts';
 import { inDayColor } from './dayColors.ts';
 import { ICONS } from './icons.tsx';

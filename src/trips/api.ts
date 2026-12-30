@@ -4,7 +4,7 @@ import type { Sky, Wind } from '../weather/api.ts';
 /** WebP in Base64, at most 400 pixels, and the file of the large one (1600), null until it is made. */
 type Pictures = { thumbnail: string | null; large: { id: string } | null };
 
-export type TripSummary = { id: string; name: string; from: string; to: string; cover: Pictures | null };
+export type TripSummary = { id: string; name: string; from: string; to: string; cover: Pictures | null; isShared: boolean };
 
 export type TripPhoto = Pictures & {
   id: string;
@@ -58,6 +58,11 @@ export type TripDay = {
   photoCount: number;
 };
 
+/** What guests see besides the days: both can be left out. */
+export type Shown = { withPhotos: boolean; withNotes: boolean };
+/** Everyone with the address sees the trip, without a login. */
+export type TripShare = Shown & { url: string };
+
 export type Trip = {
   id: string;
   name: string;
@@ -71,6 +76,8 @@ export type Trip = {
   elevationGainMeters: number;
   newTownCount: number;
   newSummitCount: number;
+  /** Null while only the owner sees it. */
+  share: TripShare | null;
 };
 
 /** What is left out stays as it is. */
@@ -80,6 +87,7 @@ export type NewTrip = { name: string; from: string; to: string; timeZone: string
 export type Answer<T> = { trip: T | null; userErrors: UserError[] };
 
 const PICTURES = 'thumbnail large { id }';
+const SHARE = 'url withPhotos withNotes';
 const PHOTO = `id takenAt isVideo caption position { latitude longitude } width height ${PICTURES}`;
 const DAY = `number day startsAt endsAt title ownTitle note sport distanceMeters durationSeconds elevationGainMeters photoCount
   activities { id sport name startedAt durationSeconds distanceMeters route heights }
@@ -88,12 +96,12 @@ const DAY = `number day startsAt endsAt title ownTitle note sport distanceMeters
   towns { name isFirst }
   summits { name isPass elevationMeters latitude longitude isFirst }
   photos { ${PHOTO} }`;
-const TRIP = `id name from to timeZone text distanceMeters elevationGainMeters newTownCount newSummitCount cover { ${PHOTO} } days { ${DAY} }`;
+const TRIP = `id name from to timeZone text distanceMeters elevationGainMeters newTownCount newSummitCount share { ${SHARE} } cover { ${PHOTO} } days { ${DAY} }`;
 const ERRORS = 'userErrors { path code message }';
 
 /** The one that began last first. */
 export async function loadTrips(token: string): Promise<TripSummary[]> {
-  return (await graphql<{ trips: TripSummary[] }>(token, `query Trips { trips { id name from to cover { ${PICTURES} } } }`)).trips;
+  return (await graphql<{ trips: TripSummary[] }>(token, `query Trips { trips { id name from to isShared cover { ${PICTURES} } } }`)).trips;
 }
 
 /** Null when there is none with this id. */
@@ -128,6 +136,16 @@ export const leaveOutTripActivity = (token: string, tripId: string, activityId: 
 export async function captionTripPhoto(token: string, tripId: string, photoId: string, caption: string): Promise<{ userErrors: UserError[] }> {
   const query = `mutation CaptionTripPhoto($input: CaptionTripPhotoInput!) { captionTripPhoto(input: $input) { ${ERRORS} } }`;
   return (await graphql<{ captionTripPhoto: { userErrors: UserError[] } }>(token, query, { input: { tripId, photoId, caption } })).captionTripPhoto;
+}
+
+export type TripShared = Pick<Trip, 'share'>;
+/** Of a trip that is shared already, what guests see changes and the address stays. */
+export const shareTrip = (token: string, tripId: string, shown: Shown) => change<TripShared>(token, 'shareTrip', { tripId, ...shown }, `share { ${SHARE} }`);
+
+/** Its address ends at once. */
+export async function stopSharingTrip(token: string, tripId: string): Promise<Answer<TripShared>> {
+  const query = `mutation StopSharingTrip($tripId: ID!) { stopSharingTrip(tripId: $tripId) { trip { share { ${SHARE} } } ${ERRORS} } }`;
+  return (await graphql<{ stopSharingTrip: Answer<TripShared> }>(token, query, { tripId })).stopSharingTrip;
 }
 
 export async function removeTrip(token: string, id: string): Promise<{ userErrors: UserError[] }> {

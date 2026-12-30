@@ -37,7 +37,7 @@ import { activityOverview } from './activities.ts';
 import { activityTowns, exploreMutations, exploreQueries, exploreTypes } from './explore.ts';
 import { spotMutations, spotQueries } from './spots.ts';
 import { thumbnails } from './thumbnails.ts';
-import { photosOfTripDay, tripMutations, tripPicture, tripQueries } from './trips.ts';
+import { guestAnswer, photosOfTripDay, tripMutations, tripPicture, tripQueries } from './trips.ts';
 import { editorActivities, trackFile } from './wornways.ts';
 import editor from '@tkotosz/wornways-embed/package.json' with { type: 'json' };
 import { activitySummits, peaks, summits, summitsStatus } from './summits.ts';
@@ -855,7 +855,7 @@ function changeMemory(session: string, id: string, change: (memory: MockMemory) 
   return { memory: after, actionId, userErrors: [] };
 }
 
-type Context = { session: string };
+type Context = { session: string; origin: string };
 /** What was saved through `savePreferences`, by session and key. */
 const saved = new Map<string, { key: string; document: unknown; updatedAt: string }>();
 
@@ -973,7 +973,7 @@ export function mockApi(): Plugin {
             const operation = /^\s*(?:query|mutation)\s+(\w+)/.exec(query)?.[1] ?? '';
             if (cookieList(request, 'mock-fail').includes(operation)) return json(response, { errors: [{ message: `${operation}: made-up failure` }] });
             const missing = cookieList(request, 'mock-missing');
-            const contextValue: Context = { session: cookieList(request, 'mock-session')[0] ?? 'default' };
+            const contextValue: Context = { session: cookieList(request, 'mock-session')[0] ?? 'default', origin };
             if (isBaseOperation(operation)) return json(response, await graphql({ schema: base, source: query, variableValues: variables }));
             const result = await graphql({ schema, source: query, variableValues: variables, contextValue });
             return json(response, withoutFields(withoutFailures(result), missing));
@@ -984,6 +984,18 @@ export function mockApi(): Plugin {
           // As the service: `If-None-Match: *` refuses to replace a file. One named taken.txt is always there.
           if (request.headers['if-none-match'] === '*' && url.pathname.endsWith('/taken.txt')) return json(response, { error: 'precondition_failed', message: 'There is a file.' }, 412);
           return json(response, madeUpFile(decodeURIComponent(url.pathname.slice('/files/'.length))), 201);
+        }
+        const guest = guestAnswer(url.pathname);
+        if (guest !== null) {
+          if (guest === 'none') return json(response, { error: 'not_found' }, 404);
+          if ('json' in guest) return cookieList(request, 'mock-fail').includes('guest') ? json(response, { error: 'made-up failure' }, 500) : json(response, guest.json);
+          if ('picture' in guest) {
+            response.writeHead(200, { 'content-type': 'image/svg+xml' }).end(guest.picture);
+            return;
+          }
+          // Vite answers with the page guests get
+          request.url = '/trip.html';
+          return next();
         }
         const picture = tripPicture(url.pathname);
         if (picture !== null) {

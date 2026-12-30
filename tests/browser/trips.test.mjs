@@ -1,7 +1,7 @@
 // Trips: the list, a trip on a phone and on a wide screen, its photos, and what the owner writes and chooses.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { APP, noScreenError, openApp, PHONE, recordMutations, WIDE } from './app.mjs';
+import { APP, noScreenError, openApp, openGuest, PHONE, recordMutations, WIDE } from './app.mjs';
 
 const day = (page, number) => page.getByRole('region', { name: `Day ${number}`, exact: true });
 const ribbon = (page) => page.getByRole('group', { name: 'Days' });
@@ -254,6 +254,91 @@ test('a trip gets another name, text and dates, and is removed', async (t) => {
   await form.getByRole('button', { name: 'Remove', exact: true }).click();
   await page.waitForURL(/\/trips$/);
   await page.waitForFunction(() => document.querySelectorAll('.trip-card').length === 1);
+});
+
+const shareForm = (page) => page.getByRole('dialog', { name: 'Share the trip' });
+/** Shares the trip that is open; its address. */
+async function shareIt(page) {
+  await page.getByRole('button', { name: 'Share', exact: true }).click();
+  await shareForm(page).getByRole('button', { name: 'Make the link' }).click();
+  return shareForm(page).getByRole('textbox', { name: 'The link' }).inputValue();
+}
+
+test('a trip is shared, what guests see is changed, and sharing ends', async (t) => {
+  const page = await openApp(t, { path: '/trips/kettle' });
+  const sent = recordMutations(page);
+  const url = await shareIt(page);
+  assert.match(url, /\/trip\/[\w-]{22}$/);
+  await shareForm(page).getByRole('checkbox', { name: /^The photos/ }).uncheck();
+  await page.waitForFunction(() => !document.querySelector('.trip-parts').disabled);
+  assert.equal(await shareForm(page).getByRole('textbox', { name: 'The link' }).inputValue(), url, 'the link stays');
+  await page.goBack();
+  await shareForm(page).waitFor({ state: 'detached' });
+  await page.getByRole('link', { name: 'Trips' }).click();
+  await page.getByText('5 days · shared').waitFor();
+  await page.getByRole('link', { name: /^The Copper Kettle Way/ }).click();
+  await page.getByRole('button', { name: 'Shared', exact: true }).click();
+  assert.equal(await shareForm(page).getByRole('checkbox', { name: /^The photos/ }).isChecked(), false);
+  await shareForm(page).getByRole('button', { name: 'Stop sharing…' }).click();
+  await shareForm(page).getByRole('button', { name: 'Stop sharing', exact: true }).click();
+  await shareForm(page).waitFor({ state: 'detached' });
+  await page.getByRole('button', { name: 'Share', exact: true }).waitFor();
+  assert.deepEqual(sent, [
+    { name: 'ShareTrip', variables: { input: { tripId: 'kettle', withPhotos: true, withNotes: true } } },
+    { name: 'ShareTrip', variables: { input: { tripId: 'kettle', withPhotos: false, withNotes: true } } },
+    { name: 'StopSharingTrip', variables: { tripId: 'kettle' } },
+  ]);
+});
+
+for (const [name, viewport] of [['a phone', PHONE], ['a wide screen', WIDE]]) {
+  test(`a guest on ${name} sees the shared trip without a login, and nothing to change`, async (t) => {
+    const owner = await openApp(t, { path: '/trips/kettle' });
+    const url = await shareIt(owner);
+    const { page, asked } = await openGuest(t, url, { viewport });
+    await page.getByRole('heading', { name: 'The Copper Kettle Way' }).waitFor();
+    assert.equal(await page.title(), 'The Copper Kettle Way');
+    await map(page).locator('canvas.maplibregl-canvas').waitFor();
+    await day(page, 1).getByText('Flat all morning.').waitFor();
+    assert.equal(await page.getByRole('button', { name: /^(Edit|Share|Write|\d+ of)/ }).count(), 0);
+    assert.equal(await page.getByRole('link', { name: /^(Trips|Open the activity|Down to the harbor)$/ }).count(), 0);
+    await day(page, 1).getByRole('button', { name: 'The kettle at the crossroads' }).click();
+    await page.waitForFunction(() => [...document.querySelectorAll('.trip-slide img')].some((i) => i.naturalWidth === 1600));
+    assert.equal(await viewer(page).getByRole('button', { name: /caption|cover/ }).count(), 0);
+    await page.goBack();
+    await viewer(page).waitFor({ state: 'detached' });
+    await ribbon(page).getByRole('button', { name: 'Day 4, Down to the harbor' }).click();
+    await waitForDay(page, 4);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), viewport.width);
+    const own = new URL(url).pathname;
+    assert.deepEqual(asked.filter((path) => !path.startsWith(own) && !/^\/(src|node_modules|@)/.test(path)), [], 'only what belongs to the address is asked for');
+  });
+}
+
+test('a guest gets no photos or texts that are not shared, and nothing once sharing ended', async (t) => {
+  const owner = await openApp(t, { path: '/trips/kettle' });
+  const url = await shareIt(owner);
+  await shareForm(owner).getByRole('checkbox', { name: /^The photos/ }).uncheck();
+  await owner.waitForFunction(() => !document.querySelector('.trip-parts').disabled);
+  await shareForm(owner).getByRole('checkbox', { name: /^The text/ }).uncheck();
+  await owner.waitForFunction(() => !document.querySelector('.trip-parts').disabled);
+  const { page } = await openGuest(t, url);
+  await page.getByRole('heading', { name: 'The Copper Kettle Way' }).waitFor();
+  await day(page, 1).getByRole('heading', { name: 'Along the canal' }).waitFor();
+  assert.equal(await page.locator('.trip-shot, .trip-pin, .trip-note, .trip-text').count(), 0);
+  await shareForm(owner).getByRole('button', { name: 'Stop sharing…' }).click();
+  await shareForm(owner).getByRole('button', { name: 'Stop sharing', exact: true }).click();
+  await shareForm(owner).waitFor({ state: 'detached' });
+  await page.reload();
+  await page.getByRole('heading', { name: 'There is no trip here' }).waitFor();
+});
+
+test('a guest can try again when the trip could not be loaded', async (t) => {
+  const owner = await openApp(t, { path: '/trips/kettle' });
+  const { page } = await openGuest(t, await shareIt(owner), { fail: ['guest'] });
+  await page.getByText('The trip could not be loaded.').waitFor();
+  await page.context().clearCookies();
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await page.getByRole('heading', { name: 'The Copper Kettle Way' }).waitFor();
 });
 
 test('a trip that can not be loaded offers to try again', async (t) => {

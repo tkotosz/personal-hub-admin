@@ -4,6 +4,7 @@ import { useFilters } from '../activities/useFilters.ts';
 import { NotFound } from '../shell/NotFound.tsx';
 import type { PageProps } from '../shell/Shell.tsx';
 import { count } from '../ui/format.ts';
+import { Link } from '../ui/Link.tsx';
 import {
   EXPLORE_FILTERS,
   filterInput,
@@ -20,7 +21,7 @@ import {
   type Town,
 } from './api.ts';
 import { ExploreMap, ShadesLegend, TownsLegend } from './ExploreMap.tsx';
-import { amount, Head, LevelPage, Link, MarkButton, partOf, PlaceRow, StillReading, type LevelProps } from './LevelPage.tsx';
+import { amount, Head, LevelPage, MarkButton, partOf, PlaceRow, StillReading, type LevelProps } from './LevelPage.tsx';
 import { AddCountrySheet } from './MarkSheet.tsx';
 import { PlaceDays } from './PlaceDays.tsx';
 import { countryPath, inOrder, levelOf, regionPath, regionsText, shaded, townAreas, townPath, townsAddress, townsText } from './places.ts';

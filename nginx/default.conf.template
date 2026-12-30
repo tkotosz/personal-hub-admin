@@ -89,3 +89,34 @@ server {
         try_files $uri /index.html;
     }
 }
+
+# The page guests of a shared trip get, for a public address: no login there, and nothing of the app. What the page
+# shows it asks from the service trips, on the same address.
+server {
+    listen 8081;
+    root /usr/share/nginx/guest;
+
+    location ~ "^/trip/[A-Za-z0-9_-]{22}$" {
+        include /etc/nginx/conf.d/guest-headers.inc;
+        add_header Cache-Control "no-cache" always;
+        default_type text/html;
+        try_files /trip-page/trip.html =404;
+    }
+
+    location /trip-page/assets/ {
+        include /etc/nginx/conf.d/guest-headers.inc;
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+
+        location ~ \.mjs$ {
+            include /etc/nginx/conf.d/guest-headers.inc;
+            add_header Cache-Control "public, max-age=31536000, immutable" always;
+            types { }
+            default_type text/javascript;
+        }
+    }
+
+    location / {
+        include /etc/nginx/conf.d/guest-headers.inc;
+        return 404;
+    }
+}

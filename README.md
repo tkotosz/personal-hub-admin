@@ -15,6 +15,9 @@ See `AGENTS.md` and `docs/architecture.md`.
 ## The image
 
 `tkotosz/personal-hub-admin:X.Y.Z`, published by the release `vX.Y.Z`. HTTP on port 8080: the app.
+HTTP on port 8081: the page guests of a shared trip get, for a public address (`/trip/<address>` and its files below
+`/trip-page/assets/`). It asks `/trip/<address>/data` and `/trip/<address>/photos/<name>` on the same address, which the service
+`trips` answers.
 
 | Setting | What it is |
 |---|---|

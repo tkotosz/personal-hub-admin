@@ -46,7 +46,7 @@ when a release needs a new setting, container or event label, which then changes
 - `mock/activities.ts`: the invented activities of the list and of the map of the routes.
 - `mock/explore.ts`: invented countries, regions and towns (a country with towns, one still waiting for them, one without); marks are kept per session, and the session `explore-problem` has a reading problem, `explore-deleted` a deleted activity on every day.
 - `mock/spots.ts`: invented places to visit, some of them routes (long, crossing, rough, one without its line); what is near is measured as the service does. Changes are kept per session, and the session `spots-none` has none.
-- `mock/trips.ts`: an invented trip with a day of every kind (new towns, a new summit, no activity, two activities and one left out, no photos) and an empty one; its days have 120 photos for the picker. Changes are kept per session, and the session `trips-none` has none.
+- `mock/trips.ts`: an invented trip with a day of every kind (new towns, a new summit, no activity, two activities and one left out, no photos) and an empty one; its days have 120 photos for the picker. Changes are kept per session, and the session `trips-none` has none. A shared one is at `/trip/<address>` for every session, as guests get it (`mock-fail=guest`: it can't be loaded).
 - `/files/…`, `/ids/…`: uploads accepted, downloads answer a made-up file; an activity's (`mock/wornways.ts`) a made-up track.
 
 ## Layout
@@ -58,6 +58,7 @@ when a release needs a new setting, container or event label, which then changes
   (`layoutStore.ts`); `widgets/<service>.tsx`, one file of widget definitions per service;
   `catalog.ts`, every widget.
 - `src/<service>/`: a service's pages and its API calls (`api.ts`).
+- `src/guest/`, `trip.html`: the page guests of a shared trip get, a build of its own for a public address.
 - `src/ui/`: shared parts (rows, tiles, sheets, the track line, the box a map is drawn in) and formatting.
 - `public/`, `nginx/`: the manifest, the service worker (Web Push, the share target), security headers.
 
