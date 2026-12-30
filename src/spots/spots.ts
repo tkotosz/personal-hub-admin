@@ -1,9 +1,22 @@
 import type { Spot, SpotChanges, SpotReference } from './api.ts';
 import { KIND_KEYS, KINDS, type SpotKind } from './kinds.ts';
+import { lengthText } from './near.ts';
 
 /** The filters of the page, the address they are in, and the words of a spot: without React, so unit-tested. */
 export type Show = 'left' | 'been' | 'all';
-export type SpotFilters = { show: Show; country: string | null; kind: SpotKind | null };
+export type SpotFilters = {
+  show: Show;
+  country: string | null;
+  kind: SpotKind | null;
+  /** The id of the spot around which it looks, and how many kilometers far. */
+  near: string | null;
+  within: Within;
+};
+
+/** How far "near" reaches, in kilometers: a detour, a day's ride, the next region. */
+export const WITHIN = [25, 50, 100] as const;
+export type Within = (typeof WITHIN)[number];
+export const USUALLY_WITHIN: Within = 50;
 
 /** In the address in place of a country's code: a spot at sea has none. */
 export const NO_COUNTRY = 'none';
@@ -11,20 +24,26 @@ const countryOf = (spot: Spot): string => spot.countryCode ?? NO_COUNTRY;
 
 /** The filters in the address; what it says wrong counts as not said. */
 export function filtersOf(search: URLSearchParams): SpotFilters {
-  const [show, country, kind] = ['show', 'country', 'kind'].map((key) => search.get(key) ?? '');
+  const [show, country, kind, near, within] = ['show', 'country', 'kind', 'near', 'within'].map((key) => search.get(key) ?? '');
   return {
     show: show === 'been' || show === 'all' ? show : 'left',
     country: /^([A-Z]{2}|none)$/.test(country) ? country : null,
     kind: KIND_KEYS.find((key) => key.toLowerCase() === kind) ?? null,
+    near: near === '' ? null : near,
+    within: WITHIN.find((km) => String(km) === within) ?? USUALLY_WITHIN,
   };
 }
 
 /** The page with these filters, and with a spot opened over it. */
-export function addressOf({ show, country, kind }: SpotFilters, opened?: string): string {
+export function addressOf({ show, country, kind, near, within }: SpotFilters, opened?: string): string {
   const query = new URLSearchParams();
   if (show !== 'left') query.set('show', show);
   if (country !== null) query.set('country', country);
   if (kind !== null) query.set('kind', kind.toLowerCase());
+  if (near !== null) {
+    query.set('near', near);
+    if (within !== USUALLY_WITHIN) query.set('within', String(within));
+  }
   if (opened !== undefined) query.set('place', opened);
   return query.size === 0 ? '/places' : `/places?${query}`;
 }
@@ -36,6 +55,9 @@ export const matching = (spots: Spot[], { show, country, kind }: SpotFilters): S
   spots.filter((s) => (show === 'all' || s.been === (show === 'been')) && (country === null || countryOf(s) === country) && (kind === null || s.kind === kind));
 
 export type Choice<T> = { value: T; label: string };
+
+/** Those the filters let through, the spot they are looked for around in any case: without it nobody would know near to what. */
+export const matchingAround = (around: Spot, others: Spot[], filters: SpotFilters): Spot[] => [around, ...matching(others, filters)];
 
 /** The countries there are with the other filters, by name, and the chosen one in any case. */
 export function countryChoices(spots: Spot[], filters: SpotFilters): Choice<string>[] {
@@ -52,8 +74,9 @@ export function kindChoices(spots: Spot[], filters: SpotFilters): Choice<SpotKin
   return KIND_KEYS.filter((kind) => those.includes(kind) || kind === filters.kind).map((kind) => ({ value: kind, label: `${KINDS[kind].label} (${those.filter((k) => k === kind).length})` }));
 }
 
-/** `Waterfall · France` */
-export const aboutSpot = ({ kind, countryName }: Pick<Spot, 'kind' | 'countryName'>): string => [KINDS[kind].label, countryName].filter((part) => part !== null).join(' · ');
+/** `Waterfall · France`, `Route · France · 34 km` */
+export const aboutSpot = ({ kind, countryName, route = null }: Pick<Spot, 'kind' | 'countryName'> & Partial<Pick<Spot, 'route'>>): string =>
+  [KINDS[kind].label, countryName, route && lengthText(route)].filter((part) => part !== null).join(' · ');
 
 export const linksText = (n: number): string => (n === 1 ? '1 link' : `${n} links`);
 
@@ -62,9 +85,6 @@ export const siteName = (site: string): string => SITES[site] ?? site.replace(/^
 
 /** What a reference is called: by its title, else by its site. */
 export const referenceLabel = ({ title, site }: SpotReference): string => title?.trim() || siteName(site);
-
-/** The address when it is one of the web, so that nothing else (`javascript:`) ever becomes a link. */
-export const webAddress = (url: string): string | null => (URL.canParse(url) && /^https?:$/.test(new URL(url).protocol) ? url : null);
 
 export const googleMapsLink = ({ latitude, longitude }: Pick<Spot, 'latitude' | 'longitude'>): string => `https://www.google.com/maps/search/?api=1&query=${latitude},${longitude}`;
 

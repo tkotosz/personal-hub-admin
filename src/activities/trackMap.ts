@@ -171,6 +171,12 @@ export function showSummits(container: HTMLElement, summits: PeakPlace[], { view
   };
 }
 
+/** The first of the names a map has on top of everything else, to draw under them; undefined when it has none. */
+function firstName(map: Map): string | undefined {
+  const { layers } = map.getStyle();
+  return layers[layers.findLastIndex((l) => l.type !== 'symbol') + 1]?.id;
+}
+
 /** A tap on an area of the layer opens it. */
 function opensOnTap(map: Map, layer: string, onOpen: (id: string) => void): void {
   map.on('click', (e) => {
@@ -231,9 +237,7 @@ export function showShaded(container: HTMLElement, first: ShadedView, { maxZoom,
   });
   const outlineData = () => ({ type: 'Feature' as const, properties: {}, geometry: { type: 'MultiLineString' as const, coordinates: view.outline } });
   map.on('load', () => {
-    // the first of the names on top of everything else
-    const { layers } = map.getStyle();
-    const names = layers[layers.findLastIndex((l) => l.type !== 'symbol') + 1]?.id;
+    const names = firstName(map);
     const byKind = <T extends string | number | ExpressionSpecification>(borderOnly: T, pale: T, colored: T): ExpressionSpecification => ['match', ['get', 'strength'], BORDER_ONLY, borderOnly, PALE, pale, colored];
     map.addSource('areas', { type: 'geojson', data: areaData() });
     map.addSource('outline', { type: 'geojson', data: outlineData() });
@@ -346,13 +350,13 @@ export function showRoutes(container: HTMLElement, first: Route[], view: View | 
 /** In a low map the credit takes two lines: the places stay above it. */
 const LOW_FIT = { ...FIT, padding: { ...FIT.padding, bottom: 76 } };
 
-/** A place to visit on the map of all of them. */
-export type SpotPlace = Place & { kind: SpotKind; been: boolean };
+/** A place to visit on the map of all of them, a way to go with its lines. */
+export type SpotPlace = Place & { kind: SpotKind; been: boolean; route: { isExact: boolean; lines: Coordinate[][] } | null };
 
 /** A map whose spots change while it is shown. */
 export type SpotsOnMap = {
-  /** Draws these in place of the others; `isMoving`: and moves the view to them. */
-  draw: (spots: SpotPlace[], isMoving: boolean) => void;
+  /** Draws these in place of the others, the route of the `marked` one brought out; `isMoving`: and moves the view to them. */
+  draw: (spots: SpotPlace[], marked: string | null, isMoving: boolean) => void;
   remove: () => void;
 };
 
@@ -383,15 +387,18 @@ function pin(kind: SpotKind, been: boolean): ImageData {
 }
 
 /**
- * Draws the spots as pins with the sign of their kind, those close together as one circle with their number. A tap on a pin
- * opens it, one on a circle moves to what is in it.
+ * Draws the spots as pins with the sign of their kind, those close together as one circle with their number, and their
+ * routes under the pins, dashed when they are not exact. A tap on a pin or a route opens it, one on a circle moves to what is
+ * in it.
  */
-export function showSpots(container: HTMLElement, first: SpotPlace[], onOpen: (id: string) => void, onFailed: () => void): SpotsOnMap {
+export function showSpots(container: HTMLElement, first: SpotPlace[], firstMarked: string | null, onOpen: (id: string) => void, onFailed: () => void): SpotsOnMap {
   // the names under the pins stay above the credit, too
   const fit = { padding: { ...LOW_FIT.padding, bottom: 104 }, maxZoom: 10 };
   const LAYERS = ['spot-groups', 'spots'];
+  const LINES = ['spot-routes', 'spot-routes-rough'];
   let spots = first;
-  const placesOf = () => spots.map((s): Coordinate => [s.longitude, s.latitude]);
+  let marked = firstMarked;
+  const placesOf = () => spots.flatMap((s): Coordinate[] => [[s.longitude, s.latitude], ...(s.route?.lines.flat() ?? [])]);
   const map = mapOf(container, placesOf(), onFailed, { fit });
   if (map === null) return { draw: () => {}, remove: () => {} };
 
@@ -400,7 +407,36 @@ export function showSpots(container: HTMLElement, first: SpotPlace[], onOpen: (i
     type: 'FeatureCollection' as const,
     features: spots.map((s) => ({ type: 'Feature' as const, properties: { id: s.id, name: s.name, image: image(s) }, geometry: { type: 'Point' as const, coordinates: [s.longitude, s.latitude] } })),
   });
+  const lineData = () => ({
+    type: 'FeatureCollection' as const,
+    features: spots.flatMap(({ id, been, route }) =>
+      route === null ? [] : [{ type: 'Feature' as const, properties: { id, been, isExact: route.isExact, isMarked: id === marked }, geometry: { type: 'MultiLineString' as const, coordinates: route.lines } }],
+    ),
+  });
   map.on('load', () => {
+    map.addSource('spot-routes', { type: 'geojson', data: lineData() });
+    const names = firstName(map);
+    const ifMarked = <T extends string | number>(yes: T, no: T | ExpressionSpecification): ExpressionSpecification => ['case', ['get', 'isMarked'], yes, no];
+    for (const [i, layer] of LINES.entries()) {
+      const isRough = i === 1;
+      map.addLayer(
+        {
+          id: layer,
+          type: 'line',
+          source: 'spot-routes',
+          filter: ['==', ['get', 'isExact'], !isRough],
+          // round ends would fill the gaps between the dashes
+          layout: { 'line-join': 'round', 'line-cap': isRough ? 'butt' : 'round', 'line-sort-key': ifMarked(1, 0) },
+          paint: {
+            'line-color': ifMarked('#fff', KINDS.ROUTE.color),
+            'line-opacity': ifMarked(1, ['case', ['get', 'been'], 0.4, 0.9]),
+            'line-width': ['interpolate', ['linear'], ['zoom'], 5, ifMarked(3, 2), 13, ifMarked(6, 4)],
+            ...(isRough && { 'line-dasharray': [2.5, 1.5] }),
+          },
+        },
+        names,
+      );
+    }
     for (const kind of Object.keys(KINDS) as SpotKind[]) {
       for (const been of [false, true]) map.addImage(been ? `${kind} been` : kind, pin(kind, been), { pixelRatio: 2 });
     }
@@ -450,20 +486,29 @@ export function showSpots(container: HTMLElement, first: SpotPlace[], onOpen: (i
         return [{ center, properties, away: Math.hypot(at.x - x, at.y - y) }];
       })
       .sort((a, b) => a.away - b.away);
-    if (nearest === undefined) return;
+    if (nearest === undefined) {
+      // a finger is wider than a line, too: the one nearest to its middle
+      for (const reach of [1, 4, 9]) {
+        const [line] = map.queryRenderedFeatures([[x - reach, y - reach], [x + reach, y + reach]], { layers: LINES });
+        if (line !== undefined) return onOpen(String(line.properties.id));
+      }
+      return;
+    }
     const { center, properties } = nearest;
     if (properties.cluster_id === undefined) return onOpen(String(properties.id));
     // it fails when the spots changed meanwhile: then there is nothing to move to
     void map.getSource<GeoJSONSource>('spots')?.getClusterExpansionZoom(properties.cluster_id).then((zoom) => map.easeTo({ center, zoom }), () => undefined);
   });
-  for (const layer of LAYERS) {
+  for (const layer of [...LAYERS, ...LINES]) {
     map.on('mouseenter', layer, () => void (map.getCanvas().style.cursor = 'pointer'));
     map.on('mouseleave', layer, () => void (map.getCanvas().style.cursor = ''));
   }
 
   return {
-    draw: (next, isMoving) => {
+    draw: (next, nextMarked, isMoving) => {
       spots = next;
+      marked = nextMarked;
+      map.getSource<GeoJSONSource>('spot-routes')?.setData(lineData());
       map.getSource<GeoJSONSource>('spots')?.setData(data());
       if (isMoving && spots.length > 0) map.fitBounds(boundsOf(placesOf()), { ...fit, duration: 600 });
     },

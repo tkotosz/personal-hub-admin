@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { Spot, SpotReference } from './api.ts';
-import { aboutSpot, addressOf, changesOf, countryChoices, filtersOf, googleMapsLink, kindChoices, linksText, matching, referenceLabel, siteName, webAddress } from './spots.ts';
+import { aboutSpot, addressOf, changesOf, countryChoices, filtersOf, googleMapsLink, kindChoices, linksText, matching, matchingAround, referenceLabel, siteName } from './spots.ts';
 
 const reference = (more: Partial<SpotReference> = {}): SpotReference => ({ id: 'r1', url: 'https://www.youtube.com/watch?v=made-up', title: 'A walk', site: 'youtube', addedAt: '2026-12-01T10:00:00Z', ...more });
 const spot = (id: string, more: Partial<Spot> = {}): Spot => ({
-  id, name: id, kind: 'WATERFALL', latitude: 45.5, longitude: -5.25, countryCode: 'FR', countryName: 'France', note: null, been: false, references: [], savedAt: '2026-12-01T10:00:00Z', ...more,
+  id, name: id, kind: 'WATERFALL', latitude: 45.5, longitude: -5.25, countryCode: 'FR', countryName: 'France', note: null, been: false, references: [], route: null, savedAt: '2026-12-01T10:00:00Z', ...more,
 });
 const SPOTS = [
   spot('falls'),
@@ -13,20 +13,20 @@ const SPOTS = [
   spot('reef', { countryCode: null, countryName: null, kind: 'ACTIVITY' }),
   spot('cave', { countryCode: 'NZ', countryName: 'New Zealand', kind: 'CAVE' }),
 ];
-const LEFT = { show: 'left', country: null, kind: null } as const;
+const LEFT = { show: 'left', country: null, kind: null, near: null, within: 50 } as const;
 const ids = (spots: Spot[]) => spots.map((s) => s.id);
 const filters = (query: string) => filtersOf(new URLSearchParams(query));
 
 describe('the filters', () => {
   it('are read from the address and written to it', () => {
     expect(filters('')).toEqual(LEFT);
-    for (const query of ['show=been', 'show=all&country=FR&kind=waterfall', 'country=none']) expect(addressOf(filters(query))).toBe(`/places?${query}`);
+    for (const query of ['show=been', 'show=all&country=FR&kind=waterfall', 'country=none', 'kind=route&near=falls&within=100', 'near=falls']) expect(addressOf(filters(query))).toBe(`/places?${query}`);
     expect(addressOf(LEFT)).toBe('/places');
     expect(addressOf({ ...LEFT, country: 'FR' }, 'falls')).toBe('/places?country=FR&place=falls');
   });
 
   it('leave out what the address says wrong', () => {
-    expect(filters('show=never&country=France&kind=volcano')).toEqual(LEFT);
+    expect(filters('show=never&country=France&kind=volcano&near=&within=7')).toEqual(LEFT);
   });
 
   it('let through what is left, been or all, of a country and a kind', () => {
@@ -35,6 +35,11 @@ describe('the filters', () => {
     expect(matching(SPOTS, { ...LEFT, show: 'all' })).toHaveLength(5);
     expect(ids(matching(SPOTS, { ...LEFT, country: 'FR', kind: 'GORGE' }))).toEqual(['gorge']);
     expect(ids(matching(SPOTS, { ...LEFT, country: 'none' }))).toEqual(['reef']);
+  });
+
+  it('never take away the spot it looks around', () => {
+    expect(ids(matchingAround(SPOTS[2], [SPOTS[1], SPOTS[0]], { ...LEFT, near: 'pool' }))).toEqual(['pool', 'gorge', 'falls']);
+    expect(ids(matchingAround(SPOTS[2], [SPOTS[1], SPOTS[0]], { ...LEFT, near: 'pool', kind: 'GORGE' }))).toEqual(['pool', 'gorge']);
   });
 
   it('offer the countries there are, by name, those without one last', () => {
@@ -52,6 +57,7 @@ describe('the words', () => {
   it('say what a spot is', () => {
     expect(aboutSpot(SPOTS[0])).toBe('Waterfall · France');
     expect(aboutSpot(SPOTS[3])).toBe('Something to do');
+    expect(aboutSpot(spot('ride', { kind: 'ROUTE', route: { isExact: true, meters: 34_200, lines: [] } }))).toBe('Route · France · 34 km');
     expect([1, 2].map(linksText)).toEqual(['1 link', '2 links']);
     expect(googleMapsLink(SPOTS[0])).toBe('https://www.google.com/maps/search/?api=1&query=45.5,-5.25');
   });
@@ -61,14 +67,6 @@ describe('the words', () => {
     expect(referenceLabel(reference({ title: ' ' }))).toBe('YouTube');
     expect(referenceLabel(reference({ title: null, site: 'tiktok' }))).toBe('TikTok');
     expect(siteName('www.example.com')).toBe('example.com');
-  });
-});
-
-describe('a link', () => {
-  it('is only an address of the web', () => {
-    expect(webAddress('https://example.com/a')).toBe('https://example.com/a');
-    expect(webAddress('http://example.com')).toBe('http://example.com');
-    for (const url of ['javascript:alert(1)', ' JavaScript:alert(1)', 'data:text/html,x', 'ftp://example.com', 'example.com', '']) expect(webAddress(url), url).toBeNull();
   });
 });
 

@@ -324,10 +324,18 @@ corrections. Explore, which shows where the owner has been, knows nothing of the
 - **Every spot is loaded at once** and filtered on the device (`spots.ts`): still to visit, been or all, a country, a kind. The
   filters are in the address, and so is an opened spot (`&place=<id>`), so Back closes its card. `/places?place=<id>` is its
   address for links from elsewhere, whatever the filters.
+- **A route** is a spot with a line (`Spot.route`), of the kind `ROUTE` or any other; the spot is at its start. One that is not exact
+  goes straight from place to place: it is dashed, and its length is the least it can be ("over 230 km").
+- **What is near** (`spotsNear`) is measured by the service, from line to line; `nearText` in `near.ts` makes a sentence of its
+  numbers. A card asks for it when it opens (50 km). `?near=<id>&within=100` shows only one spot and those near it, on the
+  map and in the list; the other filters choose among these. A card opened from another card goes back to it, Close to the list.
+- **GPX files** are read and written on the device (`gpx.ts`), without a library: the service only gets and gives encoded lines.
+  One with very many points is made simpler before it is sent. Addresses of files are for agents, not for this page.
 - **The map** (`showSpots` in `trackMap.ts`) has a pin per spot with the sign of its kind (`kinds.ts`, the same in the list);
-  alike kinds share a color. Pins close together are one circle with their number. It moves when the filters change, not when a
-  spot does.
-- **Links** come from outside: only an address with `http` or `https` becomes one (`webAddress`).
+  alike kinds share a color. Pins close together are one circle with their number. The routes lie under them, also under a circle,
+  and open with a tap. It moves when the filters change, not when a spot does, and shows whole routes.
+- **Links** come from outside: only an address with `http` or `https` becomes one (`webAddress` in `src/ui/links.ts`), in
+  a note too (`textParts`).
 - **The widget** `explore.spots` counts those still to visit and lists the last saved.
 
 ## Wornways: the video editor
