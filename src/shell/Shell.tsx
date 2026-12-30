@@ -35,6 +35,7 @@ import { SharesPage } from '../shares/SharesPage.tsx';
 import { ErrorNote } from '../ui/parts.tsx';
 import { SpotsPage } from '../spots/SpotsPage.tsx';
 import { SummitsPage } from '../summits/SummitsPage.tsx';
+import { TripsPage } from '../trips/TripsPage.tsx';
 import { VideosPage } from '../videos/VideosPage.tsx';
 import { WeatherPage } from '../weather/WeatherPage.tsx';
 import { AppsPage } from './AppsPage.tsx';
@@ -47,6 +48,8 @@ const DecisionsPage = lazy(() => import('../decisions/DecisionsPage.tsx'));
 const SeasonPage = lazy(() => import('../anime/SeasonPage.tsx'));
 const LunchPage = lazy(() => import('../lunch/LunchPage.tsx'));
 const BasePage = lazy(() => import('../base/BasePage.tsx'));
+// it brings the page's own styles
+const TripPage = lazy(() => import('../trips/TripPage.tsx'));
 const WornwaysPage = lazy(() => import('../wornways/WornwaysPage.tsx'));
 // on its own: it brings the barcode library
 const CouponPages = lazy(() => import('../brain/CouponPages.tsx'));
@@ -202,6 +205,14 @@ export function Shell({ token, profile, onSignOut, onSessionExpired }: Props) {
       </AvailableContext.Provider>
     );
   }
+  const trip = /^\/trips\/([^/]+)$/.exec(path)?.[1];
+  if (trip !== undefined) {
+    return (
+      <AvailableContext.Provider value={available}>
+        <Suspense fallback={<main className="centered muted">Loading the trip…</main>}><TripPage key={trip} {...page} id={decodeURIComponent(trip)} /></Suspense>
+      </AvailableContext.Provider>
+    );
+  }
   const place = path === '/' ? 'home' : path === '/search' ? 'search' : path === '/notifications' ? 'notifications' : 'apps';
   const name = profile.name ?? null;
   const initials = (profile.name ?? profile.email ?? '?')
@@ -292,6 +303,7 @@ function Page({ page, name, onEditing }: { page: PageProps; name: string | null;
   if (path === '/activities/map') return <RoutesPage {...page} />;
   if (path === '/summits') return <SummitsPage {...page} />;
   if (path === '/explore' || path.startsWith('/explore/')) return <ExplorePages {...page} />;
+  if (path === '/trips') return <TripsPage {...page} />;
   if (path === '/places') return <SpotsPage {...page} />;
   if (isHealthPath(path)) return <HealthPage {...page} />;
   if (isFoodPath(path)) return <FoodPage {...page} />;

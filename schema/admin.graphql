@@ -1021,6 +1021,11 @@ type Query {
   """
   syncExports(first: Int = 20, after: String, source: String): SyncExportConnection!
   """
+  The one that began last first.
+  """
+  trips: [TripSummary!]!
+  trip(id: ID!): Trip
+  """
   The followed places in the owner's order, each with its forecast.
   """
   weatherPlaces: [WeatherPlace!]!
@@ -1596,6 +1601,12 @@ type Mutation {
   """
   importPhotos(input: ImportPhotosInput!): PhotoImportPayload!
   """
+  Asks for the large pictures of photos (`Photo.large`). They are made in the background, a few seconds each. A
+  photo whose file is not in the hub's files yet gets its picture once an import brought it. One that has a
+  picture keeps it; one no picture could be made of is tried again.
+  """
+  makeLargePictures(input: MakeLargePicturesInput!): LargePicturesPayload!
+  """
   Keeps the document under the key, replacing what was there.
   """
   savePreferences(key: String!, document: JSON!): SavePreferencesPayload!
@@ -1643,6 +1654,28 @@ type Mutation {
   Fetches a source now, whether it is on or not; Goodreads and IMDb exports, discovery scans, YouTube checks, TMDB refreshes, the Hungarian cinema schedule, Teletál's menus and the sources anime, movies and manga are queued.
   """
   fetchSyncSource(id: ID!): FetchSyncSourcePayload!
+  """
+  A trip needs a name and its days. The hub finds the activities and suggests photos.
+  """
+  createTrip(input: CreateTripInput!): TripPayload!
+  changeTrip(input: ChangeTripInput!): TripPayload!
+  """
+  The title or the note of a day.
+  """
+  changeTripDay(input: ChangeTripDayInput!): TripPayload!
+  """
+  Which photos of a day are on the page.
+  """
+  chooseTripPhotos(input: ChooseTripPhotosInput!): TripPayload!
+  captionTripPhoto(input: CaptionTripPhotoInput!): TripPayload!
+  """
+  Takes an activity of the trip's days out of the trip, or puts it back. The activity itself does not change.
+  """
+  leaveOutTripActivity(input: LeaveOutTripActivityInput!): TripPayload!
+  """
+  Removes a trip with all that was written about it. Activities and photos stay where they are.
+  """
+  removeTrip(id: ID!): RemoveTripPayload!
   """
   Follows the weather of one more place, after the others; at most 10.
   """
@@ -5611,6 +5644,11 @@ type Photo {
   A small picture of it: WebP in Base64, its longer side at most 400 pixels. Null when none could be made.
   """
   thumbnail: String
+  """
+  A large picture of it: WebP, its longer side at most 1600 pixels, without where it was taken; of a video, a
+  moment of it. Null until `makeLargePictures` asked for it and it is made, and when none could be made.
+  """
+  large: File
 }
 
 type PhotoConnection {
@@ -5692,6 +5730,14 @@ type PhotoImport {
 
 type PhotoImportPayload {
   import: PhotoImport
+  userErrors: [UserError!]!
+}
+
+type LargePicturesPayload {
+  """
+  The photos asked for. Empty when there is a user error: then nothing was asked for.
+  """
+  photos: [Photo!]!
   userErrors: [UserError!]!
 }
 
@@ -6477,6 +6523,306 @@ type SyncDiscoveryStats {
   changes: Int!
   seconds: Int!
   scans: Int!
+}
+
+"""
+A trip in the list of them.
+"""
+type TripSummary {
+  id: ID!
+  name: String!
+  """
+  Its first day, such as 2026-05-01.
+  """
+  from: String!
+  """
+  Its last day.
+  """
+  to: String!
+  """
+  Null when none of its photos is shown.
+  """
+  cover: TripCover
+}
+
+type TripCover {
+  """
+  WebP in Base64, its longer side at most 400 pixels.
+  """
+  thumbnail: String
+  """
+  Its longer side at most 1600 pixels. Null until it is made.
+  """
+  large: File
+}
+
+"""
+A trip of one or more days with everything its page shows: what the owner wrote and chose, and what the activities and
+the photos of its days say.
+"""
+type Trip {
+  id: ID!
+  name: String!
+  """
+  Its first day, such as 2026-05-01.
+  """
+  from: String!
+  """
+  Its last day.
+  """
+  to: String!
+  """
+  The one its days are in, such as Europe/London.
+  """
+  timeZone: String!
+  """
+  What the owner wrote about it.
+  """
+  text: String
+  """
+  The one the owner chose, else one from the middle of the trip. Null when none of its photos is shown.
+  """
+  cover: TripPhoto
+  days: [TripDay!]!
+  distanceMeters: Float!
+  """
+  Elapsed time of its activities.
+  """
+  durationSeconds: Int!
+  elevationGainMeters: Float!
+  """
+  Towns the owner was never in before.
+  """
+  newTownCount: Int!
+  """
+  Peaks and passes the owner had not reached before.
+  """
+  newSummitCount: Int!
+}
+
+type TripDay {
+  """
+  1 is the first day.
+  """
+  number: Int!
+  """
+  Such as 2026-05-01.
+  """
+  day: String!
+  """
+  Its midnight in the trip's time zone: with `endsAt`, for everything taken or started on it.
+  """
+  startsAt: DateTime!
+  """
+  The next midnight, no longer part of it.
+  """
+  endsAt: DateTime!
+  """
+  What the owner called it, else the name of its longest activity. Null for a day without either.
+  """
+  title: String
+  """
+  What the owner called it.
+  """
+  ownTitle: String
+  """
+  What the owner wrote about it.
+  """
+  note: String
+  """
+  Those that started on it, the first one first, without virtual ones and those left out.
+  """
+  activities: [TripActivity!]!
+  """
+  Activities of the day the owner took out of the trip.
+  """
+  leftOut: [TripLeftOut!]!
+  """
+  The sport of its longest activity (Garmin's activity type key). Null for a day without one.
+  """
+  sport: String
+  """
+  All its activities together.
+  """
+  distanceMeters: Float!
+  """
+  Elapsed time of its activities.
+  """
+  durationSeconds: Int!
+  elevationGainMeters: Float!
+  """
+  Of its longest activity. Null for a day without one, and until it is known.
+  """
+  weather: TripWeather
+  """
+  In the order they were reached.
+  """
+  towns: [TripTown!]!
+  """
+  In the order they were reached.
+  """
+  summits: [TripSummit!]!
+  """
+  Those on the page, in the order they were taken.
+  """
+  photos: [TripPhoto!]!
+  """
+  All that were taken on it.
+  """
+  photoCount: Int!
+  """
+  Whether the owner chose the photos. Until then the hub suggests some, again whenever new ones came.
+  """
+  arePhotosChosen: Boolean!
+}
+
+type TripActivity {
+  """
+  Of the activity in the service activities.
+  """
+  id: ID!
+  """
+  Garmin's activity type key: cycling, running, walking, hiking, …
+  """
+  sport: String!
+  name: String!
+  startedAt: DateTime!
+  """
+  Elapsed time.
+  """
+  durationSeconds: Int!
+  distanceMeters: Float!
+  elevationGainMeters: Float
+  """
+  Lines in Google's encoded polyline format (5 decimals, latitude first). Empty without positions.
+  """
+  route: [String!]!
+  """
+  Meters above sea level at 100 places, the same distance apart, from its start to its end. Empty when they are not known.
+  """
+  heights: [Int!]!
+}
+
+type TripLeftOut {
+  id: ID!
+  sport: String!
+  name: String!
+  distanceMeters: Float!
+}
+
+"""
+The weather of an activity. The data is from Open-Meteo (CC BY 4.0): whoever shows it names it.
+"""
+type TripWeather {
+  temperatureCelsius: Float!
+  lowestCelsius: Float!
+  highestCelsius: Float!
+  feelsLikeCelsius: Float!
+  sky: Sky!
+  """
+  Whether the sun was up for half of it or more.
+  """
+  daylight: Boolean!
+  wind: TripWind!
+}
+
+type TripWind {
+  metersPerSecond: Float!
+  """
+  The strongest gust.
+  """
+  gustsMetersPerSecond: Float!
+  """
+  Where it came from: 0 is north, 90 east.
+  """
+  directionDegrees: Int!
+}
+
+"""
+The data is from OpenStreetMap (ODbL): whoever shows it names '© OpenStreetMap contributors'.
+"""
+type TripTown {
+  name: String!
+  """
+  ISO code of its country.
+  """
+  country: String!
+  """
+  Whether the owner was never in it before.
+  """
+  isFirst: Boolean!
+}
+
+"""
+A peak or a pass. The data is from OpenStreetMap (ODbL): whoever shows it names '© OpenStreetMap contributors'.
+"""
+type TripSummit {
+  name: String!
+  isPass: Boolean!
+  """
+  Meters above sea level; null when OpenStreetMap does not say.
+  """
+  elevationMeters: Int
+  latitude: Float!
+  longitude: Float!
+  """
+  Whether the owner had not reached it before.
+  """
+  isFirst: Boolean!
+}
+
+"""
+A photo or a video on the page.
+"""
+type TripPhoto {
+  """
+  Of the photo in the service photos.
+  """
+  id: ID!
+  takenAt: DateTime!
+  isVideo: Boolean!
+  """
+  What the owner wrote under it.
+  """
+  caption: String
+  """
+  Where it was taken or, when it does not say, where the activity was then. Null when neither is known.
+  """
+  position: TripPosition
+  """
+  In pixels, as shown (turned upright).
+  """
+  width: Int
+  height: Int
+  """
+  WebP in Base64, its longer side at most 400 pixels. Null when none could be made.
+  """
+  thumbnail: String
+  """
+  Its longer side at most 1600 pixels. Null until it is made.
+  """
+  large: File
+}
+
+"""
+In degrees.
+"""
+type TripPosition {
+  latitude: Float!
+  longitude: Float!
+}
+
+type TripPayload {
+  """
+  As it is now. Null when there is a user error: then nothing changed.
+  """
+  trip: Trip
+  userErrors: [UserError!]!
+}
+
+type RemoveTripPayload {
+  removedId: ID
+  userErrors: [UserError!]!
 }
 
 """
@@ -9514,6 +9860,13 @@ input ImportPhotosInput {
   deletesTakeout: Boolean! = false
 }
 
+input MakeLargePicturesInput {
+  """
+  At most 50.
+  """
+  photoIds: [ID!]!
+}
+
 input CreateShareInput {
   fileId: ID!
   """
@@ -9597,6 +9950,93 @@ input ChooseSyncStoryInput {
   Null takes back what was done before.
   """
   choice: SyncStoryChoice
+}
+
+input CreateTripInput {
+  """
+  1 to 120 characters.
+  """
+  name: String!
+  """
+  Its first day, such as 2026-05-01.
+  """
+  from: String!
+  """
+  Its last day; a trip has at most 60.
+  """
+  to: String!
+  """
+  The one its days are in, such as Europe/London.
+  """
+  timeZone: String!
+}
+
+"""
+What is left out stays as it is.
+"""
+input ChangeTripInput {
+  id: ID!
+  name: String
+  from: String
+  to: String
+  """
+  What was suggested for its days is suggested again.
+  """
+  timeZone: String
+  """
+  An empty text takes it away.
+  """
+  text: String
+  """
+  One of the photos on its page.
+  """
+  coverPhotoId: ID
+}
+
+"""
+What is left out stays as it is; an empty text takes it away.
+"""
+input ChangeTripDayInput {
+  tripId: ID!
+  """
+  Such as 2026-05-01.
+  """
+  day: String!
+  title: String
+  note: String
+}
+
+input ChooseTripPhotosInput {
+  tripId: ID!
+  """
+  Such as 2026-05-01.
+  """
+  day: String!
+  """
+  All that are shown on it, taken on that day; at most 50. None: it shows no photos.
+  """
+  photoIds: [ID!]!
+}
+
+input CaptionTripPhotoInput {
+  tripId: ID!
+  """
+  One of the photos on its page.
+  """
+  photoId: ID!
+  """
+  An empty text takes it away.
+  """
+  caption: String!
+}
+
+input LeaveOutTripActivityInput {
+  tripId: ID!
+  activityId: ID!
+  """
+  False: it is part of the trip again.
+  """
+  leftOut: Boolean! = true
 }
 
 input AddWeatherPlaceInput {

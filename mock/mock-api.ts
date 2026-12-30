@@ -36,6 +36,8 @@ import { journalActivity, journalEvents, pastServiceProblems, serviceStates } fr
 import { activityOverview } from './activities.ts';
 import { activityTowns, exploreMutations, exploreQueries, exploreTypes } from './explore.ts';
 import { spotMutations, spotQueries } from './spots.ts';
+import { thumbnails } from './thumbnails.ts';
+import { photosOfTripDay, tripMutations, tripPicture, tripQueries } from './trips.ts';
 import { editorActivities, trackFile } from './wornways.ts';
 import editor from '@tkotosz/wornways-embed/package.json' with { type: 'json' };
 import { activitySummits, peaks, summits, summitsStatus } from './summits.ts';
@@ -184,18 +186,12 @@ function discoveries() {
   });
 }
 
-
-/** Small gradients, standing in for the photos' thumbnails. */
-const thumbnails = [
-  'UklGRnIAAABXRUJQVlA4IGYAAADQBACdASooAB4APrVIokq/pCMhsBVaq/AWiWQAxPV/oRK2x7pqC7Jt29QPWGwTwAD+cZaJ9L08fklbSFNM/cx2Je4uY+DkmOAiT3xLD+D+flP0onp69S4jPJLQEu/PmfnqpKOJwAA=',
-  'UklGRlwAAABXRUJQVlA4IFAAAADQAwCdASooAB4APrVOo0snJCMhpWzI4BaJZwDLaAtzmArJexF3l4AA/s06osaQh8GyRTbcZc28Xmq8Kom63kn7a4bvvI68naSlfYedowAAAA==',
-  'UklGRmgAAABXRUJQVlA4IFwAAABQBACdASooAB4APrVMo0qnJCOhqrgMAOAWiWMAyNQLM5gNfiwdNb1Mmy0AAP64yiifbqBP5HYQ3YYYTVmCFbeFUTdXn65Wy23KWVrvdX2kKoktDrlqY6nSYECgAA==',
-];
-
 type PhotoFilter = { from?: string; to?: string; person?: string; text?: string; kind?: string };
 
 /** 70 photos up to the filter's end (or now), an hour apart (closer when the filter is shorter); every seventh is a video, one has no thumbnail. */
 function photos(_: unknown, { first, after, filter }: { first: number; after?: string; filter?: PhotoFilter }) {
+  const ofTrip = photosOfTripDay(filter?.from);
+  if (ofTrip !== null) return paged(ofTrip, first, after);
   const end = Date.parse(filter?.to ?? NOW());
   const apart = Math.min(3600000, (end - Date.parse(filter?.from ?? '2020-01-01')) / 71);
   const rows = Array.from({ length: 70 }, (_, i) => ({
@@ -467,6 +463,7 @@ function mockSchema(): GraphQLSchema {
         ...weatherQueries,
         ...exploreQueries,
         ...spotQueries,
+        ...tripQueries,
         summits,
         peaks,
         summitsStatus,
@@ -615,6 +612,7 @@ function mockSchema(): GraphQLSchema {
         ...weatherMutations,
         ...exploreMutations,
         ...spotMutations,
+        ...tripMutations,
         ...food.mutations,
       },
     }),
@@ -986,6 +984,11 @@ export function mockApi(): Plugin {
           // As the service: `If-None-Match: *` refuses to replace a file. One named taken.txt is always there.
           if (request.headers['if-none-match'] === '*' && url.pathname.endsWith('/taken.txt')) return json(response, { error: 'precondition_failed', message: 'There is a file.' }, 412);
           return json(response, madeUpFile(decodeURIComponent(url.pathname.slice('/files/'.length))), 201);
+        }
+        const picture = tripPicture(url.pathname);
+        if (picture !== null) {
+          response.writeHead(200, { 'content-type': 'image/svg+xml' }).end(picture);
+          return;
         }
         const recorded = trackFile(url.pathname);
         if (recorded !== null) {

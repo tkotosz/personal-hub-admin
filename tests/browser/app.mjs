@@ -21,6 +21,9 @@ const EMPTY_STYLE = JSON.stringify({ version: 8, sources: {}, layers: [{ id: 'gr
 /** The pages outside the shell: they have a close button instead of the account's. */
 const FULL_SCREEN = { '/morning': 'Close Daybreak', '/mail/sort': 'Close nilmail', '/lunch': 'Tálválogató bezárása', '/base': 'Close Base', '/wornways': 'Close and go back to Personal Hub' };
 
+/** What every page has once the app is open: a trip has its own bar instead of the shell. */
+const landmark = (address) => (/^\/trips\/./.test(address) ? ['navigation', { name: 'Trip' }] : ['button', { name: FULL_SCREEN[address] ?? 'Account' }]);
+
 /** Waits for the mock server (started next to the tests) to answer. */
 async function serverUp() {
   for (let tries = 0; tries < 120; tries++) {
@@ -69,7 +72,7 @@ export async function openApp(t, { viewport = PHONE, session = randomUUID(), fai
   await page.goto(APP + path);
   const [address] = path.split('?');
   // Wornways is an app of its own, in a frame.
-  await (address === '/wornways' ? page.frameLocator('iframe') : page).getByRole('button', { name: FULL_SCREEN[address] ?? 'Account' }).waitFor();
+  await (address === '/wornways' ? page.frameLocator('iframe') : page).getByRole(...landmark(address)).waitFor();
   await page.waitForLoadState('networkidle');
   return page;
 }

@@ -338,6 +338,27 @@ corrections. Explore, which shows where the owner has been, knows nothing of the
   a note too (`textParts`).
 - **The widget** `explore.spots` counts those still to visit and lists the last saved.
 
+## Trips
+
+`/trips` (`src/trips/`) lists the owner's trips, and `/trips/<id>` is one of them: its days with notes, photos, numbers, weather, new
+towns and new summits, beside one map. The page is outside the shell, so on a phone the map has the room. The service `trips` keeps
+what the owner wrote and chose and puts the rest together from the activities and the photos: one query brings the whole page.
+
+- **For a guest, too.** `TripView` draws a trip from its data and a way to load large pictures, and nothing else: whatever only the
+  owner has comes in as `tools`, null for everyone else. `TripPage` is the owner's: it loads the trip and saves changes.
+- **Two layouts.** On a phone the map stays on top and the days go by under it; from 900 px the days are on the left and the
+  map on the right. The strip with the heights has a part for each day and is the way to it.
+- **The day that is read** (`useReading.ts`) is the last one whose top is above a line in the window. The line goes to the bottom with
+  the end of the page, else the last short days would never get their turn. The days passed on the way to one that was tapped don't count.
+- **The map** (`showTrip` in `tripMap.ts`) shows every route, and the day that is read stands out. Numbers, summits and photos are
+  elements over it: numbers that would cover each other stand side by side, and photos close together are one with their number.
+- **Pictures.** The small ones (400 pixels) come with the trip. A large one is a file of its own, loaded when it comes near the
+  screen and kept while the page is open (`pictures.tsx`). Until the hub has it the small one stays.
+- **Changes** bring back only what they change: words without the days, other photos or dates with the whole trip. `keep` of `useKept`
+  puts them into the answer the page has.
+- **What lies over the page** (`useOver.ts`: the photos, the forms) adds a step to the browser's history, so the phone's Back closes
+  it. The picker saves its choice however it is closed, and a day's words that were not saved are there when its form opens again.
+
 ## Wornways: the video editor
 
 `/wornways` (`src/wornways/`) is the web app of [Wornways](https://github.com/tkotosz/wornways), full screen, with the hub's
