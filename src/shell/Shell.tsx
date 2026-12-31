@@ -4,6 +4,7 @@ import { DecisionPages } from '../decisions/DecisionPages.tsx';
 import { graphql, SessionExpired } from '../api.ts';
 import { AvailableContext, loadAvailable, type Available } from '../available.ts';
 import { ActivitiesPage } from '../activities/ActivitiesPage.tsx';
+import { AdventuresPage } from '../adventures/AdventuresPage.tsx';
 import { AutomationsPage } from '../automations/AutomationsPage.tsx';
 import { ReminderPages } from '../automations/ReminderPages.tsx';
 import { RemindersPage } from '../automations/RemindersPage.tsx';
@@ -35,7 +36,6 @@ import { SearchPage } from '../search/SearchPage.tsx';
 import { ShareScreen } from '../share/ShareScreen.tsx';
 import { SharesPage } from '../shares/SharesPage.tsx';
 import { ErrorNote } from '../ui/parts.tsx';
-import { TripsPage } from '../trips/TripsPage.tsx';
 import { VideosPage } from '../videos/VideosPage.tsx';
 import { WeatherPage } from '../weather/WeatherPage.tsx';
 import { AppsPage } from './AppsPage.tsx';
@@ -48,8 +48,9 @@ const DecisionsPage = lazy(() => import('../decisions/DecisionsPage.tsx'));
 const SeasonPage = lazy(() => import('../anime/SeasonPage.tsx'));
 const LunchPage = lazy(() => import('../lunch/LunchPage.tsx'));
 const BasePage = lazy(() => import('../base/BasePage.tsx'));
-// it brings the page's own styles
+// they bring the pages' own styles
 const TripPage = lazy(() => import('../trips/TripPage.tsx'));
+const TrailPage = lazy(() => import('../trails/TrailPage.tsx'));
 const WornwaysPage = lazy(() => import('../wornways/WornwaysPage.tsx'));
 // on its own: it brings the barcode library
 const CouponPages = lazy(() => import('../brain/CouponPages.tsx'));
@@ -219,6 +220,14 @@ export function Shell({ token, profile, onSignOut, onSessionExpired }: Props) {
       </AvailableContext.Provider>
     );
   }
+  const trail = /^\/trails\/([^/]+)$/.exec(path)?.[1];
+  if (trail !== undefined) {
+    return (
+      <AvailableContext.Provider value={available}>
+        <Suspense fallback={<main className="centered muted">Loading the trail…</main>}><TrailPage key={trail} {...page} id={decodeURIComponent(trail)} /></Suspense>
+      </AvailableContext.Provider>
+    );
+  }
   const place = path === '/' ? 'home' : path === '/search' ? 'search' : path === '/notifications' ? 'notifications' : 'apps';
   const name = profile.name ?? null;
   const initials = (profile.name ?? profile.email ?? '?')
@@ -307,7 +316,7 @@ function Page({ page, name, onEditing }: { page: PageProps; name: string | null;
   if (path === '/notifications') return <NotificationsPage {...page} />;
   if (path === '/activities') return <ActivitiesPage {...page} />;
   if (isOnMap(path)) return <MapPage {...page} />;
-  if (path === '/trips') return <TripsPage {...page} />;
+  if (path === '/adventures') return <AdventuresPage {...page} />;
   if (isHealthPath(path)) return <HealthPage {...page} />;
   if (isFoodPath(path)) return <FoodPage {...page} />;
   if (path === '/weather') return <WeatherPage {...page} />;

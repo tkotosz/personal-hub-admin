@@ -136,6 +136,12 @@ function tripsOf(session: string): Trip[] {
   kept.set(session, own);
   return own;
 }
+/** The trips as the list of adventures has them. */
+export const tripAdventures = (session: string) => tripsOf(session).map((trip) => {
+  const { id, name, from, to, cover, isShared } = shown(trip, '');
+  const today = new Date().toISOString().slice(0, 10);
+  return { id, name, trail: null, from: from as string | null, to: to as string | null, state: from > today ? 'PLANNED' : to < today ? 'FINISHED' : 'ONGOING', cover, isShared };
+});
 /** Puts what `to` makes of the trip in its place, unless there is a problem. */
 function change({ session, origin }: Context, id: string, to: (trip: Trip) => Trip | Problem) {
   const trips = tripsOf(session);

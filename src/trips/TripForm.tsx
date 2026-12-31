@@ -8,7 +8,6 @@ export const ownTimeZone = (): string => Intl.DateTimeFormat().resolvedOptions()
 export function TripForm({ first, hasText, busy, action, onSave, children }: { first: TripWords; hasText: boolean; busy: boolean; action: string; onSave: (words: TripWords) => void; children?: ReactNode }) {
   const [words, setWords] = useState(first);
   const set = (more: Partial<TripWords>) => setWords((now) => ({ ...now, ...more }));
-  const zones = [...new Set([first.timeZone, ...Intl.supportedValuesOf('timeZone')])].sort();
   const save = (e: FormEvent) => {
     e.preventDefault();
     onSave(words);
@@ -30,16 +29,7 @@ export function TripForm({ first, hasText, busy, action, onSave, children }: { f
           <input type="date" value={words.to} required min={words.from} onChange={(e) => set({ to: e.target.value })} />
         </label>
       </div>
-      <label>
-        Time zone of the trip
-        <select value={words.timeZone} onChange={(e) => set({ timeZone: e.target.value })}>
-          {zones.map((zone) => (
-            <option key={zone} value={zone}>
-              {zone.replaceAll('_', ' ')}
-            </option>
-          ))}
-        </select>
-      </label>
+      <TimeZoneField label="Time zone of the trip" value={words.timeZone} onChange={(timeZone) => set({ timeZone })} />
       {hasText && (
         <label>
           About the trip
@@ -53,5 +43,22 @@ export function TripForm({ first, hasText, busy, action, onSave, children }: { f
         {children}
       </div>
     </form>
+  );
+}
+
+export function TimeZoneField({ label, value, onChange }: { label: string; value: string; onChange: (zone: string) => void }) {
+  // the browser may not know the one that was chosen elsewhere
+  const zones = [...new Set([value, ...Intl.supportedValuesOf('timeZone')])].sort();
+  return (
+    <label>
+      {label}
+      <select value={value} onChange={(e) => onChange(e.target.value)}>
+        {zones.map((zone) => (
+          <option key={zone} value={zone}>
+            {zone.replaceAll('_', ' ')}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }

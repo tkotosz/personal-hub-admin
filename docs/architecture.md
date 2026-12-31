@@ -387,11 +387,15 @@ corrections. The pages of where the owner has been know nothing of them.
   a note too (`textParts`).
 - **The widget** `explore.spots` counts those still to visit and lists the last saved.
 
-## Trips
+## Adventures: trips and trails
 
-`/trips` (`src/trips/`) lists the owner's trips, and `/trips/<id>` is one of them: its days with notes, photos, numbers, weather, new
-towns and new summits, beside one map. The page is outside the shell, so on a phone the map has the room. The service `trips` keeps
-what the owner wrote and chose and puts the rest together from the activities and the photos: one query brings the whole page.
+`/adventures` (`src/adventures/`) lists the owner's trips and trails, the latest first; `/trips`, its address before there were trails,
+leads there. The service `trips` keeps what the owner wrote and chose and puts the rest together from the activities and the photos:
+one query brings a whole page. Both pages are outside the shell, so on a phone the map has the room.
+
+### Trips
+
+`/trips/<id>` (`src/trips/`) is a trip: its days with notes, photos, numbers, weather, new towns and new summits, beside one map.
 
 - **For a guest, too.** `TripView` draws a trip from its data and a way to load large pictures, and nothing else: whatever only the
   owner has comes in as `tools`, null for everyone else. `TripPage` is the owner's: it loads the trip and saves changes.
@@ -414,6 +418,23 @@ what the owner wrote and chose and puts the rest together from the activities an
   puts them into the answer the page has.
 - **What lies over the page** (`src/ui/useOver.ts`: the photos, the forms) adds a step to the browser's history, so the phone's Back closes
   it. The picker saves its choice however it is closed, and a day's words that were not saved are there when its form opens again.
+
+### Trails
+
+`/trails/<id>` (`src/trails/`) is a long way done in many outings, in stages: how much of it is done, what comes next, and what was
+done so far. It uses the trip page's photos, picker, map pins and reading (`src/trips/`), and measures nothing by itself: which parts
+are done comes from the service.
+
+- **The line** is drawn from a GPX file: the page puts it into the hub at `trips/trails/` and gives its id to the service. Each stage
+  has points about 100 meters apart with a height each, so a point's number is its place in the stage (`way.ts`).
+- **The hub asks, the owner answers.** Activities that were on the trail are `asked` about, those that most likely were about it at the
+  top and the others folded at the end. Only a yes makes one an outing. An answer brings back everything but the line.
+- **Chapters** (`chaptersOf`) are what is told together: a stage of several outings, or several stages of one. The latest is first.
+- **The heights** (`Strip.tsx`) of the whole trail are the way around the page, below the map on a phone and at the bottom of a wide
+  screen. A stage without an outing has no chapter: the map goes there, and on a phone its row in the list comes into view.
+- **What the page is about** (`Look` in `trailMap.ts`) is one state: a stage, an activity that is asked about, or the whole trail.
+  Reading changes it; between the chapters the map stays with what was chosen there.
+- **The pace** (`paceOf`) draws on what was done so far, once the first outing is half a year ago.
 
 ## Wornways: the video editor
 

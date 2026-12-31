@@ -1,5 +1,7 @@
 import { useCallback, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { shortDay } from '../ui/days.ts';
 import { WithLinks } from '../ui/WithLinks.tsx';
+import { clock } from '../weather/words.ts';
 import type { Trip, TripPhoto } from './api.ts';
 import { Day, Facts, type DayTools } from './Day.tsx';
 import { Picture, Pictures, type LoadPicture } from './pictures.tsx';
@@ -8,7 +10,7 @@ import './trip.css';
 import { TripMap } from './TripMap.tsx';
 import { useOver } from '../ui/useOver.ts';
 import { useReading } from './useReading.ts';
-import { Viewer, type PhotoTools } from './Viewer.tsx';
+import { Viewer, type PhotoTools, type Slide } from './Viewer.tsx';
 import { spanOf, totalsOf } from './words.ts';
 
 const wide = matchMedia('(min-width: 900px)');
@@ -93,14 +95,17 @@ export function TripView({ trip, load, bar, tools }: { trip: Trip; load: LoadPic
             </main>
           </>
         )}
-        {viewed !== null && <Viewer trip={trip} ids={viewed.ids} first={viewed.first} tools={tools} onClose={closeViewer} />}
+        {viewed !== null && <Viewer of="trip" slides={slidesOf(trip, viewed.ids)} first={viewed.first} coverId={trip.cover?.id ?? null} tools={tools} onClose={closeViewer} />}
       </div>
     </Pictures>
   );
 }
 
+const slidesOf = (trip: Trip, ids: string[]): Slide[] =>
+  trip.days.flatMap((day) => day.photos.filter((p) => ids.includes(p.id)).map((photo) => ({ photo, about: `Day ${day.number}, ${shortDay(day.day)} at ${clock(photo.takenAt, trip.timeZone)}` })));
+
 /** The licenses ask for these names wherever the data is shown. */
-function Credits() {
+export function Credits() {
   const link = (href: string, text: string) => (
     <a href={href} target="_blank" rel="noreferrer">
       {text}

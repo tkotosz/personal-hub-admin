@@ -6,9 +6,11 @@ import type { PageProps } from '../shell/Shell.tsx';
 import { ErrorNote, Sheet } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
 import { captionTripPhoto, changeTrip, changeTripDay, changeTripHead, chooseTripPhotos, leaveOutTripActivity, loadTrip, removeTrip, shareTrip, stopSharingTrip, type Shown, type Trip, type TripChanges, type TripDay, type TripShared } from './api.ts';
+import { ADVENTURES, BackToAdventures } from '../adventures/Back.tsx';
 import { DayForm, forgetDraft, type DayChange } from './DayForm.tsx';
 import { ICONS } from './icons.tsx';
 import { PhotoPicker } from './PhotoPicker.tsx';
+import { Removal } from './Removal.tsx';
 import { ShareForm } from './ShareForm.tsx';
 import { TripForm, type TripWords } from './TripForm.tsx';
 import { TripView } from './TripView.tsx';
@@ -39,19 +41,9 @@ export default function TripPage({ token, id, navigate, onSessionExpired }: Page
     open(next);
   };
 
-  const toTrips = () => (history.state?.from === '/trips' ? history.back() : navigate('/trips'));
   const bar = (
     <nav className="trip-bar" aria-label="Trip">
-      <a
-        href="/trips"
-        className="trip-back"
-        onClick={(e) => {
-          e.preventDefault();
-          toTrips();
-        }}
-      >
-        {ICONS.back} Trips
-      </a>
+      <BackToAdventures navigate={navigate} />
       <span className="spacer" />
       {trip && (
         <>
@@ -102,7 +94,7 @@ export default function TripPage({ token, id, navigate, onSessionExpired }: Page
     if (await change(() => stopSharingTrip(token, id), sharing)) close();
   };
   const remove = async () => {
-    if (succeeded(await run(() => removeTrip(token, id)))) navigate('/trips');
+    if (succeeded(await run(() => removeTrip(token, id)))) navigate(ADVENTURES);
   };
 
   return (
@@ -130,7 +122,7 @@ export default function TripPage({ token, id, navigate, onSessionExpired }: Page
       {over?.what === 'trip' && (
         <Sheet title="Edit the trip" onClose={close}>
           <TripForm first={{ ...trip, text: trip.text ?? '' }} hasText busy={busy} action="Save" onSave={(words) => void saveTrip(words)}>
-            <Removal busy={busy} onRemove={() => void remove()} />
+            <Removal what="trip" busy={busy} onRemove={() => void remove()} />
           </TripForm>
           <ErrorNote message={problem} />
         </Sheet>
@@ -149,8 +141,7 @@ export default function TripPage({ token, id, navigate, onSessionExpired }: Page
       )}
       {over?.what === 'photos' && (
         <PhotoPicker
-          day={over.day}
-          timeZone={trip.timeZone}
+          of={{ title: `Photos of day ${over.day.number}`, what: 'day', startsAt: over.day.startsAt, endsAt: over.day.endsAt, timeZone: trip.timeZone, chosen: over.day.photos.map((p) => p.id), count: over.day.photoCount }}
           token={token}
           onSessionExpired={onSessionExpired}
           onDone={(ids) => {
@@ -160,27 +151,5 @@ export default function TripPage({ token, id, navigate, onSessionExpired }: Page
         />
       )}
     </>
-  );
-}
-
-function Removal({ busy, onRemove }: { busy: boolean; onRemove: () => void }) {
-  const [isAsked, setIsAsked] = useState(false);
-  if (!isAsked) {
-    return (
-      <button type="button" className="btn danger" onClick={() => setIsAsked(true)}>
-        Remove…
-      </button>
-    );
-  }
-  return (
-    <div className="confirm">
-      Remove the trip and everything written here? Activities and photos stay.
-      <button type="button" className="btn danger" disabled={busy} onClick={onRemove}>
-        Remove
-      </button>
-      <button type="button" className="btn" onClick={() => setIsAsked(false)}>
-        Keep
-      </button>
-    </div>
   );
 }

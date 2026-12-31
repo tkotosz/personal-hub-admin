@@ -1,4 +1,4 @@
-// Trips: the list, a trip on a phone and on a wide screen, its photos, and what the owner writes and chooses.
+// Trips: a new one, a trip on a phone and on a wide screen, its photos, and what the owner writes and chooses.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { APP, noScreenError, openApp, openGuest, PHONE, recordMutations, WIDE } from './app.mjs';
@@ -11,9 +11,9 @@ const viewer = (page) => page.getByRole('dialog', { name: 'Photos of the trip' }
 const read = async (page) => [await ribbon(page).locator('[aria-pressed="true"]').allTextContents(), await page.locator('.trip-day.on').evaluateAll((all) => all.map((d) => d.dataset.day))];
 const waitForDay = (page, number) => page.locator(`.trip-day.on[data-day="${number}"]`).waitFor();
 
-test('trips: the list, and a new trip from a name and two dates', async (t) => {
-  const page = await openApp(t, { path: '/trips' });
-  assert.deepEqual(await page.locator('.trip-card b').allTextContents(), ['The Copper Kettle Way', 'A weekend with the Lighthouse Keepers of the Bay of a Thousand Lanterns']);
+test('trips: in the list, and a new trip from a name and two dates', async (t) => {
+  const page = await openApp(t, { path: '/adventures' });
+  await page.getByRole('link', { name: /^The Copper Kettle Way/ }).waitFor();
   await page.getByText('31 December 2025 to 1 January 2026 · 2 days').waitFor();
   const sent = recordMutations(page);
   await page.getByRole('button', { name: 'New trip' }).click();
@@ -28,23 +28,23 @@ test('trips: the list, and a new trip from a name and two dates', async (t) => {
   await page.getByRole('heading', { name: 'Two days in the fog' }).waitFor();
   await day(page, 2).getByText('No photos of this day').waitFor();
   assert.deepEqual(sent, [{ name: 'CreateTrip', variables: { input: { name: 'Two days in the fog', from: '2032-03-28', to: '2032-03-29', timeZone: 'Atlantic/Reykjavik' } } }]);
-  await page.getByRole('link', { name: 'Trips' }).click();
-  await page.waitForURL(/\/trips$/);
+  await page.getByRole('link', { name: 'Adventures' }).click();
+  await page.waitForURL(/\/adventures$/);
   // the list as it was is there at once, the new one follows
-  await page.locator('.trip-card').nth(2).waitFor();
+  await page.locator('.trip-card').nth(4).waitFor();
 });
 
 test('trips: without any the page says what one is, and an unknown one says so', async (t) => {
-  const page = await openApp(t, { path: '/trips', session: 'trips-none' });
-  await page.getByText('No trips yet.').waitFor();
+  const page = await openApp(t, { path: '/adventures', session: 'trips-none' });
+  await page.getByText('No adventures yet.').waitFor();
   await page.goto(`${APP}/trips/gone`);
   await page.getByText('There is no such trip.').waitFor();
-  await page.getByRole('link', { name: 'Trips' }).click();
-  await page.waitForURL(/\/trips$/);
+  await page.getByRole('link', { name: 'Adventures' }).click();
+  await page.waitForURL(/\/adventures$/);
 });
 
 test('a trip on a phone: the map stays and follows the day that is read, and the heights lead to a day', async (t) => {
-  const page = await openApp(t, { path: '/trips' });
+  const page = await openApp(t, { path: '/adventures' });
   await page.getByRole('link', { name: /^The Copper Kettle Way/ }).click();
   await page.getByRole('heading', { name: 'The Copper Kettle Way' }).waitFor();
   await map(page).locator('canvas.maplibregl-canvas').waitFor();
@@ -73,8 +73,8 @@ test('a trip on a phone: the map stays and follows the day that is read, and the
   await page.waitForFunction(() => document.querySelector('.trip-day.on') === null);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), PHONE.width, 'nothing is wider than the phone');
 
-  await page.getByRole('link', { name: 'Trips' }).click();
-  await page.waitForURL(/\/trips$/);
+  await page.getByRole('link', { name: 'Adventures' }).click();
+  await page.waitForURL(/\/adventures$/);
 });
 
 test('a trip on the map: its days, summits and photos, which can be hidden', async (t) => {
@@ -253,8 +253,8 @@ test('a trip gets another name, text and dates, and is removed', async (t) => {
   await edit();
   await form.getByRole('button', { name: 'Remove…' }).click();
   await form.getByRole('button', { name: 'Remove', exact: true }).click();
-  await page.waitForURL(/\/trips$/);
-  await page.waitForFunction(() => document.querySelectorAll('.trip-card').length === 1);
+  await page.waitForURL(/\/adventures$/);
+  await page.waitForFunction(() => document.querySelectorAll('.trip-card').length === 3);
 });
 
 const shareForm = (page) => page.getByRole('dialog', { name: 'Share the trip' });
@@ -275,7 +275,7 @@ test('a trip is shared, what guests see is changed, and sharing ends', async (t)
   assert.equal(await shareForm(page).getByRole('textbox', { name: 'The link' }).inputValue(), url, 'the link stays');
   await page.goBack();
   await shareForm(page).waitFor({ state: 'detached' });
-  await page.getByRole('link', { name: 'Trips' }).click();
+  await page.getByRole('link', { name: 'Adventures' }).click();
   await page.getByText('5 days · shared').waitFor();
   await page.getByRole('link', { name: /^The Copper Kettle Way/ }).click();
   await page.getByRole('button', { name: 'Shared', exact: true }).click();
@@ -301,7 +301,7 @@ for (const [name, viewport] of [['a phone', PHONE], ['a wide screen', WIDE]]) {
     await map(page).locator('canvas.maplibregl-canvas').waitFor();
     await day(page, 1).getByText('Flat all morning.').waitFor();
     assert.equal(await page.getByRole('button', { name: /^(Edit|Share|Write|\d+ of)/ }).count(), 0);
-    assert.equal(await page.getByRole('link', { name: /^(Trips|Open the activity|Down to the harbor)$/ }).count(), 0);
+    assert.equal(await page.getByRole('link', { name: /^(Adventures|Open the activity|Down to the harbor)$/ }).count(), 0);
     await day(page, 1).getByRole('button', { name: 'The kettle at the crossroads' }).click();
     await page.waitForFunction(() => [...document.querySelectorAll('.trip-slide img')].some((i) => i.naturalWidth === 1600));
     assert.equal(await viewer(page).getByRole('button', { name: /caption|cover/ }).count(), 0);

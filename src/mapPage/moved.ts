@@ -1,11 +1,11 @@
 import { movedTown } from '../explore/places.ts';
 import { MAP_PATHS } from './addresses.ts';
 
-/** Pages that were on their own before the one map. */
-const MOVED: Record<string, string> = { '/summits': MAP_PATHS.summits, '/activities/map': MAP_PATHS.routes, '/places': MAP_PATHS.visit };
+/** Pages that were on their own before the one map, and the list of trips before it had trails, too. */
+const MOVED: Record<string, string> = { '/summits': MAP_PATHS.summits, '/activities/map': MAP_PATHS.routes, '/places': MAP_PATHS.visit, '/trips': '/adventures' };
 
 /**
- * The address of today for one from before the one map; null for any other. Notifications, memories and other services keep
+ * The address of today for one that has moved; null for any other. Notifications, memories and other services keep
  * links to them, so they lead there for good.
  */
 export function movedTo(path: string, search: URLSearchParams): string | null {

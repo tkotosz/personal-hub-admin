@@ -1,4 +1,4 @@
-import { Marker, type ExpressionSpecification, type GeoJSONSource, type PaddingOptions } from 'maplibre-gl';
+import { Marker, type Map as LiveMap, type ExpressionSpecification, type GeoJSONSource, type PaddingOptions } from 'maplibre-gl';
 import { boundsOf, lighten, mapOf, type Coordinate } from '../activities/trackMap.ts';
 import { dayColor } from './dayColors.ts';
 import { placesOf, type DayOnMap } from './onMap.ts';
@@ -31,14 +31,14 @@ const GROUPED = 46;
 const APART = 25;
 const ASIDE: [number, number][] = [[0, 0], [APART, 0], [-APART, 0], [0, APART], [0, -APART], [APART, APART], [-APART, APART], [2 * APART, 0], [-2 * APART, 0]];
 
-function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, children: (Node | string)[] = []): HTMLElementTagNameMap[K] {
+export function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, children: (Node | string)[] = []): HTMLElementTagNameMap[K] {
   const made = document.createElement(tag);
   made.className = className;
   made.append(...children);
   return made;
 }
 
-function button(className: string, label: string, children: (Node | string)[], onTap: () => void): HTMLButtonElement {
+export function button(className: string, label: string, children: (Node | string)[], onTap: () => void): HTMLButtonElement {
   const made = element('button', className, children);
   made.type = 'button';
   made.setAttribute('aria-label', label);
@@ -48,6 +48,28 @@ function button(className: string, label: string, children: (Node | string)[], o
     onTap();
   });
   return made;
+}
+
+export type PhotoOnMap = { id: string; thumbnail: string | null; at: Coordinate };
+
+/** The photos where they were taken, those close together as one with their number; again after each change of the view. */
+export function photoPins(map: LiveMap, photos: PhotoOnMap[], onPhotos: (ids: string[]) => void): Marker[] {
+  const groups: { x: number; y: number; photos: PhotoOnMap[] }[] = [];
+  for (const photo of photos) {
+    const { x, y } = map.project(photo.at);
+    const near = groups.find((g) => Math.hypot(g.x - x, g.y - y) < GROUPED);
+    if (near === undefined) groups.push({ x, y, photos: [photo] });
+    else near.photos.push(photo);
+  }
+  return groups.map((group) => {
+    const picture = group.photos.find((p) => p.thumbnail !== null)?.thumbnail ?? null;
+    const image = element('img', '');
+    image.alt = '';
+    if (picture !== null) image.src = `data:image/webp;base64,${picture}`;
+    const { length } = group.photos;
+    const pin = button('trip-pin', length === 1 ? 'Photo' : `${length} photos`, [...(picture === null ? [] : [image]), ...(length === 1 ? [] : [element('em', '', [String(length)])])], () => onPhotos(group.photos.map((p) => p.id)));
+    return new Marker({ element: pin, anchor: 'bottom', offset: [0, -7] }).setLngLat(group.photos[0].at).addTo(map);
+  });
 }
 
 const routeData = (days: DayOnMap[]) => ({
@@ -117,22 +139,7 @@ export function showTrip(container: HTMLElement, start: Start, { onDay, onPoint,
   function placePhotos() {
     for (const m of pins) m.remove();
     pins = [];
-    if (!withPhotos) return;
-    const groups: { x: number; y: number; photos: DayOnMap['photos'] }[] = [];
-    for (const photo of days.filter((d) => day === null || d.number === day).flatMap((d) => d.photos)) {
-      const { x, y } = map!.project(photo.at);
-      const near = groups.find((g) => Math.hypot(g.x - x, g.y - y) < GROUPED);
-      if (near === undefined) groups.push({ x, y, photos: [photo] });
-      else near.photos.push(photo);
-    }
-    pins = groups.map(({ photos }) => {
-      const picture = photos.find((p) => p.thumbnail !== null)?.thumbnail ?? null;
-      const image = element('img', '');
-      image.alt = '';
-      if (picture !== null) image.src = `data:image/webp;base64,${picture}`;
-      const pin = button('trip-pin', photos.length === 1 ? 'Photo' : `${photos.length} photos`, [...(picture === null ? [] : [image]), ...(photos.length === 1 ? [] : [element('em', '', [String(photos.length)])])], () => onPhotos(photos.map((p) => p.id)));
-      return new Marker({ element: pin, anchor: 'bottom', offset: [0, -7] }).setLngLat(photos[0].at).addTo(map!);
-    });
+    if (withPhotos) pins = photoPins(map!, days.filter((d) => day === null || d.number === day).flatMap((d) => d.photos), onPhotos);
   }
   function paint() {
     for (const { of, element: number } of numbers) {

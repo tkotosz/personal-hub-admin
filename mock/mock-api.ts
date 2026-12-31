@@ -39,6 +39,7 @@ import { kitMutations, kitQueries } from './kits.ts';
 import { orderMutations, orderQueries } from './orders.ts';
 import { spotMutations, spotQueries } from './spots.ts';
 import { thumbnails } from './thumbnails.ts';
+import { photosOfOuting, trailMutations, trailQueries } from './trails.ts';
 import { guestAnswer, photosOfTripDay, tripMutations, tripPicture, tripQueries } from './trips.ts';
 import { editorActivities, trackFile } from './wornways.ts';
 import editor from '@tkotosz/wornways-embed/package.json' with { type: 'json' };
@@ -192,7 +193,7 @@ type PhotoFilter = { from?: string; to?: string; person?: string; text?: string;
 
 /** 70 photos up to the filter's end (or now), an hour apart (closer when the filter is shorter); every seventh is a video, one has no thumbnail. */
 function photos(_: unknown, { first, after, filter }: { first: number; after?: string; filter?: PhotoFilter }) {
-  const ofTrip = photosOfTripDay(filter?.from);
+  const ofTrip = photosOfTripDay(filter?.from) ?? photosOfOuting(filter?.from);
   if (ofTrip !== null) return paged(ofTrip, first, after);
   const end = Date.parse(filter?.to ?? NOW());
   const apart = Math.min(3600000, (end - Date.parse(filter?.from ?? '2020-01-01')) / 71);
@@ -466,6 +467,7 @@ function mockSchema(): GraphQLSchema {
         ...exploreQueries,
         ...spotQueries,
         ...tripQueries,
+        ...trailQueries,
         ...orderQueries,
         ...kitQueries,
         summits,
@@ -617,6 +619,7 @@ function mockSchema(): GraphQLSchema {
         ...exploreMutations,
         ...spotMutations,
         ...tripMutations,
+        ...trailMutations,
         ...orderMutations,
         ...kitMutations,
         ...food.mutations,

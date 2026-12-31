@@ -15,7 +15,7 @@ export function spanOf(from: string, to: string): string {
   return month === lastMonth ? `${date} to ${last}` : `${date} ${MONTHS[month - 1]} to ${last}`;
 }
 
-const counted = (n: number, one: string, more: string): string => `${count(n)} ${n === 1 ? one : more}`;
+export const counted = (n: number, one: string, more: string): string => `${count(n)} ${n === 1 ? one : more}`;
 export const daysText = (from: string, to: string): string => counted(daysBetween(from, to) + 1, 'day', 'days');
 
 export type Fact = { number: string; text: string };
@@ -74,9 +74,9 @@ export function firstTowns(day: TripDay): { text: string; more: string[] } | nul
 }
 
 export function photosText(day: TripDay): string {
-  if (day.photoCount === 0) return 'No photos of this day';
-  return `${count(day.photos.length)} of ${counted(day.photoCount, 'photo', 'photos')} shown`;
+  return day.photoCount === 0 ? 'No photos of this day' : shownText(day.photos.length, day.photoCount);
 }
+export const shownText = (shown: number, all: number): string => `${count(shown)} of ${counted(all, 'photo', 'photos')} shown`;
 
 /** The lowest and highest place of the whole trip; at least 200 meters apart, so that a flat trip looks flat. */
 export function rangeOf(days: TripDay[]): { lowest: number; highest: number } {

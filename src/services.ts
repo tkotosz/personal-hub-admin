@@ -46,7 +46,7 @@ export type Service = {
 export const SERVICES: Service[] = [
   { id: 'activities', name: 'Activities', sign: '⚲', path: '/activities', field: 'activities' },
   { id: 'explore', name: 'Map', sign: '⚑\uFE0E', path: '/map', field: 'exploreCountries' },
-  { id: 'trips', name: 'Trips', sign: tent, path: '/trips', field: 'trips' },
+  { id: 'trips', name: 'Adventures', sign: tent, path: '/adventures', field: 'adventures' },
   { id: 'health', name: 'Health', sign: '♥\uFE0E', path: '/weight', field: 'weighIns' },
   { id: 'food', name: 'Food', sign: '♨\uFE0E', path: '/food', field: 'foodDays' },
   { id: 'weather', name: 'Weather', sign: '☂\uFE0E', path: '/weather', field: 'weatherPlaces' },
