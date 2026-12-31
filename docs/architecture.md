@@ -105,10 +105,6 @@ question, and `/decisions/<id>/answer?choice=<n>&key=<key>` the address of a not
 answers on opening; without the key, which only the notification has, it does nothing. A new kind of thing to
 decide is one more entry in `SOURCES`; a rule or an agent needs none, it asks a question.
 
-`/summits` shows the summits the activities reached; `?country=<code>` every peak of a country, the reached ones as green
-triangles and the others gray, `&height=<meters>` those of at least that height. A country can have tens of thousands: it is
-loaded when it is chosen, and the map draws the highest of those that would overlap (`showSummits`, `src/activities/trackMap.ts`).
-
 The brain's memories are at `/brain/memories`: one mind at a time (the owner's, or `?mind=<agent>`), the highest
 score first, of every kind or one, or found by words and by meaning. Each has its page at
 `/brain/memories/<mind>/<uuid>`, the address search results give. A memory's page shows its notes, files,
@@ -256,9 +252,37 @@ It fills the screen, in Hungarian and in its own light colors, and Close returns
   orders, today's until 14:00, then the next lunch within two weeks. It opens `/food/lunches`, a dish its details.
 - The dishes, prices and photos are Teletál's: the tests and the mock use invented ones (`mock/lunch-dishes.ts`).
 
+## The one map
+
+`/map` (Map in Apps) is one page for all that has a place: **Everything** (`/map`), where the owner was (`/map/places`), the routes
+of the activities (`/map/routes`), the summits (`/map/summits`) and the places to visit (`/map/visit`). The page of the address is in
+a list beside the map from 900 px, and in a sheet over its lower part on a phone.
+
+- **The map stays while the pages change.** `MapPage.tsx` keeps it; a page puts its things on it with `useOnMap` (`onMap.ts`): what
+  to show, where the map goes for it (`focus`, moved to only when its `key` is another one, so the owner can look around), and what a
+  tap on them does. While a page loads, what was there before stays.
+- **The Layers menu** (`layers.ts`) adds what else the hub knows, each view with its own choice, kept on the device. A layer is
+  loaded only while it is on (`useAround.ts`), and is drawn fainter than what the view is about. A tap on it opens its page.
+- **Back** finds a page as it was left (`entries.ts`): how far the list was scrolled, how high the sheet was, where the map was. It is
+  kept by the place in the browser's history, so opening the same address anew starts anew.
+- **The engine is apart** (`src/map/`): it gets plain data and tells what was tapped, and imports nothing from the app. MapLibre comes with it
+  on first use. `hubMap.ts` finds what is under the finger, the smallest thing first: a pin, a summit, a line, an area.
+- **Where the owner was** is countries far away, then regions, then towns (`been.ts`).
+- **The sheet** (`useSheet.ts`) has three heights. Nothing around the list is fixed or has a z-index: a sheet a page opens lies over the
+  tab bar.
+- **Addresses from before** (`/explore…`, `/towns`, `/summits`, `/activities/map`, `/places`) lead to today's for good (`moved.ts`, called by
+  the shell): notifications, memories and other services have links to them.
+
+## Summits
+
+`/map/summits` shows the summits the activities reached; `?country=<code>` every peak of a country, the reached ones as green
+triangles and the others gray, `&height=<meters>` those of at least that height. A country can have tens of thousands: it is
+loaded when it is chosen, and the map draws the highest of those that would overlap (`src/map/summits.ts`). From far away it is given
+only the highest of each part of the country: MapLibre can't draw more than 32,767 in one tile.
+
 ## Activities: the cards, the list and the map of the routes
 
-`/activities` lists the activities, `/activities/map` (Routes in Apps) draws where they went. Both have the same filters.
+`/activities` lists the activities, `/map/routes` draws where they went. Both have the same filters.
 
 - **Everything is loaded at once** (`overview.ts`, `activityOverview`), and filtered on the device, so a change shows at
   once and the filters can count. The routes are most of the data, so only the map asks for them. The last answer is
@@ -267,8 +291,8 @@ It fills the screen, in Hungarian and in its own light colors, and Close returns
   or end. They are in the address, so Back undoes one, the list and the map hand them to each other, and a widget can
   link to a period (`?from=YYYY-MM-DD`). A place is not: the address only says there is one (`near=start`), and the
   place itself stays in the browser's session, because the proxy logs addresses and a start is often a home.
-- **The map** (`showRoutes` in `trackMap.ts`) draws the routes see-through, so a road gone often is brighter. A tap lists
-  the activities under the finger. Virtual rides are left out until their sport is picked: nobody was on their roads.
+- **The map** draws the routes see-through, so a road gone often is brighter. A tap lists the activities under the finger, which are
+  then in the address (`?picked=<ids>`, at most a hundred, as nginx refuses a long address). Virtual rides are left out until their sport is picked: nobody was on their roads.
 - **Cards or a list** (`ActivityCards.tsx`): cards at first, for looking back; the compact list is for finding one. The device
   keeps the choice (`localStorage`). A card has its name and numbers at once. Its route, weather, place (the first town it reached), firsts and
   photos are asked for ten cards at a time, when one of them comes near the screen (`cardDetails.ts`), and kept while the app is
@@ -279,11 +303,11 @@ It fills the screen, in Hungarian and in its own light colors, and Close returns
   server does not answer, a route is a plain line. The map's and the weather's sources are named under the cards.
 - **Back** from an opened activity goes to the cards, the list or the map it came from, as it was.
 
-## Explore: the countries, regions and towns
+## Places: the countries, regions and towns
 
-`/explore` shows the countries the owner was in, `/explore/FR` one with its regions, `/explore/FR/123` a region (OpenStreetMap's
-`relation/123`) with its towns and days. A country without regions is its own one: `/explore/IS/IS`. `/explore/towns/123` is a town
-with its days, `/explore/towns` every town at once. The explore service finds the places,
+`/map/places` shows the countries the owner was in, `/map/places/FR` one with its regions, `/map/places/FR/123` a region (OpenStreetMap's
+`relation/123`) with its towns and days. A country without regions is its own one: `/map/places/IS/IS`. `/map/places/towns/123` is a town
+with its days, `/map/places/towns` every town at once. The explore service finds the places,
 from the activities, the photos and what the owner says by hand; the page only shows them (`src/explore/`).
 
 - **One page for every level** (`LevelPage.tsx`): the filters, the numbers, the map, the list.
@@ -291,9 +315,9 @@ from the activities, the photos and what the owner says by hand; the page only s
   service filters (`filterInput`), so the bar gets the sports from it and does not count. They stay on from level to level.
 - **Borders are asked for apart from the numbers** (`useBorders`): no filter changes them. They are asked for again only when a
   country on the list has none yet, such as one just added. A region can have 800 towns: a list of them never asks for days or photos.
-- **The map** (`showShaded` in `trackMap.ts`) fills what was visited, stronger with more days, on a logarithmic scale; the other
+- **The map** fills what was visited, stronger with more days, on a logarithmic scale; the other
   regions have only their border, and open with a tap too. In a country whose towns are read a region is colored by the share of its
-  towns visited, next to the region with the highest share; the legend under the map says which of the two it is. The map shows
+  towns visited, next to the region with the highest share; the legend says which of the two it is. The map shows
   the land that belongs together: an island far away, such as one overseas, is in view only once the owner was there (`cornersOf`
   in `places.ts`).
 - **Regions not read yet** (`regionCount` is null): the country is drawn as a whole, and the page says so.
@@ -304,12 +328,10 @@ from the activities, the photos and what the owner says by hand; the page only s
   id also says which of the two it is.
 - **With a filter on** the words are careful: a town outside the filter may have been visited all the same, so it is "not visited with
   these filters", not "never visited".
-- **Routes** (`useRoutes.tsx`), a button on a region's map, draws where the activities went over its towns. They are a lot of data, so
-  they are asked for once they are switched on. They follow the page's period and sports; virtual ones are always left out.
+- **Routes**, switched on in the Layers menu, are drawn over the towns. A tap still opens the town. They follow the page's period and sports; virtual ones are always left out.
 - **All towns** has its order and year in the address beside the filters (`townsAddress` in `places.ts`). The years come from the
-  first days, so they are only there without a period. `/towns` and `/towns?town=relation/123`, the addresses from before, are replaced
-  by the ones of today (`movedTo`, called by the shell): links elsewhere may still have them.
-- **An activity's towns** (`TownsEntered.tsx`) come from the activities service, whose ids are the same, and lead to Explore's pages.
+  first days, so they are only there without a period.
+- **An activity's towns** (`TownsEntered.tsx`) come from the activities service, whose ids are the same, and lead to these pages.
 - **The days of a region or a town** (`PlaceDays.tsx`) come a page at a time, their photos when a day gets near the screen:
   thumbnails are most of the data.
 - **The last answers are kept** while the app is open (`useKept.ts`), so going up a level or coming back from an activity shows
@@ -328,12 +350,12 @@ way, and the closed ones (`?show=earlier`). `?new` adds one by hand. `/orders/<i
 
 ## Places to visit
 
-`/places` (`src/spots/`) shows the places the owner saw in videos and wants to go to. In the code and in the explore service's API
+`/map/visit` (`src/spots/`) shows the places the owner saw in videos and wants to go to. In the code and in the explore service's API
 one is a **spot**: there a place is a country, a region or a town. An agent saves them; the page is for looking and small
-corrections. Explore, which shows where the owner has been, knows nothing of them.
+corrections. The pages of where the owner has been know nothing of them.
 
 - **Every spot is loaded at once** and filtered on the device (`spots.ts`): still to visit, been or all, a country, a kind. The
-  filters are in the address, and so is an opened spot (`&place=<id>`), so Back closes its card. `/places?place=<id>` is its
+  filters are in the address, and so is an opened spot (`&place=<id>`), so Back closes its card. `/map/visit?place=<id>` is its
   address for links from elsewhere, whatever the filters.
 - **A route** is a spot with a line (`Spot.route`), of the kind `ROUTE` or any other; the spot is at its start. One that is not exact
   goes straight from place to place: it is dashed, and its length is the least it can be ("over 230 km").
@@ -342,7 +364,7 @@ corrections. Explore, which shows where the owner has been, knows nothing of the
   map and in the list; the other filters choose among these. A card opened from another card goes back to it, Close to the list.
 - **GPX files** are read and written on the device (`gpx.ts`), without a library: the service only gets and gives encoded lines.
   One with very many points is made simpler before it is sent. Addresses of files are for agents, not for this page.
-- **The map** (`showSpots` in `trackMap.ts`) has a pin per spot with the sign of its kind (`kinds.ts`, the same in the list);
+- **The map** has a pin per spot with the sign of its kind (`kinds.ts`, the same in the list);
   alike kinds share a color. Pins close together are one circle with their number. The routes lie under them, also under a circle,
   and open with a tap. It moves when the filters change, not when a spot does, and shows whole routes.
 - **Links** come from outside: only an address with `http` or `https` becomes one (`webAddress` in `src/ui/links.ts`), in

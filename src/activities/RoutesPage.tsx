@@ -1,143 +1,117 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
+import type { Focus, OnMap } from '../map/types.ts';
+import { MOST_PICKED } from '../mapPage/addresses.ts';
+import { useOnMap } from '../mapPage/onMap.ts';
 import type { PageProps } from '../shell/Shell.tsx';
 import { count, km, sportName } from '../ui/format.ts';
-import { MapBox, type LoadMap } from '../ui/MapBox.tsx';
-import { ErrorNote } from '../ui/parts.tsx';
+import { Link } from '../ui/Link.tsx';
+import { ErrorNote, PageHead } from '../ui/parts.tsx';
 import { FilterBar } from './FilterBar.tsx';
 import { addressWith, isVirtual, matching } from './filters.ts';
 import { hasRoute, routesOf, useOverview, type Overview } from './overview.ts';
-import type { RoutesMap, View } from './trackMap.ts';
+import { addressPicking, pickedIn } from './picked.ts';
 import { useFilters } from './useFilters.ts';
 
 const NO_ACTIVITIES: Overview[] = [];
 
-/** How the map was left, for coming back to it from an activity: with the same filters it is shown so again. */
-let left: { filters: string; view: View | null; picked: string[] } | null = null;
+/** How many are listed at once. */
+const AT_ONCE = 50;
 
 /**
- * The routes of the activities on a map that fills the page (`/activities/map`), with the filters of the list in
- * its address. A tap on a route says which activities went there. Virtual ones are left out until their
- * sport is picked: nobody was on their roads.
+ * The routes of the activities on the map (`/map/routes`) and in a list, with the filters of `/activities` in the address. A tap
+ * on routes lists only the activities that went there (`&picked=<id>,<id>`). Virtual ones are left out until their sport is
+ * picked: nobody was on their roads.
  */
 export function RoutesPage({ token, path, search, navigate, onSessionExpired }: PageProps) {
   const { activities, error, reload } = useOverview(token, true, onSessionExpired);
   const [filters, change] = useFilters(path, search, navigate);
-  const key = JSON.stringify(filters);
   const matched = useMemo(() => matching(activities ?? NO_ACTIVITIES, filters, new Date()), [activities, filters]);
-  const onMap = useMemo(() => matched.filter((a) => hasRoute(a) && (!isVirtual(a.sport) || filters.sports?.includes(a.sport))), [matched, filters]);
-  const [picked, setPicked] = useState(() => (left?.filters === key ? left.picked : []));
-  // another filter may take a picked route off the map
-  const pickedOnes = useMemo(() => onMap.filter((a) => picked.includes(a.id)), [onMap, picked]);
+  const shown = useMemo(() => matched.filter((a) => hasRoute(a) && (!isVirtual(a.sport) || filters.sports?.includes(a.sport))), [matched, filters]);
+  const asked = search.get('picked');
+  const isPicking = pickedIn(asked).length > 0;
+  const picked = useMemo(() => {
+    const ids = pickedIn(asked);
+    return shown.filter((a) => ids.includes(a.id));
+  }, [shown, asked]);
+  const pick = (ids: string[]) => navigate(addressPicking(path, filters, ids));
 
-  const list = addressWith('/activities', filters);
+  const isLoaded = activities !== undefined;
+  const routes = useMemo(() => routesOf(shown), [shown]);
+  const content = useMemo<OnMap | null>(() => (isLoaded ? { routes: { routes, marked: picked.map((a) => a.id) } } : null), [isLoaded, routes, picked]);
+  // The key is that of the filters alone: picking here leaves the map where it is, and opened with some picked it goes to those.
+  const focus = useMemo<Focus | null>(() => {
+    const ids = new Set(picked.map((a) => a.id));
+    const points = routes.filter((r) => ids.size === 0 || ids.has(r.id)).flatMap((r) => r.lines.flat());
+    return points.length === 0 ? null : { key: `routes ${JSON.stringify(filters)}`, points };
+  }, [routes, picked, filters]);
+  useOnMap(content, focus, (tap) => {
+    if (tap.on === 'nothing') {
+      if (isPicking) pick([]);
+      return;
+    }
+    const ids = shown.filter((a) => tap.ids.includes(a.id)).map((a) => a.id).slice(0, MOST_PICKED);
+    if (ids.join() !== picked.map((a) => a.id).join()) pick(ids);
+  });
+
   return (
-    <div className="routes-page">
-      <div className="routes-head">
-        <h1>Routes</h1>
-        {activities !== undefined && <span className="muted">{summary(matched, onMap)}</span>}
-      </div>
+    <>
+      <PageHead title="Routes" sub={isLoaded ? summary(matched, shown) : undefined} />
       <FilterBar activities={activities ?? NO_ACTIVITIES} filters={filters} onChange={change}>
-        <a
-          className="btn"
-          href={list}
-          onClick={(e) => {
-            e.preventDefault();
-            navigate(list);
-          }}
-        >
+        <Link className="btn" to={addressWith('/activities', filters)} navigate={navigate}>
           List
-        </a>
+        </Link>
       </FilterBar>
       <ErrorNote message={error} onRetry={() => void reload()} />
-      <div className="routes-map">
-        {activities?.some(hasRoute) && <Routes activities={onMap} filters={key} picked={pickedOnes} onPick={setPicked} />}
-        {activities !== undefined && onMap.length === 0 && <p className="routes-none">No routes to show with these filters.</p>}
-        {activities === undefined && error === null && <p className="routes-none">Loading the routes…</p>}
-        {pickedOnes.length > 0 && <Picked activities={pickedOnes} navigate={navigate} onClose={() => setPicked([])} />}
-      </div>
-    </div>
+      {!isLoaded && error === null && <p className="muted empty">Loading the routes…</p>}
+      {isLoaded && isPicking && (
+        <div className="routes-picked">
+          {picked.length === 0 ? <span className="muted">What was picked is not there with these filters.</span> : <b>{pickedText(picked.length)}</b>}
+          <button className="btn quiet" onClick={() => pick([])}>
+            Close
+          </button>
+        </div>
+      )}
+      {isLoaded && !isPicking && shown.length === 0 && <p className="muted empty">No routes to show with these filters.</p>}
+      <Activities key={search.toString()} label={isPicking ? 'Activities here' : 'Activities on the map'} activities={isPicking ? picked : shown} navigate={navigate} />
+    </>
   );
 }
 
+/** With as many as an address holds there may be more: the newest are listed. */
+function pickedText(many: number): string {
+  if (many === 1) return '1 activity here';
+  return many < MOST_PICKED ? `${count(many)} activities here` : `The newest ${count(many)} activities here`;
+}
+
 /** `612 routes · 21 345 km`, and why the others found are not on the map. */
-function summary(matched: Overview[], onMap: Overview[]): string {
-  const shown = new Set(onMap);
-  const others = matched.filter((a) => !shown.has(a));
+function summary(matched: Overview[], shown: Overview[]): string {
+  const onMap = new Set(shown);
+  const others = matched.filter((a) => !onMap.has(a));
   const parts: [number, string][] = [
     [others.filter((a) => a.route === null).length, 'still to be read'],
     [others.filter((a) => a.route?.length === 0).length, 'without a route'],
     [others.filter(hasRoute).length, 'virtual, shown when you pick their sport'],
   ];
   return [
-    `${count(onMap.length)} ${onMap.length === 1 ? 'route' : 'routes'}`,
-    km(onMap.reduce((sum, a) => sum + a.distanceMeters, 0)),
+    `${count(shown.length)} ${shown.length === 1 ? 'route' : 'routes'}`,
+    km(shown.reduce((sum, a) => sum + a.distanceMeters, 0)),
     ...parts.filter(([many]) => many > 0).map(([many, why]) => `${count(many)} ${why}`),
   ].join(' · ');
 }
 
-/** The map: loaded once, its routes changed as the filters do. */
-function Routes({ activities, filters, picked, onPick }: { activities: Overview[]; filters: string; picked: Overview[]; onPick: (ids: string[]) => void }) {
-  const routes = useMemo(() => routesOf(activities), [activities]);
-  const ids = useMemo(() => picked.map((a) => a.id), [picked]);
-  const map = useRef<RoutesMap | null>(null);
-  // As they are when the map is there, and when it goes.
-  const latest = useRef({ routes, filters, ids });
-  latest.current = { routes, filters, ids };
-  const drawn = useRef({ routes, filters });
-
-  const load = useCallback<LoadMap>(
-    async () => {
-      const { showRoutes } = await import('./trackMap.ts');
-      return (container, onFailed) => {
-        const now = latest.current;
-        const shown = showRoutes(container, now.routes, left?.filters === now.filters ? left.view : null, onPick, onFailed);
-        shown.mark(now.ids);
-        drawn.current = now;
-        map.current = shown;
-        return () => {
-          left = { filters: latest.current.filters, view: shown.view(), picked: latest.current.ids };
-          map.current = null;
-          shown.remove();
-        };
-      };
-    },
-    [onPick],
-  );
-  useEffect(() => {
-    if (map.current === null || drawn.current.routes === routes) return;
-    // The same filters again: newer activities, not another look.
-    map.current.draw(routes, drawn.current.filters !== filters);
-    drawn.current = { routes, filters };
-  }, [routes, filters]);
-  useEffect(() => {
-    map.current?.mark(ids);
-  }, [ids]);
-
-  return <MapBox load={load} height="100%" label="Map of the routes" fallback={<p className="routes-none">The map can't be shown now.</p>} />;
-}
-
-/** The activities whose route was tapped, newest first; each opens. */
-function Picked({ activities, navigate, onClose }: { activities: Overview[]; navigate: (to: string) => void; onClose: () => void }) {
+/** The activities, newest first; each opens. How many are listed is kept in the browser's history: back from one, the list is as long as it was. */
+function Activities({ label, activities, navigate }: { label: string; activities: Overview[]; navigate: (to: string) => void }) {
+  const [listed, setListed] = useState<number>(() => history.state?.listed ?? AT_ONCE);
+  if (activities.length === 0) return null;
+  const showMore = () => {
+    history.replaceState({ ...history.state, listed: listed + AT_ONCE }, '');
+    setListed(listed + AT_ONCE);
+  };
   return (
-    <div className="card list routes-picked" role="region" aria-label="Activities here">
-      <div className="routes-picked-head">
-        <b>{activities.length === 1 ? '1 activity here' : `${count(activities.length)} activities here`}</b>
-        <button className="btn quiet" onClick={onClose}>
-          Close
-        </button>
-      </div>
-      {activities.map((a) => {
-        const to = `/activities?activity=${encodeURIComponent(a.id)}`;
-        return (
-          <a
-            key={a.id}
-            className="r link"
-            href={to}
-            onClick={(e) => {
-              e.preventDefault();
-              navigate(to);
-            }}
-          >
+    <>
+      <div className="card list" role="region" aria-label={label}>
+        {activities.slice(0, listed).map((a) => (
+          <Link key={a.id} className="r link" to={`/activities?activity=${encodeURIComponent(a.id)}`} navigate={navigate}>
             <div className="t">
               <b>{a.name}</b>
               <span>
@@ -145,9 +119,14 @@ function Picked({ activities, navigate, onClose }: { activities: Overview[]; nav
               </span>
             </div>
             <div className="end">{new Date(a.startedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</div>
-          </a>
-        );
-      })}
-    </div>
+          </Link>
+        ))}
+      </div>
+      {activities.length > listed && (
+        <button className="btn more" onClick={showMore}>
+          Show more
+        </button>
+      )}
+    </>
   );
 }

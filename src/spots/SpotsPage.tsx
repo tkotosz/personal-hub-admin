@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useKept } from '../explore/useKept.ts';
+import { useOnMap } from '../mapPage/onMap.ts';
 import type { PageProps } from '../shell/Shell.tsx';
 import { count } from '../ui/format.ts';
 import { Link } from '../ui/Link.tsx';
@@ -7,10 +8,10 @@ import { Chips, ErrorNote, PageHead, Pill } from '../ui/parts.tsx';
 import { loadSpots, type Spot } from './api.ts';
 import type { SpotKind } from './kinds.ts';
 import { neighborsOf, type Neighbor } from './near.ts';
-import { aboutSpot, addressOf, countryChoices, filtersOf, kindChoices, linksText, matching, matchingAround, WITHIN, type Choice, type Show, type SpotFilters, type Within } from './spots.ts';
+import { focusOn, pinsOf } from './pins.ts';
+import { aboutSpot, addressOf, cardsIn, countryChoices, filtersOf, kindChoices, linksText, matching, matchingAround, WITHIN, type Choice, type Show, type SpotFilters, type Within } from './spots.ts';
 import { SpotSheet } from './SpotSheet.tsx';
 import { SpotSign } from './SpotSign.tsx';
-import { SpotsMap } from './SpotsMap.tsx';
 import { useNear } from './useNear.ts';
 
 const SHOWS: { value: Show; label: string }[] = [
@@ -21,13 +22,10 @@ const SHOWS: { value: Show; label: string }[] = [
 const NONE: Spot[] = [];
 const NO_NEIGHBORS: Neighbor[] = [];
 
-/** How many cards lie over the list, each opened from the one before; 0 when the first was opened by a link. */
-const cardsOpen = (): number => (history.state?.from === '/places' ? (history.state.cards ?? 1) : 0);
-
 /**
- * Places to visit (`/places`): what the owner saw in videos and wants to go to, on a map and as a list, saved by an agent.
+ * Places to visit (`/map/visit`): what the owner saw in videos and wants to go to, on the map and as a list, saved by an agent.
  * The filters are in the address (`?show=`, `&country=`, `&kind=`, and `&near=<id>&within=100` for what is near one), and so is
- * an opened place (`?place=<id>`).
+ * an opened place (`?place=<id>`). The map shows all that the filters let through, or where the opened one is.
  */
 export function SpotsPage({ token, search, navigate, onSessionExpired }: PageProps) {
   const { value: spots, error, reload } = useKept('spots', () => loadSpots(token), onSessionExpired);
@@ -43,15 +41,30 @@ export function SpotsPage({ token, search, navigate, onSessionExpired }: PagePro
   const texts = useMemo(() => new Map(neighbors.map((n) => [n.spot.id, n.text])), [neighbors]);
   const open = (id: string) => navigate(addressOf(filters, id));
   const opened = search.get('place');
-  /** Back to the list as it was left; one opened by a link has none behind it. */
+  const openedSpot = opened === null ? undefined : spots?.find((s) => s.id === opened);
+
+  // An opened one is on the map even if the filters leave it out.
+  const onMap = useMemo(() => (openedSpot === undefined || shown.includes(openedSpot) ? shown : [...shown, openedSpot]), [shown, openedSpot]);
+  const content = useMemo(() => (spots === undefined ? null : { pins: { pins: pinsOf(onMap), marked: filters.near } }), [spots, onMap, filters.near]);
+  // It goes to what is near once that is known, not first to the place alone.
+  const isWaiting = center !== undefined && around.within !== filters.within && around.error === null;
+  const focus = useMemo(() => {
+    if (openedSpot !== undefined) return focusOn(`spot ${openedSpot.id}`, [openedSpot]);
+    return isWaiting ? null : focusOn(center === undefined ? list : `${list} ${around.within}`, shown);
+  }, [openedSpot, isWaiting, center === undefined, list, around.within, shown]);
+  useOnMap(content, focus, (tap) => {
+    if (tap.on === 'pins') open(tap.ids[0]);
+  });
+
+  /** Back to the list, or the other view of the map, as it was left; one opened by a link has neither behind it. */
   const close = useCallback(() => {
-    const cards = cardsOpen();
+    const cards = cardsIn(history.state);
     if (cards > 0) history.go(-cards);
     else navigate(list);
   }, [navigate, list]);
-  /** Back leads to the card it was opened from, Close still to the list. */
+  /** Back leads to the card it was opened from, Close still to what is behind them all. */
   const openFromCard = (address: string) => {
-    const cards = cardsOpen();
+    const cards = cardsIn(history.state);
     navigate(address);
     history.replaceState({ ...history.state, cards: cards === 0 ? 0 : cards + 1 }, '');
   };
@@ -73,33 +86,36 @@ export function SpotsPage({ token, search, navigate, onSessionExpired }: PagePro
             <NearFilter name={center?.name ?? 'a place that is not in the hub'} within={filters.within} onWithin={(within) => navigate(addressOf({ ...filters, within }))} onLeave={() => navigate(addressOf({ ...filters, near: null }))} />
           )}
           {filters.near !== null && <ErrorNote message={around.error} onRetry={() => void around.reload()} />}
-          <div className="spots">
-            <SpotsMap spots={shown} marked={filters.near} filters={center === undefined ? list : `${list} ${around.within}`} onOpen={open} />
-            <div className="card list" role="region" aria-label="Places">
-              {shown.length === 0 && <p className="muted empty">No places with these filters.</p>}
-              {shown.map((s) => (
-                <Link key={s.id} className={s.been ? 'r link been' : 'r link'} to={addressOf(filters, s.id)} navigate={navigate}>
-                  <SpotSign kind={s.kind} been={s.been} />
-                  <div className={texts.has(s.id) ? 't wrap' : 't'}>
-                    <b>{s.name}</b>
-                    <span>{texts.get(s.id) ?? aboutSpot(s)}</span>
-                  </div>
-                  <div className="end">
-                    {s.been && <Pill tone="ok">been</Pill>} {s.references.length > 0 && linksText(s.references.length)}
-                  </div>
-                </Link>
-              ))}
-              {center !== undefined && shown.length === 1 && around.error === null && (
-                <p className="muted empty">{around.near === undefined ? 'Loading…' : neighbors.length > 0 ? 'Nothing else is near with these filters.' : `Nothing else within ${around.within} km.`}</p>
-              )}
-            </div>
+          <div className="card list" role="region" aria-label="Places">
+            {shown.length === 0 && <p className="muted empty">No places with these filters.</p>}
+            {shown.map((s) => (
+              <Link key={s.id} className={s.been ? 'r link been' : 'r link'} to={addressOf(filters, s.id)} navigate={navigate}>
+                <SpotSign kind={s.kind} been={s.been} />
+                <div className={texts.has(s.id) ? 't wrap' : 't'}>
+                  <b>{s.name}</b>
+                  <span>{texts.get(s.id) ?? aboutSpot(s)}</span>
+                </div>
+                <div className="end">
+                  {s.been && <Pill tone="ok">been</Pill>} {s.references.length > 0 && linksText(s.references.length)}
+                </div>
+              </Link>
+            ))}
+            {center !== undefined && shown.length === 1 && around.error === null && (
+              <p className="muted empty">{around.near === undefined ? 'Loading…' : neighbors.length > 0 ? 'Nothing else is near with these filters.' : `Nothing else within ${around.within} km.`}</p>
+            )}
           </div>
+          <p className="credit muted">
+            Map: ©{' '}
+            <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
+              OpenStreetMap contributors
+            </a>
+          </p>
         </>
       )}
       {opened !== null && spots !== undefined && (
         <SpotSheet
           key={opened}
-          spot={spots.find((s) => s.id === opened)}
+          spot={openedSpot}
           spots={spots}
           token={token}
           onSessionExpired={onSessionExpired}

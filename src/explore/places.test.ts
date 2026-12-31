@@ -4,7 +4,7 @@ import { NO_FILTERS } from '../activities/filters.ts';
 import { count } from '../ui/format.ts';
 import { filterInput, type Town } from './api.ts';
 import {
-  cornersOf, dayText, drawable, inOrder, levelOf, mainPart, markText, movedTo, newPerYear, perCountry, regionPath, regionsText, shaded, toAdd, townAreas, townChoiceOf, townPath,
+  areaPath, cornersOf, dayText, drawable, inOrder, levelOf, mainPart, markText, movedTown, newPerYear, perCountry, regionPath, regionsText, shaded, toAdd, townAreas, townChoiceOf, townPath,
   townsAddress, townsText, whereText,
 } from './places.ts';
 import type { Ring } from './shapes.ts';
@@ -15,44 +15,50 @@ const town = (name: string, dayCount: number, firstDay: string | null, more: Par
 
 describe('the addresses', () => {
   it('lead to the world, a country, a region, the towns and one of them', () => {
-    expect(levelOf('/explore')).toEqual({ at: 'world' });
-    expect(levelOf('/explore/FR')).toEqual({ at: 'country', code: 'FR' });
-    expect(levelOf('/explore/FR/123')).toEqual({ at: 'region', id: 'relation/123' });
-    expect(levelOf('/explore/IS/IS')).toEqual({ at: 'region', id: 'IS' });
-    expect(levelOf('/explore/towns')).toEqual({ at: 'towns' });
-    expect(levelOf('/explore/towns/123')).toEqual({ at: 'town', id: 'relation/123' });
+    expect(levelOf('/map/places')).toEqual({ at: 'world' });
+    expect(levelOf('/map/places/FR')).toEqual({ at: 'country', code: 'FR' });
+    expect(levelOf('/map/places/FR/123')).toEqual({ at: 'region', id: 'relation/123' });
+    expect(levelOf('/map/places/IS/IS')).toEqual({ at: 'region', id: 'IS' });
+    expect(levelOf('/map/places/towns')).toEqual({ at: 'towns' });
+    expect(levelOf('/map/places/towns/123')).toEqual({ at: 'town', id: 'relation/123' });
   });
 
-  it.each(['/explore/fr', '/explore/FRA', '/explore/FR/JP', '/explore/FR/relation/1', '/explorers', '/explore/towns/FR', '/explore/town'])('are no others: %s', (path) => expect(levelOf(path)).toBeNull());
+  it.each(['/map/places/fr', '/map/places/FRA', '/map/places/FR/JP', '/map/places/FR/relation/1', '/map/placesque', '/map/places/towns/FR', '/map/places/town'])('are no others: %s', (path) => expect(levelOf(path)).toBeNull());
 
   it('have only the number of a region or a town', () => {
-    expect(regionPath('FR', 'relation/123')).toBe('/explore/FR/123');
-    expect(regionPath('IS', 'IS')).toBe('/explore/IS/IS');
-    expect(townPath('relation/123')).toBe('/explore/towns/123');
+    expect(regionPath('FR', 'relation/123')).toBe('/map/places/FR/123');
+    expect(regionPath('IS', 'IS')).toBe('/map/places/IS/IS');
+    expect(townPath('relation/123')).toBe('/map/places/towns/123');
+  });
+
+  it('are those of the areas on the map of the world', () => {
+    const towns = [{ regionId: 'relation/7', countryCode: 'FR' }, { regionId: 'IS', countryCode: 'IS' }];
+    expect(areaPath('countries', 'FR', towns)).toBe('/map/places/FR');
+    expect(areaPath('regions', 'relation/7', towns)).toBe('/map/places/FR/7');
+    expect(areaPath('regions', 'IS', towns), 'a country without regions is its own one').toBe('/map/places/IS/IS');
+    expect(areaPath('regions', 'JP', towns), 'a country without towns is there as a whole').toBe('/map/places/JP');
+    expect(areaPath('towns', 'relation/9', towns)).toBe('/map/places/towns/9');
   });
 
   it('say the order and the year of the towns after the filters', () => {
     const lastYear = { ...NO_FILTERS, period: 'last-year' as const };
-    expect(townsAddress(NO_FILTERS)).toBe('/explore/towns');
-    expect(townsAddress(NO_FILTERS, { order: 'name', year: 2024 })).toBe('/explore/towns?order=name&year=2024');
-    expect(townsAddress({ ...NO_FILTERS, source: 'photos' }, { order: 'days', year: null })).toBe('/explore/towns?source=photos&order=days');
-    expect(townsAddress(lastYear, { order: 'newest', year: 2024 }), 'a period has years of its own').toBe('/explore/towns?period=last-year');
+    expect(townsAddress(NO_FILTERS)).toBe('/map/places/towns');
+    expect(townsAddress(NO_FILTERS, { order: 'name', year: 2024 })).toBe('/map/places/towns?order=name&year=2024');
+    expect(townsAddress({ ...NO_FILTERS, source: 'photos' }, { order: 'days', year: null })).toBe('/map/places/towns?source=photos&order=days');
+    expect(townsAddress(lastYear, { order: 'newest', year: 2024 }), 'a period has years of its own').toBe('/map/places/towns?period=last-year');
     expect(townChoiceOf(new URLSearchParams('order=name&year=2024'), NO_FILTERS)).toEqual({ order: 'name', year: 2024 });
     expect(townChoiceOf(new URLSearchParams('order=best&year=24'), NO_FILTERS)).toEqual({ order: 'newest', year: null });
     expect(townChoiceOf(new URLSearchParams('year=2024'), lastYear).year).toBeNull();
   });
 
   it.each([
-    ['/towns', '/explore/towns'],
-    ['/towns?town=relation/123', '/explore/towns/123'],
-    ['/towns?town=relation%2F123', '/explore/towns/123'],
-    ['/towns?town=nowhere', '/explore/towns'],
-    ['/towns?order=visits&year=2024', '/explore/towns?order=days&year=2024'],
-    ['/explore/towns', null],
-    ['/', null],
-  ])('of the towns from before: %s', (old, now) => {
-    const { pathname, searchParams } = new URL(old, 'https://hub.example');
-    expect(movedTo(pathname, searchParams)).toBe(now);
+    ['', '/map/places/towns'],
+    ['town=relation/123', '/map/places/towns/123'],
+    ['town=relation%2F123', '/map/places/towns/123'],
+    ['town=nowhere', '/map/places/towns'],
+    ['order=visits&year=2024', '/map/places/towns?order=days&year=2024'],
+  ])('of the towns from before, /towns?%s', (query, now) => {
+    expect(movedTown(new URLSearchParams(query))).toBe(now);
   });
 });
 

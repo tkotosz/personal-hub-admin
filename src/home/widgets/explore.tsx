@@ -1,3 +1,4 @@
+import { MAP_PATHS } from '../../mapPage/addresses.ts';
 import type { Spot } from '../../spots/api.ts';
 import { aboutSpot, spotPath } from '../../spots/spots.ts';
 import { SpotSign } from '../../spots/SpotSign.tsx';
@@ -22,6 +23,6 @@ export const exploreWidgets = [
         />
       </>
     ),
-    link: () => '/places',
+    link: () => MAP_PATHS.visit,
   }),
 ];

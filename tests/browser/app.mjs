@@ -94,6 +94,24 @@ export async function openGuest(t, url, { viewport = PHONE, fail = [] } = {}) {
 /** The widget ids on Home, in order. */
 export const homeWidgets = (page) => page.locator('.home [data-widget]').evaluateAll((all) => all.map((w) => w.dataset.widget));
 
+/** The part of the one map that the list does not lie over. */
+export async function openMap(page) {
+  const canvas = page.getByRole('region', { name: 'Map', exact: true }).locator('canvas.maplibregl-canvas');
+  await canvas.waitFor();
+  const [map, list] = [await canvas.boundingBox(), await page.locator('.map-panel').boundingBox()];
+  return { ...map, height: Math.min(map.height, list.y <= map.y ? map.height : list.y - map.y) };
+}
+
+/** Taps the map at a part of its width and height, until what is there is drawn and has led to the address. */
+export async function tapMap(page, [across, down], address) {
+  for (let tries = 0; tries < 40 && !address.test(page.url()); tries++) {
+    const { x, y, width, height } = await openMap(page);
+    await page.mouse.click(x + width * across, y + height * down);
+    await page.waitForTimeout(250);
+  }
+  await page.waitForURL(address);
+}
+
 export async function noScreenError(page, where) {
   const failures = page.locator('.error[role="alert"]');
   assert.equal(await failures.count(), 0, `${where}: ${await failures.allTextContents()}`);

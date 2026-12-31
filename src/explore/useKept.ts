@@ -10,9 +10,9 @@ const kept = new Map<string, unknown>();
 /**
  * An answer of the service, asked for each time the page opens or its `key` changes; what was there before is shown
  * meanwhile, and so is the answer of the key before (`isOld`): a changed filter does not empty the page. `keep` puts what a
- * change made of the answer in its place, without asking again.
+ * change made of the answer in its place, without asking again. Nothing is asked while it is not `isWanted`.
  */
-export function useKept<T>(key: string, ask: () => Promise<T>, onSessionExpired: () => void) {
+export function useKept<T>(key: string, ask: () => Promise<T>, onSessionExpired: () => void, isWanted = true) {
   const { error, run } = useApi(onSessionExpired);
   const [, redraw] = useState(0);
   const asking = useRef(ask);
@@ -40,7 +40,9 @@ export function useKept<T>(key: string, ask: () => Promise<T>, onSessionExpired:
     },
     [key],
   );
-  useEffect(() => void reload(), [reload]);
+  useEffect(() => {
+    if (isWanted) void reload();
+  }, [reload, isWanted]);
 
   const own = kept.get(key) as T | undefined;
   if (own !== undefined) before.current = own;
@@ -57,28 +59,29 @@ const keptBorders = new Map<string, Borders>();
  * The borders of a map: asked for once, whatever the filters, and again only when one of the `needed` is not there (a
  * country just added). `needed` is undefined until it is known.
  */
-export function useBorders(key: string, ask: () => Promise<Shapes>, needed: string[] | undefined, onSessionExpired: () => void) {
+export function useBorders(key: string, ask: () => Promise<Shapes>, needed: string[] | undefined, onSessionExpired: () => void, isWanted = true) {
   const { busy, error, run } = useApi(onSessionExpired);
-  const [borders, setBorders] = useState(() => keptBorders.get(key));
+  const [, redraw] = useState(0);
+  const borders = keptBorders.get(key);
   const asking = useRef(ask);
   asking.current = ask;
   /** What was needed when it was last asked: what the service does not have is not asked for again and again. */
   const askedFor = useRef<string | null>(null);
   const wanted = needed?.join() ?? '';
+  const question = `${key} ${wanted}`;
   const load = useCallback(
     () =>
       run(async () => {
-        const loaded = drawable(await asking.current());
-        keptBorders.set(key, loaded);
-        setBorders(loaded);
+        keptBorders.set(key, drawable(await asking.current()));
+        redraw((n) => n + 1);
       }),
     [run, key],
   );
   useEffect(() => {
-    if (busy || askedFor.current === wanted) return;
+    if (!isWanted || busy || askedFor.current === question) return;
     if (borders !== undefined && wanted.split(',').every((id) => id === '' || borders.has(id))) return;
-    askedFor.current = wanted;
+    askedFor.current = question;
     void load();
-  }, [busy, borders, wanted, load]);
+  }, [isWanted, busy, borders, wanted, question, load]);
   return { borders, error, reload: load };
 }

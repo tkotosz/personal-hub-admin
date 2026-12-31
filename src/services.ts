@@ -44,7 +44,7 @@ export type Service = {
 
 export const SERVICES: Service[] = [
   { id: 'activities', name: 'Activities', sign: '⚲', path: '/activities', field: 'activities' },
-  { id: 'explore', name: 'Explore', sign: '⚑\uFE0E', path: '/explore', field: 'exploreCountries' },
+  { id: 'explore', name: 'Map', sign: '⚑\uFE0E', path: '/map', field: 'exploreCountries' },
   { id: 'trips', name: 'Trips', sign: tent, path: '/trips', field: 'trips' },
   { id: 'health', name: 'Health', sign: '♥\uFE0E', path: '/weight', field: 'weighIns' },
   { id: 'food', name: 'Food', sign: '♨\uFE0E', path: '/food', field: 'foodDays' },
@@ -71,10 +71,6 @@ export type AppPage = Pick<Service, 'name' | 'sign' | 'path' | 'field'> & { serv
 
 const MORE_PAGES: AppPage[] = [
   { service: 'food', name: 'Tálválogató', sign: '☑\uFE0E', path: '/lunch', field: 'foodTeletalWeeks' },
-  { service: 'activities', name: 'Routes', sign: '⌇', path: '/activities/map', field: 'activityOverview' },
-  { service: 'activities', name: 'Summits', sign: '▲', path: '/summits', field: 'summits' },
-  { service: 'explore', name: 'Towns', sign: '⌂', path: '/explore/towns', field: 'exploreTowns' },
-  { service: 'explore', name: 'Places to visit', sign: '◎', path: '/places', field: 'spots' },
   { service: 'wornways', name: 'Wornways', sign: '∿', path: '/wornways', field: 'activities' },
   { service: 'inventory', name: 'Orders', sign: parcel, path: '/orders', field: 'pendingOrders' },
   { service: 'automations', name: 'To decide', sign: '⚖\uFE0E', path: '/decisions', field: 'automationDecisions' },

@@ -1,6 +1,7 @@
 import { decoded } from '../activities/polyline.ts';
 import { activeFilters, addressWith, NO_FILTERS, type Filters } from '../activities/filters.ts';
-import type { Coordinate, Shaded } from '../activities/trackMap.ts';
+import type { Area, AreaLevel, Coordinate } from '../map/types.ts';
+import { MAP_PATHS } from '../mapPage/addresses.ts';
 import { count } from '../ui/format.ts';
 import type { AnyCountry, Explored, PlacedTown, Shapes, Town, WithTowns } from './api.ts';
 import { boxOf, doMeet, polygonsOf, type Box, type Ring } from './shapes.ts';
@@ -11,12 +12,12 @@ import { boxOf, doMeet, polygonsOf, type Box, type Ring } from './shapes.ts';
 
 export type Level = { at: 'world' } | { at: 'country'; code: string } | { at: 'region'; id: string } | { at: 'towns' } | { at: 'town'; id: string };
 
-/** `/explore`, `/explore/FR`, `/explore/FR/123`, `/explore/towns` and `/explore/towns/123`; null for anything else. */
+/** `/map/places`, `/map/places/FR`, `/map/places/FR/123`, `/map/places/towns` and `/map/places/towns/123`; null for anything else. */
 export function levelOf(path: string): Level | null {
-  if (path === '/explore' || path === '/explore/') return { at: 'world' };
-  const [towns, town] = /^\/explore\/towns(?:\/(\d+))?\/?$/.exec(path) ?? [];
+  if (path === WORLD_PATH || path === `${WORLD_PATH}/`) return { at: 'world' };
+  const [towns, town] = /^\/map\/places\/towns(?:\/(\d+))?\/?$/.exec(path) ?? [];
   if (towns !== undefined) return town === undefined ? { at: 'towns' } : { at: 'town', id: `relation/${town}` };
-  const [, code, region] = /^\/explore\/([A-Z]{2})(?:\/(\d+|[A-Z]{2}))?\/?$/.exec(path) ?? [];
+  const [, code, region] = /^\/map\/places\/([A-Z]{2})(?:\/(\d+|[A-Z]{2}))?\/?$/.exec(path) ?? [];
   if (code === undefined) return null;
   if (region === undefined) return { at: 'country', code };
   if (/^\d+$/.test(region)) return { at: 'region', id: `relation/${region}` };
@@ -24,11 +25,19 @@ export function levelOf(path: string): Level | null {
   return region === code ? { at: 'region', id: code } : null;
 }
 
-export const countryPath = (code: string): string => `/explore/${code}`;
-export const regionPath = (code: string, id: string): string => `/explore/${code}/${numberOf(id)}`;
+export const WORLD_PATH = MAP_PATHS.places;
+export const countryPath = (code: string): string => `${WORLD_PATH}/${code}`;
+export const regionPath = (code: string, id: string): string => `${WORLD_PATH}/${code}/${numberOf(id)}`;
 export const townPath = (id: string): string => `${TOWNS_PATH}/${numberOf(id)}`;
-const TOWNS_PATH = '/explore/towns';
+const TOWNS_PATH = `${WORLD_PATH}/towns`;
 const numberOf = (id: string): string => id.replace(/^relation\//, '');
+
+/** The page of an area on the map of the world. A country none of whose towns are known is there as a whole among the regions. */
+export function areaPath(level: AreaLevel, id: string, towns: Pick<PlacedTown, 'regionId' | 'countryCode'>[]): string {
+  if (level === 'towns') return townPath(id);
+  const country = level === 'regions' ? towns.find((t) => t.regionId === id)?.countryCode : undefined;
+  return country === undefined ? countryPath(id) : regionPath(country, id);
+}
 
 /** What All towns shows of them, beside the filters: in which order, and only those new in a year. */
 export type TownChoice = { order: TownOrder; year: number | null };
@@ -50,9 +59,8 @@ export function townsAddress(filters: Filters, { order, year }: TownChoice = { o
   return said.length === 0 ? address : `${address}${address.includes('?') ? '&' : '?'}${said.join('&')}`;
 }
 
-/** The towns' address of today for one from before they were in Explore, which links elsewhere may still have; null for any other. */
-export function movedTo(path: string, search: URLSearchParams): string | null {
-  if (path !== '/towns') return null;
+/** The towns' address of today for `/towns` with its query, where they were at first. */
+export function movedTown(search: URLSearchParams): string {
   const town = search.get('town') ?? '';
   return /^relation\/\d+$/.test(town) ? townPath(town) : townsAddress(NO_FILTERS, townChoiceOf(search, NO_FILTERS));
 }
@@ -134,7 +142,7 @@ const daysOf = ({ dayCount }: Place): number => Math.log(1 + dayCount);
 const shareOf = ({ townCount, visitedTownCount }: Place): number => (townCount ? visitedTownCount / townCount : 0);
 
 /** The places with their borders: a visited one the stronger the more days, or the more of its towns were visited, next to the one with the most. */
-export function shaded(places: Place[], shapes: Map<string, Ring[][]>, by: Measure = 'days'): Shaded[] {
+export function shaded(places: Place[], shapes: Map<string, Ring[][]>, by: Measure = 'days'): Area[] {
   const amountOf = by === 'towns' ? shareOf : daysOf;
   // not zero, to divide by
   const most = Math.max(...places.map(amountOf)) || 1;
@@ -145,10 +153,10 @@ export function shaded(places: Place[], shapes: Map<string, Ring[][]>, by: Measu
 const VISITED_TOWN = 0.65;
 
 /** The towns with their borders: visited, pale where only the border was crossed, and the others without color. */
-export const townAreas = (towns: Pick<Town, 'id' | 'name' | 'visited' | 'passed'>[], shapes: Map<string, Ring[][]>): Shaded[] =>
+export const townAreas = (towns: Pick<Town, 'id' | 'name' | 'visited' | 'passed'>[], shapes: Map<string, Ring[][]>): Area[] =>
   drawnAs(towns, shapes, (t) => (t.visited ? VISITED_TOWN : t.passed ? 'pale' : null));
 
-function drawnAs<T extends { id: string; name: string }>(places: T[], shapes: Map<string, Ring[][]>, strengthOf: (place: T) => Shaded['strength']): Shaded[] {
+function drawnAs<T extends { id: string; name: string }>(places: T[], shapes: Map<string, Ring[][]>, strengthOf: (place: T) => Area['strength']): Area[] {
   return places.flatMap((place) => {
     const polygons = shapes.get(place.id) ?? [];
     return polygons.length === 0 ? [] : [{ id: place.id, name: place.name, polygons, strength: strengthOf(place) }];
@@ -161,7 +169,7 @@ export const drawable = (shapes: Shapes): Map<string, Ring[][]> => new Map([...s
 const TOGETHER = 4;
 
 /** The corners of what to show of the areas: all of them, but far islands only where the owner was. */
-export function cornersOf(areas: Shaded[]): Coordinate[] {
+export function cornersOf(areas: Area[]): Coordinate[] {
   const visited = areas.filter((a) => a.strength !== null);
   const parts = visited.length === areas.length ? [] : [mainPart(areas.flatMap((a) => a.polygons))];
   return [...parts, ...visited.map((a) => mainPart(a.polygons))].flatMap(cornersOfBox);

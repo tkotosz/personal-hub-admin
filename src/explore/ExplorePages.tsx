@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { addressWith, isFiltered } from '../activities/filters.ts';
 import { useFilters } from '../activities/useFilters.ts';
+import { beenAreas } from '../mapPage/been.ts';
 import { NotFound } from '../shell/NotFound.tsx';
 import type { PageProps } from '../shell/Shell.tsx';
 import { count } from '../ui/format.ts';
@@ -13,35 +14,40 @@ import {
   loadRegion,
   loadRegionShapes,
   loadStatus,
+  loadTowns,
+  loadTownsShapes,
   loadWorld,
   loadWorldShapes,
   type Country,
   type OpenedCountry,
+  type PlacedTown,
   type Region,
   type Town,
 } from './api.ts';
-import { ExploreMap, ShadesLegend, TownsLegend } from './ExploreMap.tsx';
 import { amount, Head, LevelPage, MarkButton, partOf, PlaceRow, StillReading, type LevelProps } from './LevelPage.tsx';
+import { MapFoot, ShadesLegend, TownsLegend } from './MapFoot.tsx';
 import { AddCountrySheet } from './MarkSheet.tsx';
 import { PlaceDays } from './PlaceDays.tsx';
-import { countryPath, inOrder, levelOf, regionPath, regionsText, shaded, townAreas, townPath, townsAddress, townsText } from './places.ts';
+import { areaPath, countryPath, inOrder, levelOf, regionPath, regionsText, shaded, townAreas, townPath, townsAddress, townsText, WORLD_PATH } from './places.ts';
 import { OtherTowns, PassedTowns } from './TownLists.tsx';
 import { AllTowns, OneTown } from './TownPages.tsx';
+import { useAreas } from './useAreas.ts';
 import { useBorders, useKept } from './useKept.ts';
-import { useRoutes } from './useRoutes.tsx';
+import { useRoutes } from './useRoutes.ts';
 
 /**
- * Explore: the countries the owner was in (`/explore`), one with its regions (`/explore/FR`), a region with its towns and days
- * (`/explore/FR/123`), a town (`/explore/towns/123`), and every town at once (`/explore/towns`).
+ * Places: the countries the owner was in (`/map/places`), one with its regions (`/map/places/FR`), a region with its towns and days
+ * (`/map/places/FR/123`), a town (`/map/places/towns/123`), and every town at once (`/map/places/towns`).
  */
 export function ExplorePages({ token, path, search, navigate, onSessionExpired }: PageProps) {
   const [filters, onFilter] = useFilters(path, search, navigate, EXPLORE_FILTERS);
   const filter = useMemo(() => filterInput(filters, new Date()), [filters]);
   const to = useCallback((path: string) => addressWith(path, filters), [filters]);
   const { value: status } = useKept('status', () => loadStatus(token), onSessionExpired);
+  const routes = useRoutes(filters);
   const level = levelOf(path);
   if (level === null) return <NotFound navigate={navigate} />;
-  const shared: LevelProps = { token, onSessionExpired, navigate, filters, filter, filterKey: JSON.stringify(filter), onFilter, to, status };
+  const shared: LevelProps = { token, onSessionExpired, navigate, filters, filter, filterKey: JSON.stringify(filter), onFilter, to, status, routes };
   if (level.at === 'world') return <World {...shared} />;
   if (level.at === 'country') return <OneCountry key={level.code} code={level.code} {...shared} />;
   if (level.at === 'region') return <OneRegion key={level.id} id={level.id} {...shared} />;
@@ -49,19 +55,35 @@ export function ExplorePages({ token, path, search, navigate, onSessionExpired }
   return <AllTowns search={search} {...shared} />;
 }
 
+const NO_TOWNS: PlacedTown[] = [];
+
 function World(props: LevelProps) {
-  const { token, onSessionExpired, navigate, filters, filter, filterKey, to, status } = props;
+  const { token, onSessionExpired, navigate, filters, filter, filterKey, to, status, routes } = props;
   const { value: countries, isOld, error, reload } = useKept(`world ${filterKey}`, () => loadWorld(token, filter), onSessionExpired);
   const codes = useMemo(() => countries?.map((c) => c.code), [countries]);
-  const { borders, error: mapError, reload: reloadMap } = useBorders('world', () => loadWorldShapes(token), codes, onSessionExpired);
-  const areas = useMemo(() => borders && shaded((countries ?? []).map((c) => ({ ...c, id: c.code })), borders), [countries, borders]);
+  const borders = useBorders('world', () => loadWorldShapes(token), codes, onSessionExpired);
+  // For the map closer up, where countries turn into regions and those into towns: only countries until they are there.
+  const loadedTowns = useKept(`towns ${filterKey}`, () => loadTowns(token, filter), onSessionExpired);
+  const towns = (loadedTowns.isOld ? undefined : loadedTowns.value) ?? NO_TOWNS;
+  const townIds = useMemo(() => towns.map((t) => t.id), [towns]);
+  const townBorders = useBorders('towns', () => loadTownsShapes(token), townIds, onSessionExpired, towns.length > 0);
+  const areas = useMemo(() => countries && borders.borders && beenAreas(countries, borders.borders, towns, townBorders.borders), [countries, borders.borders, towns, townBorders.borders]);
+  useAreas({
+    areas,
+    routes: routes.layer,
+    focusKey: `world ${filterKey}`,
+    goTo: isOld ? undefined : areas?.countries?.areas,
+    maxZoom: 4,
+    onOpen: (level, id) => navigate(to(areaPath(level, id, towns))),
+  });
+  const failed = [borders, loadedTowns, townBorders].find((asked) => asked.error !== null);
   const [isAdding, setIsAdding] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
   return (
     <LevelPage
       {...props}
-      title="Explore"
+      title="Places"
       actions={
         <button className="btn" onClick={() => setIsAdding(true)}>
           Add a country
@@ -81,20 +103,7 @@ function World(props: LevelProps) {
           </Head>
         )
       }
-      map={
-        countries && (
-          <ExploreMap
-            isWorld
-            label="Map of the countries"
-            areas={areas}
-            maxZoom={4}
-            onOpen={(code) => navigate(to(countryPath(code)))}
-            legend={countries.length > 1 && <ShadesLegend of="days" />}
-            error={mapError}
-            onRetry={() => void reloadMap()}
-          />
-        )
-      }
+      foot={countries && <MapFoot isWorld legend={countries.length > 1 && <ShadesLegend of="days" />} error={failed?.error ?? null} onRetry={() => void failed?.reload()} />}
     >
       {notice !== null && <p className="ok" role="status">{notice}</p>}
       <StillReading what="regions" countries={status?.waitingFor ?? []} />
@@ -124,18 +133,20 @@ function World(props: LevelProps) {
 }
 
 function OneCountry(props: LevelProps & { code: string }) {
-  const { code, token, onSessionExpired, navigate, filter, filterKey, to, status } = props;
+  const { code, token, onSessionExpired, navigate, filter, filterKey, to, status, routes } = props;
   const { value: country, isOld, error, reload } = useKept(`${code} ${filterKey}`, () => loadCountry(token, code, filter), onSessionExpired);
   const places = useMemo(() => (country ? drawnOf(country) : []), [country]);
   const ids = useMemo(() => (country ? places.map((p) => p.id) : undefined), [country, places]);
   const { borders, error: mapError, reload: reloadMap } = useBorders(code, () => loadCountryShapes(token, code), ids, onSessionExpired);
   const measure = country && country.townCount !== null ? 'towns' : 'days';
-  const areas = useMemo(() => borders && shaded(places, borders, measure), [places, borders, measure]);
-  const up = { to: to('/explore'), label: 'Explore' };
-  if (country === null) return <LevelPage {...props} up={up} title="Explore" error="There is no country with this code." />;
+  const isRead = country !== undefined && country !== null && country.regionCount !== null;
+  const drawn = useMemo(() => (country && borders ? shaded(places, borders, measure) : undefined), [country, places, borders, measure]);
+  const areas = useMemo(() => drawn && (isRead ? { regions: { areas: drawn } } : { countries: { areas: drawn } }), [drawn, isRead]);
+  useAreas({ areas, routes: routes.layer, focusKey: `${code} ${filterKey}`, goTo: isOld ? undefined : drawn, maxZoom: 8, onOpen: (level, id) => level === 'regions' && navigate(to(regionPath(code, id))) });
+  const up = { to: to(WORLD_PATH), label: 'Places' };
+  if (country === null) return <LevelPage {...props} up={up} title="Places" error="There is no country with this code." />;
   const visited = country?.regions.filter((r) => r.visited).sort((a, b) => b.dayCount - a.dayCount) ?? [];
   const others = country?.regions.filter((r) => !r.visited) ?? [];
-  const isRead = country !== undefined && country.regionCount !== null;
 
   return (
     <LevelPage
@@ -158,19 +169,7 @@ function OneCountry(props: LevelProps & { code: string }) {
           />
         )
       }
-      map={
-        country && (
-          <ExploreMap
-            label={`Map of ${country.name}`}
-            areas={areas}
-            maxZoom={8}
-            onOpen={(id) => isRead && navigate(to(regionPath(code, id)))}
-            legend={places.length > 1 && <ShadesLegend of={measure} />}
-            error={mapError}
-            onRetry={() => void reloadMap()}
-          />
-        )
-      }
+      foot={country && <MapFoot legend={places.length > 1 && <ShadesLegend of={measure} />} error={mapError} onRetry={() => void reloadMap()} />}
     >
       {country && !isRead && <p className="page-note">{country.visited ? 'Its regions are being read. Until then the country is drawn as a whole.' : 'Its regions are read once you were here.'}</p>}
       {isRead && status?.waitingForTowns.includes(country.name) && <p className="page-note">Its towns are still being read. Until then the colors go by the days.</p>}
@@ -200,22 +199,23 @@ function RegionList({ label, regions, code, to, navigate }: { label: string; reg
 
 /** A region with every town of it, where they are read, and the days the owner was there. */
 function OneRegion(props: LevelProps & { id: string }) {
-  const { id, token, onSessionExpired, navigate, filters, filter, filterKey, to } = props;
+  const { id, token, onSessionExpired, navigate, filter, filterKey, to, routes } = props;
   const { value: region, isOld, error, reload } = useKept(`region ${id} ${filterKey}`, () => loadRegion(token, id, filter), onSessionExpired);
   const needed = useMemo(() => region?.towns.map((t) => t.id), [region]);
   const { borders, error: mapError, reload: reloadMap } = useBorders(`region ${id}`, () => loadRegionShapes(token, id), needed, onSessionExpired);
   const hasTowns = region !== undefined && region !== null && region.townCount !== null && region.townCount > 0;
-  const areas = useMemo(() => (region && borders ? (hasTowns ? townAreas(region.towns, borders) : shaded([region], borders)) : undefined), [region, hasTowns, borders]);
-  const outline = useMemo(() => (hasTowns ? (borders?.get(id) ?? []).flat() : undefined), [hasTowns, borders, id]);
-  const routes = useRoutes(filters, token, onSessionExpired);
-  const up = region ? { to: to(countryPath(region.countryCode)), label: region.countryName } : { to: to('/explore'), label: 'Explore' };
-  if (region === null) return <LevelPage {...props} up={up} title="Explore" error="There is no region with this number." />;
+  const drawn = useMemo(() => (region && borders ? (hasTowns ? townAreas(region.towns, borders) : shaded([region], borders)) : undefined), [region, hasTowns, borders]);
+  const outline = useMemo(() => (borders?.get(id) ?? []).flat(), [borders, id]);
+  const areas = useMemo(() => drawn && (hasTowns ? { towns: { areas: drawn, outline } } : { regions: { areas: drawn } }), [drawn, hasTowns, outline]);
+  useAreas({ areas, routes: routes.layer, focusKey: `region ${id} ${filterKey}`, goTo: isOld ? undefined : drawn, maxZoom: 10, onOpen: (level, town) => level === 'towns' && navigate(to(townPath(town))) });
+  const up = region ? { to: to(countryPath(region.countryCode)), label: region.countryName } : { to: to(WORLD_PATH), label: 'Places' };
+  if (region === null) return <LevelPage {...props} up={up} title="Places" error="There is no region with this number." />;
 
   return (
     <LevelPage
       {...props}
       up={up}
-      title={region?.name ?? 'Explore'}
+      title={region?.name ?? 'Places'}
       actions={region && <MarkButton place={id} explored={region} token={token} onSessionExpired={onSessionExpired} onDone={() => void reload()} />}
       error={error}
       onRetry={() => void reload()}
@@ -229,26 +229,7 @@ function OneRegion(props: LevelProps & { id: string }) {
           />
         )
       }
-      map={
-        region && (
-          <>
-            <ExploreMap
-              label={`Map of ${region.name}`}
-              areas={areas}
-              outline={outline}
-              routes={hasTowns ? routes.routes : undefined}
-              maxZoom={10}
-              areTowns={hasTowns}
-              onOpen={hasTowns ? (town) => navigate(to(townPath(town))) : stay}
-              legend={hasTowns && <TownsLegend withOthers />}
-              over={hasTowns ? routes.button : undefined}
-              error={mapError}
-              onRetry={() => void reloadMap()}
-            />
-            {hasTowns && routes.problem}
-          </>
-        )
-      }
+      foot={region && <MapFoot legend={hasTowns && <TownsLegend withOthers />} error={mapError} onRetry={() => void reloadMap()} />}
     >
       {region && (
         <>
@@ -279,5 +260,3 @@ function TownsOfRegion({ towns, ...rest }: { towns: Town[] } & LevelProps) {
     </>
   );
 }
-
-const stay = () => {};

@@ -59,6 +59,7 @@ when a release needs a new setting, container or event label, which then changes
   (`layoutStore.ts`); `widgets/<service>.tsx`, one file of widget definitions per service;
   `catalog.ts`, every widget.
 - `src/<service>/`: a service's pages and its API calls (`api.ts`).
+- `src/map/`: the engine of the one map; `src/mapPage/`: the page around it (`/map`), with its views, layers and addresses.
 - `src/guest/`, `trip.html`: the page guests of a shared trip get, a build of its own for a public address.
 - `src/ui/`: shared parts (rows, tiles, sheets, the track line, the box a map is drawn in) and formatting.
 - `public/`, `nginx/`: the manifest, the service worker (Web Push, the share target), security headers.
@@ -72,8 +73,10 @@ when a release needs a new setting, container or event label, which then changes
   its own; the card follows it (a list or visual card is not one link, a tile is).
 - Every page has a tile in Apps: a new one that is not its service's main page goes into
   `MORE_PAGES` in `src/services.ts` (`src/services.test.ts` checks the shell's routes).
-- Page addresses are stable (`/reminders`, `/places?place=<id>`, `/activities?activity=<id>`, `/activities?from=YYYY-MM-DD`,
-  `/browse?path=…`): notification and search links point at them.
+- Page addresses are stable (`/reminders`, `/map/visit?place=<id>`, `/activities?activity=<id>`, `/activities?from=YYYY-MM-DD`,
+  `/browse?path=…`): notification and search links point at them. One that has to change leads to its new address for good
+  (`src/mapPage/moved.ts`).
+- `src/map/` imports nothing from the rest of the app (a test checks it): another site is to use the same map.
 - A page or widget never fails the whole screen: a widget shows "could not load" with Retry,
   a page its own error with Retry.
 - `useEffect` callbacks never return a value: `() => { scrollTo(0, 0); }`, not

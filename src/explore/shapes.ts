@@ -1,4 +1,4 @@
-import type { Coordinate } from '../activities/trackMap.ts';
+import type { Coordinate } from '../map/types.ts';
 
 /** Borders as rings, and what is worked out from them. */
 
