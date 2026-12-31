@@ -410,7 +410,8 @@ one query brings a whole page. Both pages are outside the shell, so on a phone t
   the end of the page, else the last short days would never get their turn. The days passed on the way to one that was tapped don't count.
 - **The map** (`showTrip` in `tripMap.ts`) shows every route in the color of its day (`dayColors.ts`; the day's number, sign and
   heights have it, too). The day that is read stands out, and so does the one the mouse is on, on the map or on the heights. A tap
-  beside the routes shows the whole trip again and leads back to the top of the page, as on a trail. Numbers, summits and photos are elements over the map: numbers that would cover
+  beside the routes shows the whole trip again and leads back to the top of the page, as on a trail. Numbers, summits and photos are elements over the
+  map: numbers that would cover
   each other stand side by side, and photos close together are one with their number.
 - **Pictures.** The small ones (400 pixels) come with the trip. A large one is a file of its own, loaded when it comes near the
   screen and kept while the page is open (`pictures.tsx`). Until the hub has it the small one stays.
