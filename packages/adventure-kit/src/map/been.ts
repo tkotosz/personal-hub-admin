@@ -1,5 +1,5 @@
 import { shaded, townAreas, type Borders } from './shading.ts';
-import type { OnMap } from './types.ts';
+import type { Area, Coordinate, OnMap } from './types.ts';
 
 /** A country and a town as the service explore has them, as far as the map needs it. `regionId` is the country's code in one without regions. */
 export type BeenCountry = { code: string; name: string; visited: boolean; dayCount: number; townCount: number | null; visitedTownCount: number };
@@ -17,10 +17,16 @@ export function beenAreas(countries: BeenCountry[], countryBorders: Borders, tow
   if (townBorders === undefined || towns.length === 0) return { countries: { areas: world } };
   const withTowns = new Set(towns.map((t) => t.countryCode));
   const regions = regionsOf(towns);
+  const outline = regions.flatMap((r) => (townBorders.get(r.id) ?? []).flat());
+  return areasByZoom(world, [...world.filter((c) => !withTowns.has(c.id)), ...shaded(regions, townBorders)], townAreas(towns, townBorders), outline);
+}
+
+/** Areas that get finer the closer the map is; `outline`: stronger lines over the towns. */
+export function areasByZoom(countries: Area[], regions: Area[], towns: Area[], outline: Coordinate[][] = []): NonNullable<OnMap['areas']> {
   return {
-    countries: { areas: world, maxZoom: REGIONS_FROM },
-    regions: { areas: [...world.filter((c) => !withTowns.has(c.id)), ...shaded(regions, townBorders)], minZoom: REGIONS_FROM, maxZoom: TOWNS_FROM },
-    towns: { areas: townAreas(towns, townBorders), outline: regions.flatMap((r) => (townBorders.get(r.id) ?? []).flat()), minZoom: TOWNS_FROM },
+    countries: { areas: countries, maxZoom: REGIONS_FROM },
+    regions: { areas: regions, minZoom: REGIONS_FROM, maxZoom: TOWNS_FROM },
+    towns: { areas: towns, outline, minZoom: TOWNS_FROM },
   };
 }
 

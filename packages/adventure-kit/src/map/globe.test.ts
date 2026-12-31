@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sideOf } from './globe.ts';
+import { isInSight, sideOf } from './globe.ts';
 
 describe('the side of the globe to turn to', () => {
   it('is left to the map when the points fit in sight', () => {
@@ -13,4 +13,8 @@ describe('the side of the globe to turn to', () => {
     expect(longitude).toBeLessThan(40);
     expect(latitude).toBeGreaterThan(40);
   });
+});
+
+it('knows what is behind the globe', () => {
+  expect([[14, 44], [60, 10], [-160, 10], [104, 0]].map(([longitude, latitude]) => isInSight([14, 42], [longitude, latitude]))).toEqual([true, true, false, false]);
 });

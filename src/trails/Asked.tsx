@@ -1,6 +1,6 @@
 import type { Showing } from '@tkotosz/adventure-kit/trail';
 import { SportSign } from '@tkotosz/adventure-kit/ui';
-import { counted, dayIn, km, shortDay } from '@tkotosz/adventure-kit/words';
+import { counted, dayAt, km, shortDay } from '@tkotosz/adventure-kit/words';
 import type { Candidate, Declined } from './api.ts';
 import { aboutCandidate } from './words.ts';
 
@@ -44,7 +44,7 @@ export function Others({ asked, declined, timeZone, tools, ...rest }: Props & { 
                 <span>
                   <b>{a.name}</b>
                   <small>
-                    {dayText(dayIn(timeZone, a.startedAt))}, {km(a.distanceMeters)}
+                    {dayText(dayAt(new Date(a.startedAt), timeZone))}, {km(a.distanceMeters)}
                   </small>
                 </span>
                 <span className="trail-answers">

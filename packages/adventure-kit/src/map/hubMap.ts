@@ -1,11 +1,13 @@
-import { AttributionControl, Map as LiveMap, Popup, type GeoJSONSource, type MapGeoJSONFeature } from 'maplibre-gl';
+import { AttributionControl, Map as LiveMap, Popup, type GeoJSONSource, type MapGeoJSONFeature, type Marker } from 'maplibre-gl';
+import { ADVENTURE_LINES, adventuresLayer } from './adventures.ts';
 import { areasLayer } from './areas.ts';
 import { boundsOf, dress, firstName, STYLE } from './base.ts';
+import { photoPins } from './elements.ts';
 import { sideOf } from './globe.ts';
 import { PIN_LAYERS, PIN_LINES, pinsLayer } from './pins.ts';
 import { routesLayer } from './routes.ts';
 import { SUMMIT_LAYERS, summitsLayer } from './summits.ts';
-import type { AreaLevel, Coordinate, Focus, OnMap, Tap, View } from './types.ts';
+import type { AreaLevel, Coordinate, Covered, Focus, OnMap, Tap, View } from './types.ts';
 
 /** The one map while it is shown. */
 export type HubMap = {
@@ -15,13 +17,24 @@ export type HubMap = {
   go: (focus: Focus, view?: View) => void;
   /** Out to the whole globe. */
   goToGlobe: () => void;
-  /** What lies over its bottom, in pixels: everything it goes to stays clear of it. */
-  cover: (bottom: number) => void;
+  /** From where it is, such as the globe, down to the points in one slow flight; over when it is there or was stopped. */
+  fly: (focus: Focus) => Promise<void>;
+  /** What lies over its bottom, or over all of its edges, in pixels: everything it goes to stays clear of it. */
+  cover: (covered: number | Covered) => void;
   view: () => View;
   remove: () => void;
 };
 
-type Start = { content: OnMap; focus: Focus | null; view: View | null; covered: number };
+type Start = {
+  content: OnMap;
+  focus: Focus | null;
+  view: View | null;
+  covered: number | Covered;
+  /** Part of a page to scroll past: no finger or key moves it, only what is on it can be tapped. */
+  isFixed?: boolean;
+  /** Everything it starts with is on it. */
+  onReady?: () => void;
+};
 
 const LEVELS: AreaLevel[] = ['countries', 'regions', 'towns'];
 const EDGE = 40;
@@ -29,8 +42,15 @@ const EDGE = 40;
 const CLOSEST = 14;
 /** The world, from which it comes in to the first focus. */
 const WORLD: View = { center: [14, 42], zoom: 1.4 };
+const FLIGHT_MS = 4200;
 
-type Hit = { tap: Tap; name: string | undefined } | { group: { id: number; center: Coordinate }; name: undefined };
+/** Between the edge of what is free and a name. */
+const INSET = 8;
+const FIXED = { scrollZoom: false, boxZoom: false, dragPan: false, keyboard: false, doubleClickZoom: false, touchZoomRotate: false, touchPitch: false };
+const around = (covered: number | Covered): Covered => (typeof covered === 'number' ? { top: 0, right: 0, bottom: covered, left: 0 } : covered);
+const isSame = (a: Covered, b: Covered): boolean => a.top === b.top && a.right === b.right && a.bottom === b.bottom && a.left === b.left;
+
+type Hit = { tap: Tap; name: string | undefined } | { adventure: string; name: string | undefined } | { group: { id: number; center: Coordinate }; name: undefined };
 
 /**
  * Makes the map in the container: MapLibre once, with a layer for each kind of thing. Null (after calling `onFailed`) when it
@@ -40,7 +60,7 @@ type Hit = { tap: Tap; name: string | undefined } | { group: { id: number; cente
 export function showHubMap(container: HTMLElement, start: Start, onTap: (tap: Tap) => void, onFailed: () => void): HubMap | null {
   let map: LiveMap;
   try {
-    map = new LiveMap({ container, style: STYLE, ...(start.view ?? WORLD), attributionControl: false, maxPitch: 0, dragRotate: false, pitchWithRotate: false });
+    map = new LiveMap({ container, style: STYLE, ...(start.view ?? WORLD), attributionControl: false, maxPitch: 0, dragRotate: false, pitchWithRotate: false, ...(start.isFixed === true && FIXED) });
   } catch {
     onFailed();
     return null;
@@ -48,11 +68,20 @@ export function showHubMap(container: HTMLElement, start: Start, onTap: (tap: Ta
   map.on('error', () => {
     if (!map.isStyleLoaded()) onFailed();
   });
-  map.touchZoomRotate.disableRotation();
+  if (start.isFixed !== true) map.touchZoomRotate.disableRotation();
   map.addControl(new AttributionControl({ compact: true }));
 
   const levels = LEVELS.map((level) => ({ level, layer: areasLayer(map, level) }));
   const [routes, pins, summits] = [routesLayer(map), pinsLayer(map), summitsLayer(map)];
+  const adventures = adventuresLayer(map, () => {
+    const { top, right, bottom, left } = around(covered ?? 0);
+    return { left: left + INSET, top: top + INSET, right: container.clientWidth - right - INSET, bottom: container.clientHeight - bottom - INSET };
+  });
+  let photos: Marker[] = [];
+  const pinPhotos = () => {
+    for (const one of photos) one.remove();
+    photos = content.photos === undefined ? [] : photoPins(map, content.photos.photos, (ids) => content.photos?.onOpen(ids));
+  };
   let content: OnMap = {};
   const draw = (next: OnMap) => {
     for (const { level, layer } of levels) {
@@ -63,25 +92,29 @@ export function showHubMap(container: HTMLElement, start: Start, onTap: (tap: Ta
     routes.draw(next.routes);
     pins.draw(next.pins);
     summits.draw(next.summits);
+    adventures.draw(next.adventures);
+    const arePhotosNew = next.photos !== content.photos;
     content = next;
+    if (arePhotosNew) pinPhotos();
   };
+  let covered: number | Covered | null = null;
   draw(start.content);
 
   const isStill = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let covered: number | null = null;
-  const cover = (bottom: number) => {
+  const cover = (next: number | Covered) => {
     // it would stop the map on its way
-    if (bottom === covered) return;
-    covered = bottom;
-    map.setPadding({ top: EDGE + 16, left: EDGE, right: EDGE, bottom: bottom + EDGE });
+    if (covered !== null && isSame(around(next), around(covered))) return;
+    covered = next;
+    const { top, right, bottom, left } = around(next);
+    map.setPadding({ top: top + EDGE + 16, left: left + EDGE, right: right + EDGE, bottom: bottom + EDGE });
   };
   const globeZoom = () => (container.clientWidth > 700 ? 2.3 : 1.35);
-  const go = ({ points, maxZoom = CLOSEST }: Focus, view: View | undefined, wanted: number) => {
+  const go = ({ points, maxZoom = CLOSEST }: Focus, view: View | undefined, wanted: number, curve?: number) => {
     if (view !== undefined) return void map.jumpTo(view);
     if (points.length === 0) return;
     const duration = isStill ? 0 : wanted;
     const side = sideOf(points);
-    if (side === null) map.fitBounds(boundsOf(points), { maxZoom, duration });
+    if (side === null) map.fitBounds(boundsOf(points), { maxZoom, duration, ...(curve !== undefined && { curve }) });
     else map.easeTo({ center: side, zoom: globeZoom(), duration });
   };
   cover(start.covered);
@@ -93,7 +126,13 @@ export function showHubMap(container: HTMLElement, start: Start, onTap: (tap: Ta
     dress(map);
     const names = firstName(map);
     for (const { layer } of levels) layer.add(names);
-    for (const layer of [routes, pins, summits]) layer.add(names);
+    for (const layer of [routes, adventures, pins, summits]) layer.add(names);
+    pinPhotos();
+    start.onReady?.();
+  });
+  map.on('moveend', () => {
+    adventures.place();
+    if (content.photos !== undefined) pinPhotos();
   });
 
   const isThere = (layer: string) => map.getLayer(layer) !== undefined && map.getLayoutProperty(layer, 'visibility') !== 'none';
@@ -126,6 +165,9 @@ export function showHubMap(container: HTMLElement, start: Start, onTap: (tap: Ta
       const [line] = near(point, reach, PIN_LINES);
       if (line !== undefined) return { tap: { on: 'pins', ids: [String(line.properties.id)] }, name: line.properties.name };
     }
+    const [adventure] = near(point, 8, ADVENTURE_LINES);
+    // its name is beside it already, and lights up
+    if (adventure !== undefined) return { adventure: String(adventure.properties.id), name: undefined };
     if (content.routes?.isBackground !== true) {
       const found = near(point, 8, ['routes']);
       const ids = [...new Set(found.map((f) => String(f.properties.id)))];
@@ -138,20 +180,28 @@ export function showHubMap(container: HTMLElement, start: Start, onTap: (tap: Ta
     const hit = under(point);
     if (hit === null) return onTap({ on: 'nothing' });
     if ('tap' in hit) return onTap(hit.tap);
+    if ('adventure' in hit) return adventures.open(hit.adventure);
     const { id, center } = hit.group;
     // it fails when the pins changed meanwhile: then there is nothing to move to
     void map.getSource<GeoJSONSource>('pins')?.getClusterExpansionZoom(id).then((zoom) => map.easeTo({ center, zoom }), () => undefined);
   });
   if (matchMedia('(hover: hover)').matches) {
     const popup = new Popup({ closeButton: false, closeOnClick: false, offset: 12, maxWidth: '260px', className: 'hub-map-name' });
-    map.on('mousemove', ({ point, lngLat }) => {
-      if (map.isMoving()) return;
+    /** Not over a name or a photo, which tell of themselves. */
+    const isOnMap = ({ originalEvent }: { originalEvent: MouseEvent }) => originalEvent.target === map.getCanvas();
+    map.on('mousemove', (e) => {
+      const { point, lngLat } = e;
+      if (map.isMoving() || !isOnMap(e)) return;
       const hit = under(point);
       map.getCanvas().style.cursor = hit === null ? '' : 'pointer';
+      adventures.point(hit !== null && 'adventure' in hit ? hit.adventure : null);
       if (hit?.name === undefined) popup.remove();
       else popup.setLngLat(lngLat).setText(hit.name).addTo(map);
     });
-    map.on('mouseout', () => popup.remove());
+    map.on('mouseout', (e) => {
+      popup.remove();
+      if (isOnMap(e)) adventures.point(null);
+    });
     map.on('movestart', () => popup.remove());
   }
 
@@ -159,6 +209,12 @@ export function showHubMap(container: HTMLElement, start: Start, onTap: (tap: Ta
     draw,
     go: (focus, view) => go(focus, view, 900),
     goToGlobe: () => map.flyTo({ ...WORLD, zoom: globeZoom(), duration: isStill ? 0 : 1800 }),
+    fly: async (focus) => {
+      const there = map.once('moveend');
+      go(focus, undefined, FLIGHT_MS, 1.3);
+      // without points it does not move
+      if (map.isMoving()) await there;
+    },
     cover,
     view: () => ({ center: map.getCenter().toArray(), zoom: map.getZoom() }),
     remove: () => map.remove(),

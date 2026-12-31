@@ -1,9 +1,9 @@
 import type { Fact } from '../ui/Facts.tsx';
 import type { Slide } from '../ui/Viewer.tsx';
 import { counted, kilometers, listed, MONTHS, spanOf, type TrailKind } from '../words/adventures.ts';
-import { dayIn, daysBetween, shortDay } from '../words/days.ts';
+import { daysBetween, shortDay } from '../words/days.ts';
 import { count } from '../words/format.ts';
-import { clock } from '../words/weather.ts';
+import { clock, dayAt } from '../words/weather.ts';
 import type { OutingShown, TrailPhotoShown, TrailShown } from './types.ts';
 import { doneMetersOf, type Chapter, type Spot, type Way } from './way.ts';
 
@@ -96,7 +96,7 @@ export function slidesOf(photos: (TrailPhotoShown & { day: string })[], way: Way
     const on = way.stages.find((s) => s.number === stage);
     const where = on === undefined || alongMeters === null ? '' : `${way.stages[0].number === 1 ? `Stage ${stage}, ` : ''}${whereText(way, { stage: on, meters: alongMeters })}, `;
     const isTimed = photo.takenAt !== undefined && timeZone !== undefined;
-    const taken = isTimed ? dayIn(timeZone, photo.takenAt!) : day;
+    const taken = isTimed ? dayAt(new Date(photo.takenAt!), timeZone) : day;
     return { photo, about: `${where}${shortDay(taken)} ${taken.slice(0, 4)}${isTimed ? ` at ${clock(photo.takenAt!, timeZone)}` : ''}` };
   });
 }

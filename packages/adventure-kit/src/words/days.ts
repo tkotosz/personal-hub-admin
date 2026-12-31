@@ -46,6 +46,3 @@ export function countdown(day: string, on: string): string {
   if (left < 0) return `${-left} ${left === -1 ? 'day' : 'days'} over`;
   return left === 0 ? 'today' : left === 1 ? 'tomorrow' : `in ${left} days`;
 }
-
-/** The day of a moment where the time zone is, such as 2026-05-01. */
-export const dayIn = (timeZone: string, moment: string): string => new Date(moment).toLocaleDateString('en-CA', { timeZone });

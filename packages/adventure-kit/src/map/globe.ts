@@ -23,3 +23,10 @@ export function sideOf(points: Coordinate[]): Coordinate | null {
   );
   return [Math.atan2(y, x) / rad, Math.atan2(z, Math.hypot(x, y)) / rad];
 }
+
+/** Whether a place is on the side of the globe that is seen when it is turned to `center`; near its edge nothing can be read. */
+export function isInSight(center: Coordinate, [longitude, latitude]: Coordinate): boolean {
+  const rad = Math.PI / 180;
+  const [from, to] = [center[1] * rad, latitude * rad];
+  return Math.sin(from) * Math.sin(to) + Math.cos(from) * Math.cos(to) * Math.cos((longitude - center[0]) * rad) > 0.2;
+}

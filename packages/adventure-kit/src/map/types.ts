@@ -39,6 +39,12 @@ export type Pin = {
   route: { isExact: boolean; lines: Coordinate[][] } | null;
 };
 
+/**
+ * A trip or a trail: what was done of it as bright lines in its color, and what is ahead dashed. `note`: a few words after its
+ * name. `href`: where it leads, for another tab.
+ */
+export type AdventureOnMap = { id: string; name: string; note: string | null; color: string; done: Coordinate[][]; ahead: Coordinate[][]; href?: string };
+
 /** A photo where it was taken; without a picture it is an empty pin. */
 export type PhotoOnMap = { id: string; picture: string | undefined; at: Coordinate };
 
@@ -54,7 +60,14 @@ export type OnMap = {
   summits?: { peaks: Peak[]; marked?: string | null; isQuiet?: boolean };
   /** `marked`: the one whose lines stand out. */
   pins?: { pins: Pin[]; marked?: string | null };
+  /** `lit`: this one stands out, the others step back. `hasLabels: false`: their names are not there yet, as while the map flies to them. */
+  adventures?: { adventures: AdventureOnMap[]; lit?: string | null; hasLabels?: boolean; onOpen: (id: string) => void };
+  /** Those close together are one pin, with their number. */
+  photos?: { photos: PhotoOnMap[]; onOpen: (ids: string[]) => void };
 };
+
+/** What lies over the edges of the map, in pixels. */
+export type Covered = { top: number; right: number; bottom: number; left: number };
 
 /** Where the map goes: it moves only when the `key` is another one, so the owner can look around meanwhile. Not closer than `maxZoom`. */
 export type Focus = { key: string; points: Coordinate[]; maxZoom?: number };
