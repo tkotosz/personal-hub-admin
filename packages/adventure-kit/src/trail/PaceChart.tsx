@@ -1,7 +1,6 @@
-import { count } from '@tkotosz/adventure-kit/words';
-import { counted } from '../trips/words.ts';
+import { counted, kilometers } from '../words/adventures.ts';
+import { count } from '../words/format.ts';
 import type { Pace } from './way.ts';
-import { kilometers } from './words.ts';
 
 const WIDTH = 440;
 const HEIGHT = 190;

@@ -1,22 +1,25 @@
-import { ICONS, SportSign, WithLinks } from '@tkotosz/adventure-kit/ui';
-import { km, sportName } from '@tkotosz/adventure-kit/words';
-import { useState } from 'react';
-import { Link } from '../ui/Link.tsx';
-import type { Trip, TripDay, TripPhoto } from './api.ts';
+import { useState, type ReactNode } from 'react';
+import { Facts } from '../ui/Facts.tsx';
+import { ICONS } from '../ui/icons.tsx';
+import { mosaicOf } from '../ui/mosaic.ts';
+import { Picture, type PhotoShown } from '../ui/pictures.tsx';
+import { SportSign } from '../ui/SportSign.tsx';
+import { WithLinks } from '../ui/WithLinks.tsx';
+import { km, sportName } from '../words/format.ts';
 import { inDayColor } from './dayColors.ts';
-import { Picture } from './pictures.tsx';
-import { aboutDay, firstSummits, firstTowns, mosaicOf, numbersOf, photosText, titleOf, type Fact } from './words.ts';
+import type { ActivityShown, DayShown, TripShown } from './types.ts';
+import { aboutDay, firstSummits, firstTowns, numbersOf, titleOf } from './words.ts';
 
-/** What only the owner has on a day. */
-export type DayTools = {
-  /** The day whose photos are being saved. */
-  saving: number | null;
-  onEdit: (day: TripDay) => void;
-  onPick: (day: TripDay) => void;
-  navigate: (to: string) => void;
+/** What only the owner has in a day, drawn by the app. */
+export type DaySlots<D extends DayShown = DayShown, A extends ActivityShown = ActivityShown> = {
+  /** Where the note would be. */
+  noNote(day: D): ReactNode;
+  /** The name of one of several activities: a link to it. */
+  activity(activity: A, name: string): ReactNode;
+  underDay(day: D): ReactNode;
 };
 
-type Props = { trip: Trip; day: TripDay; isWide: boolean; isRead: boolean; tools: DayTools | null; onDay: (day: number) => void; onPhoto: (photo: TripPhoto) => void };
+type Props = { trip: TripShown; day: DayShown; isWide: boolean; isRead: boolean; tools: DaySlots | null; onDay: (day: number) => void; onPhoto: (photo: PhotoShown) => void };
 
 /** A day of the trip: what it was, its note, photos and numbers, what was new, and for the owner what can be changed. */
 export function Day({ trip, day, isWide, isRead, tools, onDay, onPhoto }: Props) {
@@ -37,61 +40,26 @@ export function Day({ trip, day, isWide, isRead, tools, onDay, onPhoto }: Props)
             <WithLinks text={day.note} />
           </p>
         ) : (
-          tools !== null && (
-            <button type="button" className="trip-add-note" onClick={() => tools.onEdit(day)}>
-              Write something about this day
-            </button>
-          )
+          tools?.noNote(day)
         )}
         {day.photos.length > 0 && (isWide ? <Mosaic photos={day.photos} coverId={trip.cover?.id ?? null} onPhoto={onPhoto} /> : <Strip photos={day.photos} onPhoto={onPhoto} />)}
         {numbers.length > 0 && <Facts facts={numbers} className="trip-numbers" />}
         {day.activities.length > 1 && <Activities day={day} tools={tools} />}
         <Firsts day={day} />
-        {tools !== null && (
-          <div className="trip-tools">
-            {day.photoCount > 0 ? (
-              <button type="button" disabled={tools.saving === day.number} onClick={() => tools.onPick(day)}>
-                {tools.saving === day.number ? 'Saving the photos…' : photosText(day)}
-              </button>
-            ) : (
-              <span>{photosText(day)}</span>
-            )}
-            <button type="button" onClick={() => tools.onEdit(day)}>Edit the day</button>
-            {day.activities.length === 1 && (
-              <Link className="" to={activityAddress(day.activities[0].id)} navigate={tools.navigate}>
-                Open the activity
-              </Link>
-            )}
-          </div>
-        )}
+        {tools?.underDay(day)}
       </div>
     </section>
   );
 }
 
-const activityAddress = (id: string): string => `/activities?activity=${encodeURIComponent(id)}`;
-
-export function Facts({ facts, className }: { facts: Fact[]; className: string }) {
-  return (
-    <div className={className}>
-      {facts.map((f) => (
-        <div key={f.text}>
-          <b>{f.number}</b>
-          <span>{f.text}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 /** Each of several activities by name; one alone is the day itself. */
-function Activities({ day, tools }: { day: TripDay; tools: DayTools | null }) {
+function Activities({ day, tools }: { day: DayShown; tools: DaySlots | null }) {
   return (
     <ul className="trip-activities" aria-label={`Activities of day ${day.number}`}>
-      {day.activities.map((a) => (
-        <li key={a.id}>
+      {day.activities.map((a, i) => (
+        <li key={i}>
           <SportSign sport={a.sport} />
-          {tools === null ? <span>{a.name || sportName(a.sport)}</span> : <Link className="" to={activityAddress(a.id)} navigate={tools.navigate}>{a.name || sportName(a.sport)}</Link>}
+          {tools === null ? <span>{a.name || sportName(a.sport)}</span> : tools.activity(a, a.name || sportName(a.sport))}
           {a.distanceMeters > 0 && <span className="trip-far">{km(a.distanceMeters)}</span>}
         </li>
       ))}
@@ -99,7 +67,7 @@ function Activities({ day, tools }: { day: TripDay; tools: DayTools | null }) {
   );
 }
 
-function Firsts({ day }: { day: TripDay }) {
+function Firsts({ day }: { day: DayShown }) {
   const [isAll, setIsAll] = useState(false);
   const [summits, towns] = [firstSummits(day), firstTowns(day)];
   if (summits.length === 0 && towns === null) return null;
@@ -134,7 +102,7 @@ function Firsts({ day }: { day: TripDay }) {
   );
 }
 
-function Shot({ photo, isLarge = false, more = 0, onPhoto }: { photo: TripPhoto; isLarge?: boolean; more?: number; onPhoto: (photo: TripPhoto) => void }) {
+function Shot({ photo, isLarge = false, more = 0, onPhoto }: { photo: PhotoShown; isLarge?: boolean; more?: number; onPhoto: (photo: PhotoShown) => void }) {
   return (
     <button type="button" className="trip-shot" aria-label={photo.caption ?? (photo.isVideo ? 'Video' : 'Photo')} onClick={() => onPhoto(photo)}>
       <Picture photo={photo} isLarge={isLarge} alt="" />
@@ -145,7 +113,7 @@ function Shot({ photo, isLarge = false, more = 0, onPhoto }: { photo: TripPhoto;
 }
 
 /** One large photo and up to four beside it; the last one says how many more there are. */
-function Mosaic({ photos, coverId, onPhoto }: { photos: TripPhoto[]; coverId: string | null; onPhoto: (photo: TripPhoto) => void }) {
+function Mosaic({ photos, coverId, onPhoto }: { photos: PhotoShown[]; coverId: string | null; onPhoto: (photo: PhotoShown) => void }) {
   const { large, beside, more } = mosaicOf(photos, coverId)!;
   return (
     <div className={`trip-mosaic beside-${beside.length}`}>
@@ -158,7 +126,7 @@ function Mosaic({ photos, coverId, onPhoto }: { photos: TripPhoto[]; coverId: st
   );
 }
 
-function Strip({ photos, onPhoto }: { photos: TripPhoto[]; onPhoto: (photo: TripPhoto) => void }) {
+function Strip({ photos, onPhoto }: { photos: PhotoShown[]; onPhoto: (photo: PhotoShown) => void }) {
   return (
     <div className="trip-strip">
       {photos.map((p) => (

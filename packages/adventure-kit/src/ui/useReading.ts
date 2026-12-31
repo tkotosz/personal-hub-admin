@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, type RefObject } from 'react';
-import { readingLine } from './words.ts';
 
 /** Without the browser's word that the scrolling ended (it needs none, or it says none), a way to a day is over after this. */
 const ARRIVED_MS = 1000;
@@ -60,4 +59,15 @@ export function useReading(page: RefObject<HTMLElement | null>, lineAt: () => nu
     },
     [page, arrived, what],
   );
+}
+
+/**
+ * How far down the window the line is that says which day is read: a day whose top is above it. It is at `at`, and moves to the
+ * bottom over the last screen, so that the last days get their turn although the page can't scroll further. Null on a page
+ * that does not scroll.
+ */
+export function readingLine(at: number, height: number, scrolled: number, most: number): number | null {
+  if (most <= 0) return null;
+  const way = Math.min(height - at, most);
+  return at + (height - at) * Math.max(0, Math.min(1, 1 - (most - scrolled) / way));
 }

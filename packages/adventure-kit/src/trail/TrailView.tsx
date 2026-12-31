@@ -1,37 +1,64 @@
-import { decoded } from '@tkotosz/adventure-kit/map';
-import { useOver, WithLinks } from '@tkotosz/adventure-kit/ui';
-import { clock, count, shortDay, today } from '@tkotosz/adventure-kit/words';
-import { useCallback, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
-import { Pictures, type LoadPicture } from '../trips/pictures.tsx';
-import { Credits } from '../trips/TripView.tsx';
-import { useReading } from '../trips/useReading.ts';
-import { Viewer, type PhotoTools, type Slide } from '../trips/Viewer.tsx';
-import { counted } from '../trips/words.ts';
-import type { Trail, TrailPhoto, TrailStage } from './api.ts';
-import { Asked, Others, type AskedTools } from './Asked.tsx';
-import { ChapterView, NO_CHAPTER, type ChapterTools } from './Chapter.tsx';
+import { useCallback, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { decoded } from '../map/polyline.ts';
+import type { PhotoOnMap } from '../map/types.ts';
+import { Credits } from '../ui/Credits.tsx';
+import { Facts } from '../ui/Facts.tsx';
+import { locatedOf, PicturesFrom, type PhotoShown, type Pictures } from '../ui/pictures.tsx';
+import { useIsWide } from '../ui/useIsWide.ts';
+import { useOver } from '../ui/useOver.ts';
+import { useReading } from '../ui/useReading.ts';
+import { Viewer, type PhotoTools } from '../ui/Viewer.tsx';
+import { WithLinks } from '../ui/WithLinks.tsx';
+import { counted, kilometers, percent, TRAIL_COLORS } from '../words/adventures.ts';
+import { today } from '../words/days.ts';
+import { count } from '../words/format.ts';
+import { ChapterView, NO_CHAPTER } from './Chapter.tsx';
 import { PaceChart } from './PaceChart.tsx';
 import { Strip } from './Strip.tsx';
 import type { Look, OnTrailMap, TrailOnMap } from './trailMap.ts';
 import { TrailMap } from './TrailMap.tsx';
-import { chaptersOf, climbAhead, doneMetersOf, doneShares, goesOnAt, nextStage, paceOf, spotAt, stampsOf, wayOf, type StageOnWay, type Way } from './way.ts';
-import { COLORS, dayIn, DONE_WORD, endOf, factsOf, kilometers, percent, shapeOf, whereText } from './words.ts';
+import type { OutingOf, OutingShown, StageShown, TrailPhotoOf, TrailShown } from './types.ts';
+import { chaptersOf, climbAhead, doneMetersOf, doneShares, goesOnAt, nextStage, paceOf, spotAt, stampsOf, wayOf, type StageOnWay } from './way.ts';
+import { DONE_WORD, endOf, factsOf, POINTS_PASSED, shapeOf, slidesOf, STAMPS } from './words.ts';
 
-const wide = matchMedia('(min-width: 900px)');
-const onWidth = (changed: () => void) => {
-  wide.addEventListener('change', changed);
-  return () => wide.removeEventListener('change', changed);
+/** The activity the owner is asked about that is shown on the map, and the way to show another, or none. */
+export type Showing = { shown: string | null; onShow: (id: string | null) => void };
+
+/** What only the owner has on a trail: what stands below an outing, what is asked about, and what is done with a photo. */
+export type TrailTools<T extends TrailShown = TrailShown> = PhotoTools & {
+  /** What an outing is known by, whatever else comes into the trail. */
+  outingKey(outing: OutingOf<T>): string;
+  underOuting(outing: OutingOf<T>): ReactNode;
+  asked: {
+    /** What may be part of the trail; each can be shown on the map. */
+    routes: { id: string; route: string[] }[];
+    /** Above the chapters. */
+    likely(showing: Showing): ReactNode;
+    /** Below everything else. */
+    others(showing: Showing): ReactNode;
+  };
 };
 
-type Tools = AskedTools & ChapterTools & PhotoTools;
+type Props<T extends TrailShown> = {
+  trail: T;
+  pictures: Pictures<TrailPhotoOf<T>>;
+  /** Over the page: the way back, and for the owner what is done with the trail. */
+  bar: ReactNode;
+  /** Null for everyone else: then there is no button, form, link or word of the owner's. */
+  tools: TrailTools<T> | null;
+  /** Below the credits. */
+  foot?: ReactNode;
+};
+
+const NOTHING_ASKED: TrailTools['asked']['routes'] = [];
 
 /**
  * A trail on one page: how far it is, what comes next, what was done in the order of the stages, and what is ahead. The heights of the
  * whole trail are the way around. On a phone they and the map stay on top; on wide screens the map is on the right and the
  * heights are at the bottom.
  */
-export function TrailView({ trail, load, bar, tools }: { trail: Trail; load: LoadPicture; bar: ReactNode; tools: Tools }) {
-  const isWide = useSyncExternalStore(onWidth, () => wide.matches);
+export function TrailView<T extends TrailShown>({ trail, pictures, bar, tools, foot }: Props<T>) {
+  const isWide = useIsWide();
   const [chosen, setLook] = useState<Look>(null);
   const [viewed, view, closeViewer] = useOver<{ ids: string[]; first: string }>();
   const page = useRef<HTMLDivElement>(null);
@@ -42,12 +69,16 @@ export function TrailView({ trail, load, bar, tools }: { trail: Trail; load: Loa
   const chapters = useMemo(() => chaptersOf(way, trail.outings), [way, trail.outings]);
   const next = nextStage(way, trail.outings);
   const ahead = way.stages.filter((s) => !s.isDone);
-  const color = COLORS[trail.kind];
+  const color = TRAIL_COLORS[trail.kind];
   const stamps = useMemo(() => stampsOf(chapters, trail.stamps), [chapters, trail.stamps]);
-  const chapterWith = (outing: string) => chapters.find((c) => c.outings.some((o) => o.activity.id === outing));
+  // the owner's trail changes while it is open; everyone else's outings are known by their place
+  const keys = useMemo(() => new Map<OutingShown, string>(trail.outings.map((o, i) => [o, tools === null ? String(i) : tools.outingKey(o)])), [trail.outings, tools === null]);
+  const keyOf = (outing: OutingShown): string => keys.get(outing)!;
+  const chapterWith = (outing: string) => chapters.find((c) => c.outings.some((o) => keyOf(o) === outing));
+  const asked = tools?.asked.routes ?? NOTHING_ASKED;
   // an answer or another line may have taken away what was looked at
   const isThere = (one: NonNullable<Look>) =>
-    one.what === 'chapter' ? chapterWith(one.outing) !== undefined : one.what === 'stage' ? way.stages.some((s) => s.number === one.number) : trail.asked.some((a) => a.id === one.id);
+    one.what === 'chapter' ? chapterWith(one.outing) !== undefined : one.what === 'stage' ? way.stages.some((s) => s.number === one.number) : asked.some((a) => a.id === one.id);
   const look = chosen !== null && isThere(chosen) ? chosen : null;
   const read = look?.what === 'chapter' ? chapterWith(look.outing) : undefined;
 
@@ -58,7 +89,7 @@ export function TrailView({ trail, load, bar, tools }: { trail: Trail; load: Loa
     (at) => {
       const chapter = at === null ? undefined : chapters[at];
       if (chapter === undefined) setLook((now) => (now?.what === 'chapter' ? null : now)); // between the chapters the map stays with what was asked for there
-      else if (chapter !== read) setLook({ what: 'chapter', outing: chapter.outings.at(-1)!.activity.id });
+      else if (chapter !== read) setLook({ what: 'chapter', outing: keyOf(chapter.outings.at(-1)!) });
     },
     'chapter',
   );
@@ -83,7 +114,6 @@ export function TrailView({ trail, load, bar, tools }: { trail: Trail; load: Loa
     setLook(null);
     goTo(null);
   };
-  const show = (id: string | null) => setLook(id === null ? null : { what: 'asked', id });
 
   const content = useMemo((): OnTrailMap => {
     const isBegun = trail.stages.some((s) => s.doneParts.length > 0);
@@ -92,16 +122,17 @@ export function TrailView({ trail, load, bar, tools }: { trail: Trail; load: Loa
       color,
       stages: way.stages,
       stamps: trail.stamps,
-      chapters: chapters.map((c) => ({ outings: c.outings.map((o) => o.activity.id), numbers: c.stages.map((s) => s.number), photos: c.outings.flatMap((o) => o.photos).flatMap(located) })),
+      chapters: chapters.map((c) => ({ outings: c.outings.map((o) => keys.get(o)!), numbers: c.stages.map((s) => s.number), photos: photosOnMap(c.outings, pictures) })),
       here: spot && spot.stage.line[spot.point],
-      asked: new Map(trail.asked.map((a) => [a.id, a.route.map(decoded).filter((line) => line.length > 1)])),
+      asked: new Map(asked.map((a) => [a.id, a.route.map(decoded).filter((line) => line.length > 1)])),
     };
-  }, [way, chapters, trail, next, color]);
+  }, [way, chapters, keys, trail, asked, next, color, pictures]);
   const lit = useMemo(() => (look?.what === 'stage' ? [look.number] : (read?.stages.map((s) => s.number) ?? [])), [look, read]);
-  const [likely, others] = [trail.asked.filter((a) => a.isLikely), trail.asked.filter((a) => !a.isLikely)];
-  const asking = { tools, shown: look?.what === 'asked' ? look.id : null, onShow: show };
+  const showing: Showing = { shown: look?.what === 'asked' ? look.id : null, onShow: (id) => setLook(id === null ? null : { what: 'asked', id }) };
+  const stampWords = tools === null ? POINTS_PASSED : STAMPS;
+  const facts = factsOf(trail, stampWords);
   const pace = paceOf(trail, today());
-  const allPhotos = chapters.flatMap((c) => c.outings.flatMap((o) => o.photos));
+  const allPhotos = chapters.flatMap((c) => c.outings.flatMap((o) => o.photos.map((p) => ({ ...p, day: o.day }))));
 
   const map = <TrailMap content={content} look={look} isWide={isWide} onMap={onMap} onStage={openFromMap} onWhole={showWhole} onPhotos={(ids) => view({ ids, first: ids[0] })} />;
   const strip = <Strip way={way} color={color} lit={lit} doneMeters={trail.doneMeters} doneWord={DONE_WORD[trail.kind]} onMap={onMap} onStage={openStage} />;
@@ -115,20 +146,32 @@ export function TrailView({ trail, load, bar, tools }: { trail: Trail; load: Loa
         </p>
       )}
       <HowFar trail={trail} />
+      {facts.length > 0 && <Facts facts={facts} className="trail-facts" />}
       {next === null ? <p className="trail-finished">All of it is done.</p> : <Next stage={next} onStage={openStage} />}
-      <Asked asked={likely} {...asking} />
+      {tools?.asked.likely(showing)}
       {chapters.map((c, at) => (
-        <ChapterView key={c.outings[0].activity.id} chapter={c} at={at} stamps={stamps.get(c) ?? []} coverId={trail.cover?.id ?? null} tools={tools} onPhoto={(first) => view({ ids: c.outings.flatMap((o) => o.photos.map((p) => p.photo.id)), first })} />
+        <ChapterView
+          key={keyOf(c.outings[0])}
+          chapter={c}
+          at={at}
+          stamps={stamps.get(c) ?? []}
+          stampWords={stampWords}
+          coverId={trail.cover?.id ?? null}
+          keyOf={keyOf}
+          underOuting={tools === null ? null : (outing) => tools.underOuting(outing)}
+          onPhoto={(first) => view({ ids: c.outings.flatMap((o) => o.photos.map((p) => p.photo.id)), first })}
+        />
       ))}
       {pace !== null && <PaceChart pace={pace} meters={trail.distanceMeters} end={endOf(way)} color={color} />}
       {ahead.length > 0 && <Ahead stages={ahead} isAll={ahead.length === way.stages.length} lit={lit} onStage={openStage} />}
-      <Others asked={others} declined={trail.declined} timeZone={trail.timeZone} {...asking} />
+      {tools?.asked.others(showing)}
       <Credits />
+      {foot}
     </main>
   );
 
   return (
-    <Pictures load={load}>
+    <PicturesFrom pictures={pictures}>
       <div ref={page} className={isWide ? 'trail wide' : 'trail phone'} style={{ '--trail': color } as CSSProperties}>
         {!isWide && (
           <div ref={stuck} className="trail-stuck">
@@ -146,25 +189,15 @@ export function TrailView({ trail, load, bar, tools }: { trail: Trail; load: Loa
         )}
         {viewed !== null && <Viewer of="trail" slides={slidesOf(allPhotos.filter((p) => viewed.ids.includes(p.photo.id)), way, trail.timeZone)} first={viewed.first} coverId={trail.cover?.id ?? null} tools={tools} onClose={closeViewer} />}
       </div>
-    </Pictures>
+    </PicturesFrom>
   );
 }
 
-const located = ({ photo: { id, thumbnail, position } }: TrailPhoto) => (position === null ? [] : [{ id, thumbnail, at: [position.longitude, position.latitude] as [number, number] }]);
+const photosOnMap = (outings: OutingShown[], pictures: Pictures<PhotoShown>): PhotoOnMap[] =>
+  locatedOf(outings.flatMap((o) => o.photos.map((p) => p.photo)), pictures);
 
-/** `Stage 2, km 34, Fri 1 May at 09:12` */
-function slidesOf(photos: TrailPhoto[], way: Way, timeZone: string): Slide[] {
-  return photos.map(({ photo, stage, alongMeters }) => {
-    const on = way.stages.find((s) => s.number === stage);
-    const where = on === undefined || alongMeters === null ? '' : `${way.stages[0].number === 1 ? `Stage ${stage}, ` : ''}${whereText(way, { stage: on, meters: alongMeters })}, `;
-    const day = dayIn(timeZone, photo.takenAt);
-    return { photo, about: `${where}${shortDay(day)} ${day.slice(0, 4)} at ${clock(photo.takenAt, timeZone)}` };
-  });
-}
-
-function HowFar({ trail }: { trail: Trail }) {
+function HowFar({ trail }: { trail: TrailShown }) {
   const { doneMeters, distanceMeters, officialMeters, stages } = trail;
-  const facts = factsOf(trail);
   return (
     <>
       <div className="trail-done">
@@ -177,22 +210,12 @@ function HowFar({ trail }: { trail: Trail }) {
         </span>
       </div>
       <StageBar stages={stages} />
-      {facts.length > 0 && (
-        <div className="trail-facts">
-          {facts.map((f) => (
-            <div key={f.text}>
-              <b>{f.number}</b>
-              <span>{f.text}</span>
-            </div>
-          ))}
-        </div>
-      )}
     </>
   );
 }
 
 /** The whole trail in one row, a piece for each stage, as long as the stage is. The words above it say the same. */
-function StageBar({ stages }: { stages: TrailStage[] }) {
+function StageBar({ stages }: { stages: StageShown[] }) {
   return (
     <div className="trail-stages" aria-hidden="true">
       {stages.map((s) => (

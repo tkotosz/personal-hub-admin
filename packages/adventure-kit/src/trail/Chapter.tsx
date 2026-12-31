@@ -1,29 +1,31 @@
-import { WithLinks } from '@tkotosz/adventure-kit/ui';
-import { km, shortDay } from '@tkotosz/adventure-kit/words';
-import { Picture } from '../trips/pictures.tsx';
-import { mosaicOf, shownText } from '../trips/words.ts';
-import { Link } from '../ui/Link.tsx';
-import type { TrailOuting, TrailPhoto, TrailStamp } from './api.ts';
+import type { ReactNode } from 'react';
+import { mosaicOf } from '../ui/mosaic.ts';
+import { Picture } from '../ui/pictures.tsx';
+import { WithLinks } from '../ui/WithLinks.tsx';
+import { listed, stagesText } from '../words/adventures.ts';
+import { shortDay } from '../words/days.ts';
+import { km } from '../words/format.ts';
+import type { OutingShown, StampShown, TrailPhotoShown } from './types.ts';
 import type { Chapter } from './way.ts';
-import { aboutChapter, listed, newTowns, rowsOf, stagesText, summitsText, titleOf } from './words.ts';
-
-/** What only the owner has on a chapter. */
-export type ChapterTools = {
-  busy: boolean;
-  /** The activity whose photos are being saved. */
-  saving: string | null;
-  navigate: (to: string) => void;
-  onEdit: (outing: TrailOuting) => void;
-  onPick: (outing: TrailOuting) => void;
-};
+import { aboutChapter, newTowns, rowsOf, summitsText, titleOf, type StampWords } from './words.ts';
 
 /** `data-chapter` of the parts of the page that are none: no chapter is read there. The others have their place in the list. */
 export const NO_CHAPTER = -1;
 
-type Props = { chapter: Chapter; at: number; stamps: TrailStamp[]; coverId: string | null; tools: ChapterTools; onPhoto: (id: string) => void };
+type Props = {
+  chapter: Chapter;
+  at: number;
+  stamps: StampShown[];
+  stampWords: StampWords;
+  coverId: string | null;
+  keyOf: (outing: OutingShown) => string;
+  /** What the owner has below an outing; null for everyone else. */
+  underOuting: ((outing: OutingShown) => ReactNode) | null;
+  onPhoto: (id: string) => void;
+};
 
 /** A stage of several outings, or several stages of one: its photos, each outing, and the stamps got on them. */
-export function ChapterView({ chapter, at, stamps, coverId, tools, onPhoto }: Props) {
+export function ChapterView({ chapter, at, stamps, stampWords, coverId, keyOf, underOuting, onPhoto }: Props) {
   const { stages, outings } = chapter;
   const photos = outings.flatMap((o) => o.photos);
   return (
@@ -33,10 +35,12 @@ export function ChapterView({ chapter, at, stamps, coverId, tools, onPhoto }: Pr
       <p className="trail-about">{aboutChapter(chapter)}</p>
       {photos.length > 0 && <Shots photos={photos} coverId={coverId} onPhoto={onPhoto} />}
       {outings.map((o) => (
-        <Outing key={o.activity.id} outing={o} tools={tools} />
+        <Outing key={keyOf(o)} outing={o}>
+          {underOuting?.(o)}
+        </Outing>
       ))}
       {stamps.length > 0 && (
-        <ul className="trail-stamps" aria-label="Stamps">
+        <ul className="trail-stamps" aria-label={stampWords.got}>
           {stamps.map((s, i) => (
             <li key={i} style={{ rotate: `${((Math.round(s.alongMeters) * 7 + i * 37) % 5) - 2}deg` }}>
               {s.name}
@@ -49,7 +53,7 @@ export function ChapterView({ chapter, at, stamps, coverId, tools, onPhoto }: Pr
 }
 
 /** One large, the others in full rows below it. */
-function Shots({ photos, coverId, onPhoto }: { photos: TrailPhoto[]; coverId: string | null; onPhoto: (id: string) => void }) {
+function Shots({ photos, coverId, onPhoto }: { photos: TrailPhotoShown[]; coverId: string | null; onPhoto: (id: string) => void }) {
   const all = photos.map((p) => p.photo);
   const { large } = mosaicOf(all, coverId)!;
   const inRow = rowsOf(all.length - 1).flatMap((length) => Array.from({ length }, () => length));
@@ -65,10 +69,9 @@ function Shots({ photos, coverId, onPhoto }: { photos: TrailPhoto[]; coverId: st
   );
 }
 
-function Outing({ outing, tools }: { outing: TrailOuting; tools: ChapterTools }) {
-  const { activity, day, note, onTrailMeters, photos, photoCount } = outing;
+function Outing({ outing, children }: { outing: OutingShown; children: ReactNode }) {
+  const { activity, day, note, onTrailMeters } = outing;
   const towns = newTowns(outing);
-  const isSaving = tools.saving === activity.id;
   return (
     <article className="trail-outing" aria-label={activity.name}>
       <time dateTime={day}>{shortDay(day)}</time>
@@ -90,17 +93,7 @@ function Outing({ outing, tools }: { outing: TrailOuting; tools: ChapterTools })
           <i className="summit" aria-hidden="true">▲</i> {summitsText(outing)}
         </p>
       )}
-      <div className="trip-tools">
-        {photoCount > 0 && (
-          <button type="button" disabled={tools.busy} onClick={() => tools.onPick(outing)}>
-            {isSaving ? 'Saving the photos…' : shownText(photos.length, photoCount)}
-          </button>
-        )}
-        <button type="button" onClick={() => tools.onEdit(outing)}>{note === null ? 'Write something' : 'Edit'}</button>
-        <Link className="" to={`/activities?activity=${encodeURIComponent(activity.id)}`} navigate={tools.navigate}>
-          Open the activity
-        </Link>
-      </div>
+      {children}
     </article>
   );
 }

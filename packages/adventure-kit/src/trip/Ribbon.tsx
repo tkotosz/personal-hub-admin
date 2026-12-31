@@ -1,12 +1,12 @@
-import type { TripDay } from './api.ts';
 import { inDayColor } from './dayColors.ts';
+import type { DayShown } from './types.ts';
 import { profileOf, rangeOf, titleOf } from './words.ts';
 
 /** Kilometers a day counts for at least, so that a short or a quiet one can still be tapped. */
 const LEAST = 14;
 
 /** The heights of the whole trip, a part for each day as wide as it was long: also the way to a day. */
-export function Ribbon({ days, day, pointed, onDay, onPoint }: { days: TripDay[]; day: number | null; pointed: number | null; onDay: (day: number) => void; onPoint: (day: number | null) => void }) {
+export function Ribbon({ days, day, pointed, onDay, onPoint }: { days: DayShown[]; day: number | null; pointed: number | null; onDay: (day: number) => void; onPoint: (day: number | null) => void }) {
   const range = rangeOf(days);
   return (
     <div className="trip-ribbon" role="group" aria-label="Days">

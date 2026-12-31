@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import type { TripPhoto } from './api.ts';
-import { Picture } from './pictures.tsx';
+import { Picture, type PhotoShown } from './pictures.tsx';
 
-/** What only the owner does with a photo; each gives whether it worked. */
+/** What only the owner does with a photo; each gives whether it worked. The app styles its buttons and fields (`.btn`, `.error`). */
 export type PhotoTools = {
   busy: boolean;
   problem: string | null;
@@ -11,8 +10,8 @@ export type PhotoTools = {
   onCover: (photoId: string) => Promise<boolean>;
 };
 
-/** A photo, and when and where it was taken. */
-export type Slide = { photo: TripPhoto; about: string };
+/** A photo, and what there is to say of it: when and where it was taken. */
+export type Slide = { photo: PhotoShown; about: string };
 
 /** Photos of a trip or a trail (`of`) over the whole window, one after the other: with a finger, the arrows or the keys. */
 export function Viewer({ of, slides: all, first, coverId, tools, onClose }: { of: 'trip' | 'trail'; slides: Slide[]; first: string; coverId: string | null; tools: PhotoTools | null; onClose: () => void }) {
@@ -116,7 +115,7 @@ export function Viewer({ of, slides: all, first, coverId, tools, onClose }: { of
   );
 }
 
-function Caption({ photo, busy, onSave, onCancel }: { photo: TripPhoto; busy: boolean; onSave: (text: string) => Promise<void>; onCancel: () => void }) {
+function Caption({ photo, busy, onSave, onCancel }: { photo: PhotoShown; busy: boolean; onSave: (text: string) => Promise<void>; onCancel: () => void }) {
   const [text, setText] = useState(photo.caption ?? '');
   const save = (e: FormEvent) => {
     e.preventDefault();

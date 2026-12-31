@@ -1,0 +1,42 @@
+import type { TripTools } from '@tkotosz/adventure-kit/trip';
+import { Link } from '../ui/Link.tsx';
+import type { Trip, TripActivity, TripDay } from './api.ts';
+import { photosText } from './words.ts';
+
+type What = {
+  /** The day whose photos are being saved. */
+  saving: number | null;
+  onEdit: (day: TripDay) => void;
+  onPick: (day: TripDay) => void;
+  navigate: (to: string) => void;
+};
+
+/** What only the owner has in a day of the trip: what can be changed, and the way to its activities. */
+export function dayTools({ saving, onEdit, onPick, navigate }: What): Pick<TripTools<Trip>, 'noNote' | 'activity' | 'underDay'> {
+  const link = ({ id }: TripActivity, text: string) => (
+    <Link className="" to={`/activities?activity=${encodeURIComponent(id)}`} navigate={navigate}>
+      {text}
+    </Link>
+  );
+  return {
+    noNote: (day) => (
+      <button type="button" className="trip-add-note" onClick={() => onEdit(day)}>
+        Write something about this day
+      </button>
+    ),
+    activity: link,
+    underDay: (day) => (
+      <div className="trip-tools">
+        {day.photoCount > 0 ? (
+          <button type="button" disabled={saving === day.number} onClick={() => onPick(day)}>
+            {saving === day.number ? 'Saving the photos…' : photosText(day)}
+          </button>
+        ) : (
+          <span>{photosText(day)}</span>
+        )}
+        <button type="button" onClick={() => onEdit(day)}>Edit the day</button>
+        {day.activities.length === 1 && link(day.activities[0], 'Open the activity')}
+      </div>
+    ),
+  };
+}

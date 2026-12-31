@@ -1,3 +1,5 @@
 /* How everything here looks; with the colors of tokens.css. The rules of an app come before it. */
 @import './ui/ui.css';
 @import './map/map.css';
+@import './trip/trip.css';
+@import './trail/trail.css';

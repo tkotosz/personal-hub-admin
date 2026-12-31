@@ -1,19 +1,20 @@
-import { boundsOf, FONT, hasFonts, lighten, mapOf } from '@tkotosz/adventure-kit/engine';
-import type { Coordinate } from '@tkotosz/adventure-kit/map';
 import { Marker, type ExpressionSpecification, type GeoJSONSource, type PaddingOptions } from 'maplibre-gl';
-import { button, element, photoPins, type PhotoOnMap } from '../trips/tripMap.ts';
-import type { TrailStamp } from './api.ts';
+import { boundsOf, lighten, mapOf } from '../map/base.ts';
+import { button, element, photoPins } from '../map/elements.ts';
+import { FONT, hasFonts } from '../map/layer.ts';
+import type { Coordinate, PhotoOnMap } from '../map/types.ts';
+import type { StampShown } from './types.ts';
 import { aheadParts, type StageOnWay } from './way.ts';
 
-/** What the page is about right now: a chapter (by one of its outings), a stage that has none, an activity it asks about, or the whole trail. */
+/** What the page is about right now: a chapter (by one of its outings), a stage that has none, an activity the owner is asked about, or the whole trail. */
 export type Look = { what: 'chapter'; outing: string } | { what: 'stage'; number: number } | { what: 'asked'; id: string } | null;
 
 export type OnTrailMap = {
   color: string;
   stages: StageOnWay[];
-  stamps: TrailStamp[];
+  stamps: StampShown[];
   chapters: { outings: string[]; numbers: number[]; photos: PhotoOnMap[] }[];
-  /** Where the owner goes on; null on a finished trail and on one that was not begun. */
+  /** Where it goes on; null on a finished trail and on one that was not begun. */
   here: Coordinate | null;
   asked: Map<string, Coordinate[][]>;
 };

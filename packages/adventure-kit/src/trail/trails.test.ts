@@ -1,18 +1,18 @@
-import { encoded } from '@tkotosz/adventure-kit/map';
 import { describe, expect, it } from 'vitest';
-import type { Candidate, Trail, TrailOuting, TrailStage, TrailStamp } from './api.ts';
-import { aheadParts, chaptersOf, climbAhead, columnsOf, doneMetersOf, doneShares, goesOnAt, isWalked, nextStage, paceOf, spotAt, stampsOf, wayOf, withDone } from './way.ts';
-import { aboutCandidate, aboutChapter, datesOf, endOf, factsOf, listed, percent, rowsOf, shapeOf, stagesText, titleOf, whereText } from './words.ts';
+import { encoded } from '../map/polyline.ts';
+import type { OutingShown, StageShown, StampShown } from './types.ts';
+import { aheadParts, chaptersOf, climbAhead, columnsOf, doneMetersOf, doneShares, goesOnAt, isWalked, nextStage, paceOf, spotAt, stampsOf, wayOf } from './way.ts';
+import { aboutChapter, datesOf, endOf, factsOf, POINTS_PASSED, rowsOf, shapeOf, slidesOf, STAMPS, titleOf, whereText } from './words.ts';
 
 const HEIGHTS = [100, 110, 120, 130, 140, 150, 140, 130, 120, 110, 100];
 /** 10 km with a point at every kilometer. */
-const stage = (number: number, more: Partial<TrailStage> = {}): TrailStage => ({
+const stage = (number: number, more: Partial<StageShown> = {}): StageShown => ({
   number, name: `Place ${number} – Place ${number + 1}`, distanceMeters: 10_000, climbMeters: 50, isDone: false, doneParts: [],
   route: encoded(HEIGHTS.map((_, i) => [5 + number + i / 10, 45])), heights: HEIGHTS, ...more,
 });
-const outing = (id: string, day: string, stages: number[], more: Partial<TrailOuting> = {}): TrailOuting => ({
-  activity: { id, sport: 'hiking', name: id, startedAt: `${day}T08:00:00Z`, durationSeconds: 3600, distanceMeters: 10_000, elevationGainMeters: 100 },
-  day, note: null, stages, onTrailMeters: 10_000, towns: [], summits: [], photos: [], photoCount: 0, ...more,
+const outing = (name: string, day: string, stages: number[], more: Partial<OutingShown> = {}): OutingShown => ({
+  activity: { name, distanceMeters: 10_000, elevationGainMeters: 100 },
+  day, note: null, stages, onTrailMeters: 10_000, towns: [], summits: [], photos: [], ...more,
 });
 const DONE = { isDone: true, doneParts: [{ from: 0, to: 10 }] };
 
@@ -57,7 +57,7 @@ describe('the chapters', () => {
 
   it('join a stage of several outings and the stages of one, in the order of the stages', () => {
     const chapters = chaptersOf(way, [outing('a', '2026-01-01', [3]), outing('b', '2026-02-01', [1]), outing('c', '2026-03-01', [1, 2]), outing('d', '2026-04-01', [])]);
-    expect(chapters.map((c) => [c.stages.map((s) => s.number), c.outings.map((o) => o.activity.id)])).toEqual([[[1, 2], ['b', 'c']], [[3], ['a']], [[], ['d']]]);
+    expect(chapters.map((c) => [c.stages.map((s) => s.number), c.outings.map((o) => o.activity.name)])).toEqual([[[1, 2], ['b', 'c']], [[3], ['a']], [[], ['d']]]);
   });
 
   it('join two that a later outing brings together', () => {
@@ -75,7 +75,7 @@ describe('the chapters', () => {
   });
 
   it('have the stamps of their days, rather than those of their stages', () => {
-    const stamp = (name: string, stage: number, stampedOn: string | null) => ({ name, stage, stampedOn }) as TrailStamp;
+    const stamp = (name: string, stage: number, stampedOn: string | null) => ({ name, stage, stampedOn }) as StampShown;
     const chapters = chaptersOf(way, [outing('a', '2026-01-01', [1, 2]), outing('b', '2026-02-01', [2, 3])]);
     const got = stampsOf(chapters, [stamp('mill', 1, '2026-01-01'), stamp('shared', 2, '2026-02-01'), stamp('end of a stage nobody was on', 4, '2026-02-01'), stamp('ahead', 4, null)]);
     expect(chapters.map((c) => got.get(c)!.map((s) => s.name))).toEqual([['mill'], ['shared', 'end of a stage nobody was on']]);
@@ -100,7 +100,7 @@ describe('the chapters', () => {
 
 describe('what comes next', () => {
   it('is the first stage not done after the latest outing, else the first one left', () => {
-    const next = (stages: TrailStage[], ...outings: TrailOuting[]) => nextStage(wayOf(stages), outings)?.number ?? null;
+    const next = (stages: StageShown[], ...outings: OutingShown[]) => nextStage(wayOf(stages), outings)?.number ?? null;
     expect(next([stage(1), stage(2)])).toBe(1);
     expect(next([stage(1), stage(2, DONE), stage(3)], outing('a', '2026-01-01', [2]))).toBe(3);
     expect(next([stage(1), stage(2, DONE)], outing('a', '2026-01-01', [2]))).toBe(1);
@@ -145,13 +145,7 @@ describe('the words', () => {
     expect([0, 1, 2, 4, 5, 6, 7, 9, 10, 13].map(rowsOf)).toEqual([[], [1], [2], [4], [2, 3], [3, 3], [3, 4], [3, 3, 3], [3, 3, 4], [3, 3, 3, 4]]);
   });
 
-  it('never call a begun trail 0% or an unfinished one 100%', () => {
-    expect([percent(0, 100), percent(0.1, 100), percent(26.4, 100), percent(99.9, 100), percent(100, 100), percent(5, 0)]).toEqual(['0%', '1%', '26%', '99%', '100%', '0%']);
-  });
-
-  it('list things, stages and days', () => {
-    expect([listed([]), listed([1]), listed([1, 2, 5])]).toEqual(['', '1', '1, 2 and 5']);
-    expect([stagesText([4]), stagesText([4, 5]), stagesText([])]).toEqual(['Stage 4', 'Stages 4 and 5', 'Beside the trail']);
+  it('list days', () => {
     expect(datesOf(['2025-10-04', '2025-10-18'])).toBe('4 and 18 October 2025');
     expect(datesOf(['2026-03-03', '2026-02-28', '2026-03-03'])).toBe('28 February and 3 March 2026');
     expect(datesOf(['2025-12-30', '2026-02-01'])).toBe('30 December 2025 and 1 February 2026');
@@ -167,30 +161,31 @@ describe('the words', () => {
     expect([whole, wayOf([stage(1, { name: 'Mill' })]), wayOf([stage(1, { name: 'Mill – Owl Rock – Harbor' })])].map(endOf)).toEqual(['Place 3', null, 'Harbor']);
   });
 
+  it('say where and when a photo was taken, or only the day', () => {
+    const way = wayOf([stage(1), stage(2)]);
+    const photo = { id: 'p', takenAt: '2026-05-01T07:12:00Z', isVideo: false, caption: null, position: null, width: null, height: null };
+    const about = (more: object, timeZone?: string) => slidesOf([{ photo, stage: 2, alongMeters: 14_000, day: '2026-05-01', ...more }], way, timeZone)[0].about;
+    expect(about({}, 'Europe/Paris')).toBe('Stage 2, km 14, Fri 1 May 2026 at 09:12');
+    expect(about({})).toBe('Stage 2, km 14, Fri 1 May 2026');
+    expect(about({ photo: { ...photo, takenAt: undefined }, stage: null, alongMeters: null }, 'Europe/Paris')).toBe('Fri 1 May 2026');
+  });
+
   it('tell the numbers there are', () => {
     const stamp = { name: 'S', latitude: 0, longitude: 0, stage: 1, alongMeters: 0, stampedOn: null };
     const one = outing('a', '2026-01-01', [1], { summits: [{ name: 'Owl Rock', elevationMeters: 548 }], towns: [{ name: 'Mill', isFirst: true }, { name: 'Ferry', isFirst: false }] });
-    expect(factsOf({ stamps: [stamp, { ...stamp, stampedOn: '2026-01-01' }], outings: [one, one] })).toEqual([
+    expect(factsOf({ stamps: [stamp, { ...stamp, stampedOn: '2026-01-01' }], outings: [one, one] }, STAMPS)).toEqual([
       { number: '1', text: 'of 2 stamps' },
       { number: '200', text: 'meters up' },
       { number: '1', text: 'summit' },
       { number: '2', text: 'new towns' },
     ]);
-    expect(factsOf({ stamps: [], outings: [] })).toEqual([]);
-  });
-
-  it('say why an activity is asked about', () => {
-    expect(aboutCandidate({ share: 0.976, stages: [2, 3] } as Candidate)).toBe('98% of it on the trail, stages 2 and 3');
+    expect(factsOf({ stamps: [], outings: [] }, STAMPS)).toEqual([]);
+    // whoever has no stamps to look at is told where the way went
+    expect(factsOf({ stamps: [stamp], outings: [] }, POINTS_PASSED)).toEqual([{ number: '0', text: 'of 1 stamping point passed' }]);
   });
 
   it('draw the heights of a stage, and none without two', () => {
     expect(shapeOf(HEIGHTS)).toMatch(/^M0 100L0\.0 88\.0L.*L100\.0 88\.0L100 100Z$/);
     expect(shapeOf([5])).toBe('');
   });
-});
-
-it('an answer changes what is done and leaves the line', () => {
-  const trail = { name: 'T', stages: [stage(1), stage(2)], stamps: [{ name: 'S', stampedOn: null }], outings: [] } as unknown as Trail;
-  const after = withDone(trail, { state: 'ONGOING', doneMeters: 10_000, cover: null, outings: [], asked: [], declined: [], stages: [{ number: 1, ...DONE }, { number: 2, isDone: false, doneParts: [] }], stamps: [{ stampedOn: '2026-01-01' }] });
-  expect([after.name, after.doneMeters, after.stages[0].isDone, after.stages[0].route === trail.stages[0].route, after.stamps[0]]).toEqual(['T', 10_000, true, true, { name: 'S', stampedOn: '2026-01-01' }]);
 });

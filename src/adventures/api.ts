@@ -1,5 +1,6 @@
+import type { TrailKind } from '@tkotosz/adventure-kit/words';
 import { graphql } from '../api.ts';
-import type { AdventureState, TrailKind } from '../trails/api.ts';
+import type { AdventureState } from '../trails/api.ts';
 import { PICTURES, type Pictures } from '../trips/api.ts';
 
 /** A trip or a trail in the list. */

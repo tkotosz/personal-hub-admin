@@ -1,15 +1,16 @@
-import { decoded, type Coordinate } from '@tkotosz/adventure-kit/map';
-import type { Done, StagePart, Trail, TrailOuting, TrailStage, TrailStamp } from './api.ts';
+import { decoded } from '../map/polyline.ts';
+import type { Coordinate } from '../map/types.ts';
+import type { OutingShown, StagePart, StageShown, StampShown, TrailShown } from './types.ts';
 
 /** A trail as the page measures it: pure, so unit-tested. */
-export type StageOnWay = TrailStage & {
+export type StageOnWay = StageShown & {
   line: Coordinate[];
   /** Meters of the trail before it. */
   startsAt: number;
 };
 export type Way = { stages: StageOnWay[]; meters: number; lowest: number; highest: number };
 
-export function wayOf(stages: TrailStage[]): Way {
+export function wayOf(stages: StageShown[]): Way {
   let startsAt = 0;
   const onWay = stages.map((stage) => {
     const one = { ...stage, line: decoded(stage.route), startsAt };
@@ -32,23 +33,23 @@ export function spotAt(way: Way, meters: number): Spot {
   return { stage, point: Math.round(share * (stage.line.length - 1)), meters: at };
 }
 
-export const isWalked = (stage: TrailStage, point: number): boolean => stage.isDone || stage.doneParts.some(({ from, to }) => point >= from && point <= to);
+export const isWalked = (stage: StageShown, point: number): boolean => stage.isDone || stage.doneParts.some(({ from, to }) => point >= from && point <= to);
 
 /** All of a stage that is done, so a finished trail has nothing left. */
-export function doneMetersOf(stage: TrailStage): number {
+export function doneMetersOf(stage: StageShown): number {
   if (stage.isDone) return stage.distanceMeters;
   return (stage.doneParts.reduce((sum, { from, to }) => sum + to - from + 1, 0) / stage.heights.length) * stage.distanceMeters;
 }
 
 /** Where a stage is done, as shares of it from 0 to 1. */
-export function doneShares(stage: TrailStage): { from: number; to: number }[] {
+export function doneShares(stage: StageShown): { from: number; to: number }[] {
   if (stage.isDone) return [{ from: 0, to: 1 }];
   const last = stage.heights.length - 1;
   return stage.doneParts.map(({ from, to }) => ({ from: from / last, to: to / last }));
 }
 
 /** The parts of a stage still ahead; each begins and ends where a done one does, so the line has no gaps. */
-export function aheadParts(stage: TrailStage): StagePart[] {
+export function aheadParts(stage: StageShown): StagePart[] {
   if (stage.isDone) return [];
   const parts: StagePart[] = [];
   let from = 0;
@@ -73,18 +74,18 @@ export function columnsOf(way: Way, width: number): Column[] {
 }
 
 /** The climb of a stage still ahead, counted as the service counts all of it: from point to point. */
-export const climbAhead = (stage: TrailStage): number =>
+export const climbAhead = (stage: StageShown): number =>
   aheadParts(stage).reduce((sum, { from, to }) => sum + stage.heights.slice(from, to).reduce((up, height, i) => up + Math.max(0, stage.heights[from + i + 1] - height), 0), 0);
 
 /** What is told together: a stage of several outings, or several stages of one. */
-export type Chapter = { stages: StageOnWay[]; outings: TrailOuting[] };
+export type Chapter = { stages: StageOnWay[]; outings: OutingShown[] };
 
 /**
  * The chapters of a trail in the order of its stages, whenever they were done. A chapter has exactly the stages of one of its
  * outings, and those of the others are among them. So days that each end in the middle of a stage stay chapters of their own, which then share it.
  */
-export function chaptersOf(way: Way, outings: TrailOuting[]): Chapter[] {
-  let groups: { numbers: number[]; outings: TrailOuting[] }[] = [];
+export function chaptersOf(way: Way, outings: OutingShown[]): Chapter[] {
+  let groups: { numbers: number[]; outings: OutingShown[] }[] = [];
   const isWithin = (some: number[], all: number[]) => (some.length === 0 ? all.length === 0 : some.every((n) => all.includes(n)));
   for (const outing of outings) {
     const home = groups.findLast((g) => isWithin(outing.stages, g.numbers));
@@ -98,13 +99,13 @@ export function chaptersOf(way: Way, outings: TrailOuting[]): Chapter[] {
   // one that is not on the trail as it is drawn now comes last
   const [begins, ends] = [(c: Chapter) => c.stages[0]?.startsAt ?? way.meters, (c: Chapter) => c.stages.at(-1)?.startsAt ?? way.meters];
   return groups
-    .map((g) => ({ stages: way.stages.filter((s) => g.numbers.includes(s.number)), outings: g.outings.toSorted((a, b) => a.activity.startedAt.localeCompare(b.activity.startedAt)) }))
+    .map((g) => ({ stages: way.stages.filter((s) => g.numbers.includes(s.number)), outings: g.outings.toSorted((a, b) => outings.indexOf(a) - outings.indexOf(b)) }))
     .sort((a, b) => begins(a) - begins(b) || ends(a) - ends(b));
 }
 
 /** The stamps got, each with the chapter of the day it was got on, and rather with one of its own stage. */
-export function stampsOf(chapters: Chapter[], stamps: TrailStamp[]): Map<Chapter, TrailStamp[]> {
-  const got = new Map(chapters.map((c) => [c, [] as TrailStamp[]]));
+export function stampsOf(chapters: Chapter[], stamps: StampShown[]): Map<Chapter, StampShown[]> {
+  const got = new Map(chapters.map((c) => [c, [] as StampShown[]]));
   for (const stamp of stamps) {
     const ofDay = chapters.filter((c) => c.outings.some((o) => o.day === stamp.stampedOn));
     const home = ofDay.find((c) => c.stages.some((s) => s.number === stamp.stage)) ?? ofDay[0];
@@ -113,8 +114,8 @@ export function stampsOf(chapters: Chapter[], stamps: TrailStamp[]): Map<Chapter
   return got;
 }
 
-/** Where the owner goes on: the first stage not done after the latest outing, else the first one of all. Null on a finished trail. */
-export function nextStage(way: Way, outings: TrailOuting[]): StageOnWay | null {
+/** Where it goes on: the first stage not done after the latest outing, else the first one of all. Null on a finished trail. */
+export function nextStage(way: Way, outings: OutingShown[]): StageOnWay | null {
   const after = Math.max(-1, ...(outings.at(-1)?.stages ?? []).map((n) => way.stages.findIndex((s) => s.number === n)));
   return way.stages.slice(Math.max(0, after)).find((s) => !s.isDone) ?? way.stages.find((s) => !s.isDone) ?? null;
 }
@@ -140,7 +141,7 @@ const DAY_MS = 86_400_000;
 /** Less than half a year says nothing. */
 const SOON = 180;
 
-export function paceOf({ outings, doneMeters, distanceMeters, state }: Pick<Trail, 'outings' | 'doneMeters' | 'distanceMeters' | 'state'>, today: string): Pace | null {
+export function paceOf({ outings, doneMeters, distanceMeters, state }: Pick<TrailShown, 'outings' | 'doneMeters' | 'distanceMeters' | 'state'>, today: string): Pace | null {
   const dayOf = (day: string) => Date.parse(day) / DAY_MS;
   const [first] = outings;
   const onTrail = outings.reduce((sum, o) => sum + o.onTrailMeters, 0);
@@ -153,10 +154,4 @@ export function paceOf({ outings, doneMeters, distanceMeters, state }: Pick<Trai
   const perOuting = doneMeters / outings.length;
   const left = distanceMeters - doneMeters;
   return { steps, today: now, end: now + left / (doneMeters / (now - from)), perOuting, outingsLeft: Math.ceil(left / perOuting) };
-}
-
-/** The trail with what an answer about an activity changed. */
-export function withDone(trail: Trail, { stages, stamps, ...rest }: Done): Trail {
-  const byNumber = new Map(stages.map((s) => [s.number, s]));
-  return { ...trail, ...rest, stages: trail.stages.map((s) => ({ ...s, ...byNumber.get(s.number) })), stamps: trail.stamps.map((s, i) => ({ ...s, ...stamps[i] })) };
 }

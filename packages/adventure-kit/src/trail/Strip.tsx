@@ -1,8 +1,9 @@
-import { count } from '@tkotosz/adventure-kit/words';
 import { useEffect, useMemo, useRef, useState, type PointerEvent, type RefObject } from 'react';
+import { kilometers } from '../words/adventures.ts';
+import { count } from '../words/format.ts';
 import type { TrailOnMap } from './trailMap.ts';
 import { columnsOf, spotAt, type Spot, type StageOnWay, type Way } from './way.ts';
-import { kilometers, whereText } from './words.ts';
+import { whereText } from './words.ts';
 
 type Props = {
   way: Way;

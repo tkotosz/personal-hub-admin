@@ -1,8 +1,10 @@
-import { ICONS, MapBox, type LoadMap } from '@tkotosz/adventure-kit/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { Trip } from './api.ts';
+import { ICONS } from '../ui/icons.tsx';
+import { MapBox, type LoadMap } from '../ui/MapBox.tsx';
+import type { PhotoShown, Pictures } from '../ui/pictures.tsx';
 import { daysOnMap } from './onMap.ts';
 import type { TripOnMap } from './tripMap.ts';
+import type { TripShown } from './types.ts';
 
 /** What lies over the map: on the phone the page's bar and the buttons, on wide screens the heights at its bottom. */
 const PADDING = {
@@ -10,13 +12,13 @@ const PADDING = {
   wide: { top: 116, left: 70, right: 70, bottom: 150 },
 };
 
-type Props = { trip: Trip; day: number | null; pointed: number | null; isWide: boolean; onDay: (day: number) => void; onWhole: () => void; onPoint: (day: number | null) => void; onPhotos: (ids: string[]) => void };
+type Props = { trip: TripShown; pictures: Pictures<PhotoShown>; day: number | null; pointed: number | null; isWide: boolean; onDay: (day: number) => void; onWhole: () => void; onPoint: (day: number | null) => void; onPhotos: (ids: string[]) => void };
 
 /** The trip's map with its two buttons. It is loaded once and moves to the day that is read; null is the whole trip, as after a tap beside the routes. */
-export function TripMap({ trip, day, pointed, isWide, onDay, onWhole, onPoint, onPhotos }: Props) {
+export function TripMap({ trip, pictures, day, pointed, isWide, onDay, onWhole, onPoint, onPhotos }: Props) {
   const [withPhotos, setWithPhotos] = useState(true);
   const map = useRef<TripOnMap | null>(null);
-  const days = useMemo(() => daysOnMap(trip), [trip.days]);
+  const days = useMemo(() => daysOnMap(trip, pictures), [trip.days, pictures]);
   // As they are when the map is there.
   const latest = useRef({ days, day, withPhotos, onDay, onWhole, onPoint, onPhotos });
   latest.current = { days, day, withPhotos, onDay, onWhole, onPoint, onPhotos };

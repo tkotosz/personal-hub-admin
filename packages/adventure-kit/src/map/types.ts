@@ -39,6 +39,9 @@ export type Pin = {
   route: { isExact: boolean; lines: Coordinate[][] } | null;
 };
 
+/** A photo where it was taken; without a picture it is an empty pin. */
+export type PhotoOnMap = { id: string; picture: string | undefined; at: Coordinate };
+
 /**
  * Everything on the map at one time; what is left out is not shown. A layer is drawn again only when it is another object, so
  * keep them (useMemo). `isQuiet`: there beside what the map is about, so it holds back.

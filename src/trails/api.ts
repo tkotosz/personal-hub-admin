@@ -1,28 +1,9 @@
+import type { StageShown, StampShown } from '@tkotosz/adventure-kit/trail';
+import type { TrailKind } from '@tkotosz/adventure-kit/words';
 import { graphql, type UserError } from '../api.ts';
 import type { LeftOut, TripPhoto } from '../trips/api.ts';
 
-export type TrailKind = 'ON_FOOT' | 'BY_BIKE';
 export type AdventureState = 'PLANNED' | 'ONGOING' | 'FINISHED';
-
-/** From one point of a stage to another, both in it. */
-export type StagePart = { from: number; to: number };
-
-export type TrailStage = {
-  /** The first one need not be 1. */
-  number: number;
-  name: string;
-  distanceMeters: number;
-  climbMeters: number;
-  isDone: boolean;
-  doneParts: StagePart[];
-  /** Encoded: points the same distance apart, about 100 meters. */
-  route: string;
-  /** At each of these points. */
-  heights: number[];
-};
-
-/** `alongMeters`: from the trail's start. */
-export type TrailStamp = { name: string; latitude: number; longitude: number; stage: number; alongMeters: number; stampedOn: string | null };
 
 /** `stage` is null when it was not taken by the trail, or nobody knows where. */
 export type TrailPhoto = { photo: TripPhoto; stage: number | null; alongMeters: number | null };
@@ -68,8 +49,8 @@ export type Trail = {
   officialMeters: number | null;
   doneMeters: number;
   cover: { id: string } | null;
-  stages: TrailStage[];
-  stamps: TrailStamp[];
+  stages: StageShown[];
+  stamps: StampShown[];
   outings: TrailOuting[];
   asked: Candidate[];
   declined: Declined[];
@@ -77,8 +58,8 @@ export type Trail = {
 
 /** What an answer changes: all but the line, which is most of a trail. */
 export type Done = Pick<Trail, 'state' | 'doneMeters' | 'cover' | 'outings' | 'asked' | 'declined'> & {
-  stages: Pick<TrailStage, 'number' | 'isDone' | 'doneParts'>[];
-  stamps: Pick<TrailStamp, 'stampedOn'>[];
+  stages: Pick<StageShown, 'number' | 'isDone' | 'doneParts'>[];
+  stamps: Pick<StampShown, 'stampedOn'>[];
 };
 export type TrailHead = Pick<Trail, 'name' | 'text' | 'officialMeters' | 'cover'>;
 export type TrailAnswer<T> = { trail: T | null; userErrors: UserError[] };

@@ -1,5 +1,7 @@
-import { decoded, type Coordinate } from '@tkotosz/adventure-kit/map';
-import type { Trip, TripDay, TripPhoto } from './api.ts';
+import { decoded } from '../map/polyline.ts';
+import type { Coordinate, PhotoOnMap } from '../map/types.ts';
+import { locatedOf, type PhotoShown, type Pictures } from '../ui/pictures.tsx';
+import type { DayShown, TripShown } from './types.ts';
 
 /** A day as the map draws it. */
 export type DayOnMap = {
@@ -9,29 +11,24 @@ export type DayOnMap = {
   /** Where its number is; null when nothing says where the day was. */
   at: Coordinate | null;
   summits: { name: string; at: Coordinate }[];
-  photos: { id: string; thumbnail: string | null; at: Coordinate }[];
+  photos: PhotoOnMap[];
 };
 
-const known = new WeakMap<TripDay['activities'], Coordinate[][]>();
-function linesOf({ activities }: TripDay): Coordinate[][] {
+const known = new WeakMap<DayShown['activities'], Coordinate[][]>();
+function linesOf({ activities }: DayShown): Coordinate[][] {
   const lines = known.get(activities) ?? activities.flatMap((a) => a.route.map(decoded)).filter((line) => line.length > 1);
   known.set(activities, lines);
   return lines;
 }
 
-const located = (photo: TripPhoto): Coordinate | null => photo.position && [photo.position.longitude, photo.position.latitude];
-
 /**
  * The days on the map. A day without a route has its number where its first photo was taken, else where the day before ended,
  * else where the next one starts.
  */
-export function daysOnMap(trip: Trip): DayOnMap[] {
+export function daysOnMap(trip: TripShown, pictures: Pictures<PhotoShown>): DayOnMap[] {
   const days = trip.days.map((d): DayOnMap => {
     const lines = linesOf(d);
-    const photos = d.photos.flatMap((p) => {
-      const at = located(p);
-      return at === null ? [] : [{ id: p.id, thumbnail: p.thumbnail, at }];
-    });
+    const photos = locatedOf(d.photos, pictures);
     return {
       number: d.number,
       isRest: d.activities.length === 0,

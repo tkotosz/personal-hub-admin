@@ -1,5 +1,6 @@
-import { ICONS, MapBox, type LoadMap } from '@tkotosz/adventure-kit/ui';
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { ICONS } from '../ui/icons.tsx';
+import { MapBox, type LoadMap } from '../ui/MapBox.tsx';
 import type { Look, OnTrailMap, TrailOnMap } from './trailMap.ts';
 
 /** What lies over the map: on the phone the page's bar, and photos stand above their places. */

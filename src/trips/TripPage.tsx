@@ -1,19 +1,22 @@
+import { TripView } from '@tkotosz/adventure-kit/trip';
 import { ICONS, useOver } from '@tkotosz/adventure-kit/ui';
-import { useCallback, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { UserError } from '../api.ts';
 import { useKept } from '../explore/useKept.ts';
 import { downloadFile } from '../files/api.ts';
 import type { PageProps } from '../shell/Shell.tsx';
 import { ErrorNote, Sheet } from '../ui/parts.tsx';
+import { usePictures } from '../ui/pictures.ts';
 import { useApi } from '../useApi.ts';
 import { captionTripPhoto, changeTrip, changeTripDay, changeTripHead, chooseTripPhotos, leaveOutTripActivity, loadTrip, removeTrip, shareTrip, stopSharingTrip, type Shown, type Trip, type TripChanges, type TripDay, type TripShared } from './api.ts';
 import { ADVENTURES, BackToAdventures } from '../adventures/Back.tsx';
+import { dayTools } from './dayTools.tsx';
 import { DayForm, forgetDraft, type DayChange } from './DayForm.tsx';
 import { PhotoPicker } from './PhotoPicker.tsx';
 import { Removal } from './Removal.tsx';
 import { ShareForm } from './ShareForm.tsx';
+import './trip.css';
 import { TripForm, type TripWords } from './TripForm.tsx';
-import { TripView } from './TripView.tsx';
 import { withCaption, withDayWords } from './words.ts';
 
 type Over = { what: 'trip' | 'share' } | { what: 'day' | 'photos'; day: TripDay };
@@ -33,7 +36,7 @@ export default function TripPage({ token, id, navigate, onSessionExpired }: Page
   const closeWhenOpen = (from: Over | null) => from !== null && isOpen(from) && close();
   /** Photos chosen for a day while they are saved, and after that failed. */
   const [choice, setChoice] = useState<{ day: TripDay; ids: string[] } | null>(null);
-  const load = useCallback((fileId: string) => downloadFile(token, fileId), [token]);
+  const pictures = usePictures((fileId) => downloadFile(token, fileId));
 
   /** Makes a change and puts what came back into the trip; whether it worked. */
   const change = async <T,>(action: () => Promise<{ trip?: T | null; userErrors: UserError[] }>, merge: (now: Trip, answer: T | null) => Trip, api = own): Promise<boolean> => {
@@ -111,15 +114,17 @@ export default function TripPage({ token, id, navigate, onSessionExpired }: Page
     <>
       <TripView
         trip={trip}
-        load={load}
+        pictures={pictures}
         bar={bar}
         tools={{
-          saving: photos.busy ? (choice?.day.number ?? null) : null,
           busy,
           problem: over === null ? problem : null,
-          navigate,
-          onEdit: (day) => turnTo({ what: 'day', day }),
-          onPick: (day) => turnTo({ what: 'photos', day }),
+          ...dayTools({
+            saving: photos.busy ? (choice?.day.number ?? null) : null,
+            navigate,
+            onEdit: (day) => turnTo({ what: 'day', day }),
+            onPick: (day) => turnTo({ what: 'photos', day }),
+          }),
           onCaption: (photoId, caption) => change(() => captionTripPhoto(token, id, photoId, caption), (now) => withCaption(now, photoId, caption)),
           onCover: (photoId) => change(() => changeTripHead(token, id, { coverPhotoId: photoId }), (now, head) => ({ ...now, ...head })),
         }}

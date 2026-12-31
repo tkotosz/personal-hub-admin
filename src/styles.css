@@ -459,7 +459,7 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; margin:
 .taken { opacity: .5; text-decoration: line-through; }
 .countries { margin-top: 8px; min-height: 40vh; }
 
-/* Adventures: the list, and the forms of a trip (the pages of one have styles of their own, src/trips/trip.css and src/trails/trail.css) */
+/* Adventures: the list, and the forms of a trip (the pages of one have styles of their own: packages/adventure-kit, src/trips/trip.css and src/trails/trail.css) */
 .trips { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 16px 12px; }
 .trip-card { display: grid; align-content: start; gap: 2px; min-width: 0; }
 .trip-card-cover { display: grid; place-items: center; aspect-ratio: 3 / 2; margin-bottom: 6px; border-radius: 14px; overflow: hidden; background: var(--card2); color: var(--trips); font-size: 40px; }
