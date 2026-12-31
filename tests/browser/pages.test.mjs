@@ -164,6 +164,7 @@ const PAGES = [
   '/brain/memories?kind=PERSON',
   '/brain/memories?mind=claude',
   '/brain/memories?mind=gemini',
+  '/brain/memories?mind=muse',
   '/brain/memories?q=tea',
   '/brain/memories?new',
   '/brain/memories/owner/internet',

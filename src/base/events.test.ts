@@ -51,6 +51,7 @@ group('what the journal tells', () => {
 
   it('finds the mind in the id of a memory', () => {
     expect(mindOf('gemini/7')).toBe('gemini');
+    expect(mindOf('muse/7')).toBe('muse');
     expect(mindOf('somebody/7')).toBeUndefined();
     expect(mindOf(null)).toBeUndefined();
   });

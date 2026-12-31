@@ -7529,6 +7529,7 @@ enum BrainMind {
   CLAUDE
   CHATGPT
   GEMINI
+  MUSE
 }
 
 """
@@ -7591,6 +7592,7 @@ enum BrainMaker {
   CLAUDE
   CHATGPT
   GEMINI
+  MUSE
   AUTOMATIONS
   SYSTEM
 }
@@ -7685,6 +7687,10 @@ enum BrainSearchMind {
   Gemini's mind.
   """
   GEMINI
+  """
+  Muse's mind.
+  """
+  MUSE
   """
   Every mind the caller reaches: an agent its own and the owner's, the owner all.
   """

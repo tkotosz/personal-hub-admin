@@ -2,7 +2,7 @@
 
 Each one stands for the product it belongs to, unchanged unless said here; the names and marks belong to their owners.
 
-- `claude.svg`, `openai.svg`, `gemini.svg`: from [Lobe Icons](https://github.com/lobehub/lobe-icons), MIT (`LICENSE.lobe-icons`).
+- `claude.svg`, `openai.svg`, `gemini.svg`, `muse.svg`: from [Lobe Icons](https://github.com/lobehub/lobe-icons), MIT (`LICENSE.lobe-icons`).
 - `dex.svg`: `docs/logos/dex-glyph-color.svg` of [Dex](https://github.com/dexidp/dex), Apache License 2.0.
 
 The shapes on the roof (`../logos.ts`), which shows the outside services the hub is connected to:

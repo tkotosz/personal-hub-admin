@@ -62,7 +62,7 @@ export const uuid = (id: string): string => id.slice(id.indexOf('/') + 1);
 /** The context a reminder about a memory carries, and the memory a context names (null for another one). */
 export const reminderContext = (id: string): string => `brain:${id}`;
 export const contextMemory = (context: unknown): string | null =>
-  typeof context === 'string' && /^brain:(owner|claude|chatgpt|gemini)\/[^/]+$/.test(context) ? context.slice('brain:'.length) : null;
+  typeof context === 'string' && /^brain:(owner|claude|chatgpt|gemini|muse)\/[^/]+$/.test(context) ? context.slice('brain:'.length) : null;
 
 const SUMMARY = 'id kind title happenedFrom deleted';
 

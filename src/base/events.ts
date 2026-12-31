@@ -22,7 +22,7 @@ export const isRoutine = (type: string) => patterns.some((pattern) => pattern.te
 const VIA: Record<string, string> = { mail: 'gmail', activities: 'garmin', health: 'garmin' };
 /** Whose weekly menus the food service brings: the plane drops them too, though Sync does not follow this one. */
 export const TELETAL = 'Teletál';
-const MINDS: string[] = ['owner', 'claude', 'chatgpt', 'gemini'] satisfies MindKey[];
+const MINDS: string[] = ['owner', 'claude', 'chatgpt', 'gemini', 'muse'] satisfies MindKey[];
 
 /** The mind a memory is in: its id begins with it. */
 export function mindOf(subject: string | null | undefined): MindKey | undefined {

@@ -116,7 +116,7 @@ records at other services, links from either end and the open reminders whose `c
 files are changed there, each change with its Undo. Links, kinds and properties are only shown. Wherever a
 memory is shown, `MindLabel` says whose it is, by the mind its id starts with; the owner's name comes from the login.
 
-`/agents` (earlier `/mind`, which still leads there) shows what the brain service gives the agents (Claude, ChatGPT, Gemini) at the start of every
+`/agents` (earlier `/mind`, which still leads there) shows what the brain service gives the agents (Claude, ChatGPT, Gemini, Muse) at the start of every
 conversation. Rules and skills are the same for all and followed, and only with the owner's approval of the exact text (`?memory=<id>`). The core is knowledge: the
 memories with the most votes that fit in its length, with those next in line. Each agent has its own, from
 the owner's mind and its own (`?of=<agent>`). `?core=<id>` opens one with

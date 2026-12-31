@@ -1,5 +1,6 @@
 import claude from './icons/claude.svg';
 import gemini from './icons/gemini.svg';
+import muse from './icons/muse.svg';
 import openai from './icons/openai.svg';
 import { basementRoom } from './basement.ts';
 import { controlRoom } from './control-room.ts';
@@ -15,7 +16,7 @@ import { deliveryArt, planeArt, syncPad } from './sync.ts';
 import { workshopBoard } from './workshop.ts';
 
 /** The marks on the clouds, by the name of their mask. */
-const MARKS = { claude, openai, gemini };
+const MARKS = { claude, openai, gemini, muse };
 
 /** The whole tower as one SVG. */
 export function draw(data: TowerData, building: Building): string {
@@ -60,6 +61,9 @@ export function draw(data: TowerData, building: Building): string {
     ${grad('pink', '#ffc6ae', '#ff869a', '#ba4778')}
     ${grad('lilacb', '#e5ddff', '#a99be0', '#6a5cb0')}
     ${grad('gemini-liquid', '#ff9fb488', '#c2416ecc')}
+    ${grad('amber', '#fff1b8', '#f6c453', '#b87a1c')}
+    ${grad('muse-liquid', '#ffe08a88', '#9a6414cc')}
+    <radialGradient id="amberGlow"><stop stop-color="#ffd35c"/><stop offset="1" stop-color="#e09a1f" stop-opacity="0"/></radialGradient>
     ${grad('azure', '#d9f3ff', '#76b3ff', '#4266dc')}
     ${grad('owner-liquid', '#8fcfff99', '#283e96dd')}
     <radialGradient id="azureGlow"><stop stop-color="#6fbaff"/><stop offset="1" stop-color="#497eff" stop-opacity="0"/></radialGradient>

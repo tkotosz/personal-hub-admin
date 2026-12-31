@@ -3,7 +3,7 @@ import { firstName, mindLabel, mindOf } from './makers.ts';
 
 describe('whose memory it is', () => {
   it("is the mind its id starts with; one this app does not know keeps its own name", () => {
-    expect(['owner/m1', 'claude/m1', 'chatgpt/m1', 'gemini/m1'].map(mindOf)).toEqual(['OWNER', 'CLAUDE', 'CHATGPT', 'GEMINI']);
+    expect(['owner/m1', 'claude/m1', 'chatgpt/m1', 'gemini/m1', 'muse/m1'].map(mindOf)).toEqual(['OWNER', 'CLAUDE', 'CHATGPT', 'GEMINI', 'MUSE']);
     expect(mindOf('someone/m1')).toBe('SOMEONE');
   });
 
