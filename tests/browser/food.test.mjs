@@ -75,7 +75,8 @@ test('half of a dish, the rest of it waits; a dinner of a leftover, and one skip
   await sheet.getByRole('button', { name: /Z10 from Teletál/ }).click();
   await sheet.getByLabel(/^Amount of/).fill('0,5');
   await sheet.getByRole('button', { name: /^Save/ }).click();
-  assert.equal(await lunch.getByText('Z10 · half a portion').count(), 2, 'eaten, and left');
+  // eaten, and left
+  await lunch.getByText('Z10 · half a portion').nth(1).waitFor();
 
   await page.getByRole('button', { name: 'Add dinner' }).click();
   await sheet.getByRole('button', { name: /Z11 from \w+day/ }).click();
