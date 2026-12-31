@@ -7,6 +7,7 @@ import { ErrorNote, PageHead } from '../ui/parts.tsx';
 import { EXPLORE_FILTERS, type Explored, type FilterInput, type Status } from './api.ts';
 import { markSentence, MarkSheet } from './MarkSheet.tsx';
 import { daysText, dayText, markText } from './places.ts';
+import type { useRoutes } from './useRoutes.ts';
 
 /** What the pages of every level share: the filters stay on from one to the other. */
 export type LevelProps = {
@@ -21,16 +22,18 @@ export type LevelProps = {
   /** The address of another level with these filters. */
   to: (path: string) => string;
   status: Status | undefined;
+  /** Those on the map with these filters. */
+  routes: ReturnType<typeof useRoutes>;
 };
 
-/** The parts of every level, in their order: the way up, the name, the filters, the numbers, the map, and what is listed. */
-export function LevelPage({ up, title, sub, actions, head, map, isOld = false, error, onRetry, children, filters, onFilter, status, navigate }: LevelProps & {
+/** The parts of every level, in their order: the way up, the name, the filters, the numbers, what there is to say of the map, and what is listed. */
+export function LevelPage({ up, title, sub, actions, head, foot, isOld = false, error, onRetry, children, filters, onFilter, status, routes, navigate }: LevelProps & {
   up?: { to: string; label: string };
   title: string;
   sub?: string;
   actions?: ReactNode;
   head?: ReactNode;
-  map?: ReactNode;
+  foot?: ReactNode;
   /** The numbers are those of the filters before, for a moment. */
   isOld?: boolean;
   error: string | null;
@@ -47,7 +50,8 @@ export function LevelPage({ up, title, sub, actions, head, map, isOld = false, e
       {error === null && head === undefined && children === undefined && <p className="muted">Loading…</p>}
       <div className={isOld ? 'explore old' : 'explore'} aria-busy={isOld}>
         {head}
-        {map}
+        {foot}
+        <ErrorNote message={routes.error && `The routes: ${routes.error}`} onRetry={() => void routes.reload()} />
         {children}
       </div>
       {status !== undefined && status.problem !== null && <p className="muted explore-problem">Not everything could be read the last time: {status.problem}</p>}
