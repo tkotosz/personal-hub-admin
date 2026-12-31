@@ -47,7 +47,8 @@ export type OnMap = {
   areas?: Partial<Record<AreaLevel, Areas>> & { isQuiet?: boolean };
   /** `marked`: these stand out, the others step back. `isBackground`: only to be seen, a tap goes to what is under them. */
   routes?: { routes: Route[]; marked?: string[]; isQuiet?: boolean; isBackground?: boolean };
-  summits?: { peaks: Peak[]; isQuiet?: boolean };
+  /** `marked`: the opened one, with a light around it. */
+  summits?: { peaks: Peak[]; marked?: string | null; isQuiet?: boolean };
   /** `marked`: the one whose lines stand out. */
   pins?: { pins: Pin[]; marked?: string | null };
 };

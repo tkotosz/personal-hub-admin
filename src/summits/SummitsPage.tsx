@@ -65,7 +65,7 @@ export function SummitsPage({ token, search, navigate, onSessionExpired }: PageP
   const content = useMemo<OnMap | null>(() => {
     // after a failure what was there before would pass for what was asked for
     if (listed === undefined && peak === undefined && !hasFailed) return null;
-    return { summits: { peaks: withPeak(listed ?? [], peak) } };
+    return { summits: { peaks: withPeak(listed ?? [], peak), marked: peak?.id ?? null } };
   }, [listed, peak, hasFailed]);
   const focus = useMemo<Focus | null>(() => {
     if (peak !== undefined) return { key: `summit ${peak.id}`, points: [placeOf(peak)], maxZoom: OPENED_ZOOM };
