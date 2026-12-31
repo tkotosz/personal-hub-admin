@@ -1,5 +1,5 @@
+import { when } from '@tkotosz/adventure-kit/words';
 import { Pill, Rows, Tile } from '../../ui/parts.tsx';
-import { when } from '../../ui/format.ts';
 import { defineWidget } from '../widget.ts';
 
 type Page = { totalCount: number; nodes: { requestedAt: string }[] };

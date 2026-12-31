@@ -1,7 +1,7 @@
+import { when } from '@tkotosz/adventure-kit/words';
 import { useCallback, useEffect, useState } from 'react';
 import { directoryOf } from '../files/api.ts';
 import type { PageProps } from '../shell/Shell.tsx';
-import { when } from '../ui/format.ts';
 import { Chips, ErrorNote, Facts, PageHead, Pill, Sheet } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
 import { listShares, revokeShare, shareState, type Share, type SharePage } from './api.ts';

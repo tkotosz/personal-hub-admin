@@ -1,8 +1,8 @@
+import { sportName } from '@tkotosz/adventure-kit/words';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAvailable } from '../available.ts';
 import type { Photo } from '../photos/api.ts';
 import { PhotoGrid } from '../photos/PhotoGrid.tsx';
-import { sportName } from '../ui/format.ts';
 import { ErrorNote } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
 import { loadDays, loadPhotos, type Day, type DayPlace, type Days, type FilterInput } from './api.ts';

@@ -1,7 +1,7 @@
+import type { OnMap } from '@tkotosz/adventure-kit/map';
 import { useMemo } from 'react';
 import { isVirtual, matching, type Filters } from '../activities/filters.ts';
 import { routesOf } from '../activities/overview.ts';
-import type { OnMap } from '../map/types.ts';
 import { useMapContext } from '../mapPage/onMap.ts';
 
 /** Said, not left out: then the map would have the routes without these filters. */

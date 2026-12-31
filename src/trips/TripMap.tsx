@@ -1,7 +1,6 @@
+import { ICONS, MapBox, type LoadMap } from '@tkotosz/adventure-kit/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { MapBox, type LoadMap } from '../ui/MapBox.tsx';
 import type { Trip } from './api.ts';
-import { ICONS } from './icons.tsx';
 import { daysOnMap } from './onMap.ts';
 import type { TripOnMap } from './tripMap.ts';
 

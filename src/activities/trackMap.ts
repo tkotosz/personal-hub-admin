@@ -1,76 +1,14 @@
-import { LngLatBounds, Map, Marker, setWorkerUrl, type GeoJSONSource } from 'maplibre-gl';
-import 'maplibre-gl/dist/maplibre-gl.css';
-import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
+import { boundsOf, FIT, mapOf } from '@tkotosz/adventure-kit/engine';
+import type { Coordinate } from '@tkotosz/adventure-kit/map';
+import { Marker, type GeoJSONSource } from 'maplibre-gl';
 
 /**
- * The app's maps: OpenFreeMap's dark vector tiles (no key; MapLibre shows the attribution), fitted
- * to what is on them. This module is loaded only when a map is shown (ui/MapBox.tsx), so the rest of
- * the app does not carry MapLibre.
+ * The maps of an activity and of a place to choose, fitted to what is on them. This module is loaded only when a map is shown
+ * (MapBox), so the rest of the app does not carry MapLibre.
  */
-export const STYLE = 'https://tiles.openfreemap.org/styles/dark';
 
-// MapLibre finds its worker next to its own file, which the bundler moves: it is told where it is.
-setWorkerUrl(workerUrl);
-
-export type Coordinate = [longitude: number, latitude: number];
 /** A summit on a map. */
 export type Place = { id: string; name: string; latitude: number; longitude: number };
-
-/** Europe, when there is nothing to go by. */
-const ANYWHERE: Coordinate[] = [[-10, 36], [30, 60]];
-
-export function boundsOf(coordinates: Coordinate[]): LngLatBounds {
-  const [first, ...others] = coordinates.length === 0 ? ANYWHERE : coordinates;
-  return others.reduce((b, c) => b.extend(c), new LngLatBounds(first, first));
-}
-
-// a single summit is a point: not closer than its surroundings
-const FIT = { padding: { top: 28, left: 36, right: 36, bottom: 48 }, maxZoom: 14 };
-
-/**
- * A map fitted to the coordinates; null (after calling `onFailed`) when it can't be shown: no WebGL, or the style not
- * loading. In a page that scrolls, one finger (or the mouse wheel) still scrolls it, and two fingers (or Ctrl) move the
- * map; one that `fillsPage` moves with one.
- */
-export function mapOf(container: HTMLElement, coordinates: Coordinate[], onFailed: () => void, { fillsPage = false, fit = FIT }: { fillsPage?: boolean; fit?: typeof FIT } = {}): Map | null {
-  let map: Map;
-  try {
-    map = new Map({
-      container,
-      style: STYLE,
-      bounds: boundsOf(coordinates),
-      fitBoundsOptions: fit,
-      cooperativeGestures: !fillsPage,
-      attributionControl: { compact: true },
-    });
-  } catch {
-    onFailed();
-    return null;
-  }
-  let isLoaded = false;
-  map.once('load', () => {
-    isLoaded = true;
-  });
-  // a tile that did not come leaves a gap, not a page without a map
-  map.on('error', (e) => {
-    if (!isLoaded && !('tile' in e)) onFailed();
-  });
-  return map;
-}
-
-/** The style a little lighter: in a small map, or behind photos, its roads and water can hardly be told apart. */
-export function lighten(map: Map): void {
-  for (const { id, type } of map.getStyle().layers) {
-    if (type === 'background') map.setPaintProperty(id, 'background-color', '#1b1e23');
-    if (type === 'symbol') map.setPaintProperty(id, 'text-color', '#949aa6');
-    if (type === 'line' && /highway|road/.test(id)) map.setPaintProperty(id, 'line-color', '#3a3f48');
-    if (type === 'fill' && /water/.test(id)) map.setPaintProperty(id, 'fill-color', '#1d3547');
-    if (type === 'fill' && /wood|park|forest/.test(id)) {
-      map.setPaintProperty(id, 'fill-color', '#1f2b25');
-      map.setPaintProperty(id, 'fill-opacity', 1);
-    }
-  }
-}
 
 export const colorOf = (container: HTMLElement, name = '--activities') => getComputedStyle(container).getPropertyValue(name).trim() || '#f97316';
 

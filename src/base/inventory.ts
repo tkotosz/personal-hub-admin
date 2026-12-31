@@ -1,4 +1,4 @@
-import { count as grouped } from '../ui/format.ts';
+import { count as grouped } from '@tkotosz/adventure-kit/words';
 import { counted, day, facts, reading, row, rows } from './reading.ts';
 import type { RoomDefinition, RoomDrive } from './room.ts';
 import { event, link } from './routes.ts';

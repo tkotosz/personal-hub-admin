@@ -1,5 +1,5 @@
+import { shortDay, weekday } from '@tkotosz/adventure-kit/words';
 import { useState } from 'react';
-import { shortDay, weekday } from '../ui/days.ts';
 import { ErrorNote, Sheet } from '../ui/parts.tsx';
 import type { FoodTable, LineInput, Meal, MealKind, WaitingDish } from './api.ts';
 import { dishLine, draftKcal, draftOf, foodLine, inputsOf, lineKcal, matches, onceLine, withUsualMeal, type DraftLine } from './draft.ts';

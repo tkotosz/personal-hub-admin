@@ -1,8 +1,9 @@
+import { addDays, today } from '@tkotosz/adventure-kit/words';
+
 /**
  * The meals and the table of foods, one of each per mock session. All of it is invented. Yesterday has every meal,
  * and a portion of its lunch is left; today has nothing yet but an ordered lunch, and days before that nothing but lunches.
  */
-import { addDays, today } from '../src/ui/days.ts';
 
 type Values = { kcal: number; protein: number | null; carbohydrate: number | null; fat: number | null };
 type Unit = 'GRAM' | 'PIECE' | 'PORTION';

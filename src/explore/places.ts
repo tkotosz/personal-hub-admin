@@ -1,10 +1,8 @@
-import { decoded } from '../activities/polyline.ts';
+import { boxOf, doMeet, type Area, type AreaLevel, type Box, type Coordinate, type Ring } from '@tkotosz/adventure-kit/map';
+import { count } from '@tkotosz/adventure-kit/words';
 import { activeFilters, addressWith, NO_FILTERS, type Filters } from '../activities/filters.ts';
-import type { Area, AreaLevel, Coordinate } from '../map/types.ts';
 import { MAP_PATHS } from '../mapPage/addresses.ts';
-import { count } from '../ui/format.ts';
-import type { AnyCountry, Explored, PlacedTown, Shapes, Town, WithTowns } from './api.ts';
-import { boxOf, doMeet, polygonsOf, type Box, type Ring } from './shapes.ts';
+import type { AnyCountry, Explored, PlacedTown, Town, WithTowns } from './api.ts';
 
 /** The rules of Explore's pages, without React: addresses, words and what the map shows. */
 
@@ -129,41 +127,6 @@ export function perCountry(towns: Pick<PlacedTown, 'countryName'>[]): string | n
 }
 
 // ---- on the map ----
-
-type Place = Pick<Explored, 'name' | 'visited' | 'dayCount'> & WithTowns & { id: string };
-/** What makes the color of a place stronger. */
-export type Measure = 'days' | 'towns';
-
-/** One alone has nothing to be compared with: light, so that the map shows through. */
-const ALONE = 0.25;
-
-/** Days on a scale where 1 and 10 are as far apart as 10 and 100. */
-const daysOf = ({ dayCount }: Place): number => Math.log(1 + dayCount);
-const shareOf = ({ townCount, visitedTownCount }: Place): number => (townCount ? visitedTownCount / townCount : 0);
-
-/** The places with their borders: a visited one the stronger the more days, or the more of its towns were visited, next to the one with the most. */
-export function shaded(places: Place[], shapes: Map<string, Ring[][]>, by: Measure = 'days'): Area[] {
-  const amountOf = by === 'towns' ? shareOf : daysOf;
-  // not zero, to divide by
-  const most = Math.max(...places.map(amountOf)) || 1;
-  return drawnAs(places, shapes, (p) => (!p.visited ? null : places.length === 1 ? ALONE : amountOf(p) / most));
-}
-
-/** Strong enough to stand out from one only passed, light enough for the map under it. */
-const VISITED_TOWN = 0.65;
-
-/** The towns with their borders: visited, pale where only the border was crossed, and the others without color. */
-export const townAreas = (towns: Pick<Town, 'id' | 'name' | 'visited' | 'passed'>[], shapes: Map<string, Ring[][]>): Area[] =>
-  drawnAs(towns, shapes, (t) => (t.visited ? VISITED_TOWN : t.passed ? 'pale' : null));
-
-function drawnAs<T extends { id: string; name: string }>(places: T[], shapes: Map<string, Ring[][]>, strengthOf: (place: T) => Area['strength']): Area[] {
-  return places.flatMap((place) => {
-    const polygons = shapes.get(place.id) ?? [];
-    return polygons.length === 0 ? [] : [{ id: place.id, name: place.name, polygons, strength: strengthOf(place) }];
-  });
-}
-
-export const drawable = (shapes: Shapes): Map<string, Ring[][]> => new Map([...shapes].map(([id, rings]) => [id, polygonsOf(rings.map(decoded))]));
 
 /** Land this many degrees apart belongs together: Corsica to France, but not Réunion. */
 const TOGETHER = 4;

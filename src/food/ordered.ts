@@ -1,4 +1,4 @@
-import { addDays, today } from '../ui/days.ts';
+import { addDays, today } from '@tkotosz/adventure-kit/words';
 
 /** A dish ordered from Teletál for a day; its calories are of one portion, null when nobody knows them. */
 export type OrderedDish = { code: string; name: string; quantity: number; kcal: number | null; photo: string | null };

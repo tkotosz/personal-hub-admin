@@ -1,8 +1,7 @@
+import { count, today } from '@tkotosz/adventure-kit/words';
 import { money, type Money } from '../../inventory/api.ts';
 import { PENDING, type Pending } from '../../orders/api.ts';
 import { orderPath, standing, underShop } from '../../orders/orders.ts';
-import { today } from '../../ui/days.ts';
-import { count } from '../../ui/format.ts';
 import { Pill, Rows, Tile } from '../../ui/parts.tsx';
 import { defineWidget } from '../widget.ts';
 

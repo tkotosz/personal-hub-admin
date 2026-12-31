@@ -1,9 +1,8 @@
+import { WithLinks } from '@tkotosz/adventure-kit/ui';
+import { km, shortDay } from '@tkotosz/adventure-kit/words';
 import { Picture } from '../trips/pictures.tsx';
 import { mosaicOf, shownText } from '../trips/words.ts';
-import { shortDay } from '../ui/days.ts';
-import { km } from '../ui/format.ts';
 import { Link } from '../ui/Link.tsx';
-import { WithLinks } from '../ui/WithLinks.tsx';
 import type { TrailOuting, TrailPhoto, TrailStamp } from './api.ts';
 import type { Chapter } from './way.ts';
 import { aboutChapter, listed, newTowns, rowsOf, stagesText, summitsText, titleOf } from './words.ts';

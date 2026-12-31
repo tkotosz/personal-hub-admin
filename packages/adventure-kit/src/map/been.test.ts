@@ -1,14 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { Country, PlacedTown } from '../explore/api.ts';
-import type { Borders } from '../explore/useKept.ts';
-import { beenAreas, regionsOf } from './been.ts';
+import { beenAreas, regionsOf, type BeenCountry, type BeenTown } from './been.ts';
+import type { Borders } from './shading.ts';
 
-const country = (code: string, dayCount: number): Country => ({
-  code, name: code, visited: true, dayCount, activityCount: 0, photoCount: 0, firstDay: null, lastDay: null, mark: null, townCount: null, visitedTownCount: 0, regionCount: null, visitedRegionCount: 0,
-});
-const town = (id: string, region: string, dayCount: number, visited = true): PlacedTown => ({
-  id, name: id, visited, passed: !visited, dayCount, firstDay: null, mark: null, countryCode: 'FR', countryName: 'France', regionId: region, regionName: region,
-});
+const country = (code: string, dayCount: number): BeenCountry => ({ code, name: code, visited: true, dayCount, townCount: null, visitedTownCount: 0 });
+const town = (id: string, region: string, dayCount: number, visited = true): BeenTown => ({ id, name: id, visited, passed: !visited, dayCount, countryCode: 'FR', regionId: region, regionName: region });
 const borders = (...ids: string[]): Borders => new Map(ids.map((id, i) => [id, [[[[i, 0], [i + 1, 0], [i + 1, 1], [i, 0]]]]]));
 const names = (level: { areas: { id: string }[] } | undefined) => level?.areas.map((a) => a.id);
 

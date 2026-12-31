@@ -1,6 +1,6 @@
+import { age, degrees, skyWords, warning, windWords } from '@tkotosz/adventure-kit/words';
 import { CURRENT, DAY, HOUR, type WeatherPlace } from '../../weather/api.ts';
 import { Days, Hours, SkySign } from '../../weather/parts.tsx';
-import { age, degrees, skyWords, warning, windWords } from '../../weather/words.ts';
 import { Tile } from '../../ui/parts.tsx';
 import { defineWidget } from '../widget.ts';
 

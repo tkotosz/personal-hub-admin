@@ -1,6 +1,6 @@
+import { count } from '@tkotosz/adventure-kit/words';
 import { useCallback, useEffect, useState } from 'react';
 import type { PageProps } from '../shell/Shell.tsx';
-import { count } from '../ui/format.ts';
 import { ErrorNote, Rows } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
 import { besideLunch, coursesText, getLunches, lunchOf, lunchPath, type Lunch } from './lunches.ts';

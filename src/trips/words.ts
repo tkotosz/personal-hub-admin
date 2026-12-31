@@ -1,6 +1,4 @@
-import { daysBetween, shortDay } from '../ui/days.ts';
-import { count, hoursMinutes, km } from '../ui/format.ts';
-import { clock, skySign, temperatures } from '../weather/words.ts';
+import { clock, count, daysBetween, hoursMinutes, km, shortDay, skySign, temperatures } from '@tkotosz/adventure-kit/words';
 import type { DayWords, Trip, TripDay } from './api.ts';
 
 /** How a trip is written and measured: pure, so unit-tested. Hours are the trip's own, not the browser's. */

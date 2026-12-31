@@ -1,4 +1,4 @@
-import { addDays } from '../ui/days.ts';
+import { addDays } from '@tkotosz/adventure-kit/words';
 import { stepsText, type Reminder } from './reminders.ts';
 
 /**

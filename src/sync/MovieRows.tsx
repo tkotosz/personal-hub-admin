@@ -1,4 +1,4 @@
-import { when } from '../ui/format.ts';
+import { when } from '@tkotosz/adventure-kit/words';
 import type { Movie } from './movies.ts';
 
 export function MovieRows({ list, now, query, navigate }: {

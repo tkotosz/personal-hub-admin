@@ -12,5 +12,5 @@
     "allowImportingTsExtensions": true,
     "types": ["vite/client"]
   },
-  "include": ["src", "mock", "vite.config.ts", "vite.guest.config.ts"]
+  "include": ["src", "mock", "packages/*/src", "vite.config.ts", "vite.guest.config.ts"]
 }

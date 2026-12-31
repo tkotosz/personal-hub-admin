@@ -1,0 +1,7 @@
+/* The colors everything here is drawn with, and nothing else: dark, with one orange accent. An app loads them once, before its own styles. */
+:root {
+  --bg: #0e0f11; --card: #17181c; --card2: #1d1f24; --line: #26282e; --text: #eceef2;
+  --muted: #8b8f99; --accent: #f97316; --ok: #4ade80; --warn: #fbbf24; --bad: #f87171;
+  --activities: #fb923c;
+  color-scheme: dark;
+}

@@ -1,10 +1,10 @@
+import { today } from '@tkotosz/adventure-kit/words';
 import { SessionExpired } from '../../api.ts';
 import { BURNED, type Burned } from '../../food/api.ts';
 import { CaloriesCard, type Calories } from '../../food/CaloriesCard.tsx';
 import { LunchRows } from '../../food/LunchRows.tsx';
 import { orderedDaysQuery, orderedWindow, type OrderedDays } from '../../food/ordered.ts';
 import { countPlanned, LunchTile, weeksQuery, type LunchAnswer } from '../../lunch/LunchTile.tsx';
-import { today } from '../../ui/days.ts';
 import { defineWidget } from '../widget.ts';
 
 export const foodWidgets = [

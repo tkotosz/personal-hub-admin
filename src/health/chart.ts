@@ -1,5 +1,4 @@
-import { addDays, daysBetween, today } from '../ui/days.ts';
-import { hoursMinutes, monthName } from '../ui/format.ts';
+import { addDays, daysBetween, hoursMinutes, monthName, today } from '@tkotosz/adventure-kit/words';
 import type { HeartPoint, Period, SleepPoint, TrendPoint } from './api.ts';
 
 /** How far back the chart goes, and how fine its points are: about as many as a phone can show. */

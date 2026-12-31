@@ -1,4 +1,4 @@
-import { addDays, mondayOf } from '../ui/days.ts';
+import { addDays, mondayOf } from '@tkotosz/adventure-kit/words';
 import type { Burned, DaySum } from './api.ts';
 import { targetOf } from './balance.ts';
 

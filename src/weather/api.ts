@@ -1,11 +1,5 @@
+import type { Sky, Wind } from '@tkotosz/adventure-kit/words';
 import { graphql, type UserError } from '../api.ts';
-
-export type Sky =
-  | 'CLEAR' | 'MOSTLY_CLEAR' | 'PARTLY_CLOUDY' | 'OVERCAST' | 'FOG' | 'DRIZZLE' | 'RAIN' | 'HEAVY_RAIN' | 'SHOWERS'
-  | 'FREEZING_RAIN' | 'SNOW' | 'HEAVY_SNOW' | 'THUNDERSTORM' | 'UNKNOWN';
-
-/** The wind 10 meters above open ground; its direction is where it comes from. */
-export type Wind = { metersPerSecond: number; gustsMetersPerSecond: number; directionDegrees: number };
 
 export type CurrentWeather = { at: string; temperatureCelsius: number; feelsLikeCelsius: number; sky: Sky; daylight: boolean; wind: Wind };
 

@@ -1,3 +1,4 @@
+import { count, today } from '@tkotosz/adventure-kit/words';
 import { useCallback, useState } from 'react';
 import { useKept } from '../explore/useKept.ts';
 import { downloadFile } from '../files/api.ts';
@@ -10,8 +11,6 @@ import { Picture, Pictures } from '../trips/pictures.tsx';
 import { tent } from '../trips/sign.tsx';
 import { ownTimeZone, TripForm, type TripWords } from '../trips/TripForm.tsx';
 import { counted, daysText, spanOf } from '../trips/words.ts';
-import { today } from '../ui/days.ts';
-import { count } from '../ui/format.ts';
 import { Link } from '../ui/Link.tsx';
 import { ErrorNote, PageHead, Sheet } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';

@@ -1,5 +1,6 @@
+import { boundsOf, lighten, mapOf } from '@tkotosz/adventure-kit/engine';
+import type { Coordinate } from '@tkotosz/adventure-kit/map';
 import { Marker, type Map as LiveMap, type ExpressionSpecification, type GeoJSONSource, type PaddingOptions } from 'maplibre-gl';
-import { boundsOf, lighten, mapOf, type Coordinate } from '../activities/trackMap.ts';
 import { dayColor } from './dayColors.ts';
 import { placesOf, type DayOnMap } from './onMap.ts';
 

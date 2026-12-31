@@ -1,3 +1,4 @@
+import { age, clock, degrees, kmh, skyWords, windWords } from '@tkotosz/adventure-kit/words';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { PageProps } from '../shell/Shell.tsx';
 import { Chips, ErrorNote, Facts, PageHead, Rows, Sheet } from '../ui/parts.tsx';
@@ -5,7 +6,6 @@ import { useApi } from '../useApi.ts';
 import { addPlace, findPlaces, getPlaces, promotePlace, removePlace, type FoundPlace, type PlacesAnswer, type WeatherPlace } from './api.ts';
 import { WeatherCredit } from './ActivityWeather.tsx';
 import { Days, Hours, SkySign } from './parts.tsx';
-import { age, clock, degrees, kmh, skyWords, windWords } from './words.ts';
 
 /** The weather at each place the owner follows, one at a time (`?place=<id>`; the first without one). */
 export function WeatherPage({ token, search, navigate, onSessionExpired }: PageProps) {

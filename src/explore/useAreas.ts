@@ -1,5 +1,5 @@
+import type { Area, AreaLevel, Focus, OnMap } from '@tkotosz/adventure-kit/map';
 import { useMemo } from 'react';
-import type { Area, AreaLevel, Focus, OnMap } from '../map/types.ts';
 import { useOnMap } from '../mapPage/onMap.ts';
 import { cornersOf } from './places.ts';
 

@@ -1,3 +1,4 @@
+import { when } from '@tkotosz/adventure-kit/words';
 import { UploadsPage } from './UploadsPage.tsx';
 import { ReleasesPage, ReleaseStats } from './ReleasesPage.tsx';
 import { MoviesPage } from './MoviesPage.tsx';
@@ -12,7 +13,6 @@ import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from
 import type { PageProps } from '../shell/Shell.tsx';
 import { createRule } from '../automations/api.ts';
 import { useAvailable } from '../available.ts';
-import { when } from '../ui/format.ts';
 import { Back, ErrorNote, Facts, PageHead, Pill, Sheet } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
 import {

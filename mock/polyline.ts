@@ -1,4 +1,4 @@
-import { encoded as encodedLine } from '../src/activities/polyline.ts';
+import { encoded as encodedLine } from '@tkotosz/adventure-kit/map';
 
 export type Place = { latitude: number; longitude: number };
 

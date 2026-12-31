@@ -1,3 +1,4 @@
+import { ICONS, useOver } from '@tkotosz/adventure-kit/ui';
 import { useCallback, useRef, useState } from 'react';
 import type { UserError } from '../api.ts';
 import { useKept } from '../explore/useKept.ts';
@@ -8,13 +9,11 @@ import { useApi } from '../useApi.ts';
 import { captionTripPhoto, changeTrip, changeTripDay, changeTripHead, chooseTripPhotos, leaveOutTripActivity, loadTrip, removeTrip, shareTrip, stopSharingTrip, type Shown, type Trip, type TripChanges, type TripDay, type TripShared } from './api.ts';
 import { ADVENTURES, BackToAdventures } from '../adventures/Back.tsx';
 import { DayForm, forgetDraft, type DayChange } from './DayForm.tsx';
-import { ICONS } from './icons.tsx';
 import { PhotoPicker } from './PhotoPicker.tsx';
 import { Removal } from './Removal.tsx';
 import { ShareForm } from './ShareForm.tsx';
 import { TripForm, type TripWords } from './TripForm.tsx';
 import { TripView } from './TripView.tsx';
-import { useOver } from '../ui/useOver.ts';
 import { withCaption, withDayWords } from './words.ts';
 
 type Over = { what: 'trip' | 'share' } | { what: 'day' | 'photos'; day: TripDay };

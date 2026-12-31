@@ -1,10 +1,10 @@
+import { count, hoursMinutes, km, sportName, when } from '@tkotosz/adventure-kit/words';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { graphql } from '../api.ts';
 import { useAvailable } from '../available.ts';
 import { isOnMap, MAP_PATHS } from '../mapPage/addresses.ts';
 import { PhotosDuring } from '../photos/PhotoGrid.tsx';
 import type { PageProps } from '../shell/Shell.tsx';
-import { count, hoursMinutes, km, sportName, when } from '../ui/format.ts';
 import { REACHED, type ReachedSummit } from '../summits/api.ts';
 import { SummitsReached } from '../summits/SummitsReached.tsx';
 import { ErrorNote, PageHead, Rows, Sheet } from '../ui/parts.tsx';

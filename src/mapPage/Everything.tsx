@@ -1,11 +1,11 @@
+import type { Focus } from '@tkotosz/adventure-kit/map';
+import { count } from '@tkotosz/adventure-kit/words';
 import { useMemo, useState, type ReactNode } from 'react';
 import { isVirtual, NO_FILTERS } from '../activities/filters.ts';
 import { hasRoute } from '../activities/overview.ts';
 import { cornersOf, countryPath, dayText, inOrder, townPath, townsAddress, whereText, WORLD_PATH } from '../explore/places.ts';
-import type { Focus } from '../map/types.ts';
 import { spotPath } from '../spots/spots.ts';
 import { summitPath } from '../summits/api.ts';
-import { count } from '../ui/format.ts';
 import { Link } from '../ui/Link.tsx';
 import { MAP_PATHS } from './addresses.ts';
 import { find, type Found } from './find.ts';

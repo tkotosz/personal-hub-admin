@@ -1,5 +1,5 @@
+import type { Focus, OnMap, Tap } from '@tkotosz/adventure-kit/map';
 import { createContext, useContext, useEffect, useRef } from 'react';
-import type { Focus, OnMap, Tap } from '../map/types.ts';
 import type { LayerId } from './layers.ts';
 import type { Around } from './useAround.ts';
 

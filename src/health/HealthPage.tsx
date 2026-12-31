@@ -1,6 +1,6 @@
+import { when } from '@tkotosz/adventure-kit/words';
 import { useCallback, useEffect, useState } from 'react';
 import type { PageProps } from '../shell/Shell.tsx';
-import { when } from '../ui/format.ts';
 import { Chips, ErrorNote, PageHead } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
 import { getStatus, syncHealth, type HealthStatus } from './api.ts';

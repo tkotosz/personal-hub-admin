@@ -1,6 +1,5 @@
+import { decoded, type Coordinate } from '@tkotosz/adventure-kit/map';
 import { describe, expect, it } from 'vitest';
-import { decoded } from '../activities/polyline.ts';
-import type { Coordinate } from '../activities/trackMap.ts';
 import { encodedLines, fewer, gpxFileName, gpxOf, linesOf } from './gpx.ts';
 
 const file = (content: string) => `<?xml version="1.0"?>\n<gpx version="1.1" xmlns="http://www.topografix.com/GPX/1/1">${content}</gpx>`;

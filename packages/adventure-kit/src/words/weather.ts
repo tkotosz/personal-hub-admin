@@ -1,5 +1,14 @@
-import { addDays, shortDay } from '../ui/days.ts';
-import type { DailyWeather, Sky, Wind } from './api.ts';
+import { addDays, shortDay } from './days.ts';
+
+export type Sky =
+  | 'CLEAR' | 'MOSTLY_CLEAR' | 'PARTLY_CLOUDY' | 'OVERCAST' | 'FOG' | 'DRIZZLE' | 'RAIN' | 'HEAVY_RAIN' | 'SHOWERS'
+  | 'FREEZING_RAIN' | 'SNOW' | 'HEAVY_SNOW' | 'THUNDERSTORM' | 'UNKNOWN';
+
+/** The wind 10 meters above open ground; its direction is where it comes from. */
+export type Wind = { metersPerSecond: number; gustsMetersPerSecond: number; directionDegrees: number };
+
+/** What there is to say of a day's rain and wind. */
+type DaysWeather = { sky: Sky; precipitationChancePercent: number | null; precipitationMillimeters: number; gustsMetersPerSecond: number };
 
 /** How the weather is written: pure, so unit-tested. Hours are the place's own, not the browser's. */
 const SKIES: Record<Sky, { words: string; day: string; night?: string }> = {
@@ -50,7 +59,7 @@ export function windWords({ metersPerSecond, gustsMetersPerSecond, directionDegr
 }
 
 /** What a day brings worth a word: likely rain or snow, else strong gusts; null for a quiet one. */
-export function warning(day: DailyWeather): string | null {
+export function warning(day: DaysWeather): string | null {
   const chance = day.precipitationChancePercent;
   if (chance !== null && chance >= 30 && day.precipitationMillimeters >= 0.1) {
     return `${isSnow(day.sky) ? 'snow' : 'rain'} ${chance}%`;

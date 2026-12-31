@@ -1,11 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { DailyWeather } from './api.ts';
-import { age, clock, compass, dayAt, dayName, degrees, skySign, temperatures, warning, windWords } from './words.ts';
+import { age, clock, compass, dayAt, dayName, degrees, skySign, temperatures, warning, windWords } from './weather.ts';
 
-const day = (changed: Partial<DailyWeather> = {}): DailyWeather => ({
-  day: '2026-12-24', highCelsius: 6, lowCelsius: 1, sky: 'OVERCAST', precipitationChancePercent: 10, precipitationMillimeters: 0,
-  gustsMetersPerSecond: 5, uvIndex: 0.5, sunriseAt: null, sunsetAt: null, ...changed,
-});
+type Day = Parameters<typeof warning>[0];
+const day = (changed: Partial<Day> = {}): Day => ({ sky: 'OVERCAST', precipitationChancePercent: 10, precipitationMillimeters: 0, gustsMetersPerSecond: 5, ...changed });
 
 describe('the weather in words', () => {
   it('rounds degrees, without a minus zero', () => {

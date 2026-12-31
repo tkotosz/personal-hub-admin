@@ -1,4 +1,4 @@
-import { when } from '../ui/format.ts';
+import { when } from '@tkotosz/adventure-kit/words';
 import { counted, reading, row, rows } from './reading.ts';
 import type { RoomDefinition, RoomDrive } from './room.ts';
 import { event, link } from './routes.ts';

@@ -1,4 +1,4 @@
-import { shortDay, today } from '../ui/days.ts';
+import { shortDay, today } from '@tkotosz/adventure-kit/words';
 import { getHeartDays, getHeartTrend, getNights, getSleepTrend, getTrend, getWeighIns, type HeartDay, type HeartPoint, type Night, type SleepPoint, type TrendPoint, type WeighIn } from './api.ts';
 import { HEART_MEASURES, kilograms, minutes, monthChange, signed, SLEEP_MEASURES, usual, WEIGHT_MEASURES } from './chart.ts';
 import { Latest, type Part } from './Part.tsx';

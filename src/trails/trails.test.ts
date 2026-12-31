@@ -1,5 +1,5 @@
+import { encoded } from '@tkotosz/adventure-kit/map';
 import { describe, expect, it } from 'vitest';
-import { encoded } from '../activities/polyline.ts';
 import type { Candidate, Trail, TrailOuting, TrailStage, TrailStamp } from './api.ts';
 import { aheadParts, chaptersOf, climbAhead, columnsOf, doneMetersOf, doneShares, goesOnAt, isWalked, nextStage, paceOf, spotAt, stampsOf, wayOf, withDone } from './way.ts';
 import { aboutCandidate, aboutChapter, datesOf, endOf, factsOf, listed, percent, rowsOf, shapeOf, stagesText, titleOf, whereText } from './words.ts';

@@ -1,11 +1,9 @@
+import { ICONS, SportSign, WithLinks } from '@tkotosz/adventure-kit/ui';
+import { km, sportName } from '@tkotosz/adventure-kit/words';
 import { useState } from 'react';
-import { SportSign } from '../activities/SportSign.tsx';
-import { km, sportName } from '../ui/format.ts';
 import { Link } from '../ui/Link.tsx';
-import { WithLinks } from '../ui/WithLinks.tsx';
 import type { Trip, TripDay, TripPhoto } from './api.ts';
 import { inDayColor } from './dayColors.ts';
-import { ICONS } from './icons.tsx';
 import { Picture } from './pictures.tsx';
 import { aboutDay, firstSummits, firstTowns, mosaicOf, numbersOf, photosText, titleOf, type Fact } from './words.ts';
 

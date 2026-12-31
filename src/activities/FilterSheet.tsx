@@ -1,5 +1,5 @@
+import { count, sportName } from '@tkotosz/adventure-kit/words';
 import { useCallback, useMemo, useState, type FormEvent } from 'react';
-import { count, sportName } from '../ui/format.ts';
 import { Chips, Sheet } from '../ui/parts.tsx';
 import { DistanceFilter } from './DistanceFilter.tsx';
 import { ACTIVITY_FILTERS, isFiltered, isVirtual, matching, NO_FILTERS, PERIODS, SOURCES, sportsToOffer, toggled, type FilterKind, type Filters, type Near } from './filters.ts';

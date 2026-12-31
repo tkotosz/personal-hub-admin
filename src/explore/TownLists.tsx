@@ -1,6 +1,6 @@
+import { count } from '@tkotosz/adventure-kit/words';
 import { useMemo } from 'react';
 import { isFiltered } from '../activities/filters.ts';
-import { count } from '../ui/format.ts';
 import { Link } from '../ui/Link.tsx';
 import type { Town } from './api.ts';
 import type { LevelProps } from './LevelPage.tsx';

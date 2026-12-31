@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { lastMondays, streak } from '../home/widgets/activities.tsx';
 import { count, day, hoursMinutes, isoWeek, km, size, sportName, startOf, when } from './format.ts';
 
 describe('numbers', () => {
@@ -38,19 +37,5 @@ describe('moments', () => {
     expect(isoWeek(new Date(2026, 0, 1))).toBe('2026-W01');
     expect(isoWeek(new Date(2027, 0, 1))).toBe('2026-W53');
     expect(isoWeek(new Date(2024, 11, 30))).toBe('2025-W01');
-  });
-});
-
-describe('activity widgets', () => {
-  const now = new Date(2026, 11, 15, 18, 0);
-  it('counts the streak up to today, or up to yesterday before today has one', () => {
-    expect(streak(new Set(['2026-12-15', '2026-12-14', '2026-12-13', '2026-12-11']), now)).toBe(3);
-    expect(streak(new Set(['2026-12-14', '2026-12-13']), now)).toBe(2);
-    expect(streak(new Set(['2026-12-12']), now)).toBe(0);
-  });
-
-  it('lists the last Mondays, this week last', () => {
-    const mondays = lastMondays(3, now).map(day);
-    expect(mondays).toEqual(['2026-11-30', '2026-12-07', '2026-12-14']);
   });
 });

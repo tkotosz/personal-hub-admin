@@ -1,6 +1,6 @@
+import { ICONS } from '@tkotosz/adventure-kit/ui';
 import { useState } from 'react';
 import type { Shown, TripShare } from './api.ts';
-import { ICONS } from './icons.tsx';
 
 type Props = {
   name: string;

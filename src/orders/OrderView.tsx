@@ -1,8 +1,7 @@
+import { today, when } from '@tkotosz/adventure-kit/words';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { listCategories, money } from '../inventory/api.ts';
 import type { PageProps } from '../shell/Shell.tsx';
-import { today } from '../ui/days.ts';
-import { when } from '../ui/format.ts';
 import { Link } from '../ui/Link.tsx';
 import { Back, ErrorNote, Facts, PageHead, Pill, Sheet } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';

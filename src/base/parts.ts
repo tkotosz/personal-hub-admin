@@ -1,4 +1,4 @@
-import { count, when } from '../ui/format.ts';
+import { count, when } from '@tkotosz/adventure-kit/words';
 import type { Health, Lamp } from './data.ts';
 import { clock } from './entries.ts';
 import { counted, day, facts, note, reading, type Readings, row, rows, words } from './reading.ts';

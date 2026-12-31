@@ -1,10 +1,15 @@
+import { setMapWorker } from '@tkotosz/adventure-kit/map';
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { StrictMode, useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../styles.css';
+import '@tkotosz/adventure-kit/styles.css';
 import type { Trip } from '../trips/api.ts';
 import '../trips/trip.css';
 import { TripView } from '../trips/TripView.tsx';
 import { loadPicture, loadShared } from './copy.ts';
+
+setMapWorker(workerUrl);
 
 const address = location.pathname.replace(/\/$/, '');
 const load = (name: string) => loadPicture(address, name);

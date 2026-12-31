@@ -1,15 +1,14 @@
+import { ICONS, useOver } from '@tkotosz/adventure-kit/ui';
 import { useCallback, useRef, useState } from 'react';
 import { ADVENTURES, BackToAdventures } from '../adventures/Back.tsx';
 import type { UserError } from '../api.ts';
 import { useKept } from '../explore/useKept.ts';
 import { downloadFile } from '../files/api.ts';
 import type { PageProps } from '../shell/Shell.tsx';
-import { ICONS } from '../trips/icons.tsx';
 import { PhotoPicker } from '../trips/PhotoPicker.tsx';
 import { Removal } from '../trips/Removal.tsx';
 import '../trips/trip.css';
 import { ErrorNote, Sheet } from '../ui/parts.tsx';
-import { useOver } from '../ui/useOver.ts';
 import { useApi } from '../useApi.ts';
 import { answerTrailActivity, changeTrail, chooseTrailPhotos, drawTrail, loadTrail, noteTrailOuting, removeTrail, type Trail, type TrailChanges, type TrailOuting } from './api.ts';
 import { forgetNote, OutingForm } from './OutingForm.tsx';

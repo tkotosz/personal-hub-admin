@@ -1,3 +1,4 @@
+import { when } from '@tkotosz/adventure-kit/words';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useSwipeKeys } from '@tkotosz/deck-kit';
 import type { UserError } from '../api.ts';
@@ -6,7 +7,6 @@ import { Changes, WholeText } from '../brain/GuidanceText.tsx';
 import { makerName } from '../brain/makers.ts';
 import { memoryPath, referenceView } from '../brain/memories.ts';
 import { InnerLink } from '../ui/ActOnOpen.tsx';
-import { when } from '../ui/format.ts';
 import { ErrorNote, ServiceIcon } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
 import { answerDecision, answerProposal, isDestructive, type Choice, type Decision } from './api.ts';

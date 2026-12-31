@@ -1,6 +1,6 @@
+import { when } from '@tkotosz/adventure-kit/words';
 import { PRESETS, SIZES, videoLength } from '../../videos/api.ts';
 import { Pill, Tile } from '../../ui/parts.tsx';
-import { when } from '../../ui/format.ts';
 import { defineWidget } from '../widget.ts';
 
 type LatestVideo = { id: string; title: string; preset: string | null; width: number; height: number; durationSeconds: number; createdAt: string };

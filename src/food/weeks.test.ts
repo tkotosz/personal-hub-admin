@@ -1,5 +1,5 @@
+import { addDays, mondayOf } from '@tkotosz/adventure-kit/words';
 import { describe, expect, it } from 'vitest';
-import { addDays, mondayOf } from '../ui/days.ts';
 import type { DaySum, MealKind } from './api.ts';
 import { WEEKS, weeksOf, windowOf } from './weeks.ts';
 

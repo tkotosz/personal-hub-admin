@@ -1,9 +1,9 @@
+import type { Focus, OnMap } from '@tkotosz/adventure-kit/map';
+import { count, km, sportName } from '@tkotosz/adventure-kit/words';
 import { useMemo, useState } from 'react';
-import type { Focus, OnMap } from '../map/types.ts';
 import { MOST_PICKED } from '../mapPage/addresses.ts';
 import { useOnMap } from '../mapPage/onMap.ts';
 import type { PageProps } from '../shell/Shell.tsx';
-import { count, km, sportName } from '../ui/format.ts';
 import { Link } from '../ui/Link.tsx';
 import { ErrorNote, PageHead } from '../ui/parts.tsx';
 import { FilterBar } from './FilterBar.tsx';

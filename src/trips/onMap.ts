@@ -1,5 +1,4 @@
-import type { Coordinate } from '../activities/trackMap.ts';
-import { decoded } from '../activities/polyline.ts';
+import { decoded, type Coordinate } from '@tkotosz/adventure-kit/map';
 import type { Trip, TripDay, TripPhoto } from './api.ts';
 
 /** A day as the map draws it. */

@@ -1,9 +1,9 @@
+import type { Focus, OnMap, Tap } from '@tkotosz/adventure-kit/map';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { RoutesPage } from '../activities/RoutesPage.tsx';
 import { useAvailable } from '../available.ts';
 import { ExplorePages } from '../explore/ExplorePages.tsx';
 import { areaPath } from '../explore/places.ts';
-import type { Focus, OnMap, Tap } from '../map/types.ts';
 import { NotFound } from '../shell/NotFound.tsx';
 import type { PageProps } from '../shell/Shell.tsx';
 import { spotPath } from '../spots/spots.ts';

@@ -1,4 +1,4 @@
-import { countdown, shortDay, today } from '../ui/days.ts';
+import { countdown, shortDay, today } from '@tkotosz/adventure-kit/words';
 import { Rows } from '../ui/parts.tsx';
 import { lunchPath } from './lunches.ts';
 import { nextLunch, type OrderedDays } from './ordered.ts';

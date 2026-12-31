@@ -1,13 +1,12 @@
+import { beenAreas, type OnMap } from '@tkotosz/adventure-kit/map';
 import { useMemo } from 'react';
 import { isVirtual } from '../activities/filters.ts';
 import { routesOf, useOverview, type Overview } from '../activities/overview.ts';
 import { loadTowns, loadTownsShapes, loadWorld, loadWorldShapes, type Country, type PlacedTown } from '../explore/api.ts';
 import { useBorders, useKept } from '../explore/useKept.ts';
-import type { OnMap } from '../map/types.ts';
 import { loadSpots, type Spot } from '../spots/api.ts';
 import { pinsOf } from '../spots/pins.ts';
 import { loadSummits, type VisitedSummit } from '../summits/api.ts';
-import { beenAreas } from './been.ts';
 import type { LayerId } from './layers.ts';
 
 /** What the hub knows for the map, whatever the view: each asked for only once it is wanted, and undefined until it is there. */

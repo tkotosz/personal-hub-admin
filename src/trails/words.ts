@@ -1,7 +1,6 @@
+import { count, daysBetween } from '@tkotosz/adventure-kit/words';
 import type { Fact } from '../trips/words.ts';
 import { counted, spanOf } from '../trips/words.ts';
-import { daysBetween } from '../ui/days.ts';
-import { count } from '../ui/format.ts';
 import type { Candidate, Trail, TrailKind, TrailOuting } from './api.ts';
 import { doneMetersOf, type Chapter, type Spot, type Way } from './way.ts';
 

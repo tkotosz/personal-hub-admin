@@ -1,12 +1,12 @@
+import type { Coordinate, Focus, OnMap, Tap } from '@tkotosz/adventure-kit/map';
+import { count } from '@tkotosz/adventure-kit/words';
 import { useMemo, useState, type ReactNode } from 'react';
 import { PlaceDays } from '../explore/PlaceDays.tsx';
 import { dayText } from '../explore/places.ts';
 import { useKept } from '../explore/useKept.ts';
-import type { Coordinate, Focus, OnMap, Tap } from '../map/types.ts';
 import { MAP_PATHS } from '../mapPage/addresses.ts';
 import { useOnMap } from '../mapPage/onMap.ts';
 import type { PageProps } from '../shell/Shell.tsx';
-import { count } from '../ui/format.ts';
 import { Back, Chips, ErrorNote, PageHead } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
 import {

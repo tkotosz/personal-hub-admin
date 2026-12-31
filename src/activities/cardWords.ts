@@ -1,4 +1,4 @@
-import { count, hoursMinutes, km } from '../ui/format.ts';
+import { count, hoursMinutes, km } from '@tkotosz/adventure-kit/words';
 import type { CardDetails } from './cardDetails.ts';
 import type { Overview } from './overview.ts';
 

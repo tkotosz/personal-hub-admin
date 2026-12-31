@@ -1,6 +1,6 @@
+import type { HubMap } from '@tkotosz/adventure-kit/engine';
+import type { Focus, OnMap, Tap, View } from '@tkotosz/adventure-kit/map';
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
-import type { HubMap } from '../map/hubMap.ts';
-import type { Focus, OnMap, Tap, View } from '../map/types.ts';
 
 type Props = {
   content: OnMap;
@@ -27,7 +27,7 @@ export function useLiveMap(box: RefObject<HTMLDivElement | null>, props: Props) 
     if (hasFailed) return;
     let isGone = false;
     const fail = () => setHasFailed(true);
-    import('../map/hubMap.ts')
+    import('@tkotosz/adventure-kit/engine')
       .then(({ showHubMap }) => {
         // Never a map only to remove it: removing it would take the box's styles from the next one.
         if (isGone || box.current === null) return;

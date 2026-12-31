@@ -1,5 +1,5 @@
+import type { Sky, Wind } from '@tkotosz/adventure-kit/words';
 import { graphql, type UserError } from '../api.ts';
-import type { Sky, Wind } from '../weather/api.ts';
 
 /** WebP in Base64, at most 400 pixels, and the file of the large one (1600), null until it is made. */
 export type Pictures = { thumbnail: string | null; large: { id: string } | null };

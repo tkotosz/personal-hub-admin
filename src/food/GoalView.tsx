@@ -1,10 +1,10 @@
+import { today } from '@tkotosz/adventure-kit/words';
 import { useCallback, useEffect, useState } from 'react';
 import { useAvailable } from '../available.ts';
 import { getTrend, type TrendPoint } from '../health/api.ts';
 import { monthChange, rangeDay, signed } from '../health/chart.ts';
 import { WeightLine } from '../health/WeightLine.tsx';
 import type { PageProps } from '../shell/Shell.tsx';
-import { today } from '../ui/days.ts';
 import { ErrorNote } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
 import { getBurned, getDay, saveGoal, type Burned } from './api.ts';

@@ -1,4 +1,4 @@
-import { count, hoursMinutes, km, sportName, when } from '../ui/format.ts';
+import { count, hoursMinutes, km, sportName, when } from '@tkotosz/adventure-kit/words';
 import { sayIn } from './entries.ts';
 import { counted, facts, reading, row, rows } from './reading.ts';
 import type { RoomDefinition, RoomDrive } from './room.ts';

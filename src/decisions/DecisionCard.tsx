@@ -1,9 +1,9 @@
+import { WithLinks } from '@tkotosz/adventure-kit/ui';
+import { when } from '@tkotosz/adventure-kit/words';
 import { useState } from 'react';
 import type { UserError } from '../api.ts';
 import { InnerLink } from '../ui/ActOnOpen.tsx';
-import { when } from '../ui/format.ts';
 import { ErrorNote, Pill } from '../ui/parts.tsx';
-import { WithLinks } from '../ui/WithLinks.tsx';
 import { adminRoute } from '../search/api.ts';
 import { useApi } from '../useApi.ts';
 import { actionDetails, actionText, answerDecision, isDestructive, type Action, type Choice, type Decision } from './api.ts';

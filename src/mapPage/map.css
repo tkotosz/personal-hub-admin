@@ -41,9 +41,6 @@
 .map-live .maplibregl-ctrl-attrib, .map-live .maplibregl-ctrl-attrib.maplibregl-compact { background: #0e0f11b0; color: #a6abb5; font-size: 10.5px; }
 .map-live .maplibregl-ctrl-attrib a { color: #a6abb5; }
 .map-live .maplibregl-ctrl-attrib-button { filter: invert(.75); background-color: transparent; }
-.hub-map-name { pointer-events: none; }
-.hub-map-name .maplibregl-popup-content { background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 6px 11px; box-shadow: 0 8px 24px #000a; font: inherit; font-size: 13px; }
-.hub-map-name .maplibregl-popup-tip { display: none; }
 
 /* Everything */
 .unseen { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); }

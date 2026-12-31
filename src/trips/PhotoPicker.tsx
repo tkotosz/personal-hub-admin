@@ -1,9 +1,8 @@
+import { clock, count } from '@tkotosz/adventure-kit/words';
 import { memo, useCallback, useEffect, useState } from 'react';
 import { listPhotos, type Photo } from '../photos/api.ts';
-import { count } from '../ui/format.ts';
 import { ErrorNote, Sheet } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
-import { clock } from '../weather/words.ts';
 
 /** As many as the service takes for a day or an outing. */
 const MOST = 50;

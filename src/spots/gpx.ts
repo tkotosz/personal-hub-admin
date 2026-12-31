@@ -1,5 +1,4 @@
-import { encoded } from '../activities/polyline.ts';
-import type { Coordinate } from '../activities/trackMap.ts';
+import { encoded, type Coordinate } from '@tkotosz/adventure-kit/map';
 
 /** GPX files, read and written on the device: without a browser's XML, so unit-tested. */
 

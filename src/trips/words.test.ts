@@ -1,7 +1,7 @@
+import { encoded } from '@tkotosz/adventure-kit/map';
 import { expect, test } from 'vitest';
 import type { Trip, TripDay, TripPhoto } from './api.ts';
 import { daysOnMap, placesOf } from './onMap.ts';
-import { encoded } from '../activities/polyline.ts';
 import { aboutDay, daysText, firstSummits, firstTowns, mosaicOf, photosText, profileOf, rangeOf, readingLine, spanOf, totalsOf, withCaption, withDayWords } from './words.ts';
 
 const activity = (more: Partial<TripDay['activities'][number]> = {}) => ({ id: 'a', sport: 'cycling', name: 'Ride', startedAt: '2026-05-01T06:30:00Z', durationSeconds: 3600, distanceMeters: 20_000, route: [], heights: [], ...more });

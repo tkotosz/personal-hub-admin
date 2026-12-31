@@ -1,6 +1,6 @@
+import { boundsOf, FONT, hasFonts, lighten, mapOf } from '@tkotosz/adventure-kit/engine';
+import type { Coordinate } from '@tkotosz/adventure-kit/map';
 import { Marker, type ExpressionSpecification, type GeoJSONSource, type PaddingOptions } from 'maplibre-gl';
-import { boundsOf, lighten, mapOf, type Coordinate } from '../activities/trackMap.ts';
-import { FONT, hasFonts } from '../map/layer.ts';
 import { button, element, photoPins, type PhotoOnMap } from '../trips/tripMap.ts';
 import type { TrailStamp } from './api.ts';
 import { aheadParts, type StageOnWay } from './way.ts';

@@ -1,5 +1,4 @@
-import type { Coordinate } from '../activities/trackMap.ts';
-import { decoded } from '../activities/polyline.ts';
+import { decoded, type Coordinate } from '@tkotosz/adventure-kit/map';
 import type { Done, StagePart, Trail, TrailOuting, TrailStage, TrailStamp } from './api.ts';
 
 /** A trail as the page measures it: pure, so unit-tested. */

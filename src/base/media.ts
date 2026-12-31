@@ -1,4 +1,4 @@
-import { count, when } from '../ui/format.ts';
+import { count, when } from '@tkotosz/adventure-kit/words';
 import type { HubEvent, RoomKey } from './data.ts';
 import { counted, day, facts, type Reading, reading, row, rows } from './reading.ts';
 

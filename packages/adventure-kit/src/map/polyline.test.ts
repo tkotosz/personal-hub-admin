@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
-import { decoded, encoded } from './polyline.ts';
-import type { Coordinate } from './trackMap.ts';
+import { decoded, decoded4, encoded, encoded4 } from './polyline.ts';
+import type { Coordinate } from './types.ts';
 
 const EXAMPLE = '_p~iF~ps|U_ulLnnqC_mqNvxq`@';
 const PLACES: Coordinate[] = [[-120.2, 38.5], [-120.95, 40.7], [-126.453, 43.252]];
@@ -21,4 +21,10 @@ it('writes a long line without adding up what is rounded', () => {
     expect(Math.abs(east - places[i][0])).toBeLessThan(0.0000051);
     expect(Math.abs(north - places[i][1])).toBeLessThan(0.0000051);
   });
+});
+
+it('reads and writes four decimals as well, in a list too', () => {
+  const places: Coordinate[] = [[5.1234, 45.5], [5.1239, 45.4999]];
+  expect([encoded4(places), encoded4(places)].map(decoded4)).toEqual([places, places]);
+  expect(encoded4([[5.12341, 45.50001], [5.12388, 45.49989]])).toBe(encoded4(places));
 });

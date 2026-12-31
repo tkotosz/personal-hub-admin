@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "description": "personal-hub's admin app: a widget Home and every service's pages, a client of the private GraphQL API",
+  "workspaces": ["packages/*"],
   "scripts": {
     "dev": "vite",
     "mock": "vite --mode mock",

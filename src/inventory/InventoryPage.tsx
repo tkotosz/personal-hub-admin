@@ -1,9 +1,9 @@
+import { webAddress } from '@tkotosz/adventure-kit/ui';
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { directoryOf } from '../files/api.ts';
 import { kitPath } from '../kits/kits.ts';
 import type { PageProps } from '../shell/Shell.tsx';
 import { Link } from '../ui/Link.tsx';
-import { webAddress } from '../ui/links.ts';
 import { Chips, ErrorNote, Facts, PageHead, Pill, Sheet } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
 import {

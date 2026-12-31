@@ -1,5 +1,4 @@
-import { decoded } from '../activities/polyline.ts';
-import type { Coordinate, Focus, Pin } from '../map/types.ts';
+import { decoded, type Coordinate, type Focus, type Pin } from '@tkotosz/adventure-kit/map';
 import type { Spot, SpotRoute } from './api.ts';
 import { KINDS } from './kinds.ts';
 

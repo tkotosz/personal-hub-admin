@@ -1,15 +1,12 @@
+import { decoded } from '@tkotosz/adventure-kit/map';
+import { useOver, WithLinks } from '@tkotosz/adventure-kit/ui';
+import { clock, count, shortDay, today } from '@tkotosz/adventure-kit/words';
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
-import { decoded } from '../activities/polyline.ts';
 import { Pictures, type LoadPicture } from '../trips/pictures.tsx';
 import { Credits } from '../trips/TripView.tsx';
 import { useReading } from '../trips/useReading.ts';
 import { Viewer, type PhotoTools, type Slide } from '../trips/Viewer.tsx';
 import { counted } from '../trips/words.ts';
-import { shortDay, today } from '../ui/days.ts';
-import { count } from '../ui/format.ts';
-import { useOver } from '../ui/useOver.ts';
-import { WithLinks } from '../ui/WithLinks.tsx';
-import { clock } from '../weather/words.ts';
 import type { Trail, TrailPhoto, TrailStage } from './api.ts';
 import { Asked, Others, type AskedTools } from './Asked.tsx';
 import { ChapterView, NO_CHAPTER, type ChapterTools } from './Chapter.tsx';

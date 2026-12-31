@@ -1,5 +1,5 @@
+import { count } from '@tkotosz/adventure-kit/words';
 import { counted } from '../trips/words.ts';
-import { count } from '../ui/format.ts';
 import type { Pace } from './way.ts';
 import { kilometers } from './words.ts';
 

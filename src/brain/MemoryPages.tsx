@@ -1,12 +1,11 @@
+import { WithLinks } from '@tkotosz/adventure-kit/ui';
+import { count, today, when } from '@tkotosz/adventure-kit/words';
 import { useCallback, useContext, useEffect, useRef, useState, type FormEvent } from 'react';
 import { loadReminders, whenText, type AgendaEntry } from '../automations/agenda.ts';
 import { reminderLink } from '../automations/reminders.ts';
 import { useAvailable } from '../available.ts';
-import { today } from '../ui/days.ts';
 import type { PageProps } from '../shell/Shell.tsx';
-import { count, when } from '../ui/format.ts';
 import { Back, Chips, ErrorNote, Facts, PageHead, Pill, Sheet } from '../ui/parts.tsx';
-import { WithLinks } from '../ui/WithLinks.tsx';
 import { useApi } from '../useApi.ts';
 import { points } from './api.ts';
 import { couponPath } from './coupons.ts';

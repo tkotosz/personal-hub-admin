@@ -1,6 +1,6 @@
+import { count, when } from '@tkotosz/adventure-kit/words';
 import { useCallback, useEffect, useState } from 'react';
 import type { PageProps } from '../shell/Shell.tsx';
-import { count, when } from '../ui/format.ts';
 import { Back, Chips, ErrorNote, Facts, PageHead, Pill, Sheet } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
 import {

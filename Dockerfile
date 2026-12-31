@@ -2,6 +2,7 @@
 FROM node:26.15.0-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
+COPY packages/adventure-kit/package.json packages/adventure-kit/
 RUN npm ci --no-audit --no-fund
 COPY . .
 RUN npm run build

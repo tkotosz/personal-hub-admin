@@ -1,14 +1,12 @@
+import { useOver, WithLinks } from '@tkotosz/adventure-kit/ui';
+import { clock, shortDay } from '@tkotosz/adventure-kit/words';
 import { useCallback, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { shortDay } from '../ui/days.ts';
-import { WithLinks } from '../ui/WithLinks.tsx';
-import { clock } from '../weather/words.ts';
 import type { Trip, TripPhoto } from './api.ts';
 import { Day, Facts, type DayTools } from './Day.tsx';
 import { Picture, Pictures, type LoadPicture } from './pictures.tsx';
 import { Ribbon } from './Ribbon.tsx';
 import './trip.css';
 import { TripMap } from './TripMap.tsx';
-import { useOver } from '../ui/useOver.ts';
 import { useReading } from './useReading.ts';
 import { Viewer, type PhotoTools, type Slide } from './Viewer.tsx';
 import { spanOf, totalsOf } from './words.ts';

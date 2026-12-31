@@ -1,7 +1,6 @@
-import { SportSign } from '../activities/SportSign.tsx';
+import { SportSign } from '@tkotosz/adventure-kit/ui';
+import { km, shortDay } from '@tkotosz/adventure-kit/words';
 import { counted } from '../trips/words.ts';
-import { shortDay } from '../ui/days.ts';
-import { km } from '../ui/format.ts';
 import type { Candidate, Declined } from './api.ts';
 import { aboutCandidate, dayIn } from './words.ts';
 

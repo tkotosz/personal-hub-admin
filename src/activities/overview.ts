@@ -1,8 +1,7 @@
+import { decoded, type Route } from '@tkotosz/adventure-kit/map';
 import { useCallback, useEffect, useState } from 'react';
 import { graphql } from '../api.ts';
-import type { Route } from '../map/types.ts';
 import { useApi } from '../useApi.ts';
-import { decoded } from './polyline.ts';
 
 export type Point = { latitude: number; longitude: number };
 

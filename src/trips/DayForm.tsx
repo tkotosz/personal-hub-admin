@@ -1,5 +1,5 @@
+import { km } from '@tkotosz/adventure-kit/words';
 import { useState, type FormEvent } from 'react';
-import { km } from '../ui/format.ts';
 import type { TripDay } from './api.ts';
 
 export type DayChange = { title?: string; note?: string; activities: { id: string; leftOut: boolean }[] };

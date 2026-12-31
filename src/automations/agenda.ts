@@ -1,5 +1,5 @@
+import { addDays, countdown, shortDay } from '@tkotosz/adventure-kit/words';
 import { graphql } from '../api.ts';
-import { addDays, countdown, shortDay } from '../ui/days.ts';
 
 /** One day of a reminder, as the agenda lists it: a repeating one comes back once for every day. */
 export type AgendaEntry = { id: string; title: string; date: string; status: string; definition: unknown };
