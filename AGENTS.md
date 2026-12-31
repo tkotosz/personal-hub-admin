@@ -8,14 +8,15 @@ architecture and contract are the source of truth for the API, the login and the
 
 Everything runs in containers (Node from the pinned image; the browser tests in Playwright's).
 
-- `make lint` — TypeScript (strict, no emit), including the mock and the Vite configuration.
-- `make test` — unit tests (Vitest, `src/**/*.test.{ts,tsx}`); among them every widget's query
+- `make lint` — TypeScript (strict, no emit), including the package, the mock and the Vite configuration.
+- `make test` — unit tests (Vitest, `*.test.{ts,tsx}` in `src/` and `packages/*/src/`); among them every widget's query
   run against the schema snapshot (`src/home/catalog.test.tsx`).
+- `make test-kit` — the package `packages/adventure-kit` packed, installed in an empty Vite app, type-checked and built.
 - `make test-browser` — Chromium against the mock API (`tests/browser/`): Home, Edit Home, the
   widgets' links, failing and missing services, Quick add, every page. No platform needed. One file per topic, what they
-  share in `app.mjs`; a new `*.test.mjs` is picked up by itself. `shard=2/5` runs one part, as CI does; `jobs=4` runs four
+  share in `app.mjs`; a new `*.test.mjs` is picked up by itself. What only other apps use of the package has a page here (`kit/`). `shard=2/5` runs one part, as CI does; `jobs=4` runs four
   files at a time, on a computer with idle cores.
-- `make check` — all three.
+- `make check` — all of them.
 - `make mock` — the app on http://localhost:5180 against the mock API, for working on pages.
   Without Docker: `npm ci && npm run mock`.
 - `make schema` — refreshes `schema/admin.graphql`, the snapshot of the composed admin API: `make schema
@@ -30,6 +31,10 @@ checkout on the local hub (there: `make dev service=admin`).
 **A release** is a GitHub release `vX.Y.Z` on `main` (`gh release create v1.2.3 --generate-notes`): it runs the
 checks and publishes `tkotosz/personal-hub-admin:X.Y.Z`, once; the tag is the only version. Its notes say
 when a release needs a new setting, container or event label, which then changes in personal-hub with the version.
+
+**The package has releases of its own**, for the owner's site: a tag `kit-vX.Y.Z`, the version in `packages/adventure-kit/package.json`, runs
+`.github/workflows/kit.yml`, which attaches the packed file to a GitHub release that is not the latest. The app does not use it: it
+takes the package from the folder. A change of what the package exports needs a new version there.
 
 ## The mock API
 
@@ -61,9 +66,11 @@ when a release needs a new setting, container or event label, which then changes
   (`layoutStore.ts`); `widgets/<service>.tsx`, one file of widget definitions per service;
   `catalog.ts`, every widget.
 - `src/<service>/`: a service's pages and its API calls (`api.ts`).
-- `src/map/`: the engine of the one map; `src/mapPage/`: the page around it (`/map`), with its views, layers and addresses.
+- `packages/adventure-kit/`: the pages of a trip and a trail, the engine of the one map, and how days, numbers and weather are written: what the owner's
+  site shows, too. Its `README.md` says how it is used.
+- `src/mapPage/`: the page around the one map (`/map`), with its views, layers and addresses.
 - `src/guest/`, `trip.html`: the page guests of a shared trip get, a build of its own for a public address.
-- `src/ui/`: shared parts (rows, tiles, sheets, the track line, the box a map is drawn in) and formatting.
+- `src/ui/`: shared parts (rows, tiles, sheets, the track line).
 - `public/`, `nginx/`: the manifest, the service worker (Web Push, the share target), security headers.
 
 ## Rules that are easy to break
@@ -78,7 +85,8 @@ when a release needs a new setting, container or event label, which then changes
 - Page addresses are stable (`/reminders`, `/map/visit?place=<id>`, `/activities?activity=<id>`, `/activities?from=YYYY-MM-DD`,
   `/browse?path=…`): notification and search links point at them. One that has to change leads to its new address for good
   (`src/mapPage/moved.ts`).
-- `src/map/` imports nothing from the rest of the app (a test checks it): another site is to use the same map.
+- `packages/adventure-kit/` imports nothing from the app (a test checks it) and has nothing in it that only the owner may see: that comes
+  in as `tools`. It is public: guests of a shared trip and the visitors of the owner's site get it.
 - A page or widget never fails the whole screen: a widget shows "could not load" with Retry,
   a page its own error with Retry.
 - `useEffect` callbacks never return a value: `() => { scrollTo(0, 0); }`, not

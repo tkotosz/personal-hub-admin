@@ -7,10 +7,15 @@ provider.
 
 ```sh
 make mock     # the app on http://localhost:5180 against the mock API (no platform needed)
-make check    # TypeScript, unit tests, browser tests against the mock API
+make check    # TypeScript, unit tests, the package, browser tests against the mock API
 ```
 
 See `AGENTS.md` and `docs/architecture.md`.
+
+## The package
+
+`packages/adventure-kit` has the pages of a trip and a trail and the map, for this app and for the owner's site. It is released on its own, as a
+file of the GitHub release `kit-vX.Y.Z`; its `README.md` says what is in it.
 
 ## The image
 

@@ -1,0 +1,45 @@
+# Releases the package adventure-kit (packages/adventure-kit) for other apps: a pushed tag kit-vX.Y.Z becomes a GitHub release with
+# the packed file, once the checks passed on that commit. Its address is what the other app installs:
+# https://github.com/tkotosz/personal-hub-admin/releases/download/kit-vX.Y.Z/tkotosz-adventure-kit-X.Y.Z.tgz
+# The version is the one in the package's package.json. It is never marked as the latest release: that is the app's (release.yml).
+
+name: Kit
+
+on:
+  push:
+    tags: ['kit-v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    name: The tag names the package's version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          version=$(jq -r .version packages/adventure-kit/package.json)
+          if [ "$GITHUB_REF_NAME" != "kit-v$version" ]; then
+            echo "::error::the tag is $GITHUB_REF_NAME, but packages/adventure-kit/package.json has version $version"
+            exit 1
+          fi
+
+  checks:
+    needs: version
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - run: make pack-kit
+      # it fails when there is one already: a version is released once and never overwritten
+      - run: gh release create "$GITHUB_REF_NAME" packages/adventure-kit/dist/*.tgz --verify-tag --latest=false --title "adventure-kit ${GITHUB_REF_NAME#kit-v}" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

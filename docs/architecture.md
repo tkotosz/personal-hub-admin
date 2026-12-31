@@ -266,8 +266,9 @@ a list beside the map from 900 px, and in a sheet over its lower part on a phone
   loaded only while it is on (`useAround.ts`), and is drawn fainter than what the view is about. A tap on it opens its page.
 - **Back** finds a page as it was left (`entries.ts`): how far the list was scrolled, how high the sheet was, where the map was. It is
   kept by the place in the browser's history, so opening the same address anew starts anew.
-- **The engine is apart** (`src/map/`): it gets plain data and tells what was tapped, and imports nothing from the app. MapLibre comes with it
-  on first use. `hubMap.ts` finds what is under the finger, the smallest thing first: a pin, a summit, a line, an area.
+- **The engine is apart** (`packages/adventure-kit/src/map/`): it gets plain data and tells what was tapped, and imports nothing from the app.
+  MapLibre comes with it on first use (`…/engine`). `hubMap.ts` finds what is under the finger, the smallest thing first: a pin, a summit, a line, an area.
+  Every other map of the app (an activity's, a trip's, the still ones) starts from the same `base.ts`: the tiles, the worker, the colors.
 - **Where the owner was** is countries far away, then regions, then towns (`been.ts`).
 - **The sheet** (`useSheet.ts`) has three heights. Nothing around the list is fixed or has a z-index: a sheet a page opens lies over the
   tab bar.
@@ -280,7 +281,7 @@ a list beside the map from 900 px, and in a sheet over its lower part on a phone
 town does. One only photos reached is "by photo": with "I was not there" its photos do not count, and it moves to a closed list at
 the end of the page, where that can be taken back. `?country=<code>` shows every peak of a country, the reached ones as green
 triangles and the others gray, `&height=<meters>` those of at least that height. A country can have tens of thousands: it is
-loaded when it is chosen, and the map draws the highest of those that would overlap (`src/map/summits.ts`). From far away it is given
+loaded when it is chosen, and the map draws the highest of those that would overlap (the engine's `summits.ts`). From far away it is given
 only the highest of each part of the country: MapLibre can't draw more than 32,767 in one tile.
 
 ## Activities: the cards, the list and the map of the routes
@@ -395,16 +396,28 @@ corrections. The pages of where the owner has been know nothing of them.
 leads there. The service `trips` keeps what the owner wrote and chose and puts the rest together from the activities and the photos:
 one query brings a whole page. Both pages are outside the shell, so on a phone the map has the room.
 
+### The package
+
+What draws a trip and a trail is in `packages/adventure-kit`, because the owner's site shows the same pages. The app takes it from the
+folder (npm workspaces), the site as a packed file of a release.
+
+- **It draws what it is given.** `TripView` and `TrailView` get the trip or trail, where its pictures are, a bar for the top, and `tools`: what only the
+  owner has, null for everyone else. Their types name what is drawn and nothing more, so what only the owner may see can't be
+  drawn by mistake; the app's own types have more and are given as they are.
+- **The owner's part stays here**: the buttons below a day (`src/trips/dayTools.tsx`) and an outing (`src/trails/outingTools.tsx`), what the hub asks
+  (`src/trails/Asked.tsx`), the forms and the picker, with their styles.
+- **Pictures** are addresses to the package. `usePictures` (`src/ui/pictures.ts`) makes them of what the hub gives: Base64 for a small one,
+  a loaded file for a large one.
+
 ### Trips
 
-`/trips/<id>` (`src/trips/`) is a trip: its days with notes, photos, numbers, weather, new towns and new summits, beside one map.
+`/trips/<id>` (`src/trips/`, and the package's `src/trip/`) is a trip: its days with notes, photos, numbers, weather, new towns and new summits, beside one map.
 
-- **For a guest, too.** `TripView` draws a trip from its data and a way to load large pictures, and nothing else: whatever only the
-  owner has comes in as `tools`, null for everyone else. `TripPage` is the owner's: it loads the trip and saves changes.
+- **For a guest, too:** they get the same view without tools. `TripPage` is the owner's: it loads the trip and saves changes.
 - **Sharing** (`ShareForm.tsx`) makes a link everyone can open, with or without the photos and the texts, and ends it. The guest's
   page (`trip.html`, `src/guest/`) is a build of its own (`vite.guest.config.ts`), served on a port of its own: on the public address
   there is nothing of this app but the trip's view. It takes no login and knows no GraphQL; `trips` gives it the copy for guests
-  (`/trip/<address>/data`), and `copy.ts` fills in what only the owner's trip has. What `src/guest/` imports ends up in public: it
+  (`/trip/<address>/data`), which the view draws as it is. What `src/guest/` imports ends up in public: it
   must not bring other pages or the list of services along.
 - **Two layouts.** On a phone the map stays on top and the days go by under it; from 900 px the days are on the left and the
   map on the right. The strip with the heights has a part for each day and is the way to it.
@@ -416,16 +429,16 @@ one query brings a whole page. Both pages are outside the shell, so on a phone t
   map: numbers that would cover
   each other stand side by side, and photos close together are one with their number.
 - **Pictures.** The small ones (400 pixels) come with the trip. A large one is a file of its own, loaded when it comes near the
-  screen and kept while the page is open (`pictures.tsx`). Until the hub has it the small one stays.
+  screen and kept while the page is open. Until the hub has it the small one stays.
 - **Changes** bring back only what they change: words without the days, other photos or dates with the whole trip. `keep` of `useKept`
   puts them into the answer the page has.
-- **What lies over the page** (`src/ui/useOver.ts`: the photos, the forms) adds a step to the browser's history, so the phone's Back closes
+- **What lies over the page** (the package's `useOver`: the photos, the forms) adds a step to the browser's history, so the phone's Back closes
   it. The picker's choice is saved however it is closed (`onClosed`), and a day's words that were not saved are there when its form opens again.
 
 ### Trails
 
-`/trails/<id>` (`src/trails/`) is a long way done in many outings, in stages: how much of it is done, what comes next, and what was
-done so far. It uses the trip page's photos, picker, map pins and reading (`src/trips/`), and measures nothing by itself: which parts
+`/trails/<id>` (`src/trails/`, and the package's `src/trail/`) is a long way done in many outings, in stages: how much of it is done, what comes next, and what was
+done so far. It uses the trip page's photos, picker, map pins and reading, and measures nothing by itself: which parts
 are done comes from the service.
 
 - **The line** is drawn from a GPX file: the page puts it into the hub at `trips/trails/` and gives its id to the service. Each stage
