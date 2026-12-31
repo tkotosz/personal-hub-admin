@@ -410,7 +410,8 @@ one query brings a whole page. Both pages are outside the shell, so on a phone t
   the end of the page, else the last short days would never get their turn. The days passed on the way to one that was tapped don't count.
 - **The map** (`showTrip` in `tripMap.ts`) shows every route in the color of its day (`dayColors.ts`; the day's number, sign and
   heights have it, too). The day that is read stands out, and so does the one the mouse is on, on the map or on the heights. A tap
-  beside the routes shows the whole trip again. Numbers, summits and photos are elements over the map: numbers that would cover
+  beside the routes shows the whole trip again and leads back to the top of the page, as on a trail. Numbers, summits and photos are elements over the
+  map: numbers that would cover
   each other stand side by side, and photos close together are one with their number.
 - **Pictures.** The small ones (400 pixels) come with the trip. A large one is a file of its own, loaded when it comes near the
   screen and kept while the page is open (`pictures.tsx`). Until the hub has it the small one stays.
@@ -429,8 +430,9 @@ are done comes from the service.
   has points about 100 meters apart with a height each, so a point's number is its place in the stage (`way.ts`).
 - **The hub asks, the owner answers.** Activities that were on the trail are `asked` about, those that most likely were about it at the
   top and the others folded at the end. Only a yes makes one an outing. An answer brings back everything but the line.
-- **Chapters** (`chaptersOf`) are what is told together: a stage of several outings, or several stages of one. The latest is first. A
-  chapter has exactly the stages of one of its outings, so days that end in the middle of a stage don't join the whole trail into one.
+- **Chapters** (`chaptersOf`) are what is told together: a stage of several outings, or several stages of one. They stand in the
+  order of the trail's stages, whenever they were done. A chapter has exactly the stages of one of its outings, so days that end in
+  the middle of a stage don't join the whole trail into one.
 - **The heights** (`Strip.tsx`) of the whole trail are the way around the page, below the map on a phone and at the bottom of a wide
   screen. A stage without an outing has no chapter: the map goes there, and on a phone its row in the list comes into view.
 - **What the page is about** (`Look` in `trailMap.ts`) is one state: a chapter, a stage without one, an activity that is asked about, or the whole trail.

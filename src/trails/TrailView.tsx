@@ -29,7 +29,7 @@ const onWidth = (changed: () => void) => {
 type Tools = AskedTools & ChapterTools & PhotoTools;
 
 /**
- * A trail on one page: how far it is, what comes next, what was done with the latest first, and what is ahead. The heights of the
+ * A trail on one page: how far it is, what comes next, what was done in the order of the stages, and what is ahead. The heights of the
  * whole trail are the way around. On a phone they and the map stay on top; on wide screens the map is on the right and the
  * heights are at the bottom.
  */
@@ -82,6 +82,10 @@ export function TrailView({ trail, load, bar, tools }: { trail: Trail; load: Loa
     const at = chapters.findIndex((c) => c.stages.some((s) => s.number === number));
     page.current?.querySelector<HTMLElement>(`[data-chapter="${at}"].trail-chapter`)?.focus({ preventScroll: true });
   };
+  const showWhole = () => {
+    setLook(null);
+    goTo(null);
+  };
   const show = (id: string | null) => setLook(id === null ? null : { what: 'asked', id });
 
   const content = useMemo((): OnTrailMap => {
@@ -102,7 +106,7 @@ export function TrailView({ trail, load, bar, tools }: { trail: Trail; load: Loa
   const pace = paceOf(trail, today());
   const allPhotos = chapters.flatMap((c) => c.outings.flatMap((o) => o.photos));
 
-  const map = <TrailMap content={content} look={look} isWide={isWide} onMap={onMap} onStage={openFromMap} onWhole={() => setLook(null)} onPhotos={(ids) => view({ ids, first: ids[0] })} />;
+  const map = <TrailMap content={content} look={look} isWide={isWide} onMap={onMap} onStage={openFromMap} onWhole={showWhole} onPhotos={(ids) => view({ ids, first: ids[0] })} />;
   const strip = <Strip way={way} color={color} lit={lit} doneMeters={trail.doneMeters} doneWord={DONE_WORD[trail.kind]} onMap={onMap} onStage={openStage} />;
   const story = (
     <main>

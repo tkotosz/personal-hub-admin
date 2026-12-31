@@ -123,8 +123,11 @@ test('the routes on the map: a color for each day, one stands out under the mous
   await waitForDay(page, 5);
   const box = await map(page).boundingBox();
   await page.waitForTimeout(1200);
+  assert.ok(await page.evaluate(() => scrollY > 0));
   await page.mouse.click(box.x + 12, box.y + box.height / 2);
   assert.deepEqual(await read(page), [[], []]);
+  await page.waitForFunction(() => scrollY === 0);
+  assert.deepEqual(await read(page), [[], []], 'the days passed on the way back are not read');
   assert.deepEqual(await pointed(), [[], []]);
 });
 

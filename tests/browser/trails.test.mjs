@@ -56,7 +56,7 @@ test('a trail on a phone: the map and the heights stay, follow the stage that is
   await waitForMap(page);
   assert.equal(await done(page), '52%65 of 125 km (officially 128)3 of 6 stages');
   assert.deepEqual(await page.locator('.trail-facts > div').allTextContents(), ['6of 10 stamps', '1 875meters up', '1summit', '3new towns']);
-  assert.deepEqual(await page.locator('.trail-chapter h2').allTextContents(), ['Quince – Kettle Hill', 'Three Geese – Fernhollow – Quince', 'Old Mill – Three Geese']);
+  assert.deepEqual(await page.locator('.trail-chapter h2').allTextContents(), ['Old Mill – Three Geese', 'Three Geese – Fernhollow – Quince', 'Quince – Kettle Hill']);
   assert.deepEqual(await lit(page), [], 'the whole trail first');
   await chapter(page, 'Stages 2 and 3').getByText('37 km, 890 m up. 8 March 2026').waitFor();
   await outing(page, 'Two stages in a day').getByText('New towns: Fernhollow and Quince').waitFor();
@@ -83,9 +83,10 @@ test('a trail on a phone: the map and the heights stay, follow the stage that is
   await page.getByText('3 stages, 60 km and 629 m up').waitFor();
   assert.deepEqual(await page.locator('.trail-ahead button > span:last-child').allTextContents(), ['14 km', '20 km', '26 km'], 'what is left of each');
   await page.getByRole('heading', { name: /^Harbor of Lanterns in \d{4}, at this pace$/ }).waitFor();
-  await page.evaluate(() => scrollTo(0, 0));
   await page.getByRole('button', { name: 'The whole trail' }).click();
   await waitForLit(page);
+  await page.waitForFunction(() => scrollY === 0);
+  assert.deepEqual(await lit(page), [], 'the stages passed on the way back are not read');
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), PHONE.width, 'nothing is wider than the phone');
 });
 

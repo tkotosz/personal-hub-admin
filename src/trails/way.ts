@@ -74,8 +74,8 @@ export const climbAhead = (stage: TrailStage): number =>
 export type Chapter = { stages: StageOnWay[]; outings: TrailOuting[] };
 
 /**
- * The chapters of a trail, the one with the latest outing first. A chapter has exactly the stages of one of its outings, and
- * those of the others are among them. So days that each end in the middle of a stage stay chapters of their own, which then share it.
+ * The chapters of a trail in the order of its stages, whenever they were done. A chapter has exactly the stages of one of its
+ * outings, and those of the others are among them. So days that each end in the middle of a stage stay chapters of their own, which then share it.
  */
 export function chaptersOf(way: Way, outings: TrailOuting[]): Chapter[] {
   let groups: { numbers: number[]; outings: TrailOuting[] }[] = [];
@@ -89,10 +89,11 @@ export function chaptersOf(way: Way, outings: TrailOuting[]): Chapter[] {
     const within = groups.filter((g) => isWithin(g.numbers, outing.stages));
     groups = [...groups.filter((g) => !within.includes(g)), { numbers: outing.stages, outings: [...within.flatMap((g) => g.outings), outing] }];
   }
-  const latest = (c: Chapter) => c.outings.at(-1)!.activity.startedAt;
+  // one that is not on the trail as it is drawn now comes last
+  const [begins, ends] = [(c: Chapter) => c.stages[0]?.startsAt ?? way.meters, (c: Chapter) => c.stages.at(-1)?.startsAt ?? way.meters];
   return groups
     .map((g) => ({ stages: way.stages.filter((s) => g.numbers.includes(s.number)), outings: g.outings.toSorted((a, b) => a.activity.startedAt.localeCompare(b.activity.startedAt)) }))
-    .sort((a, b) => latest(b).localeCompare(latest(a)));
+    .sort((a, b) => begins(a) - begins(b) || ends(a) - ends(b));
 }
 
 /** The stamps got, each with the chapter of the day it was got on, and rather with one of its own stage. */

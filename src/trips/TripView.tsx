@@ -35,7 +35,7 @@ export function TripView({ trip, load, bar, tools }: { trip: Trip; load: LoadPic
   const lineAt = useCallback(() => (stuck.current === null ? innerHeight * 0.35 : stuck.current.offsetHeight + 90), []);
   const goTo = useReading(page, lineAt, setDay);
 
-  const map = <TripMap trip={trip} day={day} pointed={pointed} isWide={isWide} onDay={goTo} onWhole={() => setDay(null)} onPoint={setPointed} onPhotos={(ids) => view({ ids, first: ids[0] })} />;
+  const map = <TripMap trip={trip} day={day} pointed={pointed} isWide={isWide} onDay={goTo} onWhole={() => goTo(null)} onPoint={setPointed} onPhotos={(ids) => view({ ids, first: ids[0] })} />;
   const ribbon = <Ribbon days={trip.days} day={day} pointed={pointed} onDay={goTo} onPoint={setPointed} />;
   const heading = (
     <div className="trip-heading">
