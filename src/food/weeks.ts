@@ -4,7 +4,7 @@ import { targetOf } from './balance.ts';
 
 /** Days put together into weeks. Pure, so unit-tested. */
 
-/** `whole`: every meal is told and known. `partly`: only some of it, such as the ordered lunch. */
+/** `whole`: every meal is told and known. `partly`: only some of it, such as the lunch. */
 export type DayState = 'whole' | 'partly' | 'nothing' | 'to come';
 export type WeekDay = { day: string; state: DayState; kcal: number; lunchOnly: boolean; target: number | null; burned: number | null };
 /** The averages are of the week's whole days that are over: a day half entered would look like one of eating little. */
@@ -17,7 +17,7 @@ const averageOf = (values: (number | null)[]): number | null => {
 
 function dayOf(sum: DaySum, burned: Burned | undefined, now: string): WeekDay {
   const state = sum.day > now ? 'to come' : sum.meals.length === 0 ? 'nothing' : sum.missing.length === 0 && sum.complete ? 'whole' : 'partly';
-  return { day: sum.day, state, kcal: sum.values.kcal, lunchOnly: sum.meals.length === 1 && sum.meals[0].ordered, target: targetOf(sum.goal, burned), burned: burned?.total ?? null };
+  return { day: sum.day, state, kcal: sum.values.kcal, lunchOnly: sum.meals.length === 1 && sum.meals[0].kind === 'LUNCH', target: targetOf(sum.goal, burned), burned: burned?.total ?? null };
 }
 
 /** The weeks of these days, the first one first; the days start on a Monday. */

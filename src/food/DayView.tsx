@@ -4,12 +4,14 @@ import type { PageProps } from '../shell/Shell.tsx';
 import { addDays, shortDay, today } from '../ui/days.ts';
 import { ErrorNote, Rows } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
-import { getBurned, getDay, getTable, removeMeal, saveMeal, type Burned, type DayDish, type FoodDay, type FoodTable, type LineInput, type Meal, type MealKind } from './api.ts';
+import { getBurned, getDay, getTable, removeMeal, saveMeal, type Burned, type DayDish, type FoodDay, type FoodTable, type LineInput, type MealKind } from './api.ts';
 import { leftOf, leftText, targetOf } from './balance.ts';
+import { ateInput } from './draft.ts';
 import type { LunchKey } from './lunches.ts';
 import { LunchSheet } from './LunchSheet.tsx';
+import { MealCard } from './MealCard.tsx';
 import { MealSheet } from './MealSheet.tsx';
-import { amountText, kcalText, MEAL_NAMES, MEALS, missingText, plain, timesText } from './words.ts';
+import { kcalText, MEALS, missingText, plain } from './words.ts';
 
 export const isDay = (text: string | null): text is string => text !== null && /^\d{4}-\d{2}-\d{2}$/.test(text) && !Number.isNaN(Date.parse(text));
 
@@ -79,13 +81,14 @@ export function DayView({ token, search, navigate, onSessionExpired }: PageProps
           {MEALS.map((kind) => (
             <MealCard
               key={kind}
+              day={day}
               kind={kind}
               meal={mealOf(kind)}
-              waiting={kind === 'LUNCH' && mealOf(kind) === undefined ? current.ordered : []}
+              waiting={kind === 'LUNCH' ? current.eaten.waiting : []}
               busy={busy}
               onTell={() => void open(kind)}
               onLook={lookAt}
-              onAte={(dishes) => void change(() => saveMeal(token, day, kind, dishes.map(({ code }) => ({ dishCode: code, dishDay: day, amount: 1 }))))}
+              onAte={(dish) => void change(() => saveMeal(token, day, kind, [ateInput(dish)], true))}
               onNothing={() => void change(() => saveMeal(token, day, kind, []))}
             />
           ))}
@@ -97,7 +100,7 @@ export function DayView({ token, search, navigate, onSessionExpired }: PageProps
           day={day}
           kind={telling}
           meal={mealOf(telling)}
-          dishes={current.ordered}
+          dishes={[...current.ordered.map(({ quantity, ...dish }) => ({ ...dish, day, portions: quantity })), ...current.eaten.waiting.filter((dish) => dish.day !== day)]}
           table={table}
           busy={busy}
           error={error}
@@ -142,73 +145,6 @@ function Eaten({ day, burned, now }: { day: FoodDay; burned: Burned | undefined;
             </div>
           ),
       )}
-    </section>
-  );
-}
-
-type MealCardProps = {
-  kind: MealKind;
-  meal: Meal | undefined;
-  /** The dishes that were ordered for this meal, while nobody told whether they were eaten. */
-  waiting: DayDish[];
-  busy: boolean;
-  onTell: () => void;
-  /** Opens the details of a dish that was ordered: for this day, or for another. */
-  onLook: (code: string, day?: string) => void;
-  onAte: (dishes: DayDish[]) => void;
-  onNothing: () => void;
-};
-
-/** One meal of the day: what it was, what was ordered for it, or that nobody told of it yet. */
-function MealCard({ kind, meal, waiting, busy, onTell, onLook, onAte, onNothing }: MealCardProps) {
-  const name = MEAL_NAMES[kind];
-  const isKnown = meal !== undefined || waiting.length > 0;
-  return (
-    <section className="card" aria-label={name}>
-      <div className="meal-head">
-        <h2>{name}</h2>
-        {meal !== undefined && meal.lines.length > 0 && <span className="muted">{meal.kcal === null ? 'not known yet' : kcalText(meal.kcal)}</span>}
-        <button className="btn small" disabled={busy} onClick={onTell} aria-label={`${isKnown ? 'Change' : 'Add'} ${name.toLowerCase()}`}>
-          {isKnown ? 'Change' : 'Add'}
-        </button>
-      </div>
-      {waiting.length > 0 && (
-        <>
-          <Rows empty="" rows={dishRows(waiting, onLook)} />
-          <p className="muted empty">Ordered, not eaten yet.</p>
-          <div className="opts">
-            <button className="btn primary" disabled={busy} onClick={() => onAte(waiting)}>
-              Ate it
-            </button>
-            <button className="btn quiet" disabled={busy} onClick={onNothing}>
-              Nothing eaten
-            </button>
-          </div>
-        </>
-      )}
-      {meal === undefined ? (
-        kind !== 'SNACK' && waiting.length === 0 && (
-          <p className="muted empty">
-            Not entered yet.{' '}
-            <button className="btn small quiet" disabled={busy} onClick={onNothing}>
-              Nothing eaten
-            </button>
-          </p>
-        )
-      ) : (
-        <Rows
-          empty="Nothing eaten"
-          rows={meal.lines.map((line, index) => ({
-            key: `${index}:${line.name}`,
-            wrap: true,
-            title: line.usualMealId === null ? line.name : timesText(line.amount, line.name),
-            sub: [line.dishCode, line.usualMealId === null && line.amount !== null && line.unit !== null ? amountText(line.amount, line.unit) : null].filter((part) => part !== null).join(' · ') || undefined,
-            end: line.values === null ? '?' : kcalText(line.values.kcal),
-            onOpen: line.dishCode === null ? undefined : () => onLook(line.dishCode!, line.dishDay ?? undefined),
-          }))}
-        />
-      )}
-      {meal?.ordered && <p className="muted empty">As ordered, one portion of each. Change it if it was eaten otherwise.</p>}
     </section>
   );
 }

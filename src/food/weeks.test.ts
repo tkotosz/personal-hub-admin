@@ -4,7 +4,7 @@ import type { DaySum, MealKind } from './api.ts';
 import { WEEKS, weeksOf, windowOf } from './weeks.ts';
 
 const sum = (day: string, kcal: number, missing: MealKind[] = [], more: Partial<DaySum> = {}): DaySum => ({
-  day, missing, complete: true, goal: -200, values: { kcal, protein: null, carbohydrate: null, fat: null }, meals: [{ kind: 'LUNCH', ordered: true }], ...more,
+  day, missing, complete: true, goal: -200, values: { kcal, protein: null, carbohydrate: null, fat: null }, meals: [{ kind: 'LUNCH' }], ...more,
 });
 const now = '2027-01-07';
 

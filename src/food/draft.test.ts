@@ -8,7 +8,7 @@ const egg: Food = { id: 'egg', name: 'Egg', otherNames: [], unit: 'PIECE', value
 const usual = { id: 'usual', name: 'Usual breakfast', kcal: 462, foods: [{ food: oats, amount: 60 }, { food: egg, amount: 3 }] };
 const table: FoodTable = { foods: [oats, egg], usualMeals: [usual] };
 const line = (more: Partial<MealLine>): MealLine => ({ name: 'Oats', amount: 60, unit: 'GRAM', values: values(222), foodId: 'oats', usualMealId: null, dishCode: null, dishDay: null, ...more });
-const meal = (...lines: MealLine[]): Meal => ({ kind: 'BREAKFAST', ordered: false, lines, kcal: null });
+const meal = (...lines: MealLine[]): Meal => ({ kind: 'BREAKFAST', lines, kcal: null });
 
 describe('a meal being entered', () => {
   it('counts grams by a hundred and pieces one by one', () => {
@@ -25,7 +25,7 @@ describe('a meal being entered', () => {
   });
 
   it('is sent with amounts typed with a comma or a point', () => {
-    const [half, dish] = [{ ...foodLine(egg), amount: '1,5' }, { ...dishLine({ code: 'F1', name: 'Goulash', quantity: 1, kcal: null, photo: null }, '2027-01-04'), amount: '0.5' }];
+    const [half, dish] = [{ ...foodLine(egg), amount: '1,5' }, { ...dishLine({ day: '2027-01-04', code: 'F1', name: 'Goulash', portions: 1, kcal: null, photo: null }), amount: '0.5' }];
     expect(inputsOf([half, dish, onceLine('Pancake', values(310))])).toEqual([
       { foodId: 'egg', amount: 1.5 },
       { dishCode: 'F1', dishDay: '2027-01-04', amount: 0.5 },

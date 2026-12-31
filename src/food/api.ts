@@ -7,13 +7,14 @@ export type FoodValues = { kcal: number; protein: number | null; carbohydrate: n
 
 /** Something eaten, with the values it was entered with. */
 export type MealLine = { name: string; amount: number | null; unit: FoodUnit | null; values: FoodValues | null; foodId: string | null; usualMealId: string | null; dishCode: string | null; dishDay: string | null };
-/** `ordered`: a past day's lunch as it was ordered, nobody told anything of it. Today's is a meal once it is told. */
-export type Meal = { kind: MealKind; ordered: boolean; lines: MealLine[]; kcal: number | null };
-/** What was eaten on a day; `missing` are the meals nobody told of yet; `goal` the calories the owner wants to eat more (below zero: fewer) than they burn. */
-export type FoodDay = { day: string; meals: Meal[]; missing: MealKind[]; values: FoodValues; complete: boolean; goal: number };
+export type Meal = { kind: MealKind; lines: MealLine[]; kcal: number | null };
+/** An ordered dish nobody ate yet: the day it came for, how many portions are left, and the values of one. */
+export type WaitingDish = { day: string; code: string; name: string; portions: number; kcal: number | null; photo: string | null };
+/** What was eaten on a day; `waiting` are the dishes of the day and the two before it that nobody ate yet; `missing` are the meals nobody told of yet; `goal` the calories the owner wants to eat more (below zero: fewer) than they burn. */
+export type FoodDay = { day: string; meals: Meal[]; missing: MealKind[]; waiting: WaitingDish[]; values: FoodValues; complete: boolean; goal: number };
 
 /** A day without what its meals were. */
-export type DaySum = Omit<FoodDay, 'meals'> & { meals: Pick<Meal, 'kind' | 'ordered'>[] };
+export type DaySum = Omit<FoodDay, 'meals' | 'waiting'> & { meals: Pick<Meal, 'kind'>[] };
 
 /** The calories burned on a day, from the watch: today's are as far as it was last read. `usual` is a day's average in the four weeks before the day's week. Null is not known. */
 export type Burned = { day: string; total: number | null; usual: number | null };
@@ -30,7 +31,7 @@ export type DayDish = { code: string; name: string; quantity: number; kcal: numb
 export type LineInput = { foodId?: string; usualMealId?: string; dishCode?: string; dishDay?: string; amount?: number; name?: string; values?: Partial<FoodValues> & { kcal: number } };
 
 const VALUES = 'values { kcal protein carbohydrate fat }';
-const DAY = `day missing complete goal ${VALUES} meals { kind ordered kcal lines { name amount unit foodId usualMealId dishCode dishDay ${VALUES} } }`;
+const DAY = `day missing complete goal ${VALUES} waiting { day code name portions kcal photo } meals { kind kcal lines { name amount unit foodId usualMealId dishCode dishDay ${VALUES} } }`;
 const FOOD = `id name otherNames unit source ${VALUES}`;
 const USUAL_MEAL = `id name kcal foods { amount food { ${FOOD} } }`;
 const ERRORS = 'userErrors { path code message }';
@@ -61,7 +62,7 @@ export async function getBurned(token: string, from: string, through: string): P
 export async function getDays(token: string, from: string, through: string): Promise<{ eaten: DaySum[]; ordered: { day: string; price: number }[] }> {
   const data = await graphql<{ foodDays: DaySum[]; foodOrderedDays: { day: string; price: number }[] }>(
     token,
-    `query FoodWeeks($from: String!, $through: String!) { foodDays(from: $from, through: $through) { day missing complete goal ${VALUES} meals { kind ordered } } foodOrderedDays(from: $from, through: $through) { day price } }`,
+    `query FoodWeeks($from: String!, $through: String!) { foodDays(from: $from, through: $through) { day missing complete goal ${VALUES} meals { kind } } foodOrderedDays(from: $from, through: $through) { day price } }`,
     { from, through },
   );
   return { eaten: data.foodDays, ordered: data.foodOrderedDays };
@@ -74,9 +75,10 @@ export async function getTable(token: string): Promise<FoodTable> {
 
 type DayAnswer = { day: FoodDay | null; userErrors: UserError[] };
 
-export async function saveMeal(token: string, day: string, kind: MealKind, lines: LineInput[]): Promise<DayAnswer> {
+/** The lines take the place of what was told of the meal; with `add` they are added to it. */
+export async function saveMeal(token: string, day: string, kind: MealKind, lines: LineInput[], add = false): Promise<DayAnswer> {
   const query = `mutation SaveFoodMeal($input: SaveFoodMealInput!) { saveFoodMeal(input: $input) { day { ${DAY} } ${ERRORS} } }`;
-  return (await graphql<{ saveFoodMeal: DayAnswer }>(token, query, { input: { day, kind, lines } })).saveFoodMeal;
+  return (await graphql<{ saveFoodMeal: DayAnswer }>(token, query, { input: { day, kind, lines, add } })).saveFoodMeal;
 }
 
 export async function removeMeal(token: string, day: string, kind: MealKind): Promise<DayAnswer> {

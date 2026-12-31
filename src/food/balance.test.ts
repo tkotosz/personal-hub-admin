@@ -4,7 +4,7 @@ import { goalText, leftOf, leftText, targetOf } from './balance.ts';
 
 const now = '2027-01-06';
 const day = (missing: MealKind[], more: Partial<FoodDay> = {}): FoodDay => ({
-  day: now, meals: [], missing, values: { kcal: 1500, protein: null, carbohydrate: null, fat: null }, complete: true, goal: 0, ...more,
+  day: now, meals: [], missing, waiting: [], values: { kcal: 1500, protein: null, carbohydrate: null, fat: null }, complete: true, goal: 0, ...more,
 });
 
 describe('the target', () => {
