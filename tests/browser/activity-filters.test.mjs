@@ -1,7 +1,7 @@
-// The activities: the list with its filters, and the map of the routes with the same ones.
+// The activities: the list with its filters, and their routes on the map with the same ones.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { openApp } from './app.mjs';
+import { openApp, openMap } from './app.mjs';
 
 /** The activities as the compact list; they open as cards (activity-cards.test.mjs). */
 async function openList(t, options) {
@@ -129,12 +129,29 @@ test('activities: a list that does not load can be asked for again', async (t) =
   await rows(page).first().waitFor();
 });
 
+/** The activities whose routes were tapped. */
+const here = (page) => page.getByRole('region', { name: 'Activities here' });
+
+/** Taps along the middle of the map, from the left, until the finger is on a route; gives where that was. */
+async function tapRoute(page) {
+  for (let tries = 0; tries < 8; tries++) {
+    const map = await openMap(page);
+    const y = map.y + map.height / 2;
+    for (let x = map.x + 12; x < map.x + map.width; x += 12) {
+      await page.mouse.click(x, y);
+      if (/[?&]picked=/.test(page.url())) return { x, y };
+    }
+  }
+  throw new Error('no route along the middle of the map');
+}
+
 test('routes: the map has the filters of the list, and leaves virtual rides out until they are picked', async (t) => {
   const page = await openList(t, { path: '/activities?sport=hiking' });
   await page.getByRole('link', { name: 'Map', exact: true }).click();
-  await page.waitForURL(/\/activities\/map\?sport=hiking$/);
+  await page.waitForURL(/\/map\/routes\?sport=hiking$/);
   await page.getByText(/^17 routes · \d+ km$/).waitFor();
-  await page.getByRole('region', { name: 'Map of the routes' }).locator('canvas').waitFor();
+  assert.equal(await rows(page).count(), 17);
+  await openMap(page);
 
   await page.getByRole('button', { name: 'Remove filter: Hiking' }).click();
   await page.getByText(/^51 routes · .* km · 9 without a route · 8 virtual, shown when you pick their sport$/).waitFor();
@@ -142,34 +159,99 @@ test('routes: the map has the filters of the list, and leaves virtual rides out 
   await sheet(page).getByRole('button', { name: 'Virtual ride' }).click();
   await show(page);
   await page.getByText(/^8 routes · \d+ km$/).waitFor();
+  assert.deepEqual(await sports(page), ['Virtual ride']);
   await page.getByRole('link', { name: 'List', exact: true }).click();
   await page.waitForURL(/\/activities\?sport=virtual_ride$/);
   assert.equal(await rows(page).count(), 8);
 });
 
+test('routes: fifty are listed at a time, and back from one the list is as long and as far as it was', async (t) => {
+  const page = await openApp(t, { path: '/map/routes' });
+  await page.getByText(/^51 routes/).waitFor();
+  assert.equal(await rows(page).count(), 50);
+  await page.getByRole('button', { name: 'Show more' }).click();
+  assert.equal(await rows(page).count(), 51);
+  assert.equal(await page.getByRole('button', { name: 'Show more' }).count(), 0);
+  await rows(page).last().click();
+  await page.waitForURL(/\/activities\?activity=m\d+$/);
+  await page.getByRole('link', { name: '‹ Map' }).click();
+  await page.waitForURL(/\/map\/routes$/);
+  await rows(page).nth(50).waitFor();
+  await page.waitForTimeout(300);
+  const [list, last] = [await page.locator('.map-list').boundingBox(), await rows(page).last().boundingBox()];
+  assert.ok(last.y >= list.y && last.y < list.y + list.height, 'the last one is in sight');
+});
+
 test('routes: a tap on a route says who went there, and an opened one goes back to the map as it was', async (t) => {
   // a single ride, so its route is in the middle of the map
-  const page = await openApp(t, { path: '/activities/map?sport=road_biking&max=10' });
-  const map = page.getByRole('region', { name: 'Map of the routes' });
-  await map.locator('canvas').waitFor();
-  await page.waitForLoadState('networkidle');
-  const here = page.getByRole('region', { name: 'Activities here' });
-  const box = await map.boundingBox();
-  // along the middle, from the left, until the finger is on the line
-  for (let x = 12; x < box.width && (await here.count()) === 0; x += 12) await map.click({ position: { x, y: box.height / 2 } });
-  await here.getByText('1 activity here').waitFor();
-  await here.getByRole('link', { name: /Morning loop/ }).click();
+  const page = await openApp(t, { path: '/map/routes?sport=road_biking&max=10' });
+  const { x, y } = await tapRoute(page);
+  assert.equal(query(page), '?sport=road_biking&max=10&picked=a1');
+  await here(page).getByRole('link', { name: /Morning loop/ }).waitFor();
+  await page.getByText('1 activity here').waitFor();
+
+  // moved a little, without a swing at the end: this is how it is to come back
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 60, y, { steps: 6 });
+  await page.waitForTimeout(300);
+  await page.mouse.up();
+  await here(page).getByRole('link', { name: /Morning loop/ }).click();
   await page.waitForURL(/\/activities\?activity=a1$/);
-  await page.getByRole('link', { name: '‹ Routes' }).click();
-  await page.waitForURL(/\/activities\/map\?sport=road_biking&max=10$/);
-  await here.getByText('Morning loop').waitFor();
-  await here.getByRole('button', { name: 'Close' }).click();
-  assert.equal(await here.count(), 0);
+  await page.getByRole('link', { name: '‹ Map' }).click();
+  await page.waitForURL(/\/map\/routes\?sport=road_biking&max=10&picked=a1$/);
+  await here(page).getByText('Morning loop').waitFor();
+  await page.getByRole('button', { name: 'Close' }).click();
+  assert.equal(await here(page).count(), 0);
+  assert.equal(query(page), '?sport=road_biking&max=10');
+
+  // the route is where it was moved to, and not where it was before
+  await openMap(page);
+  await page.waitForTimeout(500);
+  await page.mouse.click(x, y);
+  assert.equal(query(page), '?sport=road_biking&max=10');
+  await page.mouse.click(x + 60, y);
+  await here(page).getByText('Morning loop').waitFor();
+  // a tap beside it closes it
+  await page.mouse.click(x, y);
+  await page.waitForURL(/\/map\/routes\?sport=road_biking&max=10$/);
+  assert.equal(await here(page).count(), 0);
+});
+
+test('routes: opened with some picked, the map goes to those and stays there when they are closed', async (t) => {
+  const page = await openApp(t, { path: '/map/routes?picked=m8,m16,gone' });
+  await page.getByText('2 activities here').waitFor();
+  assert.deepEqual(await rows(page).locator('b').allTextContents(), ['Around the mountain lake', 'Around the mountain lake']);
+  await page.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('region', { name: 'Activities on the map' }).waitFor();
+  assert.equal(query(page), '');
+  // far from every other route: with all of them in sight a tap would find those of other places
+  await tapRoute(page);
+  const names = await here(page).locator('b').allTextContents();
+  assert.ok(names.length > 0 && names.every((name) => name === 'Around the mountain lake'), names.join());
+});
+
+test('routes: another filter takes the picked ones out, and those it leaves out are said to be missing', async (t) => {
+  const page = await openApp(t, { path: '/map/routes?sport=hiking,running&picked=a1' });
+  await page.getByText('What was picked is not there with these filters.').waitFor();
+  assert.equal(await rows(page).count(), 0);
+  await page.getByRole('button', { name: 'Remove filter: Running' }).click();
+  await page.getByText(/^17 routes/).waitFor();
+  assert.equal(query(page), '?sport=hiking');
+  assert.equal(await rows(page).count(), 17);
 });
 
 test('routes: opened by its address, with filters nothing matches', async (t) => {
-  const page = await openApp(t, { path: '/activities/map?min=5000' });
+  const page = await openApp(t, { path: '/map/routes?min=5000' });
   await page.getByText('No routes to show with these filters.').waitFor();
   await page.getByRole('button', { name: 'Remove filter: from 5000 km' }).click();
+  await page.getByText(/^51 routes/).waitFor();
+});
+
+test('routes: when they do not load they can be asked for again', async (t) => {
+  const page = await openApp(t, { path: '/map/routes', fail: ['ActivityRoutes'] });
+  await page.getByRole('alert').getByRole('button', { name: 'Retry' }).waitFor();
+  await page.context().clearCookies({ name: 'mock-fail' });
+  await page.getByRole('alert').getByRole('button', { name: 'Retry' }).click();
   await page.getByText(/^51 routes/).waitFor();
 });

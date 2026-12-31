@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { graphql } from '../api.ts';
+import type { Route } from '../map/types.ts';
 import { useApi } from '../useApi.ts';
 import { decoded } from './polyline.ts';
-import type { Route } from './trackMap.ts';
 
 export type Point = { latitude: number; longitude: number };
 
@@ -35,7 +35,7 @@ export async function loadOverview(token: string, withRoutes: boolean): Promise<
 export const hasRoute = (a: Overview): boolean => (a.route ?? []).length > 0;
 
 /** The routes of the activities that have one, for a map. */
-export const routesOf = (activities: Overview[]): Route[] => activities.filter(hasRoute).map(({ id, route }) => ({ id, lines: (route ?? []).map(decoded) }));
+export const routesOf = (activities: Overview[]): Route[] => activities.filter(hasRoute).map(({ id, name, route }) => ({ id, name, lines: (route ?? []).map(decoded) }));
 
 /** The last answers, for as long as the app is open: coming back to the list or the map shows it at once, where it was left. */
 let kept: { list?: Overview[]; routes?: Overview[] } = {};
