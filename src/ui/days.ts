@@ -37,6 +37,9 @@ export function shortDay(day: string): string {
   return `${DAY_NAMES[at.getUTCDay()]} ${at.getUTCDate()} ${MONTH_NAMES[at.getUTCMonth()]}`;
 }
 
+/** `Friday` */
+export const weekday = (day: string): string => utc(day).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
+
 /** How far a day is: `2 days over`, `today`, `tomorrow`, `in 5 days`. */
 export function countdown(day: string, on: string): string {
   const left = daysBetween(on, day);

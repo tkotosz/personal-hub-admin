@@ -1452,7 +1452,7 @@ type Mutation {
   """
   saveFoodMeal(input: SaveFoodMealInput!): FoodMealPayload!
   """
-  Forgets what was told of a meal: nobody told of it yet, and a lunch is what was ordered again.
+  Forgets what was told of a meal: nobody told of it yet, and its dishes from Teletál wait again.
   """
   removeFoodMeal(day: String!, kind: FoodMealKind!): FoodMealPayload!
   """
@@ -4314,10 +4314,7 @@ type FoodMealLine {
 
 type FoodMeal {
   kind: FoodMealKind!
-  """
-  True for a lunch as it was ordered, one portion of each dish: nobody told anything, and the day is over. Today's counts once it is told.
-  """
-  ordered: Boolean!
+  ordered: Boolean! @deprecated(reason: "Always false: an ordered lunch is a meal only once it is told that it was eaten.")
   """
   Empty when nothing was eaten.
   """
@@ -4326,6 +4323,30 @@ type FoodMeal {
   Null when the calories of a line are not known.
   """
   kcal: Float
+}
+
+"""
+A dish ordered from Teletál that nobody ate yet, or not all of it.
+"""
+type FoodWaitingDish {
+  """
+  The day it came for.
+  """
+  day: String!
+  code: String!
+  name: String!
+  """
+  How many portions of it are left; a part of one when some of it was eaten.
+  """
+  portions: Float!
+  """
+  Of one portion; null when it is not known.
+  """
+  kcal: Float
+  """
+  Its first photo at Teletál.
+  """
+  photo: String
 }
 
 """
@@ -4341,6 +4362,10 @@ type FoodDay {
   Breakfast, lunch and dinner nobody told of yet: with one of them missing the day had more than `values` says. None on days to come.
   """
   missing: [FoodMealKind!]!
+  """
+  The dishes that came for this day or the two before it (Friday's may be for the weekend) and were not eaten, on whichever day; the earliest first. None on days to come.
+  """
+  waiting: [FoodWaitingDish!]!
   """
   All the lines known. The grams are null when they are not known of one.
   """
@@ -9549,7 +9574,7 @@ input SaveFoodMealInput {
   """
   lines: [FoodMealLineInput!]!
   """
-  True adds the lines to what is there, also to a lunch as it was ordered; otherwise they take its place.
+  True adds the lines to what was told of the meal already; otherwise they take its place.
   """
   add: Boolean = false
 }

@@ -208,9 +208,10 @@ trailer lead here, and so do the trailers in the list of movies waited for.
 lunch ordered from Teletál (`?lunch=2027-01-04/P` opens one), `/food/table` the owner's own table of foods and the usual
 meals made of them, `/food/goal` how much they want to eat. A day to come shows only what is ordered for it.
 
-- **Today's ordered lunch waits until it was eaten**: the day shows its dishes with "Ate it", and it counts from then on,
-  one portion of each dish. A past day's lunch counts by itself when nobody told of it (food decides that). What nobody
-  told of is named, so a day half entered does not look like a day of eating little.
+- **An ordered dish waits until it was eaten**: it counts from its "Ate it" on, one portion, on the day that is shown. It
+  waits on its own day and the two after it (food's `waiting`), as Friday's order can be for the weekend; each dish has a
+  button of its own when several wait. Nothing counts by itself: a meal nobody told of is named, so a day half entered
+  does not look like a day of eating little.
 - **A lunch** is one dish of one day (`lunches.ts`), not a dish by its name: a menu for the whole day is called the same
   every time, so its courses are shown and searched too (food's `foodLunches`). Its details open from the list, the day
   and the widget.

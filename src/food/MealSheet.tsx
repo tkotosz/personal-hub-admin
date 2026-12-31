@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { shortDay, today } from '../ui/days.ts';
+import { shortDay, weekday } from '../ui/days.ts';
 import { ErrorNote, Sheet } from '../ui/parts.tsx';
-import type { DayDish, FoodTable, LineInput, Meal, MealKind } from './api.ts';
+import type { FoodTable, LineInput, Meal, MealKind, WaitingDish } from './api.ts';
 import { dishLine, draftKcal, draftOf, foodLine, inputsOf, lineKcal, matches, onceLine, withUsualMeal, type DraftLine } from './draft.ts';
 import { kcalText, MEAL_NAMES, PER, typedNumber } from './words.ts';
 
@@ -12,9 +12,10 @@ const UNIT_SIGNS = { GRAM: 'g', PIECE: 'pcs', PORTION: 'portion' };
 type Props = {
   day: string;
   kind: MealKind;
-  /** The meal as it is; none when nobody told of it yet: a lunch then starts with what was ordered. */
+  /** The meal as it is; none when nobody told of it yet: a lunch then starts with the dish ordered for it, when that is only one. */
   meal: Meal | undefined;
-  dishes: DayDish[];
+  /** What was ordered for the day, and what is left of the days before it. */
+  dishes: WaitingDish[];
   table: FoodTable;
   busy: boolean;
   error: string | null;
@@ -25,7 +26,8 @@ type Props = {
 
 /** Tells what a meal was: its lines, then what can be added to it, the usual meals first. */
 export function MealSheet({ day, kind, meal, dishes, table, busy, error, onClose, onSave, onForget }: Props) {
-  const [lines, setLines] = useState<DraftLine[]>(() => (meal !== undefined ? draftOf(meal, table) : kind === 'LUNCH' ? dishes.map((dish) => dishLine(dish, day)) : []));
+  const ofDay = dishes.filter((dish) => dish.day === day);
+  const [lines, setLines] = useState<DraftLine[]>(() => (meal !== undefined ? draftOf(meal, table) : kind === 'LUNCH' && ofDay.length === 1 ? [dishLine(ofDay[0])] : []));
   const [words, setWords] = useState('');
   const [name, setName] = useState('');
   const [kcal, setKcal] = useState('');
@@ -38,7 +40,7 @@ export function MealSheet({ day, kind, meal, dishes, table, busy, error, onClose
   const found = table.foods.filter((food) => matches([food.name, ...food.otherNames], words)).slice(0, words.trim() === '' ? FIRST_FOODS : undefined);
   const usualMeals = table.usualMeals.filter((usual) => matches([usual.name], words));
   // the other half of a dish, or its second portion, is a matter of its amount
-  const left = dishes.filter((dish) => !lines.some((line) => line.dishCode === dish.code) && matches([dish.name, dish.code], words));
+  const left = dishes.filter((dish) => !lines.some((line) => line.dishCode === dish.code && line.dishDay === dish.day) && matches([dish.name, dish.code], words));
   const once = typedNumber(kcal, true);
   const inputs = inputsOf(lines);
   const sum = draftKcal(lines);
@@ -84,9 +86,9 @@ export function MealSheet({ day, kind, meal, dishes, table, busy, error, onClose
             Nothing eaten
           </button>
         )}
-        {meal !== undefined && !meal.ordered && (
+        {meal !== undefined && (
           <button className="btn quiet" disabled={busy} onClick={onForget}>
-            {kind !== 'LUNCH' || dishes.length === 0 ? 'Not entered' : day === today() ? 'Not eaten yet' : 'Back to what was ordered'}
+            {kind === 'LUNCH' && ofDay.length > 0 ? 'Not eaten yet' : 'Not entered'}
           </button>
         )}
       </div>
@@ -104,10 +106,10 @@ export function MealSheet({ day, kind, meal, dishes, table, busy, error, onClose
           </button>
         ))}
         {left.map((dish) => (
-          <button className="cat" key={dish.code} onClick={() => add(dishLine(dish, day))}>
+          <button className="cat" key={`${dish.day}/${dish.code}`} onClick={() => add(dishLine(dish))}>
             <span className="t">
               <b>{dish.name}</b>
-              <span>{dish.code} from Teletál</span>
+              <span>{dish.day === day ? `${dish.code} from Teletál` : `${dish.code} from ${weekday(dish.day)}`}</span>
             </span>
             <span className="go">{dish.kcal === null ? '' : kcalText(dish.kcal)}</span>
           </button>

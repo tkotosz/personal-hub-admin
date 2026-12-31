@@ -1,4 +1,4 @@
-import type { DayDish, Food, FoodTable, FoodUnit, FoodValues, LineInput, Meal, UsualMeal } from './api.ts';
+import type { Food, FoodTable, FoodUnit, FoodValues, LineInput, Meal, UsualMeal, WaitingDish } from './api.ts';
 import { plain, timesText, typedNumber } from './words.ts';
 
 /**
@@ -36,7 +36,13 @@ export const foodLine = (food: Food, amount?: number): DraftLine => ({
 
 export const usualMealLine = (meal: UsualMeal, amount = 1): DraftLine => ({ key: key(), name: meal.name, unit: 'PORTION', amount: String(amount), kcal: meal.kcal, usualMealId: meal.id });
 
-export const dishLine = (dish: DayDish, day: string): DraftLine => ({ key: key(), name: dish.name, unit: 'PORTION', amount: '1', kcal: dish.kcal, dishCode: dish.code, dishDay: day });
+/** How much of a waiting dish is eaten at once: a portion, or what is left of one. */
+export const ateOf = (dish: WaitingDish): number => Math.min(1, dish.portions);
+
+export const dishLine = (dish: WaitingDish): DraftLine => ({ key: key(), name: dish.name, unit: 'PORTION', amount: String(ateOf(dish)), kcal: dish.kcal, dishCode: dish.code, dishDay: dish.day });
+
+/** What an "Ate it" sends. */
+export const ateInput = (dish: WaitingDish): LineInput => ({ dishCode: dish.code, dishDay: dish.day, amount: ateOf(dish) });
 
 export const onceLine = (name: string, values: FoodValues): DraftLine => ({ key: key(), name, unit: null, amount: '', kcal: values.kcal, values });
 

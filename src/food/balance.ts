@@ -10,7 +10,7 @@ export const targetOf = (goal: number, burned: Burned | undefined): number | nul
  * What is left of the target; below zero, how much is over it. Null when the day does not say: a past day with a meal
  * nobody told of looks like one of eating little.
  */
-export function leftOf(day: FoodDay, target: number | null, now: string): number | null {
+export function leftOf(day: Pick<FoodDay, 'day' | 'complete' | 'missing' | 'values'>, target: number | null, now: string): number | null {
   const isWhole = day.complete && (day.day === now || day.missing.length === 0);
   return target === null || !isWhole ? null : target - day.values.kcal;
 }

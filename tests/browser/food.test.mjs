@@ -9,7 +9,7 @@ test('a breakfast is told with the usual meal, changed and forgotten', async (t)
   const page = await openApp(t, { path: '/food' });
   const sent = recordMutations(page);
   await region(page, 'Eaten').getByText(/^Breakfast, lunch and dinner not entered yet$/).waitFor();
-  await region(page, 'Lunch').getByText('Ordered, not eaten yet.').waitFor();
+  await region(page, 'Lunch').getByText('Ordered, not eaten yet').waitFor();
 
   await page.getByRole('button', { name: 'Add breakfast' }).click();
   const sheet = page.getByRole('dialog');
@@ -39,37 +39,56 @@ test('a breakfast is told with the usual meal, changed and forgotten', async (t)
   await noScreenError(page, 'food');
 });
 
-test('the ordered lunch counts once it was eaten, and can be taken back', async (t) => {
+test('each ordered dish counts once it was eaten, and can be taken back', async (t) => {
   const page = await openApp(t, { path: '/food' });
   const sent = recordMutations(page);
+  const lunch = region(page, 'Lunch');
   await region(page, 'Eaten').getByText('0 kcal', { exact: true }).waitFor();
-  await region(page, 'Lunch').getByRole('button', { name: 'Ate it' }).click();
+  // today's two dishes, and what is left of yesterday's
+  await lunch.getByText(/^From \w+day, not eaten yet$/).waitFor();
+  const ate = lunch.getByRole('button', { name: /^Ate it/ });
+  assert.equal(await ate.count(), 3);
+  await ate.first().click();
   await region(page, 'Eaten').getByText('Breakfast and dinner not entered yet').waitFor();
-  assert.equal(await region(page, 'Lunch').getByText('Ordered, not eaten yet.').count(), 0);
   assert.equal(await region(page, 'Eaten').getByText('0 kcal', { exact: true }).count(), 0);
-  const { lines } = sent[0].variables.input;
-  assert.ok(lines.length > 0 && lines.every(({ dishCode, amount }) => dishCode && amount === 1), JSON.stringify(lines));
+  assert.equal(await ate.count(), 2);
+
+  await ate.last().click();
+  await lunch.getByText(/^From/).waitFor({ state: 'detached' });
+  assert.equal(await lunch.getByText('1 portion').count(), 2, 'both are the lunch now');
+  const inputs = sent.map(({ variables }) => variables.input);
+  assert.ok(inputs.every(({ kind, add, lines }) => kind === 'LUNCH' && add && lines.length === 1 && lines[0].amount === 1), JSON.stringify(inputs));
+  assert.deepEqual(inputs.map(({ day, lines }) => lines[0].dishDay === day), [true, false]);
 
   await page.getByRole('button', { name: 'Change lunch' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Not eaten yet' }).click();
-  await region(page, 'Lunch').getByRole('button', { name: 'Ate it' }).waitFor();
+  await ate.nth(2).waitFor();
   await noScreenError(page, 'food');
 });
 
-test('half of the ordered lunch, then not eaten yet; a dinner skipped', async (t) => {
+test('half of a dish, the rest of it waits; a dinner of a leftover, and one skipped', async (t) => {
   const page = await openApp(t, { path: '/food' });
+  const lunch = region(page, 'Lunch');
   await page.getByRole('button', { name: 'Change lunch' }).click();
   const sheet = page.getByRole('dialog');
-  await sheet.getByLabel(/^Amount of/).first().fill('0,5');
+  await sheet.getByText('Nothing yet. Add what it was below.').waitFor();
+  await sheet.getByRole('button', { name: /Z10 from Teletál/ }).click();
+  await sheet.getByLabel(/^Amount of/).fill('0,5');
   await sheet.getByRole('button', { name: /^Save/ }).click();
-  await region(page, 'Lunch').getByText('half a portion').waitFor();
-  await page.getByRole('button', { name: 'Change lunch' }).click();
-  await sheet.getByRole('button', { name: 'Not eaten yet' }).click();
-  await region(page, 'Lunch').getByText('Ordered, not eaten yet.').waitFor();
+  assert.equal(await lunch.getByText('Z10 · half a portion').count(), 2, 'eaten, and left');
+
+  await page.getByRole('button', { name: 'Add dinner' }).click();
+  await sheet.getByRole('button', { name: /Z11 from \w+day/ }).click();
+  await sheet.getByRole('button', { name: /^Save/ }).click();
+  await region(page, 'Dinner').getByText('Z11 · 1 portion').waitFor();
+  assert.equal(await lunch.getByText(/^From/).count(), 0, 'it is eaten');
+  await page.getByRole('button', { name: 'Change dinner' }).click();
+  await sheet.getByRole('button', { name: 'Not entered' }).click();
+  await lunch.getByText(/^From/).waitFor();
 
   await region(page, 'Dinner').getByRole('button', { name: 'Nothing eaten' }).click();
   await region(page, 'Dinner').getByText('Nothing eaten', { exact: true }).waitFor();
-  await region(page, 'Eaten').getByText('Breakfast and lunch not entered yet').waitFor();
+  await region(page, 'Eaten').getByText('Breakfast not entered yet').waitFor();
 });
 
 test('the days before and after: a day to come has only its order', async (t) => {
@@ -82,7 +101,7 @@ test('the days before and after: a day to come has only its order', async (t) =>
   await page.waitForURL(/\/food$/);
   await page.getByRole('button', { name: 'The day before' }).click();
   await region(page, 'Dinner').getByText('3 pieces').waitFor();
-  await region(page, 'Lunch').getByText('As ordered').waitFor();
+  await region(page, 'Lunch').getByRole('button', { name: 'Ate it', exact: true }).waitFor();
   assert.equal(await region(page, 'Eaten').getByText(/not entered/).count(), 0);
 });
 
@@ -182,11 +201,11 @@ test('a lunch is found by a course, opened, and leads to its day', async (t) => 
 
 test("a dish of the day opens its details; one that was never ordered says so", async (t) => {
   const page = await openApp(t, { path: '/food' });
-  await region(page, 'Lunch').locator('.rows .r').first().click();
+  await region(page, 'Lunch').locator('.rows .dish').first().click();
   const sheet = page.getByRole('dialog');
   await sheet.getByText('Allergens').first().waitFor();
   await sheet.getByRole('button', { name: 'Close' }).click();
-  await region(page, 'Lunch').getByRole('button', { name: 'Ate it' }).click();
+  await region(page, 'Lunch').getByRole('button', { name: /^Ate it/ }).first().click();
   await region(page, 'Lunch').getByText('1 portion').first().click();
   await sheet.getByText('Allergens').first().waitFor();
   await page.goto(new URL('/food/lunches?lunch=2027-01-05/X9', page.url()).href);

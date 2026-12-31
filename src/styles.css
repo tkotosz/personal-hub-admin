@@ -337,6 +337,10 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; margin:
 .meal-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
 .meal-head h2 { margin: 0; }
 .meal-head .btn { margin-left: auto; }
+.waiting-from { margin: 10px 0 0; font-size: 13px; }
+.r > .dish { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; text-align: left; }
+.r > .dish:hover b { color: var(--accent); }
+.r > .btn { flex: none; }
 .goal .number { font-size: 34px; font-weight: 700; letter-spacing: -0.5px; line-height: 1.15; }
 .goal label { display: block; margin-bottom: 12px; }
 .goal input { display: block; width: 100%; margin-top: 8px; accent-color: var(--accent); }
