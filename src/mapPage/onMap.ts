@@ -12,6 +12,8 @@ export type MapContext = {
   isOn: (layer: LayerId) => boolean;
   /** What the layers have loaded; only while one is on, and all of it on Everything. */
   around: Around;
+  /** Whether the map can't be shown: then nothing that is only on it needs a switch. */
+  hasFailed: boolean;
 };
 
 export const MapContext = createContext<MapContext | null>(null);

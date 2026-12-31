@@ -421,6 +421,7 @@ test("explore: without the map the towns' list still works", async (t) => {
   await page.goto(`${APP}/map/places/towns`);
   await page.getByText("The map can't be shown now.").waitFor();
   assert.equal(await rows(page, 'Every town').count(), 7);
+  assert.equal(await page.getByRole('checkbox', { name: 'Borders of the regions' }).count(), 0);
 });
 
 test('explore: a region is marked by hand, and the mark taken back', async (t) => {

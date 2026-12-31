@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { isFiltered } from '../activities/filters.ts';
+import { useMapContext } from '../mapPage/onMap.ts';
 import { count } from '../ui/format.ts';
 import { Chips } from '../ui/parts.tsx';
 import { loadRegion, loadRegionShapes, loadTown, loadTowns, loadTownShape, loadTownsShapes, type PlacedTown } from './api.ts';
@@ -38,6 +39,7 @@ export function AllTowns(props: LevelProps & { search: URLSearchParams }) {
   const needed = useMemo(() => towns?.flatMap((t) => [t.id, t.regionId]), [towns]);
   const { borders, error: mapError, reload: reloadMap } = useBorders('towns', () => loadTownsShapes(token), needed, onSessionExpired);
   const drawn = useMemo(() => (towns && borders ? townAreas(onMap, borders) : undefined), [towns, onMap, borders]);
+  const { hasFailed } = useMapContext();
   const [withRegions, setWithRegions] = useRegionsShown();
   const outline = useMemo(() => (!withRegions || borders === undefined ? [] : linesOnce([...new Set(onMap.map((t) => t.regionId))].flatMap((id) => (borders.get(id) ?? []).flat()))), [withRegions, onMap, borders]);
   const areas = useMemo(() => drawn && { towns: { areas: drawn, outline } }, [drawn, outline]);
@@ -72,9 +74,11 @@ export function AllTowns(props: LevelProps & { search: URLSearchParams }) {
               legend={
                 <>
                   <TownsLegend withOthers={false} />
-                  <label className="towns-regions">
-                    <input type="checkbox" checked={withRegions} onChange={(e) => setWithRegions(e.target.checked)} /> Borders of the regions
-                  </label>
+                  {!hasFailed && (
+                    <label className="towns-regions">
+                      <input type="checkbox" checked={withRegions} onChange={(e) => setWithRegions(e.target.checked)} /> Borders of the regions
+                    </label>
+                  )}
                 </>
               }
               error={mapError}

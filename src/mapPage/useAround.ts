@@ -19,6 +19,8 @@ export type Around = {
   spots: Spot[] | undefined;
   /** What went wrong, for each layer it did for. */
   problems: Partial<Record<LayerId, string>>;
+  /** Asks for the activities with their routes again. */
+  reloadRoutes: () => void;
   /** Each as a layer of the map. */
   layers: { places: OnMap['areas']; routes: OnMap['routes']; summits: OnMap['summits']; visit: OnMap['pins'] };
 };
@@ -48,19 +50,21 @@ export function useAround(token: string, wanted: Record<LayerId, boolean>, onSes
   const peaks = useMemo<OnMap['summits']>(() => reached && { peaks: reached.map((s) => ({ ...s, isReached: true })), isQuiet: true }, [reached]);
   const pins = useMemo<OnMap['pins']>(() => spots.value && { pins: pinsOf(spots.value.filter((s) => !s.been)) }, [spots.value]);
 
-  const problems = {
-    places: world.error ?? worldBorders.error ?? towns.error ?? townBorders.error,
-    routes: overview.error,
-    summits: summits.error,
-    visit: spots.error,
-  };
-  return {
-    countries: world.value,
-    towns: towns.value,
-    activities,
-    summits: reached,
-    spots: spots.value,
-    problems: Object.fromEntries(Object.entries(problems).filter(([, problem]) => problem !== null)) as Around['problems'],
-    layers: { places, routes, summits: peaks, visit: pins },
-  };
+  const { reload: reloadRoutes } = overview;
+  const [countries, towned, pinned] = [world.value, towns.value, spots.value];
+  const placesProblem = world.error ?? worldBorders.error ?? towns.error ?? townBorders.error;
+  // the same object while nothing of it changed: the page in the list is drawn again with another one
+  return useMemo(() => {
+    const problems = { places: placesProblem, routes: overview.error, summits: summits.error, visit: spots.error };
+    return {
+      countries,
+      towns: towned,
+      activities,
+      summits: reached,
+      spots: pinned,
+      problems: Object.fromEntries(Object.entries(problems).filter(([, problem]) => problem !== null)) as Around['problems'],
+      reloadRoutes: () => void reloadRoutes(),
+      layers: { places, routes, summits: peaks, visit: pins },
+    };
+  }, [countries, towned, activities, reached, pinned, placesProblem, overview.error, summits.error, spots.error, reloadRoutes, places, routes, peaks, pins]);
 }

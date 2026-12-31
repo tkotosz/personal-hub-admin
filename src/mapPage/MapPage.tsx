@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { RoutesPage } from '../activities/RoutesPage.tsx';
 import { useAvailable } from '../available.ts';
 import { ExplorePages } from '../explore/ExplorePages.tsx';
-import { countryPath, regionPath, townPath } from '../explore/places.ts';
+import { areaPath } from '../explore/places.ts';
 import type { Focus, OnMap, Tap } from '../map/types.ts';
 import { NotFound } from '../shell/NotFound.tsx';
 import type { PageProps } from '../shell/Shell.tsx';
@@ -79,12 +79,7 @@ export function MapPage(props: PageProps) {
     if (tap.on === 'routes') navigate(pickedPath(tap.ids));
     else if (tap.on === 'summits') navigate(summitPath(id));
     else if (tap.on === 'pins') navigate(spotPath(id));
-    else if (tap.on === 'towns') navigate(townPath(id));
-    else {
-      // a country is among the regions too when none of its own are known
-      const country = around.towns?.find((t) => t.regionId === id)?.countryCode;
-      navigate(tap.on === 'countries' || country === undefined ? countryPath(id) : regionPath(country, id));
-    }
+    else navigate(areaPath(tap.on, id, around.towns ?? []));
   };
   const onTap = (tap: Tap) => {
     const isOwn = tap.on === 'nothing' || own?.content[tap.on === 'routes' || tap.on === 'summits' || tap.on === 'pins' ? tap.on : 'areas'] !== undefined;
@@ -105,7 +100,7 @@ export function MapPage(props: PageProps) {
   const scroll = useRef(0);
   const size = useRef(sheet.size);
   size.current = sheet.size;
-  const { where } = live;
+  const { where, hasFailed } = live;
   const { setSize } = sheet;
   useLayoutEffect(() => {
     const now = arrive();
@@ -126,7 +121,7 @@ export function MapPage(props: PageProps) {
 
   // The page of the address is drawn again when the address changes, not with every change of the map or the sheet.
   const inList = useMemo(() => pageOf(view, props), [view, token, path, search, navigate, onSessionExpired]);
-  const context = useMemo(() => ({ put, isOn, around }), [put, isOn, around]);
+  const context = useMemo(() => ({ put, isOn, around, hasFailed }), [put, isOn, around, hasFailed]);
 
   return (
     <div ref={page} className="map-page">

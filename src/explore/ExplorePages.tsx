@@ -44,7 +44,7 @@ export function ExplorePages({ token, path, search, navigate, onSessionExpired }
   const filter = useMemo(() => filterInput(filters, new Date()), [filters]);
   const to = useCallback((path: string) => addressWith(path, filters), [filters]);
   const { value: status } = useKept('status', () => loadStatus(token), onSessionExpired);
-  const routes = useRoutes(filters, token, onSessionExpired);
+  const routes = useRoutes(filters);
   const level = levelOf(path);
   if (level === null) return <NotFound navigate={navigate} />;
   const shared: LevelProps = { token, onSessionExpired, navigate, filters, filter, filterKey: JSON.stringify(filter), onFilter, to, status, routes };
