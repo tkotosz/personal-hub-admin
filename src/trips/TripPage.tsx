@@ -12,7 +12,7 @@ import { PhotoPicker } from './PhotoPicker.tsx';
 import { ShareForm } from './ShareForm.tsx';
 import { TripForm, type TripWords } from './TripForm.tsx';
 import { TripView } from './TripView.tsx';
-import { useOver } from './useOver.ts';
+import { useOver } from '../ui/useOver.ts';
 import { withCaption, withDayWords } from './words.ts';
 
 type Over = { what: 'trip' | 'share' } | { what: 'day' | 'photos'; day: TripDay };

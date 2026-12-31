@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { directoryOf } from '../files/api.ts';
+import { kitPath } from '../kits/kits.ts';
 import type { PageProps } from '../shell/Shell.tsx';
+import { Link } from '../ui/Link.tsx';
+import { webAddress } from '../ui/links.ts';
 import { Chips, ErrorNote, Facts, PageHead, Pill, Sheet } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
 import {
@@ -40,19 +43,16 @@ import {
   type SpendingGroup,
   type StatusFilter,
 } from './api.ts';
+import { InventoryHead, type InventoryTab } from './InventoryHead.tsx';
+import { WeightInput } from './WeightInput.tsx';
+import { weightText } from './weights.ts';
 
-type Tab = 'items' | 'purchases' | 'deadlines' | 'spending';
-const TABS: { value: Tab; label: string }[] = [
-  { value: 'items', label: 'Things' },
-  { value: 'purchases', label: 'Purchases' },
-  { value: 'deadlines', label: 'Warranties' },
-  { value: 'spending', label: 'Spending' },
-];
+const TABS: InventoryTab[] = ['purchases', 'deadlines', 'spending'];
 
 /**
  * Inventory: what the owner has, the purchases they came from, warranties and returns ending, and
  * spending. `?item=<id>` and `?purchase=<id>` open one; `?new` the form for a new thing; `?tab=`
- * a tab.
+ * a tab. The kits, a tab too, are pages of their own (`src/kits/`).
  */
 export function InventoryPage(props: PageProps) {
   const { search, navigate } = props;
@@ -60,15 +60,14 @@ export function InventoryPage(props: PageProps) {
   const purchase = search.get('purchase');
   if (item !== null) return <ItemView {...props} id={item} />;
   if (purchase !== null) return <PurchaseView {...props} id={purchase} />;
-  const tab = (TABS.find((t) => t.value === search.get('tab'))?.value ?? 'items') as Tab;
+  const tab = TABS.find((t) => t === search.get('tab')) ?? 'items';
   return (
     <>
-      <PageHead title="Inventory">
+      <InventoryHead tab={tab} navigate={navigate}>
         <button className="btn primary" onClick={() => navigate(`/inventory?${tab === 'items' ? '' : `tab=${tab}&`}new`)}>
           Add
         </button>
-      </PageHead>
-      <Chips label="Part" value={tab} choices={TABS} onChange={(next) => navigate(next === 'items' ? '/inventory' : `/inventory?tab=${next}`)} />
+      </InventoryHead>
       {tab === 'items' && <Items {...props} />}
       {tab === 'purchases' && <Purchases {...props} />}
       {tab === 'deadlines' && <Deadlines {...props} />}
@@ -350,6 +349,7 @@ function ItemView({ token, id, navigate, onSessionExpired }: PageProps & { id: s
   if (item === null) return <>{back}<p className="muted">This thing is not in the inventory.</p></>;
 
   const gone = item.status !== 'IN_USE';
+  const official = webAddress(item.officialLink?.url ?? '');
   return (
     <>
       {back}
@@ -377,6 +377,28 @@ function ItemView({ token, id, navigate, onSessionExpired }: PageProps & { id: s
             ['Warranty until', item.warrantyUntil === null ? null : `${item.warrantyUntil}${item.warrantyNote === null ? '' : ` (${item.warrantyNote})`}`],
             ['Return by', item.returnBy],
             ['Serial number', item.serialNumber],
+            ['Weight', item.weight === null ? null : `${weightText(item.weight)}${item.quantity > 1 ? ', one of them' : ''}`],
+            [
+              'Official page',
+              official === null ? null : (
+                <a href={official} target="_blank" rel="noreferrer">
+                  {new URL(official).hostname.replace(/^www\./, '')} ↗
+                </a>
+              ),
+            ],
+            [
+              'In the kits',
+              item.kits.length === 0 ? null : (
+                <span className="pills">
+                  {item.kits.map((kit) => (
+                    <Link key={kit.id} className="pill" to={kitPath(kit.id)} navigate={navigate}>
+                      {kit.name}
+                    </Link>
+                  ))}
+                </span>
+              ),
+            ],
+            ['About it', item.about === null ? null : <span className="prose">{item.about}</span>],
             ['Details', item.details === null ? null : <span className="prose">{item.details}</span>],
             ['In the bin since', item.deletedAt === null ? null : new Date(item.deletedAt).toLocaleDateString('en-GB')],
           ]}
@@ -660,6 +682,27 @@ function ItemFields({ initial, busy, submit, onSubmit }: { initial: ItemForm; bu
       <label>
         Serial number
         <input {...field('serialNumber')} />
+      </label>
+      <div className="two">
+        <label>
+          Weight of one, in grams
+          <WeightInput value={form.weight} onChange={(weight) => setForm({ ...form, weight })} />
+        </label>
+        <label>
+          The weight is
+          <select {...field('weightFrom')}>
+            <option value="SCALE">weighed at home</option>
+            <option value="MAKER">from the maker</option>
+          </select>
+        </label>
+      </div>
+      <label>
+        Official page
+        <input type="url" placeholder="https://…" {...field('officialLink')} />
+      </label>
+      <label>
+        About it, in a sentence (may be shown to others)
+        <textarea rows={2} maxLength={500} {...field('about')} />
       </label>
       <label>
         Details

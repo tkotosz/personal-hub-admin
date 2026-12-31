@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { backpack } from './kits/sign.tsx';
 import { parcel } from './orders/sign.tsx';
 import { tent } from './trips/sign.tsx';
 import { bell } from './ui/bell.tsx';
@@ -73,6 +74,7 @@ const MORE_PAGES: AppPage[] = [
   { service: 'food', name: 'Tálválogató', sign: '☑\uFE0E', path: '/lunch', field: 'foodTeletalWeeks' },
   { service: 'wornways', name: 'Wornways', sign: '∿', path: '/wornways', field: 'activities' },
   { service: 'inventory', name: 'Orders', sign: parcel, path: '/orders', field: 'pendingOrders' },
+  { service: 'inventory', name: 'Kits', sign: backpack, path: '/inventory/kits', field: 'inventoryKits' },
   { service: 'automations', name: 'To decide', sign: '⚖\uFE0E', path: '/decisions', field: 'automationDecisions' },
   { service: 'automations', name: 'Reminders', sign: '⏰\uFE0E', path: '/reminders', field: 'automationAgenda' },
   { service: 'mail', name: 'nilmail', sign: '⇄', path: '/mail/sort', field: 'mailConversations' },
