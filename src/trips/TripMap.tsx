@@ -68,7 +68,7 @@ export function TripMap({ trip, day, pointed, isWide, onDay, onWhole, onPoint, o
             {ICONS.photo} Photos
           </button>
         )}
-        <button type="button" className="trip-chip icon" aria-label="The whole trip" onClick={onWhole}>
+        <button type="button" className="trip-chip icon" aria-label="The whole trip" onClick={() => (day === null ? map.current?.show(null) : onWhole())}>
           {ICONS.whole}
         </button>
       </div>

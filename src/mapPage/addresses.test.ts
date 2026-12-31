@@ -41,6 +41,8 @@ describe('addresses from before the one map', () => {
     ['/summits?country=HU&summit=node%2F7', '/map/summits?country=HU&summit=node%2F7'],
     ['/activities/map?sport=hiking', '/map/routes?sport=hiking'],
     ['/places?place=falls', '/map/visit?place=falls'],
+    ['/trips', '/adventures'],
+    ['/trips/kettle', null],
     ['/activities', null],
     ['/explorers', null],
     ['/map/places', null],

@@ -81,6 +81,7 @@ const PAGES = [
   '/search?q=test',
   '/notifications',
   '/activities',
+  '/adventures',
   '/activities?from=2026-12-01',
   '/map',
   '/map/nowhere',

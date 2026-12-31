@@ -1040,6 +1040,11 @@ type Query {
   trips: [TripSummary!]!
   trip(id: ID!): Trip
   """
+  Every trip and every trail, the latest first; first of all trails nothing was done of yet.
+  """
+  adventures: [Adventure!]!
+  trail(id: ID!): Trail
+  """
   The followed places in the owner's order, each with its forecast.
   """
   weatherPlaces: [WeatherPlace!]!
@@ -1739,6 +1744,28 @@ type Mutation {
   Removes a trip with all that was written about it. Activities and photos stay where they are.
   """
   removeTrip(id: ID!): RemoveTripPayload!
+  """
+  A trail needs a name and the file with its line. The hub finds the activities that may be part of it.
+  """
+  createTrail(input: CreateTrailInput!): TrailPayload!
+  changeTrail(input: ChangeTrailInput!): TrailPayload!
+  """
+  Gives a trail another line, for when its way was changed. Its outings stay, and are measured on the new line.
+  """
+  drawTrail(input: DrawTrailInput!): TrailPayload!
+  """
+  Whether an activity is part of a trail. What was written about one that no longer is, comes back with it.
+  """
+  answerTrailActivity(input: AnswerTrailActivityInput!): TrailPayload!
+  noteTrailOuting(input: NoteTrailOutingInput!): TrailPayload!
+  """
+  Which photos of an outing are on the page.
+  """
+  chooseTrailPhotos(input: ChooseTrailPhotosInput!): TrailPayload!
+  """
+  Removes a trail with all that was said about it. Activities, photos and the file stay where they are.
+  """
+  removeTrail(id: ID!): RemoveTrailPayload!
   """
   Follows the weather of one more place, after the others; at most 10.
   """
@@ -4331,7 +4358,9 @@ type FoodMealLine {
 
 type FoodMeal {
   kind: FoodMealKind!
-  ordered: Boolean! @deprecated(reason: "Always false: an ordered lunch is a meal only once it is told that it was eaten.")
+  ordered: Boolean! @deprecated(
+    reason: "Always false: an ordered lunch is a meal only once it is told that it was eaten."
+  )
   """
   Empty when nothing was eaten.
   """
@@ -6943,6 +6972,10 @@ type TripSummary {
 
 type TripCover {
   """
+  The photo's, in the service photos.
+  """
+  id: ID!
+  """
   WebP in Base64, its longer side at most 400 pixels.
   """
   thumbnail: String
@@ -7123,6 +7156,7 @@ type TripLeftOut {
   id: ID!
   sport: String!
   name: String!
+  startedAt: DateTime!
   distanceMeters: Float!
 }
 
@@ -7237,6 +7271,256 @@ type TripPayload {
 }
 
 type RemoveTripPayload {
+  removedId: ID
+  userErrors: [UserError!]!
+}
+
+"""
+A trip or a trail in the list of them: `trip` or `trail` gives the rest of it.
+"""
+type Adventure {
+  id: ID!
+  name: String!
+  """
+  Null for a trip.
+  """
+  trail: AdventureTrail
+  """
+  Its first day, such as 2026-05-01: of a trail, the day of its first outing. Null for a trail nothing was done of yet.
+  """
+  from: String
+  """
+  Its last day, of a trail so far.
+  """
+  to: String
+  state: AdventureState!
+  """
+  Null when none of its photos is shown.
+  """
+  cover: TripCover
+  """
+  Whether everyone with its address can see it. A trail can't be shared yet.
+  """
+  isShared: Boolean!
+}
+
+type AdventureTrail {
+  kind: TrailKind!
+  distanceMeters: Float!
+  doneMeters: Float!
+  stageCount: Int!
+  doneStageCount: Int!
+}
+
+"""
+A long trail done in many outings, with everything its page shows. How far it is, is measured on its line: a part of it
+counts once an outing came within 150 meters of it.
+"""
+type Trail {
+  id: ID!
+  name: String!
+  kind: TrailKind!
+  state: AdventureState!
+  """
+  The one the days of its outings are in, such as Europe/London.
+  """
+  timeZone: String!
+  """
+  What the owner wrote about it.
+  """
+  text: String
+  """
+  Measured on its line.
+  """
+  distanceMeters: Float!
+  """
+  How long those who made it say it is. Null when the owner did not say.
+  """
+  officialMeters: Int
+  """
+  Stages that are done count in full.
+  """
+  doneMeters: Float!
+  """
+  The one the owner chose, else one of the others. Null when none of its photos is shown.
+  """
+  cover: TripCover
+  """
+  From its start to its end.
+  """
+  stages: [TrailStage!]!
+  """
+  In the order they come along the trail.
+  """
+  stamps: [TrailStamp!]!
+  """
+  The activities the owner said are part of it, the first one first.
+  """
+  outings: [TrailOuting!]!
+  """
+  Activities on foot or by bike, as the trail is done, that were on a kilometer of it or more, and the owner has not said yes or no to: the likely ones first, then the latest.
+  """
+  asked: [TrailCandidate!]!
+  """
+  Activities the owner said are not part of it.
+  """
+  declined: [TripLeftOut!]!
+}
+
+type TrailStage {
+  """
+  As those who made the trail count it: the first one need not be 1.
+  """
+  number: Int!
+  name: String!
+  distanceMeters: Float!
+  """
+  From point to point: a rise of a few meters in between is not in it.
+  """
+  climbMeters: Int!
+  """
+  Whether 80% of it or more were done.
+  """
+  isDone: Boolean!
+  """
+  What was done of it, without a gap each. Empty when nothing was.
+  """
+  doneParts: [TrailPart!]!
+  """
+  A line in Google's encoded polyline format (5 decimals, latitude first): points the same distance apart, about 100 meters.
+  """
+  route: String!
+  """
+  Meters above sea level at each of these points.
+  """
+  heights: [Int!]!
+}
+
+"""
+From one point of a stage to another, both in it, counted from 0.
+"""
+type TrailPart {
+  from: Int!
+  to: Int!
+}
+
+"""
+A place where a stamp waits for those who walk the trail.
+"""
+type TrailStamp {
+  name: String!
+  latitude: Float!
+  longitude: Float!
+  """
+  The stage it is on.
+  """
+  stage: Int!
+  """
+  From the trail's start, at the point nearest to it.
+  """
+  alongMeters: Float!
+  """
+  The first day an outing came within 150 meters of it, such as 2026-05-01. Null while it is ahead.
+  """
+  stampedOn: String
+}
+
+type TrailOuting {
+  activity: TripActivity!
+  """
+  The day it started, such as 2026-05-01.
+  """
+  day: String!
+  """
+  What the owner wrote about it.
+  """
+  note: String
+  """
+  The numbers of the stages it was about: it did half of the stage or more, or a kilometer that was a fifth or more of what it did of the trail; else the one it did most of.
+  """
+  stages: [Int!]!
+  """
+  Of the trail.
+  """
+  onTrailMeters: Float!
+  """
+  In the order they were reached.
+  """
+  towns: [TripTown!]!
+  """
+  In the order they were reached.
+  """
+  summits: [TripSummit!]!
+  """
+  Those on the page, in the order they were taken.
+  """
+  photos: [TrailPhoto!]!
+  """
+  All that were taken on it.
+  """
+  photoCount: Int!
+  """
+  Whether the owner chose the photos. Until then the hub suggests some, again whenever new ones came.
+  """
+  arePhotosChosen: Boolean!
+}
+
+type TrailPhoto {
+  photo: TripPhoto!
+  """
+  The stage it was taken on. Null when it was taken more than a kilometer from the trail, or it is not known where.
+  """
+  stage: Int
+  """
+  From the trail's start.
+  """
+  alongMeters: Float
+}
+
+"""
+An activity that may be part of the trail: the owner says so with `answerTrailActivity`.
+"""
+type TrailCandidate {
+  id: ID!
+  """
+  Garmin's activity type key.
+  """
+  sport: String!
+  name: String!
+  """
+  The day it started, such as 2026-05-01.
+  """
+  day: String!
+  startedAt: DateTime!
+  distanceMeters: Float!
+  """
+  Lines in Google's encoded polyline format (5 decimals, latitude first).
+  """
+  route: [String!]!
+  """
+  How much of its way was on the trail, 0 to 1.
+  """
+  share: Float!
+  """
+  Of the trail.
+  """
+  onTrailMeters: Float!
+  stages: [Int!]!
+  """
+  Whether half of its way or more was on the trail.
+  """
+  isLikely: Boolean!
+}
+
+type TrailPayload {
+  """
+  As it is now. Null when there is a user error: then nothing changed.
+  """
+  trail: Trail
+  userErrors: [UserError!]!
+}
+
+type RemoveTrailPayload {
   removedId: ID
   userErrors: [UserError!]!
 }
@@ -8697,6 +8981,35 @@ enum SyncStoryChoice {
   Opened.
   """
   READ
+}
+
+"""
+How a trail is done.
+"""
+enum TrailKind {
+  """
+  Hikes, walks and runs.
+  """
+  ON_FOOT
+  """
+  Rides.
+  """
+  BY_BIKE
+}
+
+"""
+Of a trip by its days, of a trail by what was done of it.
+"""
+enum AdventureState {
+  """
+  A trip that is still to come, a trail nothing was done of yet.
+  """
+  PLANNED
+  ONGOING
+  """
+  A trip that is over, a trail with all of its stages done.
+  """
+  FINISHED
 }
 
 enum RenderJobState {
@@ -10636,6 +10949,80 @@ input ChooseSyncStoryInput {
   Null takes back what was done before.
   """
   choice: SyncStoryChoice
+}
+
+input CreateTrailInput {
+  """
+  1 to 120 characters.
+  """
+  name: String!
+  kind: TrailKind!
+  """
+  The one the days of its outings are in, such as Europe/London.
+  """
+  timeZone: String!
+  """
+  A GPX file in the hub's files that this service may read (its own folder, trips/): each track with a name and heights is a stage, in their order, with the track's number; each waypoint with a name is a stamping point.
+  """
+  fileId: ID!
+}
+
+"""
+What is left out stays as it is.
+"""
+input ChangeTrailInput {
+  id: ID!
+  name: String
+  """
+  An empty text takes it away.
+  """
+  text: String
+  """
+  How long those who made it say it is; 0 takes it away.
+  """
+  officialMeters: Int
+  """
+  One of the photos on its page.
+  """
+  coverPhotoId: ID
+}
+
+input DrawTrailInput {
+  trailId: ID!
+  """
+  As in CreateTrailInput.
+  """
+  fileId: ID!
+}
+
+input AnswerTrailActivityInput {
+  trailId: ID!
+  activityId: ID!
+  isPart: Boolean!
+}
+
+input NoteTrailOutingInput {
+  trailId: ID!
+  """
+  One of its outings.
+  """
+  activityId: ID!
+  """
+  An empty text takes it away.
+  """
+  note: String!
+}
+
+input ChooseTrailPhotosInput {
+  trailId: ID!
+  """
+  One of its outings.
+  """
+  activityId: ID!
+  """
+  All that are shown of it, taken on it; at most 50. None: it shows no photos.
+  """
+  photoIds: [ID!]!
 }
 
 input CreateTripInput {

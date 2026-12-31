@@ -1,24 +1,31 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { shortDay } from '../ui/days.ts';
-import { clock } from '../weather/words.ts';
-import type { Trip, TripPhoto } from './api.ts';
+import type { TripPhoto } from './api.ts';
 import { Picture } from './pictures.tsx';
 
 /** What only the owner does with a photo; each gives whether it worked. */
 export type PhotoTools = {
   busy: boolean;
   problem: string | null;
-  onCaption: (photoId: string, caption: string) => Promise<boolean>;
+  /** Null where photos have no captions. */
+  onCaption: ((photoId: string, caption: string) => Promise<boolean>) | null;
   onCover: (photoId: string) => Promise<boolean>;
 };
 
-/** Photos over the whole window, one after the other: with a finger, the arrows or the keys. */
-export function Viewer({ trip, ids, first, tools, onClose }: { trip: Trip; ids: string[]; first: string; tools: PhotoTools | null; onClose: () => void }) {
+/** A photo, and when and where it was taken. */
+export type Slide = { photo: TripPhoto; about: string };
+
+/** Photos of a trip or a trail (`of`) over the whole window, one after the other: with a finger, the arrows or the keys. */
+export function Viewer({ of, slides: all, first, coverId, tools, onClose }: { of: 'trip' | 'trail'; slides: Slide[]; first: string; coverId: string | null; tools: PhotoTools | null; onClose: () => void }) {
   const box = useRef<HTMLDialogElement>(null);
   const slides = useRef<HTMLDivElement>(null);
-  const all = trip.days.flatMap((day) => day.photos.map((photo) => ({ day, photo }))).filter(({ photo }) => ids.includes(photo.id));
-  const [at, setAt] = useState(() => Math.max(0, all.findIndex(({ photo }) => photo.id === first)));
+  const [position, setAt] = useState(() => Math.max(0, all.findIndex(({ photo }) => photo.id === first)));
   const [isWriting, setIsWriting] = useState(false);
+  // others may have been chosen while it is open
+  const at = Math.min(position, all.length - 1);
+  const isEmpty = all.length === 0;
+  useEffect(() => {
+    if (isEmpty) onClose();
+  }, [isEmpty, onClose]);
 
   useEffect(() => {
     box.current?.showModal();
@@ -34,13 +41,13 @@ export function Viewer({ trip, ids, first, tools, onClose }: { trip: Trip; ids: 
   };
   const shown = all[at];
   if (shown === undefined) return null;
-  const { day, photo } = shown;
+  const { photo, about } = shown;
 
   return (
     <dialog
       ref={box}
       className="trip-viewer"
-      aria-label="Photos of the trip"
+      aria-label={`Photos of the ${of}`}
       onCancel={(e) => {
         // Escape first leaves the caption that is being written
         e.preventDefault();
@@ -71,27 +78,27 @@ export function Viewer({ trip, ids, first, tools, onClose }: { trip: Trip; ids: 
         ))}
       </div>
       <div className="trip-about-photo">
-        {isWriting && tools !== null ? (
+        {isWriting && tools?.onCaption != null ? (
           <Caption
             photo={photo}
             busy={tools.busy}
             onCancel={() => setIsWriting(false)}
             onSave={async (text) => {
-              if (await tools.onCaption(photo.id, text)) setIsWriting(false);
+              if (await tools.onCaption!(photo.id, text)) setIsWriting(false);
             }}
           />
         ) : (
           <>
             {photo.caption !== null && <b>{photo.caption}</b>}
             <span>
-              Day {day.number}, {shortDay(day.day)} at {clock(photo.takenAt, trip.timeZone)}
+              {about}
               {photo.isVideo && ' · video'}
             </span>
             {tools !== null && (
               <span className="trip-tools">
-                <button type="button" onClick={() => setIsWriting(true)}>{photo.caption === null ? 'Write a caption' : 'Change the caption'}</button>
-                {trip.cover?.id === photo.id ? (
-                  <span>The cover of the trip</span>
+                {tools.onCaption !== null && <button type="button" onClick={() => setIsWriting(true)}>{photo.caption === null ? 'Write a caption' : 'Change the caption'}</button>}
+                {coverId === photo.id ? (
+                  <span>The cover of the {of}</span>
                 ) : (
                   <button type="button" disabled={tools.busy} onClick={() => void tools.onCover(photo.id)}>Make it the cover</button>
                 )}

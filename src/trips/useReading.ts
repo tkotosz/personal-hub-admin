@@ -6,10 +6,10 @@ const ARRIVED_MS = 1000;
 
 /**
  * Tells which day is read while the page scrolls: the last one whose top is above a line, `lineAt` pixels down the window; null
- * above the first. Days are the elements with `data-day` in `page`. Gives the way to a day: it is told at once, and the days
- * passed on the way are not.
+ * above the first. Days are the elements with `data-day` in `page` (another `what`: with that, such as `data-chapter`). Gives the
+ * way to a day: it is told at once, and the days passed on the way are not.
  */
-export function useReading(page: RefObject<HTMLElement | null>, lineAt: () => number, onRead: (day: number | null) => void): (day: number) => void {
+export function useReading(page: RefObject<HTMLElement | null>, lineAt: () => number, onRead: (day: number | null) => void, what: 'day' | 'chapter' = 'day'): (day: number) => void {
   const latest = useRef({ lineAt, onRead });
   latest.current = { lineAt, onRead };
   /** A timer while the page moves to a day by itself, else 0. */
@@ -26,9 +26,9 @@ export function useReading(page: RefObject<HTMLElement | null>, lineAt: () => nu
       // asked for right before a way to a day began
       if (arriving.current !== 0) return;
       const line = readingLine(latest.current.lineAt(), innerHeight, scrollY, document.documentElement.scrollHeight - innerHeight);
-      const days = [...(page.current?.querySelectorAll<HTMLElement>('[data-day]') ?? [])];
+      const days = [...(page.current?.querySelectorAll<HTMLElement>(`[data-${what}]`) ?? [])];
       const above = line === null ? undefined : days.findLast((d) => d.getBoundingClientRect().top < line);
-      latest.current.onRead(above === undefined ? null : Number(above.dataset.day));
+      latest.current.onRead(above === undefined ? null : Number(above.dataset[what]));
     };
     const onScroll = () => {
       if (arriving.current !== 0) {
@@ -46,7 +46,7 @@ export function useReading(page: RefObject<HTMLElement | null>, lineAt: () => nu
       cancelAnimationFrame(frame);
       arrived();
     };
-  }, [page, arrived]);
+  }, [page, arrived, what]);
 
   return useCallback(
     (day) => {
@@ -54,8 +54,9 @@ export function useReading(page: RefObject<HTMLElement | null>, lineAt: () => nu
       clearTimeout(arriving.current);
       arriving.current = window.setTimeout(arrived, ARRIVED_MS);
       const isStill = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      page.current?.querySelector(`[data-day="${day}"]`)?.scrollIntoView({ behavior: isStill ? 'auto' : 'smooth', block: 'start' });
+      const place = page.current?.querySelector(`[data-${what}="${day}"]`);
+      place?.scrollIntoView({ behavior: isStill ? 'auto' : 'smooth', block: 'start' });
     },
-    [page, arrived],
+    [page, arrived, what],
   );
 }

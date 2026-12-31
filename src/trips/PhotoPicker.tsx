@@ -4,37 +4,39 @@ import { count } from '../ui/format.ts';
 import { ErrorNote, Sheet } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
 import { clock } from '../weather/words.ts';
-import type { TripDay } from './api.ts';
 
-/** As many as the service takes for a day. */
+/** As many as the service takes for a day or an outing. */
 const MOST = 50;
 const A_PAGE = 100;
 
+/** What the photos are of: a `day` or an `outing`, from when to when, the ones on the page, and how many there are. */
+export type PhotosOf = { title: string; what: 'day' | 'outing'; startsAt: string; endsAt: string; timeZone: string; chosen: string[]; count: number };
+
 /**
- * Every photo of a day, the ones on the page marked: a tap adds one or takes it away. Closing it in any way gives the choice, so
- * a wrong tap beside it loses nothing.
+ * Every photo of a day or an outing, the ones on the page marked: a tap adds one or takes it away. `onPick` is told each choice, null
+ * for the one there was: the page saves the last one however the picker is closed, so a tap beside it and Back lose nothing.
  */
-export function PhotoPicker({ day, timeZone, token, onSessionExpired, onDone }: { day: TripDay; timeZone: string; token: string; onSessionExpired: () => void; onDone: (chosen: string[] | null) => void }) {
+export function PhotoPicker({ of, token, onSessionExpired, onPick, onClose }: { of: PhotosOf; token: string; onSessionExpired: () => void; onPick: (chosen: string[] | null) => void; onClose: () => void }) {
   const { error, run } = useApi(onSessionExpired);
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [isAll, setIsAll] = useState(false);
-  const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set(day.photos.map((p) => p.id)));
+  const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set(of.chosen));
   const load = useCallback(
     (isGone: () => boolean) =>
       run(async () => {
         let after: string | null = null;
         const found: Photo[] = [];
         do {
-          const page = await listPhotos(token, { from: day.startsAt, to: day.endsAt }, A_PAGE, after);
+          const page = await listPhotos(token, { from: of.startsAt, to: of.endsAt }, A_PAGE, after);
           if (isGone()) return;
           found.push(...page.nodes);
-          // the first ones of the day first
+          // the first ones first
           setPhotos(found.toReversed());
           after = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
         } while (after !== null);
         setIsAll(true);
       }),
-    [run, token, day.startsAt, day.endsAt],
+    [run, token, of.startsAt, of.endsAt],
   );
   useEffect(() => {
     let isGone = false;
@@ -50,26 +52,26 @@ export function PhotoPicker({ day, timeZone, token, onSessionExpired, onDone }: 
       return now.size >= MOST ? now : new Set([...now, id]);
     });
   }, []);
-  const done = useCallback(() => {
-    const before = day.photos.map((p) => p.id);
-    const isSame = before.length === picked.size && before.every((id) => picked.has(id));
-    onDone(isSame ? null : [...picked]);
-  }, [day.photos, picked, onDone]);
+  useEffect(() => {
+    const isSame = of.chosen.length === picked.size && of.chosen.every((id) => picked.has(id));
+    onPick(isSame ? null : [...picked]);
+    // the page's own function, another one at each draw
+  }, [picked]);
 
   return (
-    <Sheet title={`Photos of day ${day.number}`} onClose={done}>
+    <Sheet title={of.title} onClose={onClose}>
       <p className="muted trip-how" role="status">
-        {count(picked.size)} of {count(day.photoCount)} shown. {picked.size >= MOST ? 'A day has room for 50.' : 'Tap to add or take away.'}
+        {count(picked.size)} of {count(of.count)} shown. {picked.size >= MOST ? `${of.what === 'day' ? 'A day' : 'An outing'} has room for ${MOST}.` : 'Tap to add or take away.'}
       </p>
       <ErrorNote message={error} onRetry={() => void load(() => false)} />
       <div className="trip-picks">
         {photos.map((p) => (
-          <Pick key={p.id} photo={p} isPicked={picked.has(p.id)} timeZone={timeZone} onTurn={turn} />
+          <Pick key={p.id} photo={p} isPicked={picked.has(p.id)} timeZone={of.timeZone} onTurn={turn} />
         ))}
       </div>
       {!isAll && error === null && <p className="muted">Loading the photos…</p>}
       <div className="trip-done">
-        <button className="btn primary" onClick={done}>
+        <button className="btn primary" onClick={onClose}>
           Done
         </button>
       </div>
