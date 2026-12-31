@@ -444,6 +444,9 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; margin:
 .photos .awaited { aspect-ratio: 1; border-radius: 8px; background: var(--card2); }
 .more-photos { margin: 6px 0 0; font-size: 12px; }
 
+/* Summits: ten years or countries do not fit beside the map, and a mouse has no finger to push them along */
+@media (min-width: 900px) { .summits .chips { flex-wrap: wrap; } }
+
 /* Places to visit: the map over the list, on wide screens beside it */
 .spots { --spots-map: 340px; }
 .spots-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }

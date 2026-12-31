@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countryName, countryPath, heightSteps, inOrder, newPerYear, ofHeight, stillToReach, summitPath, type Peak, type VisitedSummit } from './api.ts';
+import { asPeak, countryName, countryPath, heightSteps, inOrder, newPerYear, ofHeight, stillToReach, summitPath, withPeak, type Peak, type VisitedSummit } from './api.ts';
 
 const summit = (id: string, elevationMeters: number | null, visitCount: number, firstVisitAt: string): VisitedSummit => ({
   id, kind: 'PEAK', name: id, elevationMeters, latitude: 47, longitude: 19, visitCount, firstVisitAt, lastVisitAt: firstVisitAt, visits: [],
@@ -26,6 +26,10 @@ describe('summits', () => {
   it("keep the slash of OpenStreetMap's id out of the address", () => {
     expect(summitPath('node/7')).toBe('/map/summits?summit=node%2F7');
   });
+
+  it('have an address with the year of the list they were opened from', () => {
+    expect(summitPath('node/7', 2025)).toBe('/map/summits?summit=node%2F7&year=2025');
+  });
 });
 
 const peak = (name: string, elevationMeters: number | null, isReached = false): Peak => ({ id: name, name, elevationMeters, latitude: 47, longitude: 19, isReached });
@@ -49,6 +53,14 @@ describe("a country's peaks", () => {
     expect(heightSteps(PEAKS)).toEqual([500, 700]);
     expect(heightSteps([peak('high', 2400)])).toEqual([1000, 1500, 2000]);
     expect(heightSteps([peak('highest', 4100)])).toEqual([1000, 2000, 3000]);
+  });
+
+  it('keep the opened one among them, and stay the same list when it is there already', () => {
+    expect(withPeak(PEAKS, undefined)).toBe(PEAKS);
+    expect(withPeak(PEAKS, peak('low', 210))).toBe(PEAKS);
+    const opened = asPeak(SUMMITS[2]);
+    expect(names(withPeak(ofHeight(PEAKS, 700), opened))).toEqual(['b', 'reached', 'a', 'high']);
+    expect(opened.isReached).toBe(true);
   });
 
   it('have an address with the height and the opened one', () => {
