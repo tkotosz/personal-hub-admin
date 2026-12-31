@@ -21,7 +21,7 @@ export function PaceChart({ pace, meters, end, color }: { pace: Pace; meters: nu
   const years = all.filter((_, i) => i % Math.ceil(all.length / 8) === 0);
   const when = yearOf(until);
   return (
-    <section className="trail-pace" data-stage={-1} aria-label="The pace">
+    <section className="trail-pace" data-chapter={-1} aria-label="The pace">
       <h2>
         {end === null ? 'Finished' : end} in {when}, at this pace
       </h2>
@@ -42,7 +42,12 @@ export function PaceChart({ pace, meters, end, color }: { pace: Pace; meters: nu
         <line x1={x(today)} y1={y(done)} x2={WIDTH} y2={y(meters)} stroke={color} strokeWidth="2" strokeDasharray="2 6" strokeLinecap="round" />
         <path d={`M0 ${HEIGHT}${line}L${x(today).toFixed(1)} ${y(done).toFixed(1)}`} fill="none" stroke={color} strokeWidth="3" strokeLinejoin="round" />
         <circle cx={x(today)} cy={y(done)} r="5" fill="#fff" />
-        <text className="big" x={x(today) + 12} y={y(done) + 16}>{kilometers(done)}</text>
+        {/* beside the point, or in the corner below the line when there is no room */}
+        {x(today) < WIDTH - 80 ? (
+          <text className="big" x={x(today) + 12} y={y(done) + 16}>{kilometers(done)}</text>
+        ) : (
+          <text className="big" x={WIDTH} y={y(done) + 34} textAnchor="end">{kilometers(done)}</text>
+        )}
         <text className="big" x={WIDTH} y={y(meters) - 6} textAnchor="end">{kilometers(meters)}</text>
       </svg>
     </section>

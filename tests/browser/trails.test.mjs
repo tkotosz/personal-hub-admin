@@ -16,7 +16,7 @@ const waitForMap = (page) => map(page).locator('canvas.maplibregl-canvas').waitF
 
 test('the list has trails beside the trips, and a new one is made from a GPX file', async (t) => {
   const page = await openApp(t, { path: '/adventures' });
-  assert.deepEqual(await page.locator('.trip-card b').allTextContents(), ['The Copper Kettle Way', 'The Lantern Way', 'A weekend with the Lighthouse Keepers of the Bay of a Thousand Lanterns', 'The Goose Round']);
+  assert.deepEqual(await page.locator('.trip-card b').allTextContents(), ['The Goose Round', 'The Copper Kettle Way', 'The Lantern Way', 'A weekend with the Lighthouse Keepers of the Bay of a Thousand Lanterns', 'The Duck Round']);
   await page.getByText('52% of 125 km · 3 of 6 stages').waitFor();
   await page.getByText('0% of 134 km · 0 of 3 stages').waitFor();
   const sent = recordMutations(page);
@@ -40,7 +40,7 @@ test('the list has trails beside the trips, and a new one is made from a GPX fil
   await page.getByRole('button', { name: /^Next, stage 3/ }).waitFor();
   assert.equal(await page.locator('.trail-chapter, .trail-pace, .trail-facts, .trail-so-far').count(), 0);
   await page.getByRole('link', { name: 'Adventures' }).click();
-  await page.locator('.trip-card').nth(4).waitFor();
+  await page.locator('.trip-card').nth(5).waitFor();
 });
 
 test('an unknown trail says so', async (t) => {
@@ -61,13 +61,13 @@ test('a trail on a phone: the map and the heights stay, follow the stage that is
   await chapter(page, 'Stages 2 and 3').getByText('37 km, 890 m up. 8 March 2026').waitFor();
   await outing(page, 'Two stages in a day').getByText('New towns: Fernhollow and Quince').waitFor();
   await outing(page, 'Two stages in a day').getByText('Owl Rock (548 m)').waitFor();
-  await outing(page, 'Into the fog').getByText('9.6 km of it on the trail').waitFor();
+  await outing(page, 'Into the fog').getByText('9.6 km of the trail').waitFor();
   assert.deepEqual(await chapter(page, 'Stage 1').getByRole('list', { name: 'Stamps' }).getByRole('listitem').allTextContents(), ['The old mill', 'Bakery', 'Three Geese']);
 
   await stageMark(page, 3).click();
   await waitForLit(page, 2, 3);
   await page.waitForFunction(() => {
-    const [top, under] = [document.querySelector('.trail-chapter[data-stage="2"]').getBoundingClientRect().top, document.querySelector('.trail-stuck').getBoundingClientRect()];
+    const [top, under] = [document.querySelector('.trail-chapter[data-chapter="1"]').getBoundingClientRect().top, document.querySelector('.trail-stuck').getBoundingClientRect()];
     return under.top === 0 && Math.abs(top - under.bottom) < 70;
   });
   // a stage ahead has only its row in the list
@@ -80,6 +80,9 @@ test('a trail on a phone: the map and the heights stay, follow the stage that is
   });
   await page.waitForTimeout(400);
   assert.deepEqual(await lit(page), ['6'], 'reading the list keeps it');
+  await page.getByText('3 stages, 60 km and 629 m up').waitFor();
+  assert.deepEqual(await page.locator('.trail-ahead button > span:last-child').allTextContents(), ['14 km', '20 km', '26 km'], 'what is left of each');
+  await page.getByRole('heading', { name: /^Harbor of Lanterns in \d{4}, at this pace$/ }).waitFor();
   await page.evaluate(() => scrollTo(0, 0));
   await page.getByRole('button', { name: 'The whole trail' }).click();
   await waitForLit(page);
@@ -126,21 +129,40 @@ test('what the hub asks: the activity on the map, a yes that measures everything
   const show = asked.getByRole('button', { name: 'Show Down to Copperton on the map' });
   await show.click();
   assert.equal(await show.getAttribute('aria-pressed'), 'true');
+  // the numbers of the others are out of sight while the map is at the activity
+  await page.waitForFunction(() => [...document.querySelectorAll('.trail-number')].some((n) => n.getBoundingClientRect().x < 0));
   await asked.getByRole('button', { name: 'Yes, Down to Copperton is part of it' }).click();
   await asked.waitFor({ state: 'detached' });
   await chapter(page, 'Stage 5').getByRole('heading', { name: 'Kettle Hill – Copperton' }).waitFor();
   assert.equal(await done(page), '68%85 of 125 km (officially 128)4 of 6 stages');
+  const isInside = () => {
+    const [box, numbers] = [document.querySelector('.trip-map').getBoundingClientRect(), [...document.querySelectorAll('.trail-number')].map((n) => n.getBoundingClientRect())];
+    return numbers.length === 6 && numbers.every((n) => n.left > box.left && n.right < box.right);
+  };
+  await page.waitForFunction(isInside); // the whole trail again, as there is nothing to ask about
   await page.getByRole('button', { name: /^Next, stage 6/ }).waitFor();
 
   await page.getByText('1 activity is not part of it').click();
   await page.getByText('1 other activity came by the trail').click();
   await page.getByRole('button', { name: 'No, Along the river is not part of it' }).click();
   await page.getByText('2 activities are not part of it').waitFor();
-  await page.getByRole('listitem').filter({ hasText: 'Along the river' }).getByRole('button', { name: 'It is' }).click();
+  await page.getByText('Sun 2 Nov 2025, 8.2 km').waitFor();
+  await page.context().addCookies([{ name: 'mock-fail', value: 'AnswerTrailActivity', url: APP }]);
+  await page.getByRole('button', { name: 'Evening run is part of it' }).click();
+  const failure = page.getByRole('alert');
+  await failure.waitFor();
+  assert.ok((await failure.boundingBox()).y < WIDE.height, 'in sight from the end of the page');
+  await page.context().addCookies([{ name: 'mock-fail', value: '', url: APP }]);
+  await failure.getByRole('button', { name: 'Retry' }).click();
+  await failure.waitFor({ state: 'detached' });
+  await page.getByText('1 activity is not part of it').waitFor();
+  await page.getByRole('listitem').filter({ hasText: 'Along the river' }).getByRole('button', { name: 'Along the river is part of it' }).click();
   await chapter(page, 'Stage 6').getByText('8 of 26 km. 2 June 2026').waitFor();
   assert.deepEqual(sent.map((s) => [s.name, s.variables.input.activityId, s.variables.input.isPart]), [
     ['AnswerTrailActivity', 'c1', true],
     ['AnswerTrailActivity', 'c2', false],
+    ['AnswerTrailActivity', 'c3', true],
+    ['AnswerTrailActivity', 'c3', true],
     ['AnswerTrailActivity', 'c2', true],
   ]);
 });
@@ -194,7 +216,7 @@ test('the photos of an outing: looked at with their place on the trail, one as t
   await all.nth(119).waitFor();
   assert.equal(await picker.locator('.trip-picks [aria-pressed="true"]').count(), 6);
   await all.nth(0).click();
-  await picker.getByRole('button', { name: 'Done' }).click();
+  await page.goBack(); // the phone's Back saves the choice, too
   await outing(page, 'Two stages in a day').getByRole('button', { name: '7 of 120 photos shown' }).waitFor();
   assert.equal(await shots.count(), 7);
   assert.deepEqual(sent[0], { name: 'ChangeTrail', variables: { input: { id: 'lantern', coverPhotoId: 'w3-4' } } });
@@ -222,5 +244,22 @@ test('a trail gets another name, text and length, a file without a way is refuse
   await form.getByRole('button', { name: 'Remove…' }).click();
   await form.getByRole('button', { name: 'Remove', exact: true }).click();
   await page.waitForURL(/\/adventures$/);
-  await page.waitForFunction(() => document.querySelectorAll('.trip-card').length === 3);
+  await page.waitForFunction(() => document.querySelectorAll('.trip-card').length === 4);
+});
+
+test('another line, and a finished trail by bike', async (t) => {
+  const page = await openApp(t, { path: '/trails/goose' });
+  await page.getByText('0 of 3 stages').waitFor();
+  const form = page.getByRole('dialog', { name: 'Edit the trail' });
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await form.getByLabel('Another GPX file').setInputFiles({ name: 'goose.gpx', mimeType: 'application/gpx+xml', buffer: Buffer.from('<gpx/>') });
+  await form.getByRole('button', { name: 'Save' }).click();
+  await form.waitFor({ state: 'detached' });
+  await page.getByText('0 of 2 stages').waitFor();
+
+  await page.goto(`${APP}/trails/duck`);
+  await page.getByText('All of it is done.').waitFor();
+  assert.equal(await done(page), '100%105 of 105 km2 of 2 stages');
+  await strip(page).getByText('105 km ridden').waitFor();
+  assert.equal(await page.locator('.trail-next, .trail-ahead, .trail-pace, .trail-asked, .trail-others').count(), 0);
 });

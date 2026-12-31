@@ -6,10 +6,10 @@ const ARRIVED_MS = 1000;
 
 /**
  * Tells which day is read while the page scrolls: the last one whose top is above a line, `lineAt` pixels down the window; null
- * above the first. Days are the elements with `data-day` in `page` (another `what`: with that, such as `data-stage`). Gives the
- * way to a day: it is told at once, and the days passed on the way are not. It leads `to` another element when one is given.
+ * above the first. Days are the elements with `data-day` in `page` (another `what`: with that, such as `data-chapter`). Gives the
+ * way to a day: it is told at once, and the days passed on the way are not.
  */
-export function useReading(page: RefObject<HTMLElement | null>, lineAt: () => number, onRead: (day: number | null) => void, what: 'day' | 'stage' = 'day'): (day: number, to?: Element | null) => void {
+export function useReading(page: RefObject<HTMLElement | null>, lineAt: () => number, onRead: (day: number | null) => void, what: 'day' | 'chapter' = 'day'): (day: number) => void {
   const latest = useRef({ lineAt, onRead });
   latest.current = { lineAt, onRead };
   /** A timer while the page moves to a day by itself, else 0. */
@@ -49,12 +49,12 @@ export function useReading(page: RefObject<HTMLElement | null>, lineAt: () => nu
   }, [page, arrived, what]);
 
   return useCallback(
-    (day, to) => {
+    (day) => {
       latest.current.onRead(day);
       clearTimeout(arriving.current);
       arriving.current = window.setTimeout(arrived, ARRIVED_MS);
       const isStill = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const place = to ?? page.current?.querySelector(`[data-${what}="${day}"]`);
+      const place = page.current?.querySelector(`[data-${what}="${day}"]`);
       place?.scrollIntoView({ behavior: isStill ? 'auto' : 'smooth', block: 'start' });
     },
     [page, arrived, what],

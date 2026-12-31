@@ -5,7 +5,7 @@ import { tripAdventures } from './trips.ts';
 /**
  * Made-up trails in the invented world of Explore. On the Lantern Way are a stage walked in two outings, two stages walked in one,
  * a begun stage and two ahead; one activity most likely was part of it, another only came by, and one was not. Of the Goose Round
- * nothing was done yet, and its first stages are missing. What is done is measured from the outings, so an answer changes
+ * nothing was done yet, and its first stages are missing. The Duck Round is finished. What is done is measured from the outings, so an answer changes
  * everything it does in the hub. What is changed is kept per session; the session `trips-none` has none.
  */
 type Context = { session: string };
@@ -55,7 +55,7 @@ const LANTERN: Trail = {
     { ...quiet, id: 'w3', sport: 'hiking', name: 'Two stages in a day', startedAt: '2026-03-08T05:40:00.000Z', hours: 11, distanceMeters: 38_100, climb: 905, on: [{ stage: 2, from: 0, to: 1 }, { stage: 3, from: 0, to: 1 }], towns: [{ name: 'Fernhollow', isFirst: true }, { name: 'Three Geese', isFirst: false }, { name: 'Quince', isFirst: true }], summits: [{ name: 'Owl Rock', elevationMeters: 548 }], photoCount: 120, chosen: [4, 12, 31, 55, 78, 101] },
     { ...quiet, id: 'w4', sport: 'hiking', name: 'Into the fog', startedAt: '2026-04-18T06:00:00.000Z', hours: 5, distanceMeters: 19_800, climb: 470, on: [{ stage: 4, from: 0, to: 0.4 }], photoCount: 12, chosen: [0, 1, 2, 5] },
     { ...quiet, id: 'c1', sport: 'hiking', name: 'Down to Copperton', startedAt: '2026-05-23T07:00:00.000Z', hours: 5, distanceMeters: 20_600, climb: 180, on: [{ stage: 5, from: 0, to: 1 }], photoCount: 20, chosen: [2, 9] },
-    { ...quiet, id: 'c2', sport: 'cycling', name: 'Along the river', startedAt: '2026-06-02T15:00:00.000Z', hours: 2, distanceMeters: 41_000, climb: 210, on: [{ stage: 6, from: 0.2, to: 0.5 }], isLikely: false },
+    { ...quiet, id: 'c2', sport: 'running', name: 'Along the river', startedAt: '2026-06-02T15:00:00.000Z', hours: 2, distanceMeters: 17_000, climb: 210, on: [{ stage: 6, from: 0.2, to: 0.5 }], isLikely: false },
     { ...quiet, id: 'c3', sport: 'running', name: 'Evening run', startedAt: '2025-11-02T16:00:00.000Z', hours: 1, distanceMeters: 8_200, climb: 60, on: [{ stage: 1, from: 0, to: 0.2 }], isLikely: false },
   ],
   parts: ['w1', 'w2', 'w3', 'w4'], declined: ['c3'], notes: { w3: 'Up before the owls. The last hour was in the dark, and nobody minded.' }, photos: {},
@@ -64,6 +64,13 @@ const GOOSE: Trail = {
   id: 'goose', name: 'The Goose Round', kind: 'BY_BIKE', timeZone: 'Europe/Paris', officialMeters: null, coverPhotoId: null, text: null,
   stages: [stage(3, 'Fernhollow', 41, 350, FERN, HILL, 380, 900, 120), stage(4, 'Kettle Hill', 38, 210, HILL, COPPER, 900, 240, 60), stage(5, 'Copperton', 55, 480, COPPER, SEA, 240, 5, 140)],
   stamps: [], activities: [], parts: [], declined: [], notes: {}, photos: {},
+};
+
+const DUCK: Trail = {
+  id: 'duck', name: 'The Duck Round', kind: 'BY_BIKE', timeZone: 'Europe/Paris', officialMeters: null, coverPhotoId: null, text: null,
+  stages: [stage(1, 'Old Mill – Fernhollow', 45, 300, MILL, FERN, 210, 380, 60), stage(2, 'Fernhollow – Quince – Harbor of Lanterns', 60, 420, FERN, SEA, 380, 5, 90)],
+  stamps: [], parts: ['d1'], declined: [], notes: {}, photos: {},
+  activities: [{ ...quiet, id: 'd1', sport: 'cycling', name: 'All of it at once', startedAt: '2024-06-08T05:00:00.000Z', hours: 9, distanceMeters: 108_000, climb: 760, on: [{ stage: 1, from: 0, to: 1 }, { stage: 2, from: 0, to: 0.9 }] }],
 };
 
 const PHOTO = /^(\w+)-(\d+)$/;
@@ -115,7 +122,7 @@ function photo(trail: Trail, a: Activity, i: number) {
 function shown(trail: Trail) {
   const stages = trail.stages.map(({ places, ...s }) => {
     const parts = doneParts(trail, { places, ...s });
-    return { ...s, route: encoded(places), doneParts: parts, isDone: parts.reduce((sum, p) => sum + p.to - p.from, 0) >= 0.95 * (places.length - 1) };
+    return { ...s, route: encoded(places), doneParts: parts, isDone: parts.reduce((sum, p) => sum + p.to - p.from, 0) >= 0.8 * (places.length - 1) };
   });
   const outings = trail.activities.filter((a) => trail.parts.includes(a.id)).toSorted((a, b) => a.startedAt.localeCompare(b.startedAt)).map((a) => ({
     activity: { id: a.id, sport: a.sport, name: a.name, startedAt: a.startedAt, durationSeconds: a.hours * 3600, distanceMeters: a.distanceMeters, elevationGainMeters: a.climb },
@@ -139,13 +146,13 @@ function shown(trail: Trail) {
       id: a.id, sport: a.sport, name: a.name, day: a.startedAt.slice(0, 10), startedAt: a.startedAt, distanceMeters: a.distanceMeters, route: [encoded(placesOf(trail, a))],
       share: Math.min(1, metersOn(trail, a) / a.distanceMeters), onTrailMeters: metersOn(trail, a), stages: a.on.map((on) => on.stage), isLikely: a.isLikely,
     })),
-    declined: trail.activities.filter((a) => trail.declined.includes(a.id)).map(({ id, sport, name, distanceMeters: meters }) => ({ id, sport, name, distanceMeters: meters })),
+    declined: trail.activities.filter((a) => trail.declined.includes(a.id)).map(({ id, sport, name, startedAt, distanceMeters: meters }) => ({ id, sport, name, startedAt, distanceMeters: meters })),
   };
 }
 
 const kept = new Map<string, Trail[]>();
 function trailsOf(session: string): Trail[] {
-  const own = kept.get(session) ?? (session === 'trips-none' ? [] : [LANTERN, GOOSE]);
+  const own = kept.get(session) ?? (session === 'trips-none' ? [] : [LANTERN, GOOSE, DUCK]);
   kept.set(session, own);
   return own;
 }
@@ -169,8 +176,8 @@ type Input<T> = { input: T };
 type Changes = { id: string; name?: string; text?: string; officialMeters?: number; coverPhotoId?: string };
 
 export const trailQueries = {
-  /** What nothing was done of yet comes last. */
-  adventures: (_: unknown, _arguments: unknown, { session }: Context) => [...tripAdventures(session), ...trailsOf(session).map(adventure)].sort((a, b) => (b.to ?? '').localeCompare(a.to ?? '')),
+  /** What nothing was done of yet comes first. */
+  adventures: (_: unknown, _arguments: unknown, { session }: Context) => [...tripAdventures(session), ...trailsOf(session).map(adventure)].sort((a, b) => (b.to ?? '9').localeCompare(a.to ?? '9')),
   trail: (_: unknown, { id }: { id: string }, { session }: Context) => {
     const trail = trailsOf(session).find((t) => t.id === id);
     return trail === undefined ? null : shown(trail);
@@ -186,8 +193,11 @@ export const trailMutations = {
   },
   changeTrail: (_: unknown, { input: { id, text, officialMeters, ...changes } }: Input<Changes>, context: Context) =>
     change(context, id, (trail) => ({ ...trail, ...changes, text: text === undefined ? trail.text : text.trim() || null, officialMeters: officialMeters === undefined ? trail.officialMeters : officialMeters || null })),
-  /** Another line without a way through it: what is wrong with it is said. */
-  drawTrail: () => ({ trail: null, userErrors: [{ path: ['fileId'], code: 'NOT_A_TRAIL', message: 'There is no track with heights in this file.' }] }),
+  /** A file for a trail nothing was done of has a stage less than before; for any other there is no way in it. */
+  drawTrail: (_: unknown, { input: { trailId } }: Input<{ trailId: string; fileId: string }>, context: Context) => {
+    if (trailsOf(context.session).find((t) => t.id === trailId)?.parts.length !== 0) return { trail: null, userErrors: [{ path: ['fileId'], code: 'NOT_A_TRAIL', message: 'There is no track with heights in this file.' }] };
+    return change(context, trailId, (trail) => ({ ...trail, stages: trail.stages.slice(0, -1) }));
+  },
   answerTrailActivity: (_: unknown, { input: { trailId, activityId, isPart } }: Input<{ trailId: string; activityId: string; isPart: boolean }>, context: Context) =>
     change(context, trailId, (trail) => {
       const without = (ids: string[]) => ids.filter((id) => id !== activityId);

@@ -159,6 +159,6 @@ html:has(.trip-viewer[open]) { overflow: hidden; }
 .trip-picks button[aria-pressed='true'] i { background: var(--accent); border-color: var(--accent); color: #111; }
 .trip-done { position: sticky; bottom: -26px; display: grid; margin: 12px -16px -26px; padding: 10px 16px calc(14px + env(safe-area-inset-bottom, 0px)); background: #15161a; border-top: 1px solid var(--line); }
 .trip-done .btn { justify-content: center; min-height: 42px; }
-.trip-problem { position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 9; display: grid; justify-items: center; }
-.trip-problem .error { margin: 0; background: color-mix(in srgb, var(--bad) 14%, #15161a); }
+.trip-problem { position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 9; display: grid; gap: 8px; justify-items: center; pointer-events: none; }
+.trip-problem .error { pointer-events: auto; margin: 0; background: color-mix(in srgb, var(--bad) 14%, #15161a); }
 @media (prefers-reduced-motion: reduce) { .trip *, .trip-picks img { transition: none !important; } }

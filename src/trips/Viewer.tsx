@@ -18,8 +18,14 @@ export type Slide = { photo: TripPhoto; about: string };
 export function Viewer({ of, slides: all, first, coverId, tools, onClose }: { of: 'trip' | 'trail'; slides: Slide[]; first: string; coverId: string | null; tools: PhotoTools | null; onClose: () => void }) {
   const box = useRef<HTMLDialogElement>(null);
   const slides = useRef<HTMLDivElement>(null);
-  const [at, setAt] = useState(() => Math.max(0, all.findIndex(({ photo }) => photo.id === first)));
+  const [position, setAt] = useState(() => Math.max(0, all.findIndex(({ photo }) => photo.id === first)));
   const [isWriting, setIsWriting] = useState(false);
+  // others may have been chosen while it is open
+  const at = Math.min(position, all.length - 1);
+  const isEmpty = all.length === 0;
+  useEffect(() => {
+    if (isEmpty) onClose();
+  }, [isEmpty, onClose]);
 
   useEffect(() => {
     box.current?.showModal();

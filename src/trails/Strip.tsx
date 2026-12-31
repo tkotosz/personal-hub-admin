@@ -59,6 +59,8 @@ export function Strip({ way, color, lit, doneMeters, doneWord, onMap, onStage }:
     onMap.current?.dot(spot === null ? null : spot.stage.line[spot.point]);
   };
   const share = (meters: number) => `${(100 * meters) / way.meters}%`;
+  /** Over a place, and never beyond the edges: as much of the label is left of the place as of the trail. */
+  const within = (meters: number) => ({ left: share(meters), translate: `-${share(meters)}` });
   const [firstDone, lastDone] = [way.stages.find((s) => s.isDone), way.stages.findLast((s) => s.isDone)];
   const middle = firstDone && lastDone ? (firstDone.startsAt + lastDone.startsAt + lastDone.distanceMeters) / 2 : null;
 
@@ -79,17 +81,18 @@ export function Strip({ way, color, lit, doneMeters, doneWord, onMap, onStage }:
         ))}
       </div>
       {pointed === null && middle !== null && (
-        <span className="trail-so-far" style={{ left: share(middle) }}>
+        <span className="trail-so-far" style={within(middle)}>
           {kilometers(doneMeters)} {doneWord}
         </span>
       )}
       {pointed !== null && (
-        <span className={pointed.meters > way.meters * 0.7 ? 'trail-cursor left' : 'trail-cursor'} style={{ left: share(pointed.meters) }}>
-          <span>
+        <>
+          <i className="trail-cursor" style={{ left: share(pointed.meters) }} />
+          <span className="trail-place" style={within(pointed.meters)}>
             {whereText(way, pointed)}, {count(pointed.stage.heights[pointed.point])} m. {way.stages[0].number === 1 && `Stage ${pointed.stage.number}: `}
             {pointed.stage.name}
           </span>
-        </span>
+        </>
       )}
     </div>
   );

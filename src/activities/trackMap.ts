@@ -47,8 +47,13 @@ export function mapOf(container: HTMLElement, coordinates: Coordinate[], onFaile
     onFailed();
     return null;
   }
-  map.on('error', () => {
-    if (!map.isStyleLoaded()) onFailed();
+  let isLoaded = false;
+  map.once('load', () => {
+    isLoaded = true;
+  });
+  // a tile that did not come leaves a gap, not a page without a map
+  map.on('error', (e) => {
+    if (!isLoaded && !('tile' in e)) onFailed();
   });
   return map;
 }

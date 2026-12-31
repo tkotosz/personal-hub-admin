@@ -7156,6 +7156,7 @@ type TripLeftOut {
   id: ID!
   sport: String!
   name: String!
+  startedAt: DateTime!
   distanceMeters: Float!
 }
 

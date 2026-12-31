@@ -8,6 +8,7 @@
 .trail main { display: grid; align-content: start; }
 .trail main > * { min-width: 0; }
 .trail section { padding-top: 44px; }
+.trail .trail-chapter:focus { outline: none; }
 .trail .trail-text { margin-top: 10px; font-size: 17px; color: #c4c8d1; white-space: pre-wrap; overflow-wrap: anywhere; }
 .trail-text a { color: var(--accent); }
 
@@ -36,7 +37,8 @@
 .trail-candidates b { display: block; font-weight: 600; overflow-wrap: anywhere; }
 .trail-candidates li > button:hover b { color: var(--accent); }
 .trail-candidates small { display: block; color: var(--muted); font-size: 13px; }
-.trail-answers { display: flex; gap: 6px; }
+.trail-answers { display: flex; gap: 6px; align-items: center; }
+.trail-answers small { min-height: 34px; line-height: 34px; }
 .trail-answers .btn, .trail-candidates .btn { min-height: 34px; min-width: 44px; justify-content: center; }
 .trail-others { display: grid; gap: 6px; }
 .trail-others summary { padding: 8px 0; color: var(--muted); cursor: pointer; }
@@ -76,10 +78,10 @@
 .trail-marks button { position: absolute; bottom: 0; height: 20px; overflow: hidden; color: #858b97; font-size: 11.5px; line-height: 20px; text-align: center; font-variant-numeric: tabular-nums; }
 .trail-marks button.done { color: color-mix(in srgb, var(--trail) 65%, #fff); }
 .trail-marks button[aria-pressed='true'] { color: #fff; font-weight: 700; }
-.trail-so-far { position: absolute; top: 5px; translate: -50%; color: color-mix(in srgb, var(--trail) 35%, #fff); font-size: 12.5px; font-weight: 600; white-space: nowrap; pointer-events: none; }
-.trail-cursor { position: absolute; top: 0; bottom: 20px; width: 0; border-left: 1px solid #fff; pointer-events: none; }
-.trail-cursor span { position: absolute; top: 5px; left: 7px; max-width: min(420px, 60vw); padding: 1px 7px; border-radius: 6px; background: #0e0f11e0; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.trail-cursor.left span { left: auto; right: 7px; }
+.trail-so-far, .trail-place { position: absolute; top: 5px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; white-space: nowrap; pointer-events: none; }
+.trail-so-far { padding: 0 8px; color: color-mix(in srgb, var(--trail) 35%, #fff); font-weight: 600; }
+.trail-place { padding: 1px 8px; border-radius: 6px; background: #0e0f11e0; }
+.trail-cursor { position: absolute; top: 0; bottom: 20px; width: 1px; background: #fff; pointer-events: none; }
 
 /* on the map */
 .trail-number { display: grid; place-items: center; width: 24px; height: 24px; border: 2px solid var(--trail); border-radius: 50%; background: var(--bg); font-size: 11.5px; font-weight: 700; line-height: 1; z-index: 2; }
@@ -114,4 +116,6 @@
 .trail.wide aside { position: fixed; top: 0; right: 0; bottom: var(--strip); left: var(--side); }
 .trail.wide .trip-map { height: 100%; }
 .trail.wide .trip-map-tools { top: 14px; right: 14px; }
+/* what gets the focus comes into view above the heights */
+html:has(.trail.wide) { scroll-padding-bottom: calc(132px + 12px); }
 .trail.wide .trail-strip { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; border-top: 1px solid var(--line); }

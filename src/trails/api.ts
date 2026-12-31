@@ -55,6 +55,8 @@ export type Candidate = {
   isLikely: boolean;
 };
 
+export type Declined = LeftOut & { startedAt: string };
+
 export type Trail = {
   id: string;
   name: string;
@@ -70,7 +72,7 @@ export type Trail = {
   stamps: TrailStamp[];
   outings: TrailOuting[];
   asked: Candidate[];
-  declined: LeftOut[];
+  declined: Declined[];
 };
 
 /** What an answer changes: all but the line, which is most of a trail. */
@@ -88,7 +90,7 @@ const OUTINGS = `outings {
   }`;
 const ANSWERS = `state doneMeters cover { id } ${OUTINGS}
   asked { id sport name day distanceMeters route share stages isLikely }
-  declined { id sport name distanceMeters }`;
+  declined { id sport name startedAt distanceMeters }`;
 const DONE = `${ANSWERS} stages { number isDone doneParts { from to } } stamps { stampedOn }`;
 const HEAD = 'name text officialMeters cover { id }';
 const TRAIL = `id kind timeZone distanceMeters ${HEAD} ${ANSWERS}

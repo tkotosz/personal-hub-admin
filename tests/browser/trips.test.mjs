@@ -31,7 +31,7 @@ test('trips: in the list, and a new trip from a name and two dates', async (t) =
   await page.getByRole('link', { name: 'Adventures' }).click();
   await page.waitForURL(/\/adventures$/);
   // the list as it was is there at once, the new one follows
-  await page.locator('.trip-card').nth(4).waitFor();
+  await page.locator('.trip-card').nth(5).waitFor();
 });
 
 test('trips: without any the page says what one is, and an unknown one says so', async (t) => {
@@ -182,7 +182,7 @@ test('choosing the photos of a day, and trying again when it could not be saved'
   await picker.getByRole('button', { name: 'Photo at 08:00' }).click();
   await all.nth(40).click();
   await picker.getByText('4 of 120 shown.').waitFor();
-  await picker.getByRole('button', { name: 'Done' }).click();
+  await page.goBack(); // the phone's Back saves the choice as Done does
   await day(page, 2).locator('.trip-shot').nth(3).waitFor();
   await page.waitForFunction(() => document.querySelector('[data-day="2"] .trip-tools button').textContent === '4 of 120 photos shown');
   assert.deepEqual(sent.map((s) => s.variables.input.photoIds.toSorted()), [['2026-05-02-0', '2026-05-02-66', '2026-05-02-8', '2026-05-02-90']]);
@@ -254,7 +254,7 @@ test('a trip gets another name, text and dates, and is removed', async (t) => {
   await form.getByRole('button', { name: 'Remove…' }).click();
   await form.getByRole('button', { name: 'Remove', exact: true }).click();
   await page.waitForURL(/\/adventures$/);
-  await page.waitForFunction(() => document.querySelectorAll('.trip-card').length === 3);
+  await page.waitForFunction(() => document.querySelectorAll('.trip-card').length === 4);
 });
 
 const shareForm = (page) => page.getByRole('dialog', { name: 'Share the trip' });

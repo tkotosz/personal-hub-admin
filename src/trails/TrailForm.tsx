@@ -36,7 +36,7 @@ export function NewTrailForm({ busy, onSave }: { busy: boolean; onSave: (words: 
     if (file !== null) onSave({ name, kind, timeZone, file });
   };
   return (
-    <form className="form" onSubmit={save}>
+    <form className="form" onSubmit={save} inert={busy}>
       <label>
         Name
         <input value={name} required maxLength={120} onChange={(e) => setName(e.target.value)} />
@@ -71,7 +71,7 @@ export function TrailForm({ trail, busy, onSave, children }: { trail: Trail; bus
     );
   };
   return (
-    <form className="form" onSubmit={save}>
+    <form className="form" onSubmit={save} inert={busy}>
       <label>
         Name
         <input value={words.name} required maxLength={120} onChange={(e) => set({ name: e.target.value })} />

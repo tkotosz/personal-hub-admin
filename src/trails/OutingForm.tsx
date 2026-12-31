@@ -15,7 +15,7 @@ export function OutingForm({ trailId, outing, busy, onSave, onTakeOut }: { trail
     onSave(note.trim());
   };
   return (
-    <form className="form" onSubmit={save}>
+    <form className="form" onSubmit={save} inert={busy}>
       <label>
         How was it?
         <textarea

@@ -13,7 +13,7 @@ export function TripForm({ first, hasText, busy, action, onSave, children }: { f
     onSave(words);
   };
   return (
-    <form className="form" onSubmit={save}>
+    <form className="form" onSubmit={save} inert={busy}>
       <label>
         Name
         <input value={words.name} required maxLength={120} onChange={(e) => set({ name: e.target.value })} />
@@ -47,8 +47,9 @@ export function TripForm({ first, hasText, busy, action, onSave, children }: { f
 }
 
 export function TimeZoneField({ label, value, onChange }: { label: string; value: string; onChange: (zone: string) => void }) {
-  // the browser may not know the one that was chosen elsewhere
-  const zones = [...new Set([value, ...Intl.supportedValuesOf('timeZone')])].sort();
+  // the browser may not know the one it had, which was chosen elsewhere
+  const [first] = useState(value);
+  const zones = [...new Set([first, ...Intl.supportedValuesOf('timeZone')])].sort();
   return (
     <label>
       {label}

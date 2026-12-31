@@ -13,10 +13,10 @@ const A_PAGE = 100;
 export type PhotosOf = { title: string; what: 'day' | 'outing'; startsAt: string; endsAt: string; timeZone: string; chosen: string[]; count: number };
 
 /**
- * Every photo of a day or an outing, the ones on the page marked: a tap adds one or takes it away. Closing it in any way gives the choice, so
- * a wrong tap beside it loses nothing.
+ * Every photo of a day or an outing, the ones on the page marked: a tap adds one or takes it away. `onPick` is told each choice, null
+ * for the one there was: the page saves the last one however the picker is closed, so a tap beside it and Back lose nothing.
  */
-export function PhotoPicker({ of, token, onSessionExpired, onDone }: { of: PhotosOf; token: string; onSessionExpired: () => void; onDone: (chosen: string[] | null) => void }) {
+export function PhotoPicker({ of, token, onSessionExpired, onPick, onClose }: { of: PhotosOf; token: string; onSessionExpired: () => void; onPick: (chosen: string[] | null) => void; onClose: () => void }) {
   const { error, run } = useApi(onSessionExpired);
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [isAll, setIsAll] = useState(false);
@@ -52,13 +52,14 @@ export function PhotoPicker({ of, token, onSessionExpired, onDone }: { of: Photo
       return now.size >= MOST ? now : new Set([...now, id]);
     });
   }, []);
-  const done = useCallback(() => {
+  useEffect(() => {
     const isSame = of.chosen.length === picked.size && of.chosen.every((id) => picked.has(id));
-    onDone(isSame ? null : [...picked]);
-  }, [of.chosen, picked, onDone]);
+    onPick(isSame ? null : [...picked]);
+    // the page's own function, another one at each draw
+  }, [picked]);
 
   return (
-    <Sheet title={of.title} onClose={done}>
+    <Sheet title={of.title} onClose={onClose}>
       <p className="muted trip-how" role="status">
         {count(picked.size)} of {count(of.count)} shown. {picked.size >= MOST ? `${of.what === 'day' ? 'A day' : 'An outing'} has room for ${MOST}.` : 'Tap to add or take away.'}
       </p>
@@ -70,7 +71,7 @@ export function PhotoPicker({ of, token, onSessionExpired, onDone }: { of: Photo
       </div>
       {!isAll && error === null && <p className="muted">Loading the photos…</p>}
       <div className="trip-done">
-        <button className="btn primary" onClick={done}>
+        <button className="btn primary" onClick={onClose}>
           Done
         </button>
       </div>

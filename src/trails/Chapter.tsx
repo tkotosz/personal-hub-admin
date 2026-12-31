@@ -18,19 +18,17 @@ export type ChapterTools = {
   onPick: (outing: TrailOuting) => void;
 };
 
-/** The number a chapter has on the page: its first stage's. Without one no stage is read: `NO_STAGE`. */
-export const NO_STAGE = -1;
-export const numberOf = ({ stages }: Chapter): number => stages[0]?.number ?? NO_STAGE;
+/** `data-chapter` of the parts of the page that are none: no chapter is read there. The others have their place in the list. */
+export const NO_CHAPTER = -1;
 
-type Props = { chapter: Chapter; stamps: TrailStamp[]; coverId: string | null; tools: ChapterTools; onPhoto: (id: string) => void };
+type Props = { chapter: Chapter; at: number; stamps: TrailStamp[]; coverId: string | null; tools: ChapterTools; onPhoto: (id: string) => void };
 
-/** A stage walked in several outings, or several stages done in one: its photos, each outing, and the stamps got there. */
-export function ChapterView({ chapter, stamps, coverId, tools, onPhoto }: Props) {
+/** A stage of several outings, or several stages of one: its photos, each outing, and the stamps got on them. */
+export function ChapterView({ chapter, at, stamps, coverId, tools, onPhoto }: Props) {
   const { stages, outings } = chapter;
   const photos = outings.flatMap((o) => o.photos);
-  const got = stamps.filter((s) => s.stampedOn !== null && stages.some((stage) => stage.number === s.stage));
   return (
-    <section className="trail-chapter" data-stage={numberOf(chapter)} aria-label={stagesText(stages.map((s) => s.number))}>
+    <section className="trail-chapter" data-chapter={at} tabIndex={-1} aria-label={stagesText(stages.map((s) => s.number))}>
       <p className="trail-which">{stagesText(stages.map((s) => s.number))}</p>
       <h2>{titleOf(chapter)}</h2>
       <p className="trail-about">{aboutChapter(chapter)}</p>
@@ -38,9 +36,9 @@ export function ChapterView({ chapter, stamps, coverId, tools, onPhoto }: Props)
       {outings.map((o) => (
         <Outing key={o.activity.id} outing={o} tools={tools} />
       ))}
-      {got.length > 0 && (
+      {stamps.length > 0 && (
         <ul className="trail-stamps" aria-label="Stamps">
-          {got.map((s, i) => (
+          {stamps.map((s, i) => (
             <li key={i} style={{ rotate: `${((Math.round(s.alongMeters) * 7 + i * 37) % 5) - 2}deg` }}>
               {s.name}
             </li>
@@ -76,7 +74,7 @@ function Outing({ outing, tools }: { outing: TrailOuting; tools: ChapterTools })
       <time dateTime={day}>{shortDay(day)}</time>
       <b>{activity.name}</b>
       <span className="trail-far">{km(activity.distanceMeters)}</span>
-      {onTrailMeters < activity.distanceMeters * 0.9 && <p className="muted">{km(onTrailMeters)} of it on the trail</p>}
+      {onTrailMeters < activity.distanceMeters * 0.9 && <p className="muted">{km(onTrailMeters)} of the trail</p>}
       {note !== null && (
         <p className="trip-note">
           <WithLinks text={note} />

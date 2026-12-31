@@ -56,7 +56,7 @@ export function TrailMap({ content, look, isWide, onMap, onStage, onWhole, onPho
             {ICONS.photo} Photos
           </button>
         )}
-        <button type="button" className="trip-chip icon" aria-label="The whole trail" onClick={onWhole}>
+        <button type="button" className="trip-chip icon" aria-label="The whole trail" onClick={() => (look === null ? onMap.current?.show(null) : onWhole())}>
           {ICONS.whole}
         </button>
       </div>

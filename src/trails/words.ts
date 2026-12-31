@@ -1,5 +1,5 @@
 import type { Fact } from '../trips/words.ts';
-import { spanOf } from '../trips/words.ts';
+import { counted, spanOf } from '../trips/words.ts';
 import { daysBetween } from '../ui/days.ts';
 import { count } from '../ui/format.ts';
 import type { Candidate, Trail, TrailKind, TrailOuting } from './api.ts';
@@ -30,7 +30,7 @@ export function titleOf({ stages }: Chapter): string {
 }
 
 /** Where the trail ends, as its last stage says; null when it does not. */
-export const endOf = (way: Way): string | null => way.stages.at(-1)?.name.split(DASH)[1] ?? null;
+export const endOf = (way: Way): string | null => way.stages.at(-1)?.name.split(DASH).slice(1).at(-1) ?? null;
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 /** `18 to 19 April 2026` for days in a row, else `4 and 18 October 2025`, `28 February and 3 March 2026`. */
@@ -58,7 +58,7 @@ export function aboutChapter({ stages, outings }: Chapter): string {
 }
 
 /** Kilometers from the trail's start or, on one whose first stages are missing, from the stage's. */
-export function whereText(way: Way, { stage, meters }: Spot): string {
+export function whereText(way: Way, { stage, meters }: Pick<Spot, 'stage' | 'meters'>): string {
   return way.stages[0].number === 1 ? `km ${count(meters / 1000)}` : `km ${count((meters - stage.startsAt) / 1000)} of stage ${stage.number}`;
 }
 
@@ -69,7 +69,7 @@ export function factsOf({ stamps, outings }: Pick<Trail, 'stamps' | 'outings'>):
   const summits = new Set(outings.flatMap((o) => o.summits.map((s) => s.name))).size;
   const towns = outings.reduce((sum, o) => sum + newTowns(o).length, 0);
   return [
-    ...(stamps.length > 0 ? [{ number: count(got), text: `of ${count(stamps.length)} stamps` }] : []),
+    ...(stamps.length > 0 ? [{ number: count(got), text: `of ${counted(stamps.length, 'stamp', 'stamps')}` }] : []),
     ...(climb > 0 ? [{ number: count(climb), text: 'meters up' }] : []),
     ...(summits > 0 ? [{ number: count(summits), text: summits === 1 ? 'summit' : 'summits' }] : []),
     ...(towns > 0 ? [{ number: count(towns), text: towns === 1 ? 'new town' : 'new towns' }] : []),
@@ -91,3 +91,6 @@ export function shapeOf(heights: number[], points = 120): string {
   const highest = Math.max(lowest + 200, ...some);
   return `M0 100${some.map((h, i) => `L${((i / (some.length - 1)) * 100).toFixed(1)} ${(88 - ((h - lowest) / (highest - lowest)) * 84).toFixed(1)}`).join('')}L100 100Z`;
 }
+
+/** The day of a moment where the trail is, such as 2026-05-01. */
+export const dayIn = (timeZone: string, moment: string): string => new Date(moment).toLocaleDateString('en-CA', { timeZone });

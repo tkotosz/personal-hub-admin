@@ -9,7 +9,7 @@ import { createTrip } from '../trips/api.ts';
 import { Picture, Pictures } from '../trips/pictures.tsx';
 import { tent } from '../trips/sign.tsx';
 import { ownTimeZone, TripForm, type TripWords } from '../trips/TripForm.tsx';
-import { daysText, spanOf } from '../trips/words.ts';
+import { counted, daysText, spanOf } from '../trips/words.ts';
 import { today } from '../ui/days.ts';
 import { count } from '../ui/format.ts';
 import { Link } from '../ui/Link.tsx';
@@ -96,7 +96,7 @@ function TrailLine({ trail: { kind, distanceMeters, doneMeters, stageCount, done
         <i style={{ width: percent(doneMeters, distanceMeters) }} />
       </span>
       <span className="muted">
-        {percent(doneMeters, distanceMeters)} of {kilometers(distanceMeters)} · {count(doneStageCount)} of {count(stageCount)} stages
+        {percent(doneMeters, distanceMeters)} of {kilometers(distanceMeters)} · {count(doneStageCount)} of {counted(stageCount, 'stage', 'stages')}
       </span>
     </>
   );

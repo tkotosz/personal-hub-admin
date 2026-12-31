@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { ADVENTURES, BackToAdventures } from '../adventures/Back.tsx';
 import type { UserError } from '../api.ts';
 import { useKept } from '../explore/useKept.ts';
@@ -23,22 +23,33 @@ type Over = { what: 'trail' } | { what: 'outing' | 'photos'; outing: TrailOuting
 /** A trail for its owner (`/trails/<id>`): how far it is, and what the owner says about it. */
 export default function TrailPage({ token, id, navigate, onSessionExpired }: PageProps & { id: string }) {
   const { value: trail, error, reload, keep } = useKept<Trail | null>(`trail ${id}`, () => loadTrail(token, id), onSessionExpired);
-  const { busy, error: problem, setError, run, succeeded } = useApi(onSessionExpired);
-  const [over, open, close] = useOver<Over>();
+  const own = useApi(onSessionExpired);
+  /** On their own: they are saved behind whatever is done next. */
+  const photos = useApi(onSessionExpired);
+  const { error: problem, setError, run, succeeded } = own;
+  const busy = own.busy || photos.busy;
+  const picked = useRef<string[] | null>(null);
+  const [over, open, close, isOpen] = useOver<Over>((closed) => {
+    if (closed.what === 'photos' && picked.current !== null) void savePhotos(closed.outing, picked.current);
+  });
+  const closeWhenOpen = (from: Over | null) => from !== null && isOpen(from) && close();
+  /** An answer while the trail is measured with it, and after that failed. */
+  const [given, setGiven] = useState<{ activityId: string; isPart: boolean } | null>(null);
   /** Photos chosen for an outing while they are saved, and after that failed. */
   const [choice, setChoice] = useState<{ outing: TrailOuting; ids: string[] } | null>(null);
   const load = useCallback((fileId: string) => downloadFile(token, fileId), [token]);
 
   /** Makes a change and puts what came back into the trail; whether it worked. */
-  const change = async <T,>(action: () => Promise<{ trail: T | null; userErrors: UserError[] }>, merge: (now: Trail, answer: T) => Trail = (now, answer) => ({ ...now, ...answer })): Promise<boolean> => {
-    const answer = await run(action);
-    if (!succeeded(answer)) return false;
+  const change = async <T,>(action: () => Promise<{ trail: T | null; userErrors: UserError[] }>, merge: (now: Trail, answer: T) => Trail = (now, answer) => ({ ...now, ...answer }), api = own): Promise<boolean> => {
+    const answer = await api.run(action);
+    if (!api.succeeded(answer)) return false;
     const changed = answer?.trail ?? null;
     if (changed !== null) keep((now) => now && merge(now, changed));
     return true;
   };
   const turnTo = (next: Over) => {
     setError(null);
+    setGiven(null);
     open(next);
   };
 
@@ -64,20 +75,38 @@ export default function TrailPage({ token, id, navigate, onSessionExpired }: Pag
   }
 
   const saveTrail = async (changes: TrailChanges, file: File | null) => {
+    const from = over;
     if (Object.keys(changes).length > 0 && !(await change(() => changeTrail(token, id, changes)))) return;
     if (file !== null && !(await change<Trail>(async () => drawTrail(token, id, await putLine(token, file)), (_, drawn) => drawn))) return;
-    close();
+    closeWhenOpen(from);
   };
-  const answer = (activityId: string, isPart: boolean) => change(() => answerTrailActivity(token, id, activityId, isPart), withDone);
+  const answer = async (activityId: string, isPart: boolean) => {
+    setGiven({ activityId, isPart });
+    const isDone = await change(() => answerTrailActivity(token, id, activityId, isPart), withDone);
+    if (isDone) setGiven(null);
+    return isDone;
+  };
+  /** From the page itself. The row with the button is gone afterwards: the focus goes to the next question. */
+  const answerHere = async (activityId: string, isPart: boolean) => {
+    if (!(await answer(activityId, isPart))) return;
+    requestAnimationFrame(() => {
+      if (document.activeElement === document.body) document.querySelector<HTMLElement>('.trail-asked li > button')?.focus({ preventScroll: true });
+    });
+  };
+  const takeOut = async (outing: TrailOuting) => {
+    const from = over;
+    if (await answer(outing.activity.id, false)) closeWhenOpen(from);
+  };
   const saveNote = async (outing: TrailOuting, note: string) => {
+    const from = over;
     if (note !== (outing.note ?? '') && !(await change(() => noteTrailOuting(token, id, outing.activity.id, note)))) return;
     forgetNote(id, outing);
-    close();
+    closeWhenOpen(from);
   };
-  const savePhotos = async (outing: TrailOuting, ids: string[]) => {
+  async function savePhotos(outing: TrailOuting, ids: string[]) {
     setChoice({ outing, ids });
-    if (await change(() => chooseTrailPhotos(token, id, outing.activity.id, ids))) setChoice(null);
-  };
+    if (await change(() => chooseTrailPhotos(token, id, outing.activity.id, ids), undefined, photos)) setChoice(null);
+  }
   const remove = async () => {
     if (succeeded(await run(() => removeTrail(token, id)))) navigate(ADVENTURES);
   };
@@ -90,21 +119,24 @@ export default function TrailPage({ token, id, navigate, onSessionExpired }: Pag
         bar={bar}
         tools={{
           busy,
-          problem: over === null && choice === null ? problem : null,
-          saving: busy ? (choice?.outing.activity.id ?? null) : null,
+          problem: over === null ? problem : null,
+          saving: photos.busy ? (choice?.outing.activity.id ?? null) : null,
+          answering: own.busy ? (given?.activityId ?? null) : null,
           navigate,
-          onAnswer: (activityId, isPart) => void answer(activityId, isPart),
+          onAnswer: (activityId, isPart) => void answerHere(activityId, isPart),
           onEdit: (outing) => turnTo({ what: 'outing', outing }),
           onPick: (outing) => turnTo({ what: 'photos', outing }),
           onCaption: null,
-          onCover: (photoId) => change(() => changeTrail(token, id, { coverPhotoId: photoId })),
+          onCover: (photoId) => {
+            setGiven(null);
+            return change(() => changeTrail(token, id, { coverPhotoId: photoId }));
+          },
         }}
       />
-      {choice !== null && problem !== null && !busy && (
-        <div className="trip-problem">
-          <ErrorNote message={`The photos of ${choice.outing.activity.name} are not saved: ${problem}`} onRetry={() => void savePhotos(choice.outing, choice.ids)} />
-        </div>
-      )}
+      <div className="trip-problem">
+        <ErrorNote message={over === null ? problem : null} onRetry={given === null ? undefined : () => void answerHere(given.activityId, given.isPart)} />
+        {choice !== null && photos.error !== null && <ErrorNote message={`The photos of ${choice.outing.activity.name} are not saved: ${photos.error}`} onRetry={() => void savePhotos(choice.outing, choice.ids)} />}
+      </div>
       {over?.what === 'trail' && (
         <Sheet title="Edit the trail" onClose={close}>
           <TrailForm trail={trail} busy={busy} onSave={(changes, file) => void saveTrail(changes, file)}>
@@ -120,7 +152,7 @@ export default function TrailPage({ token, id, navigate, onSessionExpired }: Pag
             outing={over.outing}
             busy={busy}
             onSave={(note) => void saveNote(over.outing, note)}
-            onTakeOut={() => void answer(over.outing.activity.id, false).then((isDone) => isDone && close())}
+            onTakeOut={() => void takeOut(over.outing)}
           />
           <ErrorNote message={problem} />
         </Sheet>
@@ -130,10 +162,10 @@ export default function TrailPage({ token, id, navigate, onSessionExpired }: Pag
           of={photosOf(over.outing, trail.timeZone)}
           token={token}
           onSessionExpired={onSessionExpired}
-          onDone={(ids) => {
-            close();
-            if (ids !== null) void savePhotos(over.outing, ids);
+          onPick={(ids) => {
+            picked.current = ids;
           }}
+          onClose={close}
         />
       )}
     </>

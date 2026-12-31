@@ -30,7 +30,7 @@ export function DayForm({ tripId, day, busy, onSave }: { tripId: string; day: Tr
     });
   };
   return (
-    <form className="form" onSubmit={save}>
+    <form className="form" onSubmit={save} inert={busy}>
       <label>
         Title
         <input value={title} maxLength={200} placeholder={day.ownTitle === null ? (day.title ?? undefined) : undefined} onChange={(e) => write({ title: e.target.value, note })} />

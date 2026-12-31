@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { encoded } from '../activities/polyline.ts';
-import type { Candidate, Trail, TrailOuting, TrailStage } from './api.ts';
-import { aheadParts, chaptersOf, columnsOf, doneMetersOf, goesOnAt, isWalked, nextStage, paceOf, spotAt, wayOf, withDone } from './way.ts';
+import type { Candidate, Trail, TrailOuting, TrailStage, TrailStamp } from './api.ts';
+import { aheadParts, chaptersOf, climbAhead, columnsOf, doneMetersOf, goesOnAt, isWalked, nextStage, paceOf, spotAt, stampsOf, wayOf, withDone } from './way.ts';
 import { aboutCandidate, aboutChapter, datesOf, endOf, factsOf, listed, percent, shapeOf, stagesText, titleOf, whereText } from './words.ts';
 
 const HEIGHTS = [100, 110, 120, 130, 140, 150, 140, 130, 120, 110, 100];
@@ -32,6 +32,8 @@ describe('the way', () => {
     expect(doneMetersOf(first)).toBe(10_000);
     expect(doneMetersOf(second)).toBeCloseTo((7 / 11) * 10_000);
     expect(doneMetersOf(third)).toBe(0);
+    // up to the fifth point and down again
+    expect([climbAhead(first), climbAhead(second), climbAhead(third)]).toEqual([0, 10, 50]);
   });
 
   it('is drawn in columns as high as the highest point in each', () => {
@@ -62,6 +64,20 @@ describe('the chapters', () => {
     expect([only.stages.map((s) => s.number), only.outings.length, others.length]).toEqual([[1, 2], 3, 0]);
   });
 
+  it('stay apart when each outing ends in the middle of a stage, and share it', () => {
+    const numbers = (...outings: number[][]) => chaptersOf(way, outings.map((stages, i) => outing(`o${i}`, `2026-0${i + 1}-01`, stages))).map((c) => [c.stages.map((s) => s.number).join(), c.outings.length]);
+    expect(numbers([1], [1, 2], [2, 3], [3, 4])).toEqual([['3,4', 1], ['2,3', 1], ['1,2', 2]]);
+    // one on the stage they share is told with the later of both
+    expect(numbers([1, 2], [2, 3], [2])).toEqual([['2,3', 2], ['1,2', 1]]);
+  });
+
+  it('have the stamps of their days, rather than those of their stages', () => {
+    const stamp = (name: string, stage: number, stampedOn: string | null) => ({ name, stage, stampedOn }) as TrailStamp;
+    const chapters = chaptersOf(way, [outing('a', '2026-01-01', [1, 2]), outing('b', '2026-02-01', [2, 3])]);
+    const got = stampsOf(chapters, [stamp('mill', 1, '2026-01-01'), stamp('shared', 2, '2026-02-01'), stamp('end of a stage nobody was on', 4, '2026-02-01'), stamp('ahead', 4, null)]);
+    expect(chapters.map((c) => got.get(c)!.map((s) => s.name))).toEqual([['shared', 'end of a stage nobody was on'], ['mill']]);
+  });
+
   it('are named after their stages', () => {
     const title = (...names: string[]) => titleOf({ stages: wayOf(names.map((name, i) => stage(i + 1, { name }))).stages, outings: [] });
     expect(title('Mill – Harbor')).toBe('Mill – Harbor');
@@ -87,6 +103,14 @@ describe('what comes next', () => {
     expect(next([stage(1), stage(2, DONE)], outing('a', '2026-01-01', [2]))).toBe(1);
     expect(next([stage(1), stage(2), stage(3)], outing('a', '2026-01-01', [2]))).toBe(2);
     expect(next([stage(1, DONE)], outing('a', '2026-01-01', [1]))).toBeNull();
+  });
+
+  it('goes on behind a part that was gone around', () => {
+    // points 100 meters apart
+    const fine = (...doneParts: { from: number; to: number }[]) => goesOnAt(wayOf([stage(1, { heights: Array.from({ length: 101 }, () => 100), doneParts })]).stages[0]);
+    expect(fine({ from: 0, to: 20 }, { from: 24, to: 60 })).toBe(6_000);
+    expect(fine({ from: 2, to: 60 })).toBe(6_000);
+    expect(fine({ from: 0, to: 20 }, { from: 31, to: 60 })).toBe(2_000);
   });
 
   it('goes on behind what was done from its beginning', () => {
@@ -131,7 +155,9 @@ describe('the words', () => {
     const [whole, late] = [wayOf([stage(1), stage(2)]), wayOf([stage(6), stage(7)])];
     expect(whereText(whole, spotAt(whole, 14_000))).toBe('km 14');
     expect(whereText(late, spotAt(late, 14_000))).toBe('km 4 of stage 7');
-    expect([endOf(whole), endOf(wayOf([stage(1, { name: 'Mill' })]))]).toEqual(['Place 3', null]);
+    // the end of a stage is not the start of the next
+    expect(whereText(late, { stage: late.stages[0], meters: 10_000 })).toBe('km 10 of stage 6');
+    expect([whole, wayOf([stage(1, { name: 'Mill' })]), wayOf([stage(1, { name: 'Mill – Owl Rock – Harbor' })])].map(endOf)).toEqual(['Place 3', null, 'Harbor']);
   });
 
   it('tell the numbers there are', () => {

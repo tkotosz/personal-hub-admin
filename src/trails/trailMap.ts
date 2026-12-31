@@ -5,14 +5,14 @@ import { button, element, photoPins, type PhotoOnMap } from '../trips/tripMap.ts
 import type { TrailStamp } from './api.ts';
 import { aheadParts, type StageOnWay } from './way.ts';
 
-/** What the page is about right now: a stage with all that is told together with it, an activity it asks about, or the whole trail. */
-export type Look = { what: 'stage'; number: number } | { what: 'asked'; id: string } | null;
+/** What the page is about right now: a chapter (by one of its outings), a stage that has none, an activity it asks about, or the whole trail. */
+export type Look = { what: 'chapter'; outing: string } | { what: 'stage'; number: number } | { what: 'asked'; id: string } | null;
 
 export type OnTrailMap = {
   color: string;
   stages: StageOnWay[];
   stamps: TrailStamp[];
-  chapters: { numbers: number[]; photos: PhotoOnMap[] }[];
+  chapters: { outings: string[]; numbers: number[]; photos: PhotoOnMap[] }[];
   /** Where the owner goes on; null on a finished trail and on one that was not begun. */
   here: Coordinate | null;
   asked: Map<string, Coordinate[][]>;
@@ -63,8 +63,8 @@ export function showTrail(container: HTMLElement, start: Start, { onStage, onPho
   let markers: Marker[] = [];
   const isStill = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const fit = { padding: start.padding as Required<PaddingOptions>, maxZoom: 13 };
-  const chapter = () => (look?.what === 'stage' ? content.chapters.find((c) => c.numbers.includes((look as { number: number }).number)) : undefined);
-  const litNumbers = (): number[] => (look?.what === 'stage' ? (chapter()?.numbers ?? [look.number]) : []);
+  const chapter = (now: Look) => (now?.what === 'chapter' ? content.chapters.find((c) => c.outings.includes(now.outing)) : undefined);
+  const litNumbers = (): number[] => (look?.what === 'stage' ? [look.number] : (chapter(look)?.numbers ?? []));
   const around = (): Coordinate[] => {
     const lit = litNumbers();
     const own = look?.what === 'asked' ? (content.asked.get(look.id) ?? []).flat() : content.stages.filter((s) => lit.includes(s.number)).flatMap((s) => s.line);
@@ -78,7 +78,7 @@ export function showTrail(container: HTMLElement, start: Start, { onStage, onPho
   function placeMarkers() {
     for (const m of markers) m.remove();
     markers = [];
-    const read = chapter();
+    const read = chapter(look);
     // the place where it goes on is not covered by a number
     const taken: { x: number; y: number }[] = content.here === null ? [] : [map!.project(content.here)];
     // the photos have the room of the numbers while a chapter is read

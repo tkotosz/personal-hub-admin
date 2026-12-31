@@ -417,7 +417,7 @@ one query brings a whole page. Both pages are outside the shell, so on a phone t
 - **Changes** bring back only what they change: words without the days, other photos or dates with the whole trip. `keep` of `useKept`
   puts them into the answer the page has.
 - **What lies over the page** (`src/ui/useOver.ts`: the photos, the forms) adds a step to the browser's history, so the phone's Back closes
-  it. The picker saves its choice however it is closed, and a day's words that were not saved are there when its form opens again.
+  it. The picker's choice is saved however it is closed (`onClosed`), and a day's words that were not saved are there when its form opens again.
 
 ### Trails
 
@@ -429,10 +429,11 @@ are done comes from the service.
   has points about 100 meters apart with a height each, so a point's number is its place in the stage (`way.ts`).
 - **The hub asks, the owner answers.** Activities that were on the trail are `asked` about, those that most likely were about it at the
   top and the others folded at the end. Only a yes makes one an outing. An answer brings back everything but the line.
-- **Chapters** (`chaptersOf`) are what is told together: a stage of several outings, or several stages of one. The latest is first.
+- **Chapters** (`chaptersOf`) are what is told together: a stage of several outings, or several stages of one. The latest is first. A
+  chapter has exactly the stages of one of its outings, so days that end in the middle of a stage don't join the whole trail into one.
 - **The heights** (`Strip.tsx`) of the whole trail are the way around the page, below the map on a phone and at the bottom of a wide
   screen. A stage without an outing has no chapter: the map goes there, and on a phone its row in the list comes into view.
-- **What the page is about** (`Look` in `trailMap.ts`) is one state: a stage, an activity that is asked about, or the whole trail.
+- **What the page is about** (`Look` in `trailMap.ts`) is one state: a chapter, a stage without one, an activity that is asked about, or the whole trail.
   Reading changes it; between the chapters the map stays with what was chosen there.
 - **The pace** (`paceOf`) draws on what was done so far, once the first outing is half a year ago.
 
