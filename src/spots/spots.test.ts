@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Spot, SpotReference } from './api.ts';
-import { aboutSpot, addressOf, changesOf, countryChoices, filtersOf, googleMapsLink, kindChoices, linksText, matching, matchingAround, referenceLabel, siteName } from './spots.ts';
+import { aboutSpot, addressOf, cardsIn, changesOf, countryChoices, filtersOf, googleMapsLink, kindChoices, linksText, matching, matchingAround, referenceLabel, siteName } from './spots.ts';
 
 const reference = (more: Partial<SpotReference> = {}): SpotReference => ({ id: 'r1', url: 'https://www.youtube.com/watch?v=made-up', title: 'A walk', site: 'youtube', addedAt: '2026-12-01T10:00:00Z', ...more });
 const spot = (id: string, more: Partial<Spot> = {}): Spot => ({
@@ -78,5 +78,21 @@ describe('the changes', () => {
   });
   it('take a note away with an empty text', () => {
     expect(changesOf(spot('falls', { note: 'Old' }), { ...form, removed: [] })).toEqual({ note: '' });
+  });
+});
+
+describe('the cards over the list', () => {
+  it('are counted from the view of the map the first was opened from', () => {
+    expect(cardsIn({ from: '/map/visit' })).toBe(1);
+    expect(cardsIn({ from: '/map' })).toBe(1);
+    expect(cardsIn({ from: '/map/routes' })).toBe(1);
+    expect(cardsIn({ from: '/map/visit', cards: 3 })).toBe(3);
+  });
+
+  it('are none when the first was opened from elsewhere', () => {
+    expect(cardsIn(null)).toBe(0);
+    expect(cardsIn({})).toBe(0);
+    expect(cardsIn({ from: '/search' })).toBe(0);
+    expect(cardsIn({ from: '/map/visit', cards: 0 }), 'and another from it').toBe(0);
   });
 });

@@ -1,6 +1,7 @@
 import { AttributionControl, Map as LiveMap, Popup, type GeoJSONSource, type MapGeoJSONFeature } from 'maplibre-gl';
 import { areasLayer } from './areas.ts';
 import { boundsOf, dress, firstName, STYLE } from './base.ts';
+import { sideOf } from './globe.ts';
 import { PIN_LAYERS, PIN_LINES, pinsLayer } from './pins.ts';
 import { routesLayer } from './routes.ts';
 import { SUMMIT_LAYERS, summitsLayer } from './summits.ts';
@@ -74,9 +75,14 @@ export function showHubMap(container: HTMLElement, start: Start, onTap: (tap: Ta
     covered = bottom;
     map.setPadding({ top: EDGE + 16, left: EDGE, right: EDGE, bottom: bottom + EDGE });
   };
-  const go = ({ points, maxZoom = CLOSEST }: Focus, view: View | undefined, duration: number) => {
-    if (view !== undefined) map.jumpTo(view);
-    else if (points.length > 0) map.fitBounds(boundsOf(points), { maxZoom, duration: isStill ? 0 : duration });
+  const globeZoom = () => (container.clientWidth > 700 ? 2.3 : 1.35);
+  const go = ({ points, maxZoom = CLOSEST }: Focus, view: View | undefined, wanted: number) => {
+    if (view !== undefined) return void map.jumpTo(view);
+    if (points.length === 0) return;
+    const duration = isStill ? 0 : wanted;
+    const side = sideOf(points);
+    if (side === null) map.fitBounds(boundsOf(points), { maxZoom, duration });
+    else map.easeTo({ center: side, zoom: globeZoom(), duration });
   };
   cover(start.covered);
   if (start.focus !== null && start.view === null) go(start.focus, undefined, 0);
@@ -152,7 +158,7 @@ export function showHubMap(container: HTMLElement, start: Start, onTap: (tap: Ta
   return {
     draw,
     go: (focus, view) => go(focus, view, 900),
-    goToGlobe: () => map.flyTo({ ...WORLD, zoom: container.clientWidth > 700 ? 2.3 : 1.35, duration: isStill ? 0 : 1800 }),
+    goToGlobe: () => map.flyTo({ ...WORLD, zoom: globeZoom(), duration: isStill ? 0 : 1800 }),
     cover,
     view: () => ({ center: map.getCenter().toArray(), zoom: map.getZoom() }),
     remove: () => map.remove(),

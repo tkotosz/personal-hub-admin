@@ -447,8 +447,7 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; margin:
 /* Summits: ten years or countries do not fit beside the map, and a mouse has no finger to push them along */
 @media (min-width: 900px) { .summits .chips { flex-wrap: wrap; } }
 
-/* Places to visit: the map over the list, on wide screens beside it */
-.spots { --spots-map: 340px; }
+/* Places to visit */
 .spots-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
 .spots-filters .chips { grid-column: 1 / -1; margin: 0; }
 .spot-sign { display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--kind); background: var(--kind); color: #0e0f11; vertical-align: middle; }
@@ -471,13 +470,6 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; margin:
 .spot-actions { margin-top: 16px; }
 .spot-actions .btn { min-height: 40px; }
 .taken { opacity: .5; text-decoration: line-through; }
-@media (min-width: 1000px) {
-  .spots { --spots-map: calc(100vh - 250px); display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; align-items: start; }
-  .spots-map { position: sticky; top: 60px; }
-  .spots-map .track-map { margin-top: 0; }
-  .spots-filters { grid-template-columns: 1fr 200px 200px; align-items: center; }
-  .spots-filters .chips { grid-column: auto; }
-}
 .countries { margin-top: 8px; min-height: 40vh; }
 
 /* Trips: the list, and the forms of a trip (the page of one has styles of its own, src/trips/trip.css) */
