@@ -1,20 +1,21 @@
 // Summits: the view of them on the one map with its list, an opened summit, and the summits of an activity.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { openApp, openMap, tapMap, TILES, WIDE } from './app.mjs';
+import { openApp, openMap, recordMutations, tapMap, TILES, WIDE } from './app.mjs';
 
 const THIS_YEAR = new Date().getUTCFullYear();
 
 test('summits: by the first visit, the height and the visits, and the new ones of a year', async (t) => {
   const page = await openApp(t, { path: '/map/summits' });
-  await page.getByText('4 reached, 7 visits').waitFor();
+  await page.getByText('5 reached, 8 visits').waitFor();
   const names = page.getByRole('region', { name: 'Every summit' }).locator('.r .t > b');
   assert.equal(await names.first().textContent(), 'Lantern Rock');
 
   await page.getByRole('button', { name: 'Highest' }).click();
   await page.waitForURL(/\?order=highest$/);
-  assert.deepEqual(await names.allTextContents(), ['Copper Top', 'Millstone Saddle', 'Kettle Hill', 'Lantern Rock']);
+  assert.deepEqual(await names.allTextContents(), ['Copper Top', 'Millstone Saddle', 'Foggy Notch', 'Kettle Hill', 'Lantern Rock']);
   await page.getByText('612 m · pass · 2 visits').waitFor();
+  await page.getByText('540 m · pass · 1 visit, by photo').waitFor();
 
   await page.getByRole('button', { name: 'Most visited' }).click();
   await page.waitForURL(/\?order=visits$/);
@@ -26,16 +27,39 @@ test('summits: by the first visit, the height and the visits, and the new ones o
   await page.getByRole('link', { name: 'OpenStreetMap contributors' }).waitFor();
 });
 
-test('summits: a summit shows its visits, and a visit opens its activity', async (t) => {
+test('summits: a summit shows its days with their photos, and an activity of a day opens', async (t) => {
   const page = await openApp(t, { path: '/map/summits' });
   await page.getByRole('link', { name: /^Millstone Saddle/ }).click();
   await page.waitForURL(/\/summits\?summit=node%2F3$/);
   await page.getByRole('heading', { name: 'Millstone Saddle' }).waitFor();
-  const visits = page.getByRole('region', { name: 'Visits' }).locator('.r');
-  assert.equal(await visits.count(), 2);
-  await visits.last().getByText('first time').waitFor();
-  await visits.first().click();
+  const days = page.getByRole('region', { name: 'Days' }).getByRole('article');
+  await days.nth(1).waitFor();
+  assert.equal(await days.count(), 2);
+  await days.first().locator('.photos img').nth(1).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'I was not there' }).count(), 0, 'an activity was there');
+  await days.first().getByRole('link').first().click();
   await page.waitForURL(/\/activities\?activity=a1$/);
+});
+
+test('summits: one only a photo says the owner was on, and they were not', async (t) => {
+  const page = await openApp(t, { path: '/map/summits', session: 'summits-denied' });
+  const sent = recordMutations(page);
+  await page.getByRole('link', { name: /^Foggy Notch/ }).click();
+  await page.getByText('540 m · pass · 1 visit, by photo').waitFor();
+  await page.getByRole('region', { name: 'Days' }).getByRole('article').waitFor();
+  await page.getByRole('button', { name: 'I was not there' }).press('Enter');
+  await page.getByText('540 m · pass · not reached yet').waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Take it back', 'the focus stays');
+  await page.getByText('You said you were not there, so its photos do not count.').waitFor();
+
+  await page.getByRole('link', { name: 'Summits' }).last().click();
+  await page.getByText('4 reached, 7 visits').waitFor();
+  assert.equal(await page.getByRole('region', { name: 'Every summit' }).locator('.r').count(), 4);
+  await page.getByText('1 summit you said you were not on').click();
+  await page.getByRole('link', { name: /^Foggy Notch/ }).click();
+  await page.getByRole('button', { name: 'Take it back' }).click();
+  await page.getByText('540 m · pass · 1 visit, by photo').waitFor();
+  assert.deepEqual(sent.map(({ variables }) => variables), [{ id: 'node/5', ignore: true }, { id: 'node/5', ignore: false }]);
 });
 
 test("summits: a country's peaks, those still to reach by height, and one opened", async (t) => {
@@ -64,12 +88,12 @@ test("summits: a country's peaks, those still to reach by height, and one opened
   await page.waitForURL(/country=HU&height=700$/);
   await page.getByRole('button', { name: 'Reached' }).click();
   await page.waitForURL(/\/summits$/);
-  await page.getByText('4 reached, 7 visits').waitFor();
+  await page.getByText('5 reached, 8 visits').waitFor();
 });
 
 test('summits: a reached and an unreached peak open from their own address, a country without peaks says so', async (t) => {
   const page = await openApp(t, { path: '/map/summits?country=HU&summit=node%2F1' });
-  await page.getByRole('region', { name: 'Visits' }).waitFor();
+  await page.getByRole('region', { name: 'Days' }).waitFor();
   await page.goto(new URL('/map/summits?country=HU&summit=node%2F104', page.url()).href);
   await page.getByRole('heading', { name: 'Ember Rock' }).waitFor();
   await page.goto(new URL('/map/summits?country=HU&summit=node%2F9', page.url()).href);
@@ -82,7 +106,7 @@ test("summits: a country's peaks that can't be loaded say so, and the choice of 
   const page = await openApp(t, { path: '/map/summits?country=HU', fail: ['Peaks'] });
   await page.getByRole('button', { name: 'Retry' }).waitFor();
   await page.getByRole('button', { name: 'Reached' }).click();
-  await page.getByText('4 reached, 7 visits').waitFor();
+  await page.getByText('5 reached, 8 visits').waitFor();
 });
 
 test('summits: a tap on the map opens the summit, and without the map the list still works', async (t) => {
@@ -95,7 +119,7 @@ test('summits: a tap on the map opens the summit, and without the map the list s
   await without.context().route(TILES, (route) => route.fulfill({ status: 404 }));
   await without.goto(new URL('/map/summits', without.url()).href);
   await without.getByText("The map can't be shown now.").waitFor();
-  assert.equal(await without.getByRole('region', { name: 'Every summit' }).locator('.r').count(), 4);
+  assert.equal(await without.getByRole('region', { name: 'Every summit' }).locator('.r').count(), 5);
 });
 
 test('summits: the others of the list stay on the map around an opened one, and back finds the map as it was left', async (t) => {
@@ -127,7 +151,7 @@ test("summits: a tap on a country's peak keeps the country and the height, and c
   // Copper Top is the farthest south and west of them
   const { width, height } = await openMap(page);
   await tapMap(page, [0.5 - (0.484 * (height - 96)) / width, 1 - 40 / height], /\?country=HU&height=1100&summit=node%2F4$/);
-  await page.getByRole('region', { name: 'Visits' }).waitFor();
+  await page.getByRole('region', { name: 'Days' }).waitFor();
 
   await page.getByRole('link', { name: 'Hungary' }).click();
   await page.getByRole('button', { name: 'Any height' }).click();

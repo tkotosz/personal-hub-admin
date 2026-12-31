@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { asPeak, countryName, countryPath, heightSteps, inOrder, newPerYear, ofHeight, stillToReach, summitPath, withPeak, type Peak, type VisitedSummit } from './api.ts';
+import { asPeak, countryName, countryPath, heightSteps, inOrder, newPerYear, ofHeight, stillToReach, summitPath, withPeak, withSummit, type Peak, type VisitedSummit } from './api.ts';
 
-const summit = (id: string, elevationMeters: number | null, visitCount: number, firstVisitAt: string): VisitedSummit => ({
-  id, kind: 'PEAK', name: id, elevationMeters, latitude: 47, longitude: 19, visitCount, firstVisitAt, lastVisitAt: firstVisitAt, visits: [],
+const summit = (id: string, elevationMeters: number | null, dayCount: number, firstDay: string): VisitedSummit => ({
+  id, kind: 'PEAK', name: id, elevationMeters, latitude: 47, longitude: 19, dayCount, activityCount: dayCount, firstDay, ignoresPhotos: false,
 });
 const SUMMITS = [
-  summit('low', 210, 3, '2025-05-01T10:00:00Z'),
-  summit('unknown', null, 3, '2026-02-01T10:00:00Z'),
-  summit('high', 940, 1, '2026-01-10T10:00:00Z'),
+  summit('low', 210, 3, '2025-05-01'),
+  summit('unknown', null, 3, '2026-02-01'),
+  summit('high', 940, 1, '2026-01-10'),
 ];
 const ids = (summits: VisitedSummit[]) => summits.map((s) => s.id);
 
@@ -21,6 +21,14 @@ describe('summits', () => {
   it('are counted by the year they were new in', () => {
     expect(newPerYear(SUMMITS)).toEqual([{ year: 2026, count: 2 }, { year: 2025, count: 1 }]);
     expect(newPerYear([])).toEqual([]);
+  });
+
+  it('move to those the owner was not on, and back', () => {
+    const all = { summits: SUMMITS, denied: [], summitsStatus: { countries: [], activitiesWithoutPeaksAround: [] } };
+    const denied = withSummit(all, { ...SUMMITS[2], firstDay: null, ignoresPhotos: true });
+    expect([ids(denied.summits), denied.denied.map((s) => s.id)]).toEqual([['low', 'unknown'], ['high']]);
+    const back = withSummit(denied, SUMMITS[2]);
+    expect([ids(back.summits), back.denied]).toEqual([['low', 'unknown', 'high'], []]);
   });
 
   it("keep the slash of OpenStreetMap's id out of the address", () => {

@@ -1,7 +1,7 @@
-import { graphql } from '../api.ts';
+import { graphql, type UserError } from '../api.ts';
 import { MAP_PATHS } from '../mapPage/addresses.ts';
 
-/** A named peak or pass the owner reached, from the activities service (OpenStreetMap's data). */
+/** A named peak or pass the owner reached, from the service explore (OpenStreetMap's data). */
 export type Summit = {
   /** OpenStreetMap's, such as `node/123`. */
   id: string;
@@ -12,9 +12,14 @@ export type Summit = {
   longitude: number;
 };
 
-export type Visit = { activity: { id: string; name: string; sport: string }; reachedAt: string; isFirst: boolean };
+/** A summit an activity or a photo reached. A visit is a day there, such as `2026-05-01`. */
+export type VisitedSummit = Summit & { dayCount: number; activityCount: number; firstDay: string; ignoresPhotos: boolean };
 
-export type VisitedSummit = Summit & { visitCount: number; firstVisitAt: string; lastVisitAt: string; visits: Visit[] };
+/** One only photos reached, and the owner said that they were not there. */
+export type DeniedSummit = Omit<VisitedSummit, 'firstDay'> & { firstDay: null };
+
+/** No activity went there: only the position of a photo says so. */
+export const isByPhoto = (summit: Pick<VisitedSummit, 'activityCount'>): boolean => summit.activityCount === 0;
 
 /** A summit as an activity reached it. */
 export type ReachedSummit = { summit: Summit; reachedAt: string; isFirst: boolean };
@@ -23,7 +28,7 @@ export type ReachedSummit = { summit: Summit; reachedAt: string; isFirst: boolea
 export type Peak = Omit<Summit, 'kind'> & { isReached: boolean };
 
 /** A reached summit among a country's peaks. */
-export const asPeak = ({ id, name, elevationMeters, latitude, longitude }: VisitedSummit): Peak => ({ id, name, elevationMeters, latitude, longitude, isReached: true });
+export const asPeak = ({ id, name, elevationMeters, latitude, longitude }: Summit): Peak => ({ id, name, elevationMeters, latitude, longitude, isReached: true });
 
 /** The peaks and the opened one, which may be of another year or lower. The same list when it is among them, or the map would draw it again. */
 export const withPeak = (peaks: Peak[], opened: Peak | undefined): Peak[] => (opened === undefined || peaks.some((p) => p.id === opened.id) ? peaks : [...peaks, opened]);
@@ -37,15 +42,42 @@ const SUMMIT = 'id kind name elevationMeters latitude longitude';
 /** What an activity's `summits` are asked for. */
 export const REACHED = `summit { ${SUMMIT} } reachedAt isFirst`;
 
-/** Every summit reached, the newest first, and what the hub knows of the map's peaks. */
-export async function loadSummits(token: string): Promise<{ summits: VisitedSummit[]; summitsStatus: SummitsStatus }> {
-  return graphql(
+export type Summits = { summits: VisitedSummit[]; denied: DeniedSummit[]; summitsStatus: SummitsStatus };
+
+const EXPLORED = `${SUMMIT} dayCount activityCount firstDay ignoresPhotos`;
+const isReached = (summit: VisitedSummit | DeniedSummit): summit is VisitedSummit => summit.firstDay !== null;
+
+/** With what became of one of them. */
+export const withSummit = ({ summits, denied, summitsStatus }: Summits, one: VisitedSummit | DeniedSummit): Summits => {
+  const others = [...summits, ...denied].filter((s) => s.id !== one.id);
+  const all = [...others, one];
+  return { summits: all.filter(isReached), denied: all.filter((s) => !isReached(s)), summitsStatus };
+};
+
+/** Every summit reached, the newest first; those the owner said they were not on; and what the hub knows of the map's peaks. */
+export async function loadSummits(token: string): Promise<Summits> {
+  const { exploreSummits, summitsStatus } = await graphql<{ exploreSummits: (VisitedSummit | DeniedSummit)[]; summitsStatus: SummitsStatus }>(
     token,
     `query Summits {
-      summits { ${SUMMIT} visitCount firstVisitAt lastVisitAt visits { activity { id name sport } reachedAt isFirst } }
+      exploreSummits { ${EXPLORED} }
       summitsStatus { countries { country peaks refreshedAt } activitiesWithoutPeaksAround { id name startedAt } }
     }`,
   );
+  return {
+    summits: exploreSummits.filter(isReached),
+    denied: exploreSummits.filter((s) => !isReached(s)),
+    summitsStatus,
+  };
+}
+
+/** Says that the owner was not there, so the summit's photos do not count, or takes it back. */
+export async function ignorePhotos(token: string, id: string, ignore: boolean): Promise<{ summit: VisitedSummit | DeniedSummit | null; userErrors: UserError[] }> {
+  const data = await graphql<{ ignoreSummitPhotos: { summit: VisitedSummit | DeniedSummit | null; userErrors: UserError[] } }>(
+    token,
+    `mutation IgnoreSummitPhotos($id: ID!, $ignore: Boolean!) { ignoreSummitPhotos(id: $id, ignore: $ignore) { summit { ${EXPLORED} } userErrors { path code message } } }`,
+    { id, ignore },
+  );
+  return data.ignoreSummitPhotos;
 }
 
 /** Every named peak of a country; passes are not among them. */
@@ -80,17 +112,17 @@ export type Order = 'newest' | 'highest' | 'visits';
 
 /** The summits in the order asked for; those of unknown height last among the highest. */
 export function inOrder(summits: VisitedSummit[], order: Order): VisitedSummit[] {
-  const newest = (a: VisitedSummit, b: VisitedSummit) => Date.parse(b.firstVisitAt) - Date.parse(a.firstVisitAt);
+  const newest = (a: VisitedSummit, b: VisitedSummit) => b.firstDay.localeCompare(a.firstDay);
   const by = {
     newest,
     highest: (a: VisitedSummit, b: VisitedSummit) => (b.elevationMeters ?? -Infinity) - (a.elevationMeters ?? -Infinity) || newest(a, b),
-    visits: (a: VisitedSummit, b: VisitedSummit) => b.visitCount - a.visitCount || newest(a, b),
+    visits: (a: VisitedSummit, b: VisitedSummit) => b.dayCount - a.dayCount || newest(a, b),
   };
   return [...summits].sort(by[order]);
 }
 
-/** The year a summit was reached first, in the browser's time zone. */
-export const yearOf = (summit: Pick<VisitedSummit, 'firstVisitAt'>): number => new Date(summit.firstVisitAt).getFullYear();
+/** The year a summit was reached first. */
+export const yearOf = (summit: Pick<VisitedSummit, 'firstDay'>): number => Number(summit.firstDay.slice(0, 4));
 
 /** How many summits were new in each year that had any, the latest year first. */
 export function newPerYear(summits: VisitedSummit[]): { year: number; count: number }[] {

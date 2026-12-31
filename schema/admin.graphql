@@ -52,7 +52,7 @@ type Activity {
   """
   file: File
   """
-  The recorded points, read from the original file; at most maxPoints, evenly spread. Null when there is no file.
+  The recorded points, read from the original file; at most maxPoints (60,000 at the most), evenly spread. Null when there is no file.
   """
   track(maxPoints: Int = 2000): Track
   """
@@ -60,11 +60,11 @@ type Activity {
   """
   pendingTitlePushes: [PendingTitlePush!]!
   """
-  The peaks and passes its track came within 70 meters of (100 at the height of the summit), in the order reached; none for virtual rides and skiing.
+  The peaks and passes it reached: it came within 70 meters of them, or within 100 at the height of the summit. In that order; none for virtual rides, and until it was looked up, as its towns.
   """
   summits: [ActivitySummit!]!
   """
-  The towns and villages it reached: its track came within a kilometer of their center, inside the official border. In that order; none for virtual rides and skiing.
+  The towns and villages it reached: it came within a kilometer of their center, inside the official border. In that order; none for virtual rides, and until it was looked up, some minutes after it came in.
   """
   towns: [ActivityTown!]!
   """
@@ -267,6 +267,9 @@ type Peak {
   elevationMeters: Int
   latitude: Float!
   longitude: Float!
+  """
+  Whether an activity or a photo reached it, as an ExploreSummit.
+  """
   isReached: Boolean!
 }
 
@@ -296,6 +299,9 @@ type SummitVisit {
   How close the track came, meters.
   """
   distanceMeters: Float!
+  """
+  Whether no activity had reached it before.
+  """
   isFirst: Boolean!
 }
 
@@ -659,6 +665,19 @@ type Query {
   One town, visited or not; null when there is none with this id.
   """
   exploreTown(id: ID!, filter: ExploreFilterInput): ExploreTown
+  """
+  Every summit the owner was on, by an activity or a photo: the one reached first most recently at the top, those not
+  reached because their photos do not count at the end. The summits of activities only are `summits`.
+  """
+  exploreSummits: [ExploreSummit!]!
+  """
+  One of them; null when no activity and no photo ever reached it.
+  """
+  exploreSummit(id: ID!): ExploreSummit
+  """
+  The towns and summits these activities reached; without `ids`, every activity.
+  """
+  placesReached(ids: [ID!]): PlacesReached!
   exploreStatus: ExploreStatus!
   """
   The places the owner wants to visit, the one saved last first. `been`: false for those still to visit, true for the
@@ -1387,6 +1406,10 @@ type Mutation {
   Takes back what was said by hand.
   """
   unmarkExplored(place: ID!): ExploreMarkPayload!
+  """
+  Says that the owner was not on a summit their photos put them on: its photos do not count. With `ignore` false they count again.
+  """
+  ignoreSummitPhotos(id: ID!, ignore: Boolean! = true): ExploreSummitPayload!
   saveSpot(input: SaveSpotInput!): SaveSpotPayload!
   changeSpot(input: ChangeSpotInput!): SpotPayload!
   """
@@ -3515,6 +3538,35 @@ type ExploreMark {
 }
 
 """
+The towns and summits activities reached, for a service that needs those of many at once.
+"""
+type PlacesReached {
+  """
+  False while the activities are looked up again because a border or a peak changed: until then what is new may seem new that is not. Also until the towns and peaks of each country in the settings were read once.
+  """
+  isCurrent: Boolean!
+  """
+  Each activity that was looked up. One that is not here was not looked up yet, which is not the same as having reached nothing.
+  """
+  activities: [ActivityPlacesReached!]!
+}
+
+type ActivityPlacesReached {
+  """
+  The activity's.
+  """
+  id: ID!
+  """
+  In the order it went inside their borders.
+  """
+  towns: [ActivityTown!]!
+  """
+  In the order it reached them.
+  """
+  summits: [ActivitySummit!]!
+}
+
+"""
 A day the owner was at a place.
 """
 type ExploreDay {
@@ -3523,7 +3575,7 @@ type ExploreDay {
   """
   day: String!
   """
-  Null in place of one that was deleted within the last hour: this service has not noticed yet.
+  Null in place of one that was deleted within the last minutes: this service has not noticed yet.
   """
   activities: [Activity]!
   photoCount: Int!
@@ -3672,6 +3724,56 @@ type ExploreTown {
 }
 
 """
+A named peak or pass an activity or a photo reached. A photo reached it when it was taken within 70 meters. The data is
+from OpenStreetMap (ODbL): whoever shows it names '© OpenStreetMap contributors'.
+"""
+type ExploreSummit {
+  """
+  OpenStreetMap's id of it, e.g. node/123.
+  """
+  id: ID!
+  kind: SummitKind!
+  name: String!
+  """
+  Meters above sea level; null when OpenStreetMap does not say.
+  """
+  elevationMeters: Int
+  latitude: Float!
+  longitude: Float!
+  """
+  False when only photos reached it, and they do not count.
+  """
+  reached: Boolean!
+  """
+  The owner said that they were not there, so its photos do not count: they are in none of the numbers and days.
+  """
+  ignoresPhotos: Boolean!
+  dayCount: Int!
+  activityCount: Int!
+  photoCount: Int!
+  """
+  Such as 2026-05-01; null when it was not reached.
+  """
+  firstDay: String
+  lastDay: String
+  """
+  The days it was reached, the latest first.
+  """
+  days(first: Int! = 50, offset: Int! = 0): ExploreDayConnection!
+}
+
+type ExploreSummitPayload {
+  """
+  Null when nothing changed.
+  """
+  summit: ExploreSummit
+  """
+  The code NOT_FOUND when no activity and no photo ever reached such a summit.
+  """
+  userErrors: [UserError!]!
+}
+
+"""
 How many activities of a sport were somewhere.
 """
 type ExploreSport {
@@ -3702,6 +3804,10 @@ type ExploreStatus {
   The countries whose towns are still to be read, by name: until then they have no numbers of towns.
   """
   waitingForTowns: [String!]!
+  """
+  The countries whose summits are still to be read, by name: until then none was reached there.
+  """
+  waitingForSummits: [String!]!
   """
   What went wrong the last time something was read; null when all went well.
   """
@@ -7067,7 +7173,7 @@ type TripDay {
   """
   endsAt: DateTime!
   """
-  What the owner called it, else the name of its longest activity. Null for a day without either.
+  What the owner called it, else the name of its longest activity: the one that went the farthest. Null for a day without either.
   """
   title: String
   """

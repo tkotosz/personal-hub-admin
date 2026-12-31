@@ -6,7 +6,7 @@ export type LayerId = Exclude<ViewId, 'all'>;
 export const LAYERS: { id: LayerId; label: string; field: string }[] = [
   { id: 'places', label: 'Places you were', field: 'exploreCountries' },
   { id: 'routes', label: 'Routes', field: 'activityOverview' },
-  { id: 'summits', label: 'Summits', field: 'summits' },
+  { id: 'summits', label: 'Summits', field: 'exploreSummits' },
   { id: 'visit', label: 'Places to visit', field: 'spots' },
 ];
 

@@ -30,7 +30,7 @@ export function Everything({ navigate }: { navigate: (to: string) => void }) {
   useOnMap(OWN, focus);
 
   const newTowns = useMemo(() => inOrder(towns?.filter((t) => t.visited && t.firstDay !== null) ?? [], 'newest').slice(0, NEWEST), [towns]);
-  const newSummits = useMemo(() => summits?.toSorted((a, b) => Date.parse(b.firstVisitAt) - Date.parse(a.firstVisitAt)).slice(0, NEWEST) ?? [], [summits]);
+  const newSummits = useMemo(() => summits?.toSorted((a, b) => b.firstDay.localeCompare(a.firstDay)).slice(0, NEWEST) ?? [], [summits]);
   const numbers: [string, number | undefined, string][] = [
     ['countries', countries?.length, WORLD_PATH],
     ['towns', towns?.filter((t) => t.visited).length, townsAddress(NO_FILTERS)],
@@ -69,7 +69,7 @@ export function Everything({ navigate }: { navigate: (to: string) => void }) {
           </List>
           <List label="Newest summits" isEmpty={newSummits.length === 0}>
             {newSummits.map((s) => (
-              <Line key={s.id} name={s.name} about={s.elevationMeters === null ? undefined : `${count(s.elevationMeters)} m`} end={new Date(s.firstVisitAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })} to={summitPath(s.id)} navigate={navigate} />
+              <Line key={s.id} name={s.name} about={s.elevationMeters === null ? undefined : `${count(s.elevationMeters)} m`} end={dayText(s.firstDay)} to={summitPath(s.id)} navigate={navigate} />
             ))}
           </List>
         </>

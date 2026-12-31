@@ -25,7 +25,7 @@ const VIEWS: { id: ViewId; label: string; field: string | null }[] = [
   { id: 'all', label: 'Everything', field: null },
   { id: 'places', label: 'Places', field: 'exploreCountries' },
   { id: 'routes', label: 'Routes', field: 'activityOverview' },
-  { id: 'summits', label: 'Summits', field: 'summits' },
+  { id: 'summits', label: 'Summits', field: 'exploreSummits' },
   { id: 'visit', label: 'To visit', field: 'spots' },
 ];
 

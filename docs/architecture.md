@@ -276,7 +276,9 @@ a list beside the map from 900 px, and in a sheet over its lower part on a phone
 
 ## Summits
 
-`/map/summits` shows the summits the activities reached; `?country=<code>` every peak of a country, the reached ones as green
+`/map/summits` shows the summits the activities and the photos reached, from the service explore, and an opened one its days as a
+town does. One only photos reached is "by photo": with "I was not there" its photos do not count, and it moves to a closed list at
+the end of the page, where that can be taken back. `?country=<code>` shows every peak of a country, the reached ones as green
 triangles and the others gray, `&height=<meters>` those of at least that height. A country can have tens of thousands: it is
 loaded when it is chosen, and the map draws the highest of those that would overlap (`src/map/summits.ts`). From far away it is given
 only the highest of each part of the country: MapLibre can't draw more than 32,767 in one tile.
