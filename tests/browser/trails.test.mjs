@@ -58,6 +58,11 @@ test('a trail on a phone: the map and the heights stay, follow the stage that is
   assert.deepEqual(await page.locator('.trail-facts > div').allTextContents(), ['6of 10 stamps', '1 875meters up', '1summit', '3new towns']);
   assert.deepEqual(await page.locator('.trail-chapter h2').allTextContents(), ['Old Mill – Three Geese', 'Three Geese – Fernhollow – Quince', 'Quince – Kettle Hill']);
   assert.deepEqual(await lit(page), [], 'the whole trail first');
+  const pieces = await page.locator('.trail-stages > span').evaluateAll((all) => all.map((one) => {
+    const done = [...one.children].reduce((sum, part) => sum + part.getBoundingClientRect().width, 0) / one.getBoundingClientRect().width;
+    return done === 0 ? 'ahead' : done > 0.99 ? 'done' : 'begun';
+  }));
+  assert.deepEqual(pieces, ['done', 'done', 'done', 'begun', 'ahead', 'ahead']);
   await chapter(page, 'Stages 2 and 3').getByText('37 km, 890 m up. 8 March 2026').waitFor();
   await outing(page, 'Two stages in a day').getByText('New towns: Fernhollow and Quince').waitFor();
   await outing(page, 'Two stages in a day').getByText('Owl Rock (548 m)').waitFor();

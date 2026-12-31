@@ -435,6 +435,7 @@ are done comes from the service.
 - **Chapters** (`chaptersOf`) are what is told together: a stage of several outings, or several stages of one. They stand in the
   order of the trail's stages, whenever they were done. A chapter has exactly the stages of one of its outings, so days that end in
   the middle of a stage don't join the whole trail into one.
+- **The bar** below the percentage has a piece for each stage, as long as the stage is, filled where it is done.
 - **The heights** (`Strip.tsx`) of the whole trail are the way around the page, below the map on a phone and at the bottom of a wide
   screen. A stage without an outing has no chapter: the map goes there, and on a phone its row in the list comes into view.
 - **What the page is about** (`Look` in `trailMap.ts`) is one state: a chapter, a stage without one, an activity that is asked about, or the whole trail.
