@@ -54,9 +54,9 @@ describe('the way', () => {
 describe('the chapters', () => {
   const way = wayOf([stage(1), stage(2), stage(3), stage(4)]);
 
-  it('join a stage of several outings and the stages of one, the latest first', () => {
+  it('join a stage of several outings and the stages of one, in the order of the stages', () => {
     const chapters = chaptersOf(way, [outing('a', '2026-01-01', [3]), outing('b', '2026-02-01', [1]), outing('c', '2026-03-01', [1, 2]), outing('d', '2026-04-01', [])]);
-    expect(chapters.map((c) => [c.stages.map((s) => s.number), c.outings.map((o) => o.activity.id)])).toEqual([[[], ['d']], [[1, 2], ['b', 'c']], [[3], ['a']]]);
+    expect(chapters.map((c) => [c.stages.map((s) => s.number), c.outings.map((o) => o.activity.id)])).toEqual([[[1, 2], ['b', 'c']], [[3], ['a']], [[], ['d']]]);
   });
 
   it('join two that a later outing brings together', () => {
@@ -66,16 +66,18 @@ describe('the chapters', () => {
 
   it('stay apart when each outing ends in the middle of a stage, and share it', () => {
     const numbers = (...outings: number[][]) => chaptersOf(way, outings.map((stages, i) => outing(`o${i}`, `2026-0${i + 1}-01`, stages))).map((c) => [c.stages.map((s) => s.number).join(), c.outings.length]);
-    expect(numbers([1], [1, 2], [2, 3], [3, 4])).toEqual([['3,4', 1], ['2,3', 1], ['1,2', 2]]);
+    expect(numbers([1], [1, 2], [2, 3], [3, 4])).toEqual([['1,2', 2], ['2,3', 1], ['3,4', 1]]);
     // one on the stage they share is told with the later of both
-    expect(numbers([1, 2], [2, 3], [2])).toEqual([['2,3', 2], ['1,2', 1]]);
+    expect(numbers([1, 2], [2, 3], [2])).toEqual([['1,2', 1], ['2,3', 2]]);
+    // two that begin on the same stage: the shorter one first
+    expect(numbers([1, 2, 4], [1, 3])).toEqual([['1,3', 1], ['1,2,4', 1]]);
   });
 
   it('have the stamps of their days, rather than those of their stages', () => {
     const stamp = (name: string, stage: number, stampedOn: string | null) => ({ name, stage, stampedOn }) as TrailStamp;
     const chapters = chaptersOf(way, [outing('a', '2026-01-01', [1, 2]), outing('b', '2026-02-01', [2, 3])]);
     const got = stampsOf(chapters, [stamp('mill', 1, '2026-01-01'), stamp('shared', 2, '2026-02-01'), stamp('end of a stage nobody was on', 4, '2026-02-01'), stamp('ahead', 4, null)]);
-    expect(chapters.map((c) => got.get(c)!.map((s) => s.name))).toEqual([['shared', 'end of a stage nobody was on'], ['mill']]);
+    expect(chapters.map((c) => got.get(c)!.map((s) => s.name))).toEqual([['mill'], ['shared', 'end of a stage nobody was on']]);
   });
 
   it('are named after their stages', () => {
