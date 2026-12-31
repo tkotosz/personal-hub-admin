@@ -22,6 +22,12 @@ export type ReachedSummit = { summit: Summit; reachedAt: string; isFirst: boolea
 /** A named peak of a country, reached or not. */
 export type Peak = Omit<Summit, 'kind'> & { isReached: boolean };
 
+/** A reached summit among a country's peaks. */
+export const asPeak = ({ id, name, elevationMeters, latitude, longitude }: VisitedSummit): Peak => ({ id, name, elevationMeters, latitude, longitude, isReached: true });
+
+/** The peaks and the opened one, which may be of another year or lower. The same list when it is among them, or the map would draw it again. */
+export const withPeak = (peaks: Peak[], opened: Peak | undefined): Peak[] => (opened === undefined || peaks.some((p) => p.id === opened.id) ? peaks : [...peaks, opened]);
+
 export type SummitsStatus = {
   countries: { country: string; peaks: number; refreshedAt: string }[];
   activitiesWithoutPeaksAround: { id: string; name: string; startedAt: string }[];
@@ -93,7 +99,8 @@ export function newPerYear(summits: VisitedSummit[]): { year: number; count: num
   return [...counts].map(([year, count]) => ({ year, count })).sort((a, b) => b.year - a.year);
 }
 
-export const summitPath = (id: string): string => `${MAP_PATHS.summits}?summit=${encodeURIComponent(id)}`;
+/** A reached summit opened, from the list of those new in the `year`: they stay on the map. */
+export const summitPath = (id: string, year: number | null = null): string => `${MAP_PATHS.summits}?summit=${encodeURIComponent(id)}${year === null ? '' : `&year=${year}`}`;
 
 /** The page of a country's peaks, of at least a height, and one of them opened. */
 export function countryPath(country: string, height: number | null = null, summit: string | null = null): string {
