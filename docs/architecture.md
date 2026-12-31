@@ -277,7 +277,8 @@ a list beside the map from 900 px, and in a sheet over its lower part on a phone
 
 `/map/summits` shows the summits the activities reached; `?country=<code>` every peak of a country, the reached ones as green
 triangles and the others gray, `&height=<meters>` those of at least that height. A country can have tens of thousands: it is
-loaded when it is chosen, and the map draws the highest of those that would overlap (`src/map/summits.ts`).
+loaded when it is chosen, and the map draws the highest of those that would overlap (`src/map/summits.ts`). From far away it is given
+only the highest of each part of the country: MapLibre can't draw more than 32,767 in one tile.
 
 ## Activities: the cards, the list and the map of the routes
 
@@ -291,7 +292,7 @@ loaded when it is chosen, and the map draws the highest of those that would over
   link to a period (`?from=YYYY-MM-DD`). A place is not: the address only says there is one (`near=start`), and the
   place itself stays in the browser's session, because the proxy logs addresses and a start is often a home.
 - **The map** draws the routes see-through, so a road gone often is brighter. A tap lists the activities under the finger, which are
-  then in the address (`?picked=<ids>`). Virtual rides are left out until their sport is picked: nobody was on their roads.
+  then in the address (`?picked=<ids>`, at most a hundred, as nginx refuses a long address). Virtual rides are left out until their sport is picked: nobody was on their roads.
 - **Cards or a list** (`ActivityCards.tsx`): cards at first, for looking back; the compact list is for finding one. The device
   keeps the choice (`localStorage`). A card has its name and numbers at once. Its route, weather, place (the first town it reached), firsts and
   photos are asked for ten cards at a time, when one of them comes near the screen (`cardDetails.ts`), and kept while the app is

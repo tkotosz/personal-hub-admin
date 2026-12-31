@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { Focus, OnMap } from '../map/types.ts';
+import { MOST_PICKED } from '../mapPage/addresses.ts';
 import { useOnMap } from '../mapPage/onMap.ts';
 import type { PageProps } from '../shell/Shell.tsx';
 import { count, km, sportName } from '../ui/format.ts';
@@ -48,7 +49,7 @@ export function RoutesPage({ token, path, search, navigate, onSessionExpired }: 
       if (isPicking) pick([]);
       return;
     }
-    const ids = shown.filter((a) => tap.ids.includes(a.id)).map((a) => a.id);
+    const ids = shown.filter((a) => tap.ids.includes(a.id)).map((a) => a.id).slice(0, MOST_PICKED);
     if (ids.join() !== picked.map((a) => a.id).join()) pick(ids);
   });
 
@@ -64,7 +65,7 @@ export function RoutesPage({ token, path, search, navigate, onSessionExpired }: 
       {!isLoaded && error === null && <p className="muted empty">Loading the routes…</p>}
       {isLoaded && isPicking && (
         <div className="routes-picked">
-          {picked.length === 0 ? <span className="muted">What was picked is not there with these filters.</span> : <b>{picked.length === 1 ? '1 activity here' : `${count(picked.length)} activities here`}</b>}
+          {picked.length === 0 ? <span className="muted">What was picked is not there with these filters.</span> : <b>{pickedText(picked.length)}</b>}
           <button className="btn quiet" onClick={() => pick([])}>
             Close
           </button>
@@ -74,6 +75,12 @@ export function RoutesPage({ token, path, search, navigate, onSessionExpired }: 
       <Activities key={search.toString()} label={isPicking ? 'Activities here' : 'Activities on the map'} activities={isPicking ? picked : shown} navigate={navigate} />
     </>
   );
+}
+
+/** With as many as an address holds there may be more: the newest are listed. */
+function pickedText(many: number): string {
+  if (many === 1) return '1 activity here';
+  return many < MOST_PICKED ? `${count(many)} activities here` : `The newest ${count(many)} activities here`;
 }
 
 /** `612 routes · 21 345 km`, and why the others found are not on the map. */

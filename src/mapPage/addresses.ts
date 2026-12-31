@@ -17,5 +17,8 @@ export function viewOf(path: string): ViewId | null {
 
 export const isOnMap = (path: string): boolean => path === '/map' || path.startsWith('/map/');
 
+/** How many picked activities an address has at most: a tap from far away finds hundreds, and nginx refuses an address over 8 KB. */
+export const MOST_PICKED = 100;
+
 /** Activities whose routes were tapped, in the address of the routes: Back leads to what was there before. */
-export const pickedPath = (ids: string[]): string => `${MAP_PATHS.routes}?${new URLSearchParams({ picked: ids.join() })}`;
+export const pickedPath = (ids: string[]): string => `${MAP_PATHS.routes}?${new URLSearchParams({ picked: ids.slice(0, MOST_PICKED).join() })}`;

@@ -26,4 +26,12 @@ describe('the picked activities in the address', () => {
     expect(pickedIn('')).toEqual([]);
     expect(pickedIn(null)).toEqual([]);
   });
+
+  it('are at most a hundred, so the address is not too long for the server', () => {
+    const ids = Array.from({ length: 300 }, (_, i) => `01a2cc42-6ec4-74b3-8590-${String(i).padStart(12, '0')}`);
+    for (const address of [addressPicking('/map/routes', NO_FILTERS, ids, storage), pickedPath(ids)]) {
+      expect(pickedIn(searchOf(address).get('picked'))).toEqual(ids.slice(0, 100));
+      expect(address.length).toBeLessThan(8000);
+    }
+  });
 });
