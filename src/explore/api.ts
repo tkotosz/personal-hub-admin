@@ -117,17 +117,19 @@ export async function loadTown(token: string, id: string, filter: FilterInput): 
 export const PHOTOS_A_DAY = 6;
 
 /** A place with days. A city can be a region and a town with the same id, so the id alone does not tell which. */
-export type DayPlace = { at: 'region' | 'town'; id: string };
+export type DayPlace = { at: 'region' | 'town' | 'summit'; id: string };
 
-/** The days at a region or a town, the latest first: apart from its numbers, a page at a time. */
+const DAYS_OF = { region: 'exploreRegion(id: $id, filter: $filter)', town: 'exploreTown(id: $id, filter: $filter)', summit: 'exploreSummit(id: $id)' };
+
+/** The days at a region, a town or a summit, the latest first: apart from its numbers, a page at a time. A summit has no filter. */
 export async function loadDays(token: string, { at, id }: DayPlace, filter: FilterInput, first: number, offset: number): Promise<Days> {
-  const query = `query ExploreDays($id: ID!, $filter: ExploreFilterInput, $first: Int!, $offset: Int!) {
-    place: ${at === 'town' ? 'exploreTown' : 'exploreRegion'}(id: $id, filter: $filter) {
+  const query = `query ExploreDays($id: ID!, ${at === 'summit' ? '' : '$filter: ExploreFilterInput, '}$first: Int!, $offset: Int!) {
+    place: ${DAYS_OF[at]} {
       days(first: $first, offset: $offset) { totalCount nodes { day photoCount photoIds(first: ${PHOTOS_A_DAY}) activities { id } } }
     }
   }`;
   type AskedDays = { totalCount: number; nodes: (Omit<Day, 'activities'> & { activities: { id: string }[] })[] };
-  const { place } = await graphql<{ place: { days: AskedDays } | null }>(token, query, { id, filter, first, offset });
+  const { place } = await graphql<{ place: { days: AskedDays } | null }>(token, query, { id, ...(at !== 'summit' && { filter }), first, offset });
   if (place === null) return { nodes: [], totalCount: 0 };
   const { totalCount, nodes } = place.days;
   // By their ids, not in the question above: there, one deleted since the service last looked fails the whole answer.

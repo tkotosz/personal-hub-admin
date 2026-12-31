@@ -1,14 +1,17 @@
 import { useMemo, useState, type ReactNode } from 'react';
+import { PlaceDays } from '../explore/PlaceDays.tsx';
+import { dayText } from '../explore/places.ts';
 import { useKept } from '../explore/useKept.ts';
 import type { Coordinate, Focus, OnMap, Tap } from '../map/types.ts';
 import { MAP_PATHS } from '../mapPage/addresses.ts';
 import { useOnMap } from '../mapPage/onMap.ts';
 import type { PageProps } from '../shell/Shell.tsx';
-import { count, sportName } from '../ui/format.ts';
-import { Back, Chips, ErrorNote, PageHead, Pill } from '../ui/parts.tsx';
+import { count } from '../ui/format.ts';
+import { Back, Chips, ErrorNote, PageHead } from '../ui/parts.tsx';
+import { useApi } from '../useApi.ts';
 import {
-  asPeak, countryName, countryPath, heightSteps, inOrder, loadPeaks, loadSummits, newPerYear, ofHeight, stillToReach, summitPath, withPeak, yearOf,
-  type Order, type Peak, type SummitsStatus, type VisitedSummit,
+  asPeak, countryName, countryPath, heightSteps, ignorePhotos, inOrder, isByPhoto, loadPeaks, loadSummits, newPerYear, ofHeight, stillToReach, summitPath, withPeak, withSummit, yearOf,
+  type DeniedSummit, type Order, type Peak, type SummitsStatus, type VisitedSummit,
 } from './api.ts';
 import { about } from './SummitsReached.tsx';
 
@@ -27,15 +30,18 @@ const OPENED_ZOOM = 12.5;
 const date = (moment: string) => new Date(moment).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const times = (n: number) => (n === 1 ? '1 visit' : `${count(n)} visits`);
 
+/** `437 m · 3 visits`, `612 m · pass · 1 visit, by photo`. */
+const visitsText = (summit: VisitedSummit) => [about(summit), `${times(summit.dayCount)}${isByPhoto(summit) ? ', by photo' : ''}`].filter((part) => part !== '').join(' · ');
+
 const placeOf = (peak: Peak): Coordinate => [peak.longitude, peak.latitude];
 
 /**
- * Summits: the peaks and passes the activities reached, on the map and as a list (`?order=`, `?year=`: the ones new in it);
+ * Summits: the peaks and passes the activities and the photos reached, on the map and as a list (`?order=`, `?year=`: the ones new in it);
  * every peak of a country with those still to reach (`?country=HU`, `&height=500`: of at least that many meters); and an
- * opened one (`&summit=<id>`) with its visits, the others of its list still on the map.
+ * opened one (`&summit=<id>`) with the days there, the others of its list still on the map.
  */
 export function SummitsPage({ token, search, navigate, onSessionExpired }: PageProps) {
-  const { value: loaded, error, reload } = useKept('summits', () => loadSummits(token), onSessionExpired);
+  const { value: loaded, error, reload, keep } = useKept('summits', () => loadSummits(token), onSessionExpired);
   const code = search.get('country') ?? '';
   const country = /^[A-Z]{2}$/.test(code) ? code : null;
   const ofCountry = usePeaks(token, country, onSessionExpired);
@@ -56,7 +62,11 @@ export function SummitsPage({ token, search, navigate, onSessionExpired }: PageP
   // ---- the opened one
   const openedId = search.get('summit');
   const summit = useMemo(() => all?.find((s) => s.id === openedId), [all, openedId]);
-  const peak = useMemo(() => (summit === undefined ? ofCountry.peaks?.find((p) => p.id === openedId) : asPeak(summit)), [summit, ofCountry.peaks, openedId]);
+  const denied = useMemo(() => loaded?.denied.find((s) => s.id === openedId), [loaded, openedId]);
+  const peak = useMemo(
+    () => (summit !== undefined ? asPeak(summit) : denied !== undefined ? { ...asPeak(denied), isReached: false } : ofCountry.peaks?.find((p) => p.id === openedId)),
+    [summit, denied, ofCountry.peaks, openedId],
+  );
   const isLooking = openedId !== null && peak === undefined && (all === undefined || (country !== null && ofCountry.peaks === undefined));
 
   // ---- the map
@@ -79,14 +89,21 @@ export function SummitsPage({ token, search, navigate, onSessionExpired }: PageP
   };
   useOnMap(content, focus, onTap);
 
+  /** A country's peaks say of each whether it is reached, so they are asked for again too. */
+  const saidOtherwise = (now: VisitedSummit | DeniedSummit) => {
+    keep((before) => withSummit(before, now));
+    if (country !== null) void ofCountry.reload();
+  };
+
   if (openedId !== null) {
     return (
       <>
         <Back to={country === null ? reachedPath('newest', year) : list} label={country === null ? 'Summits' : countryName(country)} navigate={navigate} />
         <ErrorNote message={error} onRetry={() => void reload()} />
         <ErrorNote message={ofCountry.error} onRetry={() => void ofCountry.reload()} />
-        {summit !== undefined && <OpenedSummit summit={summit} navigate={navigate} />}
-        {all !== undefined && summit === undefined && peak !== undefined && <OpenedPeak peak={peak} />}
+        {all !== undefined && peak !== undefined && (
+          <Opened key={peak.id} peak={peak} explored={summit ?? denied} token={token} navigate={navigate} onSessionExpired={onSessionExpired} onSaid={saidOtherwise} />
+        )}
         {!isLooking && peak === undefined && <p className="error" role="alert">{country === null ? 'Not a summit you reached.' : 'Not a peak the hub knows here.'}</p>}
       </>
     );
@@ -126,7 +143,7 @@ export function SummitsPage({ token, search, navigate, onSessionExpired }: PageP
 
   return (
     <div className="summits">
-      <PageHead title="Summits" sub={all === undefined ? undefined : `${count(all.length)} reached, ${times(all.reduce((sum, s) => sum + s.visitCount, 0))}`} />
+      <PageHead title="Summits" sub={all === undefined ? undefined : `${count(all.length)} reached, ${times(all.reduce((sum, s) => sum + s.dayCount, 0))}`} />
       <ErrorNote message={error} onRetry={() => void reload()} />
       {loaded !== undefined && all !== undefined && (
         <>
@@ -134,7 +151,7 @@ export function SummitsPage({ token, search, navigate, onSessionExpired }: PageP
             <p className="page-note">No peaks are known yet: they come from OpenStreetMap for the countries in the server's settings, within an hour or two.</p>
           )}
           {places}
-          {years.length > 1 && (
+          {(years.length > 1 || year !== null) && (
             <Chips
               label="New in"
               value={year}
@@ -157,12 +174,13 @@ export function SummitsPage({ token, search, navigate, onSessionExpired }: PageP
               >
                 <div className="t">
                   <b>{s.name}</b>
-                  <span>{[about(s), times(s.visitCount)].filter((part) => part !== '').join(' · ')}</span>
+                  <span>{visitsText(s)}</span>
                 </div>
-                <div className="end">{date(s.firstVisitAt)}</div>
+                <div className="end">{dayText(s.firstDay)}</div>
               </a>
             ))}
           </div>
+          <Denied summits={loaded.denied} navigate={navigate} />
           <WithoutPeaks status={loaded.summitsStatus} navigate={navigate} />
           <Credit />
         </>
@@ -238,10 +256,16 @@ function CountryPeaks({ country, height, peaks, shownCount, left, atOnce, onMore
   );
 }
 
-function OpenedPeak({ peak }: { peak: Peak }) {
+/** A peak or pass opened, reached or not. */
+function Opened({ peak, explored, token, navigate, onSessionExpired, onSaid }: {
+  peak: Peak; explored: VisitedSummit | DeniedSummit | undefined; token: string; navigate: (to: string) => void; onSessionExpired: () => void; onSaid: (now: VisitedSummit | DeniedSummit) => void;
+}) {
+  const isReached = explored !== undefined && explored.firstDay !== null;
   return (
     <>
-      <PageHead title={peak.name} sub={[about(peak), 'not reached yet'].filter((part) => part !== '').join(' · ')} />
+      <PageHead title={peak.name} sub={isReached ? visitsText(explored) : [about(explored ?? peak), 'not reached yet'].filter((part) => part !== '').join(' · ')} />
+      {explored !== undefined && <WasNotThere summit={explored} token={token} onSessionExpired={onSessionExpired} onSaid={onSaid} />}
+      {isReached && <PlaceDays key={`${explored.ignoresPhotos}`} place={{ at: 'summit', id: peak.id }} filter={{}} token={token} navigate={navigate} onSessionExpired={onSessionExpired} />}
       <OnOpenStreetMap id={peak.id} />
       <Credit />
     </>
@@ -258,37 +282,52 @@ function OnOpenStreetMap({ id }: { id: string }) {
   );
 }
 
-function OpenedSummit({ summit, navigate }: { summit: VisitedSummit; navigate: (to: string) => void }) {
+/** A photo can have a wrong position: of a summit only photos reached the owner can say that they were not there, and take it back. */
+function WasNotThere({ summit, token, onSessionExpired, onSaid }: { summit: VisitedSummit | DeniedSummit; token: string; onSessionExpired: () => void; onSaid: (now: VisitedSummit | DeniedSummit) => void }) {
+  const { busy, error, run, succeeded } = useApi(onSessionExpired);
+  if (!summit.ignoresPhotos && !isByPhoto(summit)) return null;
+  const say = async (ignore: boolean) => {
+    if (busy) return;
+    const said = await run(() => ignorePhotos(token, summit.id, ignore));
+    if (succeeded(said) && said?.summit) onSaid(said.summit);
+  };
   return (
-    <>
-      <PageHead title={summit.name} sub={[about(summit), times(summit.visitCount)].filter((part) => part !== '').join(' · ')} />
-      <div className="card list" role="region" aria-label="Visits">
-        {summit.visits.map((v) => {
-          const to = `/activities?activity=${encodeURIComponent(v.activity.id)}`;
-          return (
-            <a
-              key={v.activity.id}
-              className="r link"
-              href={to}
-              onClick={(e) => {
-                e.preventDefault();
-                navigate(to);
-              }}
-            >
-              <div className="t">
-                <b>{v.activity.name}</b>
-                <span>
-                  {sportName(v.activity.sport)} {v.isFirst && <Pill tone="ok">first time</Pill>}
-                </span>
-              </div>
-              <div className="end">{date(v.reachedAt)}</div>
-            </a>
-          );
-        })}
+    <div className="page-note was-not-there">
+      <span role="status">{summit.ignoresPhotos ? 'You said you were not there, so its photos do not count.' : 'Only the position of a photo says you were here.'}</span>
+      {/* never disabled: it would lose the focus */}
+      <button className="btn small" aria-disabled={busy} onClick={() => void say(!summit.ignoresPhotos)}>
+        {summit.ignoresPhotos ? 'Take it back' : 'I was not there'}
+      </button>
+      <ErrorNote message={error} />
+    </div>
+  );
+}
+
+/** The summits only photos put the owner on, and they said otherwise. */
+function Denied({ summits, navigate }: { summits: DeniedSummit[]; navigate: (to: string) => void }) {
+  if (summits.length === 0) return null;
+  return (
+    <details className="card">
+      <summary>{summits.length === 1 ? '1 summit' : `${count(summits.length)} summits`} you said you were not on</summary>
+      <div className="rows">
+        {summits.map((s) => (
+          <a
+            key={s.id}
+            className="r link"
+            href={summitPath(s.id)}
+            onClick={(e) => {
+              e.preventDefault();
+              navigate(summitPath(s.id));
+            }}
+          >
+            <div className="t">
+              <b>{s.name}</b>
+            </div>
+            <div className="end">{about(s)}</div>
+          </a>
+        ))}
       </div>
-      <OnOpenStreetMap id={summit.id} />
-      <Credit />
-    </>
+    </details>
   );
 }
 

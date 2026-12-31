@@ -15,7 +15,7 @@ const AT_ONCE = 20;
 /** The days as they were left, for coming back from an activity. */
 const kept = new Map<string, Days>();
 
-/** The days at a region or a town, the latest first, more of them on a tap. Mount it anew (`key`) for another filter. */
+/** The days at a region, a town or a summit, the latest first, more of them on a tap. Mount it anew (`key`) for another filter. */
 export function PlaceDays({ place, filter, token, navigate, onSessionExpired }: Props) {
   const { busy, error, run } = useApi(onSessionExpired);
   // Of the place and filter it was mounted with.
@@ -33,8 +33,10 @@ export function PlaceDays({ place, filter, token, navigate, onSessionExpired }: 
     () =>
       run(async () => {
         const first = await loadDays(token, asked.place, asked.filter, AT_ONCE, 0);
-        // As many as before: nothing is new, and the list stays as long as it was.
-        if (kept.get(asked.key)?.totalCount !== first.totalCount) show(first);
+        // Nothing is new: the list stays as long as it was.
+        const before = kept.get(asked.key);
+        const isSame = before !== undefined && before.totalCount === first.totalCount && JSON.stringify(before.nodes.slice(0, first.nodes.length)) === JSON.stringify(first.nodes);
+        if (!isSame) show(first);
       }),
     [run, token, asked, show],
   );

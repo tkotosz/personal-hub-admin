@@ -43,7 +43,7 @@ import { photosOfOuting, trailMutations, trailQueries } from './trails.ts';
 import { guestAnswer, photosOfTripDay, tripMutations, tripPicture, tripQueries } from './trips.ts';
 import { editorActivities, trackFile } from './wornways.ts';
 import editor from '@tkotosz/wornways-embed/package.json' with { type: 'json' };
-import { activitySummits, peaks, summits, summitsStatus } from './summits.ts';
+import { activitySummits, exploreSummit, exploreSummits, ignoreSummitPhotos, peaks, summitsStatus } from './summits.ts';
 import { releaseWindow } from '../src/sync/releases.ts';
 
 const OWNER = 'owner@example.com';
@@ -470,7 +470,8 @@ function mockSchema(): GraphQLSchema {
         ...trailQueries,
         ...orderQueries,
         ...kitQueries,
-        summits,
+        exploreSummits,
+        exploreSummit,
         peaks,
         summitsStatus,
         activities: (_: unknown, { first, after }: { first: number; after?: string }) => paged(editorActivities(), first, after),
@@ -617,6 +618,7 @@ function mockSchema(): GraphQLSchema {
         ...mailMutations,
         ...weatherMutations,
         ...exploreMutations,
+        ignoreSummitPhotos,
         ...spotMutations,
         ...tripMutations,
         ...trailMutations,

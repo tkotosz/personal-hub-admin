@@ -208,6 +208,7 @@ const days = ({ visits }: { visits: Visit[] }, { first, offset }: { first: numbe
 export const exploreTypes = {
   ExploreRegion: { days },
   ExploreTown: { days },
+  ExploreSummit: { days },
   ExploreDay: {
     // the session `explore-deleted` has a deleted activity on every day
     activities: (day: Visit, _: unknown, { session }: Context) => (session === 'explore-deleted' ? [{ id: 'deleted' }, ...day.activities] : day.activities),

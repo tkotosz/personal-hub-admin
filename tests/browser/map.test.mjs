@@ -13,7 +13,7 @@ const isMarked = (page) => page.locator('.map-live canvas').evaluate((canvas) =>
 test('map: how much there is of each, what is new, and all of it by name', async (t) => {
   const page = await openApp(t, { path: '/map' });
   await page.getByRole('link', { name: '5 countries' }).waitFor();
-  for (const number of ['7 towns', '4 summits', '51 routes', '12 to visit']) await page.getByRole('link', { name: number }).waitFor();
+  for (const number of ['7 towns', '5 summits', '51 routes', '12 to visit']) await page.getByRole('link', { name: number }).waitFor();
   assert.match(await page.getByRole('region', { name: 'Newest summits' }).locator('.r').first().textContent(), /^Lantern Rock/);
 
   await page.getByRole('searchbox', { name: 'Find on the map' }).fill('kettle');
@@ -45,7 +45,7 @@ test('map: it stays while the views change, and the list comes back as it was le
 
   await views(page).getByRole('link', { name: 'Summits' }).click();
   await page.waitForURL(/\/map\/summits$/);
-  await page.getByText('4 reached, 7 visits').waitFor();
+  await page.getByText('5 reached, 8 visits').waitFor();
   assert.equal(await views(page).getByRole('link', { name: 'Summits' }).getAttribute('aria-current'), 'page');
   assert.ok(await isMarked(page), 'the same map');
 });
@@ -101,7 +101,7 @@ test('map: addresses from before it lead to their view, with what they say', asy
 });
 
 test('map: without the services or the map there is what is left', async (t) => {
-  const page = await openApp(t, { missing: ['spots', 'summits'] });
+  const page = await openApp(t, { missing: ['spots', 'exploreSummits'] });
   await page.context().route(TILES, (route) => route.fulfill({ status: 404 }));
   await page.goto(`${APP}/map`);
   await page.getByText("The map can't be shown now.").waitFor();
