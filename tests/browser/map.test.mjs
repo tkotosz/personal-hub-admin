@@ -13,7 +13,7 @@ const isMarked = (page) => page.locator('.map-live canvas').evaluate((canvas) =>
 test('map: how much there is of each, what is new, and all of it by name', async (t) => {
   const page = await openApp(t, { path: '/map' });
   await page.getByRole('link', { name: '5 countries' }).waitFor();
-  for (const number of ['7 towns', '4 summits', '59 routes', '12 to visit']) await page.getByRole('link', { name: number }).waitFor();
+  for (const number of ['7 towns', '4 summits', '51 routes', '12 to visit']) await page.getByRole('link', { name: number }).waitFor();
   assert.match(await page.getByRole('region', { name: 'Newest summits' }).locator('.r').first().textContent(), /^Lantern Rock/);
 
   await page.getByRole('searchbox', { name: 'Find on the map' }).fill('kettle');

@@ -111,7 +111,7 @@ export function MapPage(props: PageProps) {
     const now = arrive();
     entry.current = now;
     if (now.left !== undefined) setSize(now.left.size);
-    const stop = scrollTo(list.current, now.left?.scroll ?? 0);
+    const stop = scrolledTo(list.current, now.left?.scroll ?? 0);
     return () => {
       stop();
       leave(now.id, { scroll: scroll.current, size: size.current, at: where() });
@@ -183,7 +183,7 @@ function pageOf(view: ViewId | null, props: PageProps) {
 }
 
 /** Scrolls the list there, and again as more of it arrives, until it is there or the owner moves it. */
-function scrollTo(list: HTMLElement | null, top: number): () => void {
+function scrolledTo(list: HTMLElement | null, top: number): () => void {
   if (list === null) return () => undefined;
   list.scrollTop = top;
   const content = list.firstElementChild;

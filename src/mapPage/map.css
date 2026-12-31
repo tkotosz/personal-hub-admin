@@ -38,7 +38,7 @@
 
 /* MapLibre's own parts */
 .map-live .maplibregl-ctrl-bottom-right { bottom: var(--map-covered, 0); }
-.map-live .maplibregl-ctrl-attrib { background: #0e0f11b0; color: #a6abb5; font-size: 10.5px; }
+.map-live .maplibregl-ctrl-attrib, .map-live .maplibregl-ctrl-attrib.maplibregl-compact { background: #0e0f11b0; color: #a6abb5; font-size: 10.5px; }
 .map-live .maplibregl-ctrl-attrib a { color: #a6abb5; }
 .map-live .maplibregl-ctrl-attrib-button { filter: invert(.75); background-color: transparent; }
 .hub-map-name { pointer-events: none; }

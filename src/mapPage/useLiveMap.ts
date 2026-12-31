@@ -43,8 +43,12 @@ export function useLiveMap(box: RefObject<HTMLDivElement | null>, props: Props) 
       map.current = null;
     };
   }, [box, hasFailed]);
-  useEffect(() => map.current?.cover(covered), [covered]);
-  useEffect(() => map.current?.draw(content), [content]);
+  useEffect(() => {
+    map.current?.cover(covered);
+  }, [covered]);
+  useEffect(() => {
+    map.current?.draw(content);
+  }, [content]);
   useEffect(() => {
     if (map.current === null || focus === null || at.current === focus.key) return;
     at.current = focus.key;

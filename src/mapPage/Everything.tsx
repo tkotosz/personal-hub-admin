@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
+import { isVirtual, NO_FILTERS } from '../activities/filters.ts';
 import { hasRoute } from '../activities/overview.ts';
 import { cornersOf, countryPath, dayText, inOrder, townPath, townsAddress, whereText, WORLD_PATH } from '../explore/places.ts';
-import { NO_FILTERS } from '../activities/filters.ts';
 import type { Focus } from '../map/types.ts';
 import { spotPath } from '../spots/spots.ts';
 import { summitPath } from '../summits/api.ts';
@@ -35,7 +35,7 @@ export function Everything({ navigate }: { navigate: (to: string) => void }) {
     ['countries', countries?.length, WORLD_PATH],
     ['towns', towns?.filter((t) => t.visited).length, townsAddress(NO_FILTERS)],
     ['summits', summits?.length, MAP_PATHS.summits],
-    ['routes', activities?.filter(hasRoute).length, MAP_PATHS.routes],
+    ['routes', activities?.filter((a) => hasRoute(a) && !isVirtual(a.sport)).length, MAP_PATHS.routes],
     ['to visit', spots?.filter((s) => !s.been).length, MAP_PATHS.visit],
   ];
 

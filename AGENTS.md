@@ -72,8 +72,10 @@ when a release needs a new setting, container or event label, which then changes
   its own; the card follows it (a list or visual card is not one link, a tile is).
 - Every page has a tile in Apps: a new one that is not its service's main page goes into
   `MORE_PAGES` in `src/services.ts` (`src/services.test.ts` checks the shell's routes).
-- Page addresses are stable (`/reminders`, `/places?place=<id>`, `/activities?activity=<id>`, `/activities?from=YYYY-MM-DD`,
-  `/browse?path=…`): notification and search links point at them.
+- Page addresses are stable (`/reminders`, `/map/visit?place=<id>`, `/activities?activity=<id>`, `/activities?from=YYYY-MM-DD`,
+  `/browse?path=…`): notification and search links point at them. One that has to change leads to its new address for good
+  (`src/mapPage/moved.ts`).
+- `src/map/` imports nothing from the rest of the app (a test checks it): another site is to use the same map.
 - A page or widget never fails the whole screen: a widget shows "could not load" with Retry,
   a page its own error with Retry.
 - `useEffect` callbacks never return a value: `() => { scrollTo(0, 0); }`, not

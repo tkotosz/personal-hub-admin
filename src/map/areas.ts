@@ -38,6 +38,7 @@ export function areasLayer(map: LiveMap, level: AreaLevel): Layer<Areas & { isQu
     const held = shown.isQuiet === true ? 0.5 : 1;
     map.setPaintProperty(fill, 'fill-opacity', byKind(0, 0.1 * held, ['+', 0.15 * held, ['*', 0.45 * held, ['get', 'strength']]]));
     map.setPaintProperty(borders, 'line-opacity', byKind((areTowns ? 0.28 : 0.45) * held, 0.45 * held, 0.8 * held));
+    map.setPaintProperty(outline, 'line-opacity', 0.7 * held);
   }
 
   return {
@@ -46,7 +47,7 @@ export function areasLayer(map: LiveMap, level: AreaLevel): Layer<Areas & { isQu
       map.addSource(outline, { type: 'geojson', data: collection([]) });
       map.addLayer({ id: fill, type: 'fill', source: fill, paint: { 'fill-color': COLOR } }, under);
       map.addLayer({ id: borders, type: 'line', source: fill, layout: { 'line-join': 'round' }, paint: { 'line-color': byKind('#fff', COLOR, COLOR), 'line-width': areTowns ? byZoom(7, 0.5, 11, 1.2) : 1 } }, under);
-      map.addLayer({ id: outline, type: 'line', source: outline, layout: { 'line-join': 'round' }, paint: { 'line-color': '#fff', 'line-opacity': 0.7, 'line-width': byZoom(5, 0.7, 9, 2) } }, under);
+      map.addLayer({ id: outline, type: 'line', source: outline, layout: { 'line-join': 'round' }, paint: { 'line-color': '#fff', 'line-width': byZoom(5, 0.7, 9, 2) } }, under);
       if (areTowns && hasFonts(map)) {
         map.addLayer({
           id: names,
