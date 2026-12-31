@@ -33,7 +33,7 @@ export type Room = Health & {
 /** A part of the building (`parts` below) or one of the rooms (rooms.ts). An event may also name a service that has neither. */
 export type RoomKey = string;
 
-export type MindKey = 'owner' | 'claude' | 'chatgpt' | 'gemini';
+export type MindKey = 'owner' | 'claude' | 'chatgpt' | 'gemini' | 'muse';
 /** `count` is null while it is not known. */
 export type Mind = { name: string; count: number | null };
 
@@ -131,7 +131,7 @@ const parts = (): Record<RoomKey, Omit<Room, 'lamp' | 'why' | 'sign'>> => ({
     name: 'Agents',
     service: 'admin-mcp',
     page: '/agents',
-    about: 'Claude, ChatGPT and Gemini reach the hub’s tools through this dish. A beam from a cloud is an agent using one.',
+    about: 'Claude, ChatGPT, Gemini and Muse reach the hub’s tools through this dish. A beam from a cloud is an agent using one.',
   },
   core: {
     name: 'Broker',
@@ -160,6 +160,7 @@ const minds = (): Record<MindKey, Mind> => ({
   claude: { name: 'Claude', count: null },
   chatgpt: { name: 'ChatGPT', count: null },
   gemini: { name: 'Gemini', count: null },
+  muse: { name: 'Muse', count: null },
 });
 
 export function exampleEvent(kind: ExampleKind): HubEvent {

@@ -1,5 +1,5 @@
 /** An agent with a mind of its own in the brain, by the brain's name for it. */
-export type Agent = 'CLAUDE' | 'CHATGPT' | 'GEMINI';
+export type Agent = 'CLAUDE' | 'CHATGPT' | 'GEMINI' | 'MUSE';
 
 /** Whose hand made something in the brain. */
 export type Maker = Agent | 'OWNER' | 'AUTOMATIONS' | 'SYSTEM';
@@ -8,6 +8,7 @@ export const AGENTS: { value: Agent; label: string }[] = [
   { value: 'CLAUDE', label: 'Claude' },
   { value: 'CHATGPT', label: 'ChatGPT' },
   { value: 'GEMINI', label: 'Gemini' },
+  { value: 'MUSE', label: 'Muse' },
 ];
 
 /** One memory space of the brain: the owner's, or an agent's own. */

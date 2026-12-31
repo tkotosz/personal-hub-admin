@@ -204,9 +204,10 @@ export function transformerHouse(data: TowerData) {
 
 /** The agents' clouds, by the name the journal has for each. */
 const CLOUDS: Record<string, { name: string; mark: string; x: number; y: number; delay: number }> = {
-  claude: { name: 'Claude', mark: 'claude', x: 62, y: -37, delay: 0 },
-  chatgpt: { name: 'ChatGPT', mark: 'openai', x: 171, y: -49, delay: 8 },
-  gemini: { name: 'Gemini', mark: 'gemini', x: 266, y: -34, delay: 14 },
+  claude: { name: 'Claude', mark: 'claude', x: 32, y: -36, delay: 0 },
+  chatgpt: { name: 'ChatGPT', mark: 'openai', x: 126, y: -50, delay: 8 },
+  gemini: { name: 'Gemini', mark: 'gemini', x: 218, y: -35, delay: 14 },
+  muse: { name: 'Muse', mark: 'muse', x: 303, y: -51, delay: 21 },
 };
 /** Where the dish catches what the agents send. */
 const FOCUS = [292, 100];

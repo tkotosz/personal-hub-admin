@@ -28,6 +28,6 @@ describe('the journal', () => {
   });
 
   it('says who did it, an agent it never heard of by its own name', () => {
-    expect([...ACTORS, 'someone'].map(actorName)).toEqual(['You', 'Claude', 'ChatGPT', 'Gemini', 'A rule', 'The system', 'Someone']);
+    expect([...ACTORS, 'someone'].map(actorName)).toEqual(['You', 'Claude', 'ChatGPT', 'Gemini', 'Muse', 'A rule', 'The system', 'Someone']);
   });
 });

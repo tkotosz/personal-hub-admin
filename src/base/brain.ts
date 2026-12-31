@@ -15,10 +15,12 @@ const LOOKS: Record<MindKey, { color: string; edge: string; glow: string }> = {
   claude: { color: 'lilacb', edge: '#4f4583', glow: 'violetGlow' },
   chatgpt: { color: 'mint', edge: '#196b71', glow: 'sphereGlow' },
   gemini: { color: 'pink', edge: '#983455', glow: 'light' },
+  muse: { color: 'amber', edge: '#8a5a12', glow: 'amberGlow' },
 };
 
-/** The middle of each mind's tank. */
-const TANKS: Record<MindKey, number> = { owner: 39, claude: 104, chatgpt: 216, gemini: 281 };
+/** The middle of each mind's tank, and of the desk between them. */
+const TANKS: Record<MindKey, number> = { owner: 29, claude: 80, chatgpt: 188, gemini: 239, muse: 290 };
+const DESK = 134;
 
 type Proposal = { proposalId: string; title: string; service: string; sender: string | null; arrivedAt: string };
 type Minds = { counts: Record<MindKey, number>; pile: number; proposals: Proposal[] };
@@ -47,6 +49,7 @@ const brainReading = reading<Minds>({
       [counts.claude, 'Claude'],
       [counts.chatgpt, 'ChatGPT'],
       [counts.gemini, 'Gemini'],
+      [counts.muse, 'Muse'],
     ]) +
     rows(
       `Waiting on the review pile · ${pile}`,
@@ -79,21 +82,21 @@ function brainDrive({ data, pulse }: Tower): RoomDrive {
 const brainArt =
   (data: TowerData): RoomArt =>
   (_w, _h, F) => {
-    let s = lampFix(160, F) + path('M39 24V19H281V24', 'none', brassLight, 1.4);
+    let s = lampFix(DESK, F) + path(`M${TANKS.owner} 24V19H${TANKS.muse}V24`, 'none', brassLight, 1.4);
     const tank = (id: MindKey) => {
       const { color, edge, glow } = LOOKS[id],
         cx = TANKS[id];
       const label = labelOf(data, id);
-      const tx = cx - 25,
+      const tx = cx - 20,
         ty = 28,
-        tw = 50,
+        tw = 40,
         th = F - 24 - ty;
-      let t = oval(cx, F, 30, 2, '#00000055') + rect(cx - 30, F - 22, 60, 22, '#3a3346', 3) + rect(cx - 28, F - 19, 56, 2, brassLight, 1);
+      let t = oval(cx, F, 24, 2, '#00000055') + rect(cx - 24, F - 22, 48, 22, '#3a3346', 3) + rect(cx - 22, F - 19, 44, 2, brassLight, 1);
       t +=
-        path(`M${cx - 18} 15V${ty} M${cx + 18} 15V${ty} M${cx} 15V${ty - 6}`, 'none', brass, 2.4) +
+        path(`M${cx - 14} 15V${ty} M${cx + 14} 15V${ty} M${cx} 15V${ty - 6}`, 'none', brass, 2.4) +
         rect(tx - 3, ty - 5, tw + 6, 7, brass, 2.4) +
         rect(tx - 3, ty - 5, tw + 6, 2, '#ffffff2a', 2);
-      t += oval(cx, ty + th / 2, 40, 52, `url(#${glow})`);
+      t += oval(cx, ty + th / 2, 33, 52, `url(#${glow})`);
       t += rect(tx, ty, tw, th, `url(#${id}-liquid)`, 6);
       const bubbles = (n: number, klass: string, spread: number, size: number) =>
         repeat(
@@ -101,8 +104,8 @@ const brainArt =
           () =>
             `<circle class="bub ${klass}" cx="${cx - spread / 2 + rand(spread)}" cy="${ty + th - 4}" r="${size + rand(10) / 10}" fill="#ffffffaa" style="--t:${2 + rand(30) / 10}s;--dl:-${rand(40) / 10}s;--h:-${th - 10}px"/>`,
         );
-      t += bubbles(8, '', 40, 1.1) + bubbles(20, 'burstb', 42, 1.4) + bubbles(12, 'streamb', 6, 0.8);
-      t += at(cx, ty + th * 0.46, cls('bob', brainShape(`url(#${color})`, edge, 0.52)));
+      t += bubbles(8, '', 30, 1.1) + bubbles(20, 'burstb', 32, 1.4) + bubbles(12, 'streamb', 6, 0.8);
+      t += at(cx, ty + th * 0.46, cls('bob', brainShape(`url(#${color})`, edge, 0.42)));
       t +=
         rect(tx, ty, tw, th, 'none', 6, `stroke="#d9f4ff88" stroke-width="1.6"`) +
         rect(tx + 6, ty + 6, 4, th - 14, '#ffffff22', 2) +
@@ -112,23 +115,23 @@ const brainArt =
         repeat(12, (i) => rect(tx + tw - 6, ty + 9 + i * 4.6, i % 3 ? 2 : 4, 0.65, '#fff9')) +
         rect(tx - 3, ty - 5, tw + 6, 5, 'url(#copper)', 1.5) +
         rect(tx - 2, ty + th - 2, tw + 4, 4, 'url(#copper)', 1.5) +
-        repeat(7, (i) => dot(tx + 1 + i * 8, ty - 2.6, 0.8, '#734634'));
+        repeat(6, (i) => dot(tx + i * 8, ty - 2.6, 0.8, '#734634'));
       t +=
-        rect(cx - 28, F - 15, 56, 10, '#2b2534', 1.5) +
-        rect(cx - 27, F - 14, 54, 1, '#ffffff14') +
-        txt(cx, F - 7.6, label, '#ffe4a3', 6.9, 'middle', 700, 'class="mind-count"');
+        rect(cx - 22, F - 15, 44, 10, '#2b2534', 1.5) +
+        rect(cx - 21, F - 14, 42, 1, '#ffffff14') +
+        txt(cx, F - 7.6, label, '#ffe4a3', 5.9, 'middle', 700, 'class="mind-count"');
       return `<g id="tank-${id}" class="tank" role="button" aria-label="${label} memories" tabindex="0" data-mind="${id}">${t}</g>`;
     };
     for (const id of Object.keys(TANKS) as MindKey[]) s += tank(id);
     s +=
-      deskAt(147, F - 18, 26) +
-      repeat(5, (i) => rect(150 + (i % 2), F - 21 - i * 2.4, 15, 2.4, i % 2 ? ivory : paper, 0.5)) +
-      txt(160, F - 38, '', gold, 9, 'middle', 800, 'id="review-pile"') +
-      rect(167, F - 25, 4, 7, ivory, 1);
-    s += at(140, F, person({ coat: true, shirt: coral, glasses: true }));
-    s += at(180, F, person({ coat: true, flip: true, shirt: teal, hold: rect(3, 4, 5, 7, ivory, 0.5) }));
+      deskAt(DESK - 13, F - 18, 26) +
+      repeat(5, (i) => rect(DESK - 10 + (i % 2), F - 21 - i * 2.4, 15, 2.4, i % 2 ? ivory : paper, 0.5)) +
+      txt(DESK, F - 38, '', gold, 9, 'middle', 800, 'id="review-pile"') +
+      rect(DESK + 7, F - 25, 4, 7, ivory, 1);
+    s += at(DESK - 20, F, person({ coat: true, shirt: coral, glasses: true }));
+    s += at(DESK + 20, F, person({ coat: true, flip: true, shirt: teal, hold: rect(3, 4, 5, 7, ivory, 0.5) }));
     s += at(
-      160,
+      DESK,
       63,
       rect(-15, -15, 30, 29, night, 2) +
         path('M-10 1L0 -9L10 3L-2 9Z M0 -9L-2 9', 'none', steelLight, 1) +
@@ -158,7 +161,7 @@ function tankWay({ tank = 'owner' }: HubEvent, top: number): Point[] {
   const x = 20 + TANKS[tank];
   const middle = top + 68;
   if (tank === 'owner') return [[x, middle], ...viaLeft(middle)];
-  if (tank === 'gemini') return [[x, middle], ...viaRight(middle)];
+  if (tank === 'muse') return [[x, middle], ...viaRight(middle)];
   return [[x, middle], [x, top - 4], ...viaRight(top - 4).slice(1)];
 }
 
@@ -166,7 +169,7 @@ function tankWay({ tank = 'owner' }: HubEvent, top: number): Point[] {
 export const brain: RoomDefinition = {
   key: 'brain',
   name: 'Brain lab',
-  about: 'Memories, linked: your mind and one for each agent, Claude, ChatGPT and Gemini. The papers on the desk are the review pile.',
+  about: 'Memories, linked: your mind and one for each agent, Claude, ChatGPT, Gemini and Muse. The papers on the desk are the review pile.',
   page: '/brain/memories',
   seed: 2080837744,
   height: 142,

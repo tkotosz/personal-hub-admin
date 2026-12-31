@@ -203,7 +203,7 @@ const queries = {
   shares: () => connection([{ id: uuid(950), fileName: 'December statement.pdf', views: 3, expiresAt: inHours(200) }, { id: uuid(951), fileName: 'harbor.jpg', views: 0, expiresAt: null }]),
   searchStatus: () => ({ documentCount: 15_230, services: [['files', 1204], ['mail', 9400], ['brain', 1310], ['media', 990], ['activities', 412], ['bills', 640], ['inventory', 380]].map(([service, documentCount]) => ({ service, documentCount })) }),
   activityTotals: () => [{ key: 'all', count: 412, distanceMeters: 1, durationSeconds: 1, elevationGainMeters: 1 }],
-  brainMemories: (_: unknown, { mind }: { mind: string }) => connection([], { OWNER: 731, CLAUDE: 402, CHATGPT: 38, GEMINI: 12 }[mind]),
+  brainMemories: (_: unknown, { mind }: { mind: string }) => connection([], { OWNER: 731, CLAUDE: 402, CHATGPT: 38, GEMINI: 12, MUSE: 7 }[mind]),
   brainReviewPile: () => connection([{ proposalId: 'p1', title: 'The boat is in the workshop', service: 'inventory', sender: 'Claude', arrivedAt: ago(70) }, { proposalId: 'p2', title: 'The gas meter is read in January', service: 'mail', sender: null, arrivedAt: ago(400) }]),
   mailLabelCount: () => ({ conversations: 7, unread: 2 }),
   mailStatus: () => ({ problem: null, lastNotificationAt: ago(4), recentMessages: letters.map((_, i) => ({ messageId: `letter-${i}` })) }),

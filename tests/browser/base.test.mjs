@@ -120,7 +120,7 @@ const close = (page) => page.getByRole('button', { name: 'Close', exact: true })
 test('Base: rooms show what the hub tells of them, with the entries of the journal and the way to their page', async (t) => {
   const page = await openApp(t, { path: '/base' });
   page.setDefaultTimeout(5000);
-  await page.locator('[data-sign="brain"]').getByText('1 183 memories').waitFor({ state: 'attached' });
+  await page.locator('[data-sign="brain"]').getByText('1 190 memories').waitFor({ state: 'attached' });
   // A small part with trouble glows, and the pad says how many sources fail.
   await page.locator('#room-sync[data-health="warn"] .pad-sign').first().getByText('1 failing').waitFor();
   assert.ok(await page.locator('#room-sync .alarm').isVisible());
