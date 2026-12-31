@@ -34,4 +34,4 @@ const map = showHubMap(
   (tap) => void opened.push(tap.on),
   () => void opened.push('failed'),
 );
-Object.assign(window, { opened, light: (id: string | null) => map?.draw({ ...content, adventures: { ...adventures, lit: id } }) });
+Object.assign(window, { opened, map, focus, light: (id: string | null) => map?.draw({ ...content, adventures: { ...adventures, lit: id } }) });

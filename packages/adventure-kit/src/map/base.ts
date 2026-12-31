@@ -50,6 +50,17 @@ export function dress(map: LiveMap): void {
   }
 }
 
+/** Calls `onFailed` when the map can't be shown: a tile that did not come leaves a gap, not a page without a map. */
+export function tellFailure(map: LiveMap, onFailed: () => void): void {
+  let isLoaded = false;
+  map.once('load', () => {
+    isLoaded = true;
+  });
+  map.on('error', (e) => {
+    if (!isLoaded && !('tile' in e)) onFailed();
+  });
+}
+
 // a single summit is a point: not closer than its surroundings
 export const FIT = { padding: { top: 28, left: 36, right: 36, bottom: 48 }, maxZoom: 14 };
 
@@ -73,14 +84,7 @@ export function mapOf(container: HTMLElement, coordinates: Coordinate[], onFaile
     onFailed();
     return null;
   }
-  let isLoaded = false;
-  map.once('load', () => {
-    isLoaded = true;
-  });
-  // a tile that did not come leaves a gap, not a page without a map
-  map.on('error', (e) => {
-    if (!isLoaded && !('tile' in e)) onFailed();
-  });
+  tellFailure(map, onFailed);
   return map;
 }
 

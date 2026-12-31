@@ -94,17 +94,18 @@ export function adventuresLayer(map: LiveMap, roomOf: () => Rect): AdventuresLay
     const center = map.getCenter().toArray();
     // its size is only known while it is there
     for (const { at } of labels) at.hidden = false;
+    const room = roomOf();
     const places = placesFor(
       labels.map(({ of, at }) => {
         const lines = [...of.done, ...of.ahead];
         const every = Math.max(1, Math.ceil(lines.reduce((sum, l) => sum + l.length, 0) / MOST));
         const points = lines.flatMap((line) => {
           const seen = line.filter((c, i) => (i % every === 0 || i === line.length - 1) && isInSight(center, c));
-          return closePoints(seen.map((c) => map.project(c)));
+          return closePoints(seen.map((c) => map.project(c)), room);
         });
         return { points, width: at.offsetWidth, height: at.offsetHeight };
       }),
-      roomOf(),
+      room,
     );
     for (const [i, { at, marker }] of labels.entries()) {
       const spot = places[i];

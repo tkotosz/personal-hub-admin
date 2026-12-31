@@ -1,7 +1,7 @@
 import { AttributionControl, Map as LiveMap, Popup, type GeoJSONSource, type MapGeoJSONFeature, type Marker } from 'maplibre-gl';
 import { ADVENTURE_LINES, adventuresLayer } from './adventures.ts';
 import { areasLayer } from './areas.ts';
-import { boundsOf, dress, firstName, STYLE } from './base.ts';
+import { boundsOf, dress, firstName, STYLE, tellFailure } from './base.ts';
 import { photoPins } from './elements.ts';
 import { sideOf } from './globe.ts';
 import { PIN_LAYERS, PIN_LINES, pinsLayer } from './pins.ts';
@@ -65,9 +65,7 @@ export function showHubMap(container: HTMLElement, start: Start, onTap: (tap: Ta
     onFailed();
     return null;
   }
-  map.on('error', () => {
-    if (!map.isStyleLoaded()) onFailed();
-  });
+  tellFailure(map, onFailed);
   if (start.isFixed !== true) map.touchZoomRotate.disableRotation();
   map.addControl(new AttributionControl({ compact: true }));
 
@@ -210,10 +208,9 @@ export function showHubMap(container: HTMLElement, start: Start, onTap: (tap: Ta
     go: (focus, view) => go(focus, view, 900),
     goToGlobe: () => map.flyTo({ ...WORLD, zoom: globeZoom(), duration: isStill ? 0 : 1800 }),
     fly: async (focus) => {
-      const there = map.once('moveend');
       go(focus, undefined, FLIGHT_MS, 1.3);
-      // without points it does not move
-      if (map.isMoving()) await there;
+      // listened for only now: to begin ends what moved it until then. Without points it does not move
+      if (map.isMoving()) await map.once('moveend');
     },
     cover,
     view: () => ({ center: map.getCenter().toArray(), zoom: map.getZoom() }),

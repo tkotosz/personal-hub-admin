@@ -24,6 +24,17 @@ it('goes by the part of the line that is in sight', () => {
 });
 
 it('fills a line with points, so that none passes under a name unseen', () => {
-  expect(closePoints([{ x: 0, y: 0 }, { x: 20, y: 0 }], 8).map((p) => Math.round(p.x))).toEqual([0, 7, 13, 20]);
-  expect(closePoints([])).toEqual([]);
+  expect(closePoints([{ x: 0, y: 0 }, { x: 20, y: 0 }], ROOM).map((p) => Math.round(p.x))).toEqual([0, 7, 13, 20]);
+  expect(closePoints([], ROOM)).toEqual([]);
+});
+
+it('fills only what of a line is in the room, however far it runs outside', () => {
+  const far = 1_000_000;
+  const across = closePoints([{ x: -far, y: 100 }, { x: far, y: 100 }], ROOM);
+  expect(across.length).toBeGreaterThanOrEqual(50);
+  expect(across.length).toBeLessThan(60);
+  expect([Math.round(across[0].x), Math.round(across[across.length - 1].x)]).toEqual([8, 400]);
+  // past a corner, along an edge, and there and back
+  expect(closePoints([{ x: -far, y: 0 }, { x: 0, y: -far }, { x: far, y: -1 }], ROOM)).toEqual([]);
+  expect(closePoints([{ x: 200, y: 280 }, { x: 200, y: far }, { x: 200, y: 280 }], ROOM).map((p) => Math.round(p.y))).toEqual([280, 287, 293, 300, 293, 287, 280]);
 });

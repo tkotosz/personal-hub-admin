@@ -1,7 +1,7 @@
 // What the package adventure-kit has for other apps and no page here shows: adventures on the map (kit/map.html).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { APP, openGuest, PHONE, WIDE } from './app.mjs';
+import { APP, openGuest, PHONE, TILES, WIDE } from './app.mjs';
 
 const openKit = async (t, viewport, search = '') => {
   const { page } = await openGuest(t, `${APP}/tests/browser/kit/map.html${search}`, { viewport });
@@ -52,4 +52,39 @@ test('kit: on a phone the page scrolls past the map, which flew to the adventure
   await page.mouse.move(200, 300);
   await page.mouse.wheel(0, 300);
   await page.waitForFunction(() => scrollY > 0);
+});
+
+test('kit: a flight that begins while the map still moves is over when it is there', async (t) => {
+  const page = await openKit(t, WIDE);
+  const [there, away, flown] = await page.evaluate(async () => {
+    const { map, focus } = window;
+    const there = map.view().zoom;
+    map.goToGlobe();
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    const away = map.view().zoom;
+    await map.fly(focus);
+    return [there, away, map.view().zoom];
+  });
+  assert.ok(there - away > 0.5, `on its way out: ${there}, ${away}`);
+  assert.ok(Math.abs(there - flown) < 0.01, `there: ${there}, ${flown}`);
+});
+
+test('kit: a tile that did not come is a gap, not a page without a map', async (t) => {
+  const page = await openKit(t, WIDE);
+  const source = { type: 'vector', tiles: ['https://tiles.openfreemap.org/tiles/{z}/{x}/{y}.pbf'], maxzoom: 14 };
+  const style = { version: 8, sources: { ground: source }, layers: [{ id: 'roads', type: 'line', source: 'ground', 'source-layer': 'roads' }] };
+  let tiles = 0;
+  await page.route(TILES, async (route) => {
+    if (!route.request().url().includes('/tiles/')) return route.fulfill({ json: style });
+    tiles += 1;
+    if (tiles % 4 === 1) return route.fulfill({ status: 503 });
+    // the others are still on their way when it fails
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    // the map no longer waits for those it flew past
+    await route.fulfill({ status: 200, body: '' }).catch(() => undefined);
+  });
+  await page.goto(`${APP}/tests/browser/kit/map.html?flight`);
+  await page.locator('.adventure-label:visible').first().waitFor({ timeout: 20_000 });
+  assert.ok(tiles > 4, `${tiles} tiles`);
+  assert.deepEqual(await opened(page), []);
 });
