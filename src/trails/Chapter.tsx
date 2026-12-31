@@ -6,7 +6,7 @@ import { Link } from '../ui/Link.tsx';
 import { WithLinks } from '../ui/WithLinks.tsx';
 import type { TrailOuting, TrailPhoto, TrailStamp } from './api.ts';
 import type { Chapter } from './way.ts';
-import { aboutChapter, listed, newTowns, stagesText, summitsText, titleOf } from './words.ts';
+import { aboutChapter, listed, newTowns, rowsOf, stagesText, summitsText, titleOf } from './words.ts';
 
 /** What only the owner has on a chapter. */
 export type ChapterTools = {
@@ -49,14 +49,15 @@ export function ChapterView({ chapter, at, stamps, coverId, tools, onPhoto }: Pr
   );
 }
 
-/** One large, the others in rows of four below it. */
+/** One large, the others in full rows below it. */
 function Shots({ photos, coverId, onPhoto }: { photos: TrailPhoto[]; coverId: string | null; onPhoto: (id: string) => void }) {
   const all = photos.map((p) => p.photo);
   const { large } = mosaicOf(all, coverId)!;
+  const inRow = rowsOf(all.length - 1).flatMap((length) => Array.from({ length }, () => length));
   return (
     <div className="trail-shots">
-      {[large, ...all.filter((p) => p !== large)].map((p) => (
-        <button key={p.id} type="button" className="trip-shot" aria-label={p.isVideo ? 'Video' : 'Photo'} onClick={() => onPhoto(p.id)}>
+      {[large, ...all.filter((p) => p !== large)].map((p, i) => (
+        <button key={p.id} type="button" className={`trip-shot in-${i === 0 ? 1 : inRow[i - 1]}`} aria-label={p.isVideo ? 'Video' : 'Photo'} onClick={() => onPhoto(p.id)}>
           <Picture photo={p} isLarge={p === large} alt="" />
           {p.isVideo && <span className="trip-video" aria-hidden="true">▶</span>}
         </button>

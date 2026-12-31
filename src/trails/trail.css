@@ -47,9 +47,11 @@
 .trail .trail-which { margin-bottom: 3px; color: var(--trail); font-size: 14px; font-weight: 600; }
 .trail .trail-chapter h2 { font-size: 24px; letter-spacing: -.018em; }
 .trail .trail-about { margin-top: 5px; color: var(--muted); font-size: 14.5px; }
-.trail-shots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 16px; border-radius: 16px; overflow: hidden; }
-.trail-shots .trip-shot { aspect-ratio: 1; border-radius: 0; }
-.trail-shots .trip-shot:first-child { grid-column: 1 / -1; aspect-ratio: 16 / 10; }
+.trail-shots { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; margin-top: 16px; border-radius: 16px; overflow: hidden; }
+.trail-shots .trip-shot { grid-column: span 3; aspect-ratio: 1; border-radius: 0; }
+.trail-shots .in-3 { grid-column: span 4; }
+.trail-shots .in-2 { grid-column: span 6; aspect-ratio: 3 / 2; }
+.trail-shots .in-1 { grid-column: 1 / -1; aspect-ratio: 16 / 10; }
 .trail-outing { display: grid; grid-template-columns: 74px minmax(0, 1fr) auto; gap: 2px 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
 .trail-outing time, .trail-far { color: var(--muted); font-size: 14px; line-height: 22px; font-variant-numeric: tabular-nums; }
 .trail-outing b { font-weight: 600; overflow-wrap: anywhere; }

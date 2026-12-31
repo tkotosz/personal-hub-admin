@@ -202,6 +202,8 @@ test('the photos of an outing: looked at with their place on the trail, one as t
   const viewer = page.getByRole('dialog', { name: 'Photos of the trail' });
   const shots = chapter(page, 'Stages 2 and 3').locator('.trail-shots button');
   assert.equal(await shots.count(), 6);
+  const rightEdge = async (shot) => { const box = await shot.boundingBox(); return Math.round(box.x + box.width); };
+  assert.equal(await rightEdge(shots.last()), await rightEdge(shots.first())); // no empty place at the end of the last row
   await shots.nth(1).click();
   await viewer.getByText('1 of 6').waitFor();
   await viewer.getByText(/^Stage 2, km \d+, Sun 8 Mar 2026 at 07:\d\d$/).waitFor();
