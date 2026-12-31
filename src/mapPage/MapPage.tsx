@@ -105,11 +105,14 @@ export function MapPage(props: PageProps) {
   useLayoutEffect(() => {
     const now = arrive();
     entry.current = now;
+    // left again before any of it is drawn, it stays as it was: StrictMode does that each time
+    scroll.current = now.left?.scroll ?? 0;
+    size.current = now.left?.size ?? size.current;
     if (now.left !== undefined) setSize(now.left.size);
     const stop = scrolledTo(list.current, now.left?.scroll ?? 0);
     return () => {
       stop();
-      leave(now.id, { scroll: scroll.current, size: size.current, at: where() });
+      leave(now.id, { scroll: scroll.current, size: size.current, at: where() ?? now.left?.at ?? null });
       scroll.current = 0;
     };
   }, [address, where, setSize]);
