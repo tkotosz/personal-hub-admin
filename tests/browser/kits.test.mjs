@@ -6,7 +6,11 @@ import { APP, noScreenError, openApp, PHONE, recordMutations, WIDE } from './app
 const dialog = (page) => page.getByRole('dialog');
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 const region = (page, name) => page.getByRole('region', { name, exact: true });
-const names = (page, name) => region(page, name).locator('.r b').allTextContents();
+/** The things of a group or a bag, once it is there: after Save the form stays until the kit is saved. */
+const names = async (page, name) => {
+  await region(page, name).waitFor();
+  return region(page, name).locator('.r b').allTextContents();
+};
 /** Changes the kit as someone else would, such as Claude: the page knows nothing of it. */
 const changeElsewhere = (page, id, change) =>
   page.evaluate(

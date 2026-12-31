@@ -104,6 +104,8 @@ test('a part of an order is put away, and the rest is waited for', async (t) => 
   await page.getByRole('status').getByText('The rest is waited for.').waitFor();
   await page.getByText('in the inventory', { exact: true }).waitFor();
   await button(page, 'Arrived').click();
+  // it opens once the order is saved as arrived
+  await dialog(page).waitFor();
   assert.deepEqual(await dialog(page).getByRole('group').evaluateAll((all) => all.map((g) => g.ariaLabel)), ['Descaler, 6 tablets', 'Wool socks']);
 });
 
