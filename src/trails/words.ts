@@ -18,6 +18,13 @@ export function percent(done: number, all: number): string {
 
 /** `1, 2 and 5` */
 export const listed = (words: (string | number)[]): string => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`);
+/** How many small photos stand in each row: at most four, and every row is full, so no place looks like a photo that is missing. */
+export function rowsOf(photoCount: number): number[] {
+  const rows = Math.ceil(photoCount / 4);
+  const longer = photoCount % rows;
+  return Array.from({ length: rows }, (_, i) => Math.floor(photoCount / rows) + (i >= rows - longer ? 1 : 0));
+}
+
 export const stagesText = (numbers: number[]): string => (numbers.length === 0 ? 'Beside the trail' : `${numbers.length === 1 ? 'Stage' : 'Stages'} ${listed(numbers)}`);
 
 const DASH = / [–-] /;

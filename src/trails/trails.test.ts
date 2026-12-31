@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { encoded } from '../activities/polyline.ts';
 import type { Candidate, Trail, TrailOuting, TrailStage, TrailStamp } from './api.ts';
 import { aheadParts, chaptersOf, climbAhead, columnsOf, doneMetersOf, goesOnAt, isWalked, nextStage, paceOf, spotAt, stampsOf, wayOf, withDone } from './way.ts';
-import { aboutCandidate, aboutChapter, datesOf, endOf, factsOf, listed, percent, shapeOf, stagesText, titleOf, whereText } from './words.ts';
+import { aboutCandidate, aboutChapter, datesOf, endOf, factsOf, listed, percent, rowsOf, shapeOf, stagesText, titleOf, whereText } from './words.ts';
 
 const HEIGHTS = [100, 110, 120, 130, 140, 150, 140, 130, 120, 110, 100];
 /** 10 km with a point at every kilometer. */
@@ -140,6 +140,10 @@ describe('the pace', () => {
 });
 
 describe('the words', () => {
+  it('sets the small photos in full rows of at most four', () => {
+    expect([0, 1, 2, 4, 5, 6, 7, 9, 10, 13].map(rowsOf)).toEqual([[], [1], [2], [4], [2, 3], [3, 3], [3, 4], [3, 3, 3], [3, 3, 4], [3, 3, 3, 4]]);
+  });
+
   it('never call a begun trail 0% or an unfinished one 100%', () => {
     expect([percent(0, 100), percent(0.1, 100), percent(26.4, 100), percent(99.9, 100), percent(100, 100), percent(5, 0)]).toEqual(['0%', '1%', '26%', '99%', '100%', '0%']);
   });
