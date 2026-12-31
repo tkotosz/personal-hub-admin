@@ -4,7 +4,7 @@ import { NO_FILTERS } from '../activities/filters.ts';
 import { count } from '../ui/format.ts';
 import { filterInput, type Town } from './api.ts';
 import {
-  cornersOf, dayText, drawable, inOrder, levelOf, mainPart, markText, movedTown, newPerYear, perCountry, regionPath, regionsText, shaded, toAdd, townAreas, townChoiceOf, townPath,
+  areaPath, cornersOf, dayText, drawable, inOrder, levelOf, mainPart, markText, movedTown, newPerYear, perCountry, regionPath, regionsText, shaded, toAdd, townAreas, townChoiceOf, townPath,
   townsAddress, townsText, whereText,
 } from './places.ts';
 import type { Ring } from './shapes.ts';
@@ -29,6 +29,15 @@ describe('the addresses', () => {
     expect(regionPath('FR', 'relation/123')).toBe('/map/places/FR/123');
     expect(regionPath('IS', 'IS')).toBe('/map/places/IS/IS');
     expect(townPath('relation/123')).toBe('/map/places/towns/123');
+  });
+
+  it('are those of the areas on the map of the world', () => {
+    const towns = [{ regionId: 'relation/7', countryCode: 'FR' }, { regionId: 'IS', countryCode: 'IS' }];
+    expect(areaPath('countries', 'FR', towns)).toBe('/map/places/FR');
+    expect(areaPath('regions', 'relation/7', towns)).toBe('/map/places/FR/7');
+    expect(areaPath('regions', 'IS', towns), 'a country without regions is its own one').toBe('/map/places/IS/IS');
+    expect(areaPath('regions', 'JP', towns), 'a country without towns is there as a whole').toBe('/map/places/JP');
+    expect(areaPath('towns', 'relation/9', towns)).toBe('/map/places/towns/9');
   });
 
   it('say the order and the year of the towns after the filters', () => {
