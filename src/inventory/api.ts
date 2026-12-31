@@ -1,4 +1,5 @@
 import { graphql, type UserError } from '../api.ts';
+import { typedGrams, type Weight, type WeightSource } from './weights.ts';
 
 export type Money = { amount: string; currency: string };
 export type ItemStatus = 'IN_USE' | 'RETURNED' | 'SOLD' | 'GIVEN_AWAY' | 'THROWN_OUT' | 'LOST' | 'BROKEN';
@@ -30,6 +31,10 @@ export type Item = ItemSummary & {
   returnBy: string | null;
   goneOn: string | null;
   goneAmount: Money | null;
+  weight: Weight | null;
+  about: string | null;
+  officialLink: { url: string | null } | null;
+  kits: { id: string; name: string }[];
   purchase: { id: string; shop: string; orderedOn: string; orderNumber: string | null; orderLink: string | null; total: Money | null } | null;
   entries: { id: string; kind: 'NOTE' | 'LINK' | 'FILE'; createdAt: string; text: string | null; url: string | null; title: string | null; file: InventoryFile | null }[];
   purchaseFiles: InventoryFile[];
@@ -70,7 +75,7 @@ const MONEY = 'amount currency';
 const FILE = 'id fileId path name mediaType role';
 const SUMMARY = `id name brand model quantity category { id name } location acquiredOn price { ${MONEY} } warrantyUntil status`;
 const ITEM =
-  `${SUMMARY} details serialNumber acquired warrantyNote returnBy goneOn goneAmount { ${MONEY} } ` +
+  `${SUMMARY} details serialNumber acquired warrantyNote returnBy goneOn goneAmount { ${MONEY} } weight { grams from } about officialLink { url } kits { id name } ` +
   `purchase { id shop orderedOn orderNumber orderLink total { ${MONEY} } } ` +
   `entries { id kind createdAt text url title file { ${FILE} } } purchaseFiles { ${FILE} } ` +
   'deletedAt';
@@ -188,6 +193,10 @@ export type ItemForm = {
   returnBy: string;
   serialNumber: string;
   details: string;
+  weight: string;
+  weightFrom: WeightSource;
+  about: string;
+  officialLink: string;
 };
 
 export function formOf(item: Item | null): ItemForm {
@@ -205,6 +214,10 @@ export function formOf(item: Item | null): ItemForm {
     returnBy: item?.returnBy ?? '',
     serialNumber: item?.serialNumber ?? '',
     details: item?.details ?? '',
+    weight: item?.weight == null ? '' : String(item.weight.grams),
+    weightFrom: item?.weight?.from ?? 'SCALE',
+    about: item?.about ?? '',
+    officialLink: item?.officialLink?.url ?? '',
   };
 }
 
@@ -213,6 +226,7 @@ const text = (value: string): string | null => (value.trim() === '' ? null : val
 /** The form as the API's input (empty fields as null). */
 export function inputOf(form: ItemForm): Record<string, unknown> {
   const price = text(form.price);
+  const grams = typedGrams(form.weight);
   return {
     name: form.name.trim(),
     brand: text(form.brand),
@@ -226,6 +240,9 @@ export function inputOf(form: ItemForm): Record<string, unknown> {
     returnBy: text(form.returnBy),
     serialNumber: text(form.serialNumber),
     details: text(form.details),
+    weight: grams === null ? null : { grams, from: form.weightFrom },
+    about: text(form.about),
+    officialLink: text(form.officialLink),
   };
 }
 

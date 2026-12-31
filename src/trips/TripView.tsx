@@ -6,7 +6,7 @@ import { Picture, Pictures, type LoadPicture } from './pictures.tsx';
 import { Ribbon } from './Ribbon.tsx';
 import './trip.css';
 import { TripMap } from './TripMap.tsx';
-import { useOver } from './useOver.ts';
+import { useOver } from '../ui/useOver.ts';
 import { useReading } from './useReading.ts';
 import { Viewer, type PhotoTools } from './Viewer.tsx';
 import { spanOf, totalsOf } from './words.ts';

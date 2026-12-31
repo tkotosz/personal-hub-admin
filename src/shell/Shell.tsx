@@ -21,6 +21,7 @@ import { FoodPage, isFoodPath } from '../food/FoodPage.tsx';
 import { HealthPage, isHealthPath } from '../health/HealthPage.tsx';
 import { Home } from '../home/Home.tsx';
 import { InventoryPage } from '../inventory/InventoryPage.tsx';
+import { KitsPage } from '../kits/KitsPage.tsx';
 import { MailPage } from '../mail/MailPage.tsx';
 import { isOnMap } from '../mapPage/addresses.ts';
 import { MapPage } from '../mapPage/MapPage.tsx';
@@ -107,6 +108,9 @@ export function Shell({ token, profile, onSignOut, onSessionExpired }: Props) {
     if (to === '/' && FULL_SCREEN.includes(location.pathname)) {
       if (history.state?.from === '/') return history.back();
       history.replaceState(null, '', to);
+    } else if (history.state?.isOver) {
+      // from what lies over a page (useOver): its step would lead back to the page without it
+      history.replaceState({ from: location.pathname }, '', to);
     } else {
       history.pushState({ from: location.pathname }, '', to);
     }
@@ -311,6 +315,7 @@ function Page({ page, name, onEditing }: { page: PageProps; name: string | null;
   // A link with a filter (`?status=`, `?kind=`, `?order=`) starts the list afresh with it.
   if (path === '/media') return <MediaPage key={['status', 'kind', 'order'].map((k) => page.search.get(k)).join('|')} {...page} />;
   if (path === '/inventory') return <InventoryPage {...page} />;
+  if (path === '/inventory/kits' || path.startsWith('/inventory/kits/')) return <KitsPage {...page} />;
   if (path === '/orders' || path.startsWith('/orders/')) return <OrdersPage {...page} />;
   if (path === '/bills') return <BillsPage key={page.search.get('status') ?? ''} {...page} />;
   if (path === '/videos') return <VideosPage {...page} />;

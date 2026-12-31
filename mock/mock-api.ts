@@ -35,6 +35,7 @@ import { weatherMutations, weatherQueries } from './weather.ts';
 import { journalActivity, journalEvents, pastServiceProblems, serviceStates } from './journal.ts';
 import { activityOverview } from './activities.ts';
 import { activityTowns, exploreMutations, exploreQueries, exploreTypes } from './explore.ts';
+import { kitMutations, kitQueries } from './kits.ts';
 import { orderMutations, orderQueries } from './orders.ts';
 import { spotMutations, spotQueries } from './spots.ts';
 import { thumbnails } from './thumbnails.ts';
@@ -466,6 +467,7 @@ function mockSchema(): GraphQLSchema {
         ...spotQueries,
         ...tripQueries,
         ...orderQueries,
+        ...kitQueries,
         summits,
         peaks,
         summitsStatus,
@@ -616,6 +618,7 @@ function mockSchema(): GraphQLSchema {
         ...spotMutations,
         ...tripMutations,
         ...orderMutations,
+        ...kitMutations,
         ...food.mutations,
       },
     }),

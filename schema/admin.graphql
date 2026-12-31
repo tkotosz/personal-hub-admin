@@ -794,6 +794,11 @@ type Query {
   """
   closedOrders(first: Int = 20, after: String): InventoryOrderConnection!
   """
+  The owner's kits, by name.
+  """
+  inventoryKits: [InventoryKit!]!
+  inventoryKit(id: ID!): InventoryKit
+  """
   The owner's categories, by name.
   """
   itemCategories: [ItemCategory!]!
@@ -1514,6 +1519,18 @@ type Mutation {
   addItemLink(input: AddItemLinkInput!): ItemEntryPayload!
   addItemFile(input: AddItemFileInput!): ItemEntryPayload!
   removeItemEntry(id: ID!): RemoveItemEntryPayload!
+  """
+  Writes a kit whole: a new one without an id; else with the version it was read with (KIT_CHANGED: it was changed since).
+  """
+  saveKit(id: ID, version: Int, input: InventoryKitInput!): InventoryKitPayload!
+  """
+  Adds one thing to a kit, the rest as it is.
+  """
+  addToKit(input: AddToKitInput!): InventoryKitPayload!
+  """
+  Deletes a kit for good; its items stay.
+  """
+  deleteKit(id: ID!): DeleteInventoryKitPayload!
   createItemCategory(input: CreateItemCategoryInput!): ItemCategoryPayload!
   renameItemCategory(id: ID!, input: RenameItemCategoryInput!): ItemCategoryPayload!
   """
@@ -4733,6 +4750,18 @@ type Item {
   The last day it can be sent back.
   """
   returnBy: String
+  """
+  What one piece weighs.
+  """
+  weight: InventoryWeight
+  """
+  What the owner thinks of it, in a sentence or two; for others to read, unlike its notes.
+  """
+  about: String
+  """
+  The one of its links that is its official page.
+  """
+  officialLink: ItemEntry
   status: ItemStatus!
   """
   The day it went (for a status other than IN_USE).
@@ -4751,6 +4780,10 @@ type Item {
   Its notes, links and files, newest first.
   """
   entries: [ItemEntry!]!
+  """
+  The kits it is in, by name.
+  """
+  kits: [InventoryKit!]!
   """
   Its purchase's files (the invoice), shared by the purchase's items.
   """
@@ -4917,11 +4950,153 @@ type PendingInventoryOrders {
 }
 
 """
+A list of what the owner takes along (for bikepacking, for hiking), or of what one bike is made of:
+things in groups, most of them items of the inventory, which are only pointed to.
+"""
+type InventoryKit {
+  id: ID!
+  """
+  Goes up with every change: saveKit wants the one the kit was read with.
+  """
+  version: Int!
+  name: String!
+  text: String
+  """
+  The item the kit describes (a bike): the kit weighs what that does, its lines are not added up.
+  """
+  describes: Item
+  """
+  What is worth saying of it in a word or two: Frame, steel.
+  """
+  facts: [InventoryKitFact!]!
+  """
+  What it changes with (Summer, Winter): a line can be for one of them only.
+  """
+  variants: [String!]!
+  """
+  What it weighs: one sum for each variant, or one when there are none. Of its lines only: a bag that is no line is not in it.
+  """
+  sums: [InventoryKitSum!]!
+  groups: [InventoryKitGroup!]!
+  """
+  What the things are packed in.
+  """
+  bags: [InventoryKitBag!]!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+
+type InventoryKitFact {
+  name: String!
+  value: String!
+}
+
+type InventoryKitGroup {
+  """
+  Sleeping, Kitchen, Tools.
+  """
+  name: String!
+  sums: [InventoryKitSum!]!
+  lines: [InventoryKitLine!]!
+}
+
+type InventoryKitBag {
+  """
+  Front basket.
+  """
+  name: String!
+  liters: Float
+  """
+  The item it is, when it is one. Its own weight counts only when it is a line of the kit too.
+  """
+  item: Item
+  """
+  What is in it weighs, without the bag.
+  """
+  sums: [InventoryKitSum!]!
+}
+
+"""
+One thing in a kit: an item, or a thing in words that is not in the inventory.
+"""
+type InventoryKitLine {
+  """
+  Null for a thing in words.
+  """
+  item: Item
+  """
+  The item's, or the words of the line.
+  """
+  name: String!
+  brand: String
+  model: String
+  """
+  What one of it weighs here: the item's weight, or the one given on the line (for a part of an item, or a thing in words).
+  """
+  weight: InventoryWeight
+  quantity: Int!
+  """
+  The bag it is in, by name.
+  """
+  bag: String
+  """
+  Which part of the item, when it is packed apart (poles).
+  """
+  part: String
+  """
+  The variant it is for; null: always.
+  """
+  variant: String
+  """
+  Worn, or fixed to the bike: not carried.
+  """
+  isWorn: Boolean!
+  """
+  Only for the owner: never on a page others see.
+  """
+  isPrivate: Boolean!
+  """
+  False for an item that is gone or in the trash: it stays on the list, and is not counted.
+  """
+  isTaken: Boolean!
+  note: String
+}
+
+"""
+What the things weigh together, in grams. With some not weighed yet, the real weight is higher.
+"""
+type InventoryKitSum {
+  """
+  Null: the kit has no variants.
+  """
+  variant: String
+  """
+  How many lines count.
+  """
+  things: Int!
+  carriedGrams: Int!
+  """
+  Worn, or fixed to the bike.
+  """
+  wornGrams: Int!
+  carriedNotWeighed: Int!
+  wornNotWeighed: Int!
+}
+
+"""
 An amount: a decimal with two places (412300.00) and an ISO 4217 currency. Never converted.
 """
 type InventoryMoney {
   amount: String!
   currency: String!
+}
+
+"""
+What one piece weighs, in whole grams.
+"""
+type InventoryWeight {
+  grams: Int!
+  from: InventoryWeightSource!
 }
 
 type ItemCategory {
@@ -5034,6 +5209,16 @@ type PurchasePayload {
 
 type InventoryOrderPayload {
   order: InventoryOrder
+  userErrors: [UserError!]!
+}
+
+type InventoryKitPayload {
+  kit: InventoryKit
+  userErrors: [UserError!]!
+}
+
+type DeleteInventoryKitPayload {
+  deletedKitId: ID
   userErrors: [UserError!]!
 }
 
@@ -8081,6 +8266,14 @@ enum OrderMailTaken {
   KNOWN
 }
 
+"""
+Weighed on the owner's scale, or what the maker says.
+"""
+enum InventoryWeightSource {
+  SCALE
+  MAKER
+}
+
 enum ItemStatusFilter {
   IN_USE
   GONE
@@ -9598,6 +9791,14 @@ input InventoryMoneyInput {
   currency: String
 }
 
+"""
+1 to 1000000 grams.
+"""
+input InventoryWeightInput {
+  grams: Int!
+  from: InventoryWeightSource!
+}
+
 input ItemFilter {
   categoryId: ID
   """
@@ -9656,6 +9857,15 @@ input CreateItemInput {
   warrantyMonths: Int
   warrantyNote: String
   returnBy: String
+  weight: InventoryWeightInput
+  """
+  At most 500 characters.
+  """
+  about: String
+  """
+  The address of its official page: its link of that address, or a new one.
+  """
+  officialLink: String
   purchaseId: ID
 }
 
@@ -9678,6 +9888,8 @@ input PurchaseItemInput {
   warrantyMonths: Int
   warrantyNote: String
   returnBy: String
+  weight: InventoryWeightInput
+  about: String
 }
 
 """
@@ -9699,6 +9911,15 @@ input UpdateItemInput {
   warrantyMonths: Int
   warrantyNote: String
   returnBy: String
+  weight: InventoryWeightInput
+  """
+  At most 500 characters.
+  """
+  about: String
+  """
+  The address of its official page: its link of that address, or a new one.
+  """
+  officialLink: String
   purchaseId: ID
 }
 
@@ -9875,6 +10096,92 @@ input PutAwayItemInput {
   """
   line: Int
   item: PurchaseItemInput!
+}
+
+"""
+A kit whole: what is left out is not in it.
+"""
+input InventoryKitInput {
+  """
+  1 to 100 characters.
+  """
+  name: String!
+  """
+  At most 2000 characters.
+  """
+  text: String
+  describesItemId: ID
+  """
+  At most 30.
+  """
+  facts: [InventoryKitFactInput!]
+  """
+  At most 6, each name once.
+  """
+  variants: [String!]
+  """
+  At most 30, each name once.
+  """
+  bags: [InventoryKitBagInput!]
+  """
+  At most 30, each name once, with at most 300 lines in all.
+  """
+  groups: [InventoryKitGroupInput!]
+}
+
+input InventoryKitFactInput {
+  name: String!
+  value: String!
+}
+
+input InventoryKitBagInput {
+  name: String!
+  liters: Float
+  itemId: ID
+}
+
+input InventoryKitGroupInput {
+  name: String!
+  lines: [InventoryKitLineInput!]
+}
+
+"""
+An item by its id, or a thing in words by its name. An item is in a kit once: again only as another part, or for another variant.
+"""
+input InventoryKitLineInput {
+  itemId: ID
+  name: String
+  brand: String
+  model: String
+  """
+  Only for a thing in words or a part of an item: an item has its own.
+  """
+  weight: InventoryWeightInput
+  quantity: Int = 1
+  """
+  One of the kit's bags, by name.
+  """
+  bag: String
+  part: String
+  """
+  One of the kit's variants, by name.
+  """
+  variant: String
+  isWorn: Boolean = false
+  isPrivate: Boolean = false
+  """
+  At most 500 characters.
+  """
+  note: String
+}
+
+input AddToKitInput {
+  kitId: ID!
+  """
+  The group's name, case and accents ignored; a new group when the kit has none of that name.
+  """
+  group: String!
+  line: InventoryKitLineInput!
 }
 
 input CreateItemCategoryInput {

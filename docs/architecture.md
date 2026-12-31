@@ -349,6 +349,21 @@ way, and the closed ones (`?show=earlier`). `?new` adds one by hand. `/orders/<i
 - **Tracking links** (`trackingLink`, `orders.ts`) exist only for couriers whose page is known to take the number in its address.
 - What an order's state is called and how it is colored is in `standing` (`orders.ts`), for the pages and the Home widget alike.
 
+## Kits
+
+`/inventory/kits` (`src/kits/`) is a tab of the inventory with pages of its own: lists of what is taken along, or of what a bike is
+made of, with what they weigh. `/inventory/kits/<id>` is one kit; search results link to it.
+
+- **Every sum is the service's.** A `+` after a weight says that something in it is not weighed yet; how many is said below it.
+- **A kit is written whole** (`saveKit`), over the version that was read. `kits.ts` turns the kit into what is saved, with one line
+  changed; `draft.ts` holds it while its frame is edited (`?edit`), where things point at their bag and variant by key, so a new name
+  keeps them. Claude changes kits too, so each form saves over the version it was opened from, never over a newer one that the
+  page has read meanwhile. Refused, one line's form is saved once more over the kit as it is now, when that still has the line as
+  it was; the frame's draft stays on the page until the owner starts again from the newer kit, and is kept when the page is left.
+- **On the scale** (`?weigh`, `Weigh.tsx`) goes through what was never weighed at home. A weight belongs to the item, so it counts in
+  every kit; only a part of an item and a thing in words have their own.
+- **By kind or by bag** and the variant shown are in the address (`?by=bag&for=Winter`), so coming back from a thing finds them.
+
 ## Places to visit
 
 `/map/visit` (`src/spots/`) shows the places the owner saw in videos and wants to go to. In the code and in the explore service's API
@@ -397,7 +412,7 @@ what the owner wrote and chose and puts the rest together from the activities an
   screen and kept while the page is open (`pictures.tsx`). Until the hub has it the small one stays.
 - **Changes** bring back only what they change: words without the days, other photos or dates with the whole trip. `keep` of `useKept`
   puts them into the answer the page has.
-- **What lies over the page** (`useOver.ts`: the photos, the forms) adds a step to the browser's history, so the phone's Back closes
+- **What lies over the page** (`src/ui/useOver.ts`: the photos, the forms) adds a step to the browser's history, so the phone's Back closes
   it. The picker saves its choice however it is closed, and a day's words that were not saved are there when its form opens again.
 
 ## Wornways: the video editor

@@ -518,3 +518,44 @@ body > .still-map { position: fixed; top: 0; left: -4000px; visibility: hidden; 
 .put-away .check small { display: block; color: var(--muted); font-size: 12px; }
 .put-away .check span { min-width: 0; overflow-wrap: anywhere; font-size: 14px; }
 .put-away > .btn { justify-self: start; }
+
+/* kits: what is taken along, by kind or by bag, with what it weighs */
+.kit-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 12px; align-items: start; }
+.kit-card { display: grid; gap: 4px; margin: 0; }
+.kit-card:hover { border-color: #34363d; }
+.kit-card > b { font-size: 16px; font-weight: 650; }
+.kit-card .weighs { font-size: 15px; font-variant-numeric: tabular-nums; }
+.kit-card .about { font-size: 13px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.kit-bar { display: flex; gap: 2px; height: 10px; margin-top: 8px; border-radius: 4px; overflow: hidden; }
+.kit-bar i { flex: 1 1 0; min-width: 2px; background: var(--svc); }
+.kit-total { display: grid; gap: 12px; justify-items: start; }
+.kit-total .number { font-size: 34px; font-weight: 700; letter-spacing: -0.5px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.kit-total .of, .sheet .of { color: var(--accent); }
+.kit-parts { display: grid; }
+.kit-parts button { display: grid; grid-template-columns: clamp(96px, 30%, 190px) minmax(0, 1fr) 76px; gap: 12px; align-items: center; padding: 6px 0; text-align: left; font-size: 13px; }
+.kit-parts button:hover span { color: var(--accent); }
+.kit-parts i { display: block; height: 10px; }
+.kit-parts i b { display: block; height: 100%; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--svc); }
+.kit-parts small { font-size: 13px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+.kit-section { scroll-margin-top: 64px; padding-top: 16px; break-inside: avoid; }
+@media (min-width: 1100px) { .kit-sections { columns: 2; column-gap: 24px; } }
+.kit-head { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: baseline; justify-content: space-between; margin-bottom: 6px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.kit-head h2 { margin: 0; }
+.kit-section .end { font-variant-numeric: tabular-nums; }
+.is-gone .t b { text-decoration: line-through; color: var(--muted); }
+.item-picker { display: grid; gap: 10px; justify-items: start; }
+.item-picker .list { width: 100%; max-height: 46vh; overflow-y: auto; }
+.on-scale { max-width: 460px; }
+.on-scale h2 { margin: 0 0 4px; }
+.on-scale input { font-size: 26px; }
+.kit-edit { max-width: 720px; }
+.kit-edit fieldset { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 14px 0 0; border: 0; border-top: 1px solid var(--line); justify-items: start; }
+.kit-edit fieldset h2 { margin: 0; }
+.kit-of { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-size: 13px; }
+.named { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; width: 100%; }
+.named input { flex: 1 1 130px; width: auto; } .named .liters { flex: 0 0 74px; }
+.kit-order { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; width: 100%; }
+.kit-order .is-group { margin-top: 12px; flex-wrap: nowrap; } .kit-order .is-group input { font-weight: 600; }
+.kit-order .thing { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 4px 7px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; font-size: 13px; }
+.kit-order .thing.dragging { opacity: .6; border-color: var(--accent); }
+.kit-order .grip { flex: none; padding: 0 10px; font-size: 20px; color: #d4d4d8; cursor: grab; touch-action: none; user-select: none; }
