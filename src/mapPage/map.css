@@ -1,0 +1,63 @@
+/* The one map with its list: over the lower part of the map on a phone, beside it from 900 px (useSheet.ts has the same width).
+   Neither the page nor the list has a z-index or is fixed: a sheet opened in the list lies over the tab bar. */
+.content.of-map { max-width: none; padding: 0; }
+.map-page { position: relative; height: calc(100dvh - var(--tabbar-height) - 54px); min-height: 380px; overflow: clip; }
+/* the map's own z-indexes stay in here, under the list */
+.map-side { position: absolute; inset: 0; isolation: isolate; background: #05070b; }
+/* its height is said: MapLibre positions the box itself */
+.map-live { width: 100%; height: 100%; }
+.map-failed { padding: 20px; margin: 0; }
+.map-panel { position: absolute; left: 0; right: 0; bottom: 0; height: 46%; display: flex; flex-direction: column; background: var(--bg); border-radius: 20px 20px 0 0; box-shadow: 0 -10px 34px #000a; transition: height .26s cubic-bezier(.2, .8, .2, 1); }
+.map-panel.dragged { transition: none; }
+.map-grip { flex: none; height: 26px; width: 100%; display: grid; place-items: center; touch-action: none; cursor: grab; }
+.map-grip::before { content: ''; width: 40px; height: 4px; border-radius: 4px; background: #454953; }
+.map-views { flex: none; display: flex; gap: 4px; padding: 0 12px 8px; overflow-x: auto; scrollbar-width: none; }
+.map-views a { flex: 1 0 auto; text-align: center; padding: 8px 9px; border-radius: 10px; color: var(--muted); font-size: 13.5px; }
+.map-views a[aria-current] { background: var(--card2); color: var(--text); font-weight: 600; box-shadow: inset 0 0 0 1px var(--line); }
+.map-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 14px 24px; scrollbar-width: thin; scrollbar-color: #33363e transparent; }
+.map-list .page-head { margin: 4px 0 10px; }
+.map-list h1 { font-size: 20px; }
+
+.map-tools { position: absolute; top: 10px; right: 10px; z-index: 2; display: flex; gap: 8px; }
+.map-tool { display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 40px; height: 40px; border-radius: 12px; background: #17181cf0; border: 1px solid var(--line); font-size: 13.5px; }
+.map-tool svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.map-tool span { display: none; }
+.map-tool:hover { background: var(--card2); }
+.map-layers-list { position: absolute; right: 0; top: 48px; width: 240px; padding: 8px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 14px 40px #000b; }
+.map-layers-list label { display: flex; align-items: center; gap: 11px; min-height: 40px; padding: 6px 8px; border-radius: 9px; cursor: pointer; }
+.map-layers-list label:hover { background: var(--card2); }
+.map-layers-list label > span { flex: 1; min-width: 0; }
+.map-layers-list small { display: block; font-size: 12px; }
+.map-layers-list input { flex: none; width: 17px; height: 17px; accent-color: var(--accent); }
+.map-sign { flex: none; width: 16px; height: 14px; display: grid; place-items: center; }
+.map-sign::before { content: ''; }
+.map-sign.places::before { width: 12px; height: 12px; border-radius: 3px; background: var(--explore); }
+.map-sign.routes::before { width: 16px; height: 3px; border-radius: 3px; background: #d9b08c; }
+.map-sign.summits::before { border: 7px solid transparent; border-top: 0; border-bottom: 12px solid #4ade80; }
+.map-sign.visit::before { width: 12px; height: 12px; border-radius: 50%; background: #b18cff; }
+
+/* MapLibre's own parts */
+.map-live .maplibregl-ctrl-bottom-right { bottom: var(--map-covered, 0); }
+.map-live .maplibregl-ctrl-attrib { background: #0e0f11b0; color: #a6abb5; font-size: 10.5px; }
+.map-live .maplibregl-ctrl-attrib a { color: #a6abb5; }
+.map-live .maplibregl-ctrl-attrib-button { filter: invert(.75); background-color: transparent; }
+.hub-map-name { pointer-events: none; }
+.hub-map-name .maplibregl-popup-content { background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 6px 11px; box-shadow: 0 8px 24px #000a; font: inherit; font-size: 13px; }
+.hub-map-name .maplibregl-popup-tip { display: none; }
+
+/* Everything */
+.unseen { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); }
+.map-numbers { display: flex; gap: 1px; margin: 12px 0 4px; background: var(--line); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.map-number { flex: 1; min-width: 0; padding: 11px 4px 10px; background: var(--card); text-align: center; }
+.map-number:hover { background: var(--card2); }
+.map-number b { display: block; font-size: 19px; line-height: 1.15; font-weight: 650; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.map-number span { font-size: 12px; color: var(--muted); }
+
+@media (min-width: 900px) {
+  .map-page { display: grid; grid-template-columns: 408px minmax(0, 1fr); border-top: 1px solid var(--line); }
+  .map-side { position: relative; inset: auto; grid-column: 2; grid-row: 1; }
+  .map-panel { position: static; min-height: 0; height: auto; grid-column: 1; grid-row: 1; border-radius: 0; border-right: 1px solid var(--line); box-shadow: none; transition: none; padding-top: 12px; }
+  .map-tool { padding: 0 13px 0 11px; }
+  .map-tool span { display: inline; }
+}
+@media (prefers-reduced-motion: reduce) { .map-panel { transition: none; } }

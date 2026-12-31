@@ -15,7 +15,7 @@ const NO_ACTIVITIES: Overview[] = [];
 let left: { filters: string; view: View | null; picked: string[] } | null = null;
 
 /**
- * The routes of the activities on a map that fills the page (`/activities/map`), with the filters of the list in
+ * The routes of the activities on a map that fills the page (`/map/routes`), with the filters of the list in
  * its address. A tap on a route says which activities went there. Virtual ones are left out until their
  * sport is picked: nobody was on their roads.
  */

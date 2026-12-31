@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useKept } from '../explore/useKept.ts';
+import { MAP_PATHS } from '../mapPage/addresses.ts';
 import type { PageProps } from '../shell/Shell.tsx';
 import { count } from '../ui/format.ts';
 import { Link } from '../ui/Link.tsx';
@@ -22,10 +23,10 @@ const NONE: Spot[] = [];
 const NO_NEIGHBORS: Neighbor[] = [];
 
 /** How many cards lie over the list, each opened from the one before; 0 when the first was opened by a link. */
-const cardsOpen = (): number => (history.state?.from === '/places' ? (history.state.cards ?? 1) : 0);
+const cardsOpen = (): number => (history.state?.from === MAP_PATHS.visit ? (history.state.cards ?? 1) : 0);
 
 /**
- * Places to visit (`/places`): what the owner saw in videos and wants to go to, on a map and as a list, saved by an agent.
+ * Places to visit (`/map/visit`): what the owner saw in videos and wants to go to, on a map and as a list, saved by an agent.
  * The filters are in the address (`?show=`, `&country=`, `&kind=`, and `&near=<id>&within=100` for what is near one), and so is
  * an opened place (`?place=<id>`).
  */

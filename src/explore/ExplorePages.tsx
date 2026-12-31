@@ -24,15 +24,15 @@ import { ExploreMap, ShadesLegend, TownsLegend } from './ExploreMap.tsx';
 import { amount, Head, LevelPage, MarkButton, partOf, PlaceRow, StillReading, type LevelProps } from './LevelPage.tsx';
 import { AddCountrySheet } from './MarkSheet.tsx';
 import { PlaceDays } from './PlaceDays.tsx';
-import { countryPath, inOrder, levelOf, regionPath, regionsText, shaded, townAreas, townPath, townsAddress, townsText } from './places.ts';
+import { countryPath, inOrder, levelOf, regionPath, regionsText, shaded, townAreas, townPath, townsAddress, townsText, WORLD_PATH } from './places.ts';
 import { OtherTowns, PassedTowns } from './TownLists.tsx';
 import { AllTowns, OneTown } from './TownPages.tsx';
 import { useBorders, useKept } from './useKept.ts';
 import { useRoutes } from './useRoutes.tsx';
 
 /**
- * Explore: the countries the owner was in (`/explore`), one with its regions (`/explore/FR`), a region with its towns and days
- * (`/explore/FR/123`), a town (`/explore/towns/123`), and every town at once (`/explore/towns`).
+ * Explore: the countries the owner was in (`/map/places`), one with its regions (`/map/places/FR`), a region with its towns and days
+ * (`/map/places/FR/123`), a town (`/map/places/towns/123`), and every town at once (`/map/places/towns`).
  */
 export function ExplorePages({ token, path, search, navigate, onSessionExpired }: PageProps) {
   const [filters, onFilter] = useFilters(path, search, navigate, EXPLORE_FILTERS);
@@ -131,7 +131,7 @@ function OneCountry(props: LevelProps & { code: string }) {
   const { borders, error: mapError, reload: reloadMap } = useBorders(code, () => loadCountryShapes(token, code), ids, onSessionExpired);
   const measure = country && country.townCount !== null ? 'towns' : 'days';
   const areas = useMemo(() => borders && shaded(places, borders, measure), [places, borders, measure]);
-  const up = { to: to('/explore'), label: 'Explore' };
+  const up = { to: to(WORLD_PATH), label: 'Explore' };
   if (country === null) return <LevelPage {...props} up={up} title="Explore" error="There is no country with this code." />;
   const visited = country?.regions.filter((r) => r.visited).sort((a, b) => b.dayCount - a.dayCount) ?? [];
   const others = country?.regions.filter((r) => !r.visited) ?? [];
@@ -208,7 +208,7 @@ function OneRegion(props: LevelProps & { id: string }) {
   const areas = useMemo(() => (region && borders ? (hasTowns ? townAreas(region.towns, borders) : shaded([region], borders)) : undefined), [region, hasTowns, borders]);
   const outline = useMemo(() => (hasTowns ? (borders?.get(id) ?? []).flat() : undefined), [hasTowns, borders, id]);
   const routes = useRoutes(filters, token, onSessionExpired);
-  const up = region ? { to: to(countryPath(region.countryCode)), label: region.countryName } : { to: to('/explore'), label: 'Explore' };
+  const up = region ? { to: to(countryPath(region.countryCode)), label: region.countryName } : { to: to(WORLD_PATH), label: 'Explore' };
   if (region === null) return <LevelPage {...props} up={up} title="Explore" error="There is no region with this number." />;
 
   return (

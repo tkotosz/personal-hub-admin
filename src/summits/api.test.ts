@@ -24,7 +24,7 @@ describe('summits', () => {
   });
 
   it("keep the slash of OpenStreetMap's id out of the address", () => {
-    expect(summitPath('node/7')).toBe('/summits?summit=node%2F7');
+    expect(summitPath('node/7')).toBe('/map/summits?summit=node%2F7');
   });
 });
 
@@ -52,8 +52,8 @@ describe("a country's peaks", () => {
   });
 
   it('have an address with the height and the opened one', () => {
-    expect(countryPath('HU')).toBe('/summits?country=HU');
-    expect(countryPath('HU', 500, 'node/7')).toBe('/summits?country=HU&height=500&summit=node%2F7');
+    expect(countryPath('HU')).toBe('/map/summits?country=HU');
+    expect(countryPath('HU', 500, 'node/7')).toBe('/map/summits?country=HU&height=500&summit=node%2F7');
     expect(countryName('HU')).toBe('Hungary');
   });
 });

@@ -126,7 +126,7 @@ describe('the address', () => {
 
   it('is plain without filters, and never holds a place', () => {
     expect(addressWith('/activities', NO_FILTERS, storage())).toBe('/activities');
-    expect(addressWith('/activities/map', { ...NO_FILTERS, sports: ['cycling', 'hiking'], startsNear: { ...LAKE, meters: 1000 } }, storage())).toBe('/activities/map?sport=cycling,hiking&near=start');
+    expect(addressWith('/map/routes', { ...NO_FILTERS, sports: ['cycling', 'hiking'], startsNear: { ...LAKE, meters: 1000 } }, storage())).toBe('/map/routes?sport=cycling,hiking&near=start');
   });
 
   it('has only the filters of the page', () => {
@@ -134,7 +134,7 @@ describe('the address', () => {
     expect(filtersOf(address, storage())).toEqual({ ...NO_FILTERS, period: 'this-year', sports: ['hiking'], minKm: 5 });
     expect(filtersOf(address, storage(), ['source', 'period'])).toEqual({ ...NO_FILTERS, source: 'photos', period: 'this-year' });
     expect(filtersOf(query('?source=dreams'), storage(), ['source'])).toEqual(NO_FILTERS);
-    expect(addressWith('/explore/FR', { ...NO_FILTERS, source: 'photos', period: 'this-year' }, storage())).toBe('/explore/FR?source=photos&period=this-year');
+    expect(addressWith('/map/places/FR', { ...NO_FILTERS, source: 'photos', period: 'this-year' }, storage())).toBe('/map/places/FR?source=photos&period=this-year');
   });
 
   it('takes the day of a widget, and leaves out what it does not understand', () => {

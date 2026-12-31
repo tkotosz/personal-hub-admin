@@ -1,3 +1,6 @@
+import { NO_FILTERS } from '../../activities/filters.ts';
+import { townsAddress } from '../../explore/places.ts';
+import { MAP_PATHS } from '../../mapPage/addresses.ts';
 import { Bars, Pill, Rows, Tile, TrackLine } from '../../ui/parts.tsx';
 import { count, day, hoursMinutes, isoWeek, km, monthName, sportName, startOf, when } from '../../ui/format.ts';
 import { defineWidget } from '../widget.ts';
@@ -101,7 +104,7 @@ export const activitiesWidgets = [
       // The one reached first most recently is at the top.
       return <Tile big={count(summits.length)} sub={summits.length === 0 ? 'none reached yet' : `${fresh} new in ${now.getFullYear()} · latest ${summits[0].name}`} />;
     },
-    link: () => '/summits',
+    link: () => MAP_PATHS.summits,
   }),
   // Its id is from before Explore had the towns; saved layouts name it so.
   defineWidget<{ exploreTowns: { name: string; visited: boolean; firstDay: string | null }[] }>({
@@ -118,7 +121,7 @@ export const activitiesWidgets = [
       // The one entered first most recently is at the top.
       return <Tile big={count(towns.length)} sub={towns.length === 0 ? 'none yet' : `${count(fresh)} new in ${now.getFullYear()} · latest ${towns[0].name}`} />;
     },
-    link: () => '/explore/towns',
+    link: () => townsAddress(NO_FILTERS),
   }),
   defineWidget<{ activityTotals: { key: string; distanceMeters: number }[] }>({
     id: 'activities.weeks',

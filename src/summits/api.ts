@@ -1,4 +1,5 @@
 import { graphql } from '../api.ts';
+import { MAP_PATHS } from '../mapPage/addresses.ts';
 
 /** A named peak or pass the owner reached, from the activities service (OpenStreetMap's data). */
 export type Summit = {
@@ -92,12 +93,12 @@ export function newPerYear(summits: VisitedSummit[]): { year: number; count: num
   return [...counts].map(([year, count]) => ({ year, count })).sort((a, b) => b.year - a.year);
 }
 
-export const summitPath = (id: string): string => `/summits?summit=${encodeURIComponent(id)}`;
+export const summitPath = (id: string): string => `${MAP_PATHS.summits}?summit=${encodeURIComponent(id)}`;
 
 /** The page of a country's peaks, of at least a height, and one of them opened. */
 export function countryPath(country: string, height: number | null = null, summit: string | null = null): string {
   const query = new URLSearchParams({ country });
   if (height !== null) query.set('height', String(height));
   if (summit !== null) query.set('summit', summit);
-  return `/summits?${query}`;
+  return `${MAP_PATHS.summits}?${query}`;
 }

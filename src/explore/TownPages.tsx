@@ -6,7 +6,7 @@ import { loadTown, loadTowns, loadTownShape, loadTownsShapes, type PlacedTown } 
 import { ExploreMap, MapSwitch, TownsLegend } from './ExploreMap.tsx';
 import { amount, Head, LevelPage, MarkButton, PlaceRow, StillReading, type LevelProps } from './LevelPage.tsx';
 import { PlaceDays } from './PlaceDays.tsx';
-import { inOrder, newPerYear, perCountry, regionPath, townAreas, townChoiceOf, townPath, townsAddress, whereText, yearOf, type TownChoice, type TownOrder } from './places.ts';
+import { inOrder, newPerYear, perCountry, regionPath, townAreas, townChoiceOf, townPath, townsAddress, whereText, WORLD_PATH, yearOf, type TownChoice, type TownOrder } from './places.ts';
 import { linesOnce } from './shapes.ts';
 import { PassedTowns } from './TownLists.tsx';
 import { useBorders, useKept } from './useKept.ts';
@@ -20,7 +20,7 @@ const ORDERS: { value: TownOrder; label: string }[] = [
 const NO_TOWNS: PlacedTown[] = [];
 
 /**
- * All towns (`/explore/towns`): every town the owner was in, on a map and as a list (`?order=`, `?year=`: the ones new in it).
+ * All towns (`/map/places/towns`): every town the owner was in, on a map and as a list (`?order=`, `?year=`: the ones new in it).
  * Those whose border was only crossed are pale: still to visit.
  */
 export function AllTowns(props: LevelProps & { search: URLSearchParams }) {
@@ -47,7 +47,7 @@ export function AllTowns(props: LevelProps & { search: URLSearchParams }) {
   return (
     <LevelPage
       {...props}
-      up={{ to: to('/explore'), label: 'Explore' }}
+      up={{ to: to(WORLD_PATH), label: 'Explore' }}
       title="Towns"
       onFilter={(next) => navigate(townsAddress(next, { order, year }))}
       error={error}
@@ -117,7 +117,7 @@ function useRegionsShown(): [boolean, (isShown: boolean) => void] {
 
 const stay = () => {};
 
-/** A town with its days (`/explore/towns/123`), visited or not. */
+/** A town with its days (`/map/places/towns/123`), visited or not. */
 export function OneTown(props: LevelProps & { id: string }) {
   const { id, token, onSessionExpired, navigate, filters, filter, filterKey, to } = props;
   const { value: town, isOld, error, reload } = useKept(`town ${id} ${filterKey}`, () => loadTown(token, id, filter), onSessionExpired);

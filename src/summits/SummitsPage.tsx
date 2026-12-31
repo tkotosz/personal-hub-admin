@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { View } from '../activities/trackMap.ts';
+import { MAP_PATHS } from '../mapPage/addresses.ts';
 import type { PageProps } from '../shell/Shell.tsx';
 import { count, sportName } from '../ui/format.ts';
 import { MapBox, type LoadMap } from '../ui/MapBox.tsx';
@@ -52,7 +53,7 @@ export function SummitsPage({ token, search, navigate, onSessionExpired }: PageP
     const isLooking = all === undefined || (country !== null && ofCountry.peaks === undefined);
     return (
       <>
-        <Back to={country === null ? '/summits' : countryPath(country, heightIn(search))} label={country === null ? 'Summits' : countryName(country)} navigate={navigate} />
+        <Back to={country === null ? MAP_PATHS.summits : countryPath(country, heightIn(search))} label={country === null ? 'Summits' : countryName(country)} navigate={navigate} />
         <ErrorNote message={error} onRetry={() => void load()} />
         <ErrorNote message={ofCountry.error} onRetry={ofCountry.reload} />
         {summit !== undefined && <OpenedSummit summit={summit} navigate={navigate} />}
@@ -64,7 +65,7 @@ export function SummitsPage({ token, search, navigate, onSessionExpired }: PageP
 
   const countries = (loaded?.summitsStatus.countries ?? []).map((c) => ({ value: c.country, label: countryName(c.country) })).sort((a, b) => a.label.localeCompare(b.label));
   const places = countries.length > 0 && (
-    <Chips<string | null> label="Show" value={country} choices={[{ value: null, label: 'Reached' }, ...countries]} onChange={(value) => navigate(value === null ? '/summits' : countryPath(value))} />
+    <Chips<string | null> label="Show" value={country} choices={[{ value: null, label: 'Reached' }, ...countries]} onChange={(value) => navigate(value === null ? MAP_PATHS.summits : countryPath(value))} />
   );
   if (country !== null) {
     return (
@@ -84,7 +85,7 @@ export function SummitsPage({ token, search, navigate, onSessionExpired }: PageP
     const query = new URLSearchParams();
     if (wanted.order !== 'newest') query.set('order', wanted.order);
     if (wanted.year !== null) query.set('year', String(wanted.year));
-    navigate(query.size === 0 ? '/summits' : `/summits?${query}`);
+    navigate(query.size === 0 ? MAP_PATHS.summits : `${MAP_PATHS.summits}?${query}`);
   };
   const years = newPerYear(all ?? []);
 

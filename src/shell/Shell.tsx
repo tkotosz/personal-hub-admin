@@ -1,10 +1,9 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { decisionRoute } from '../decisions/api.ts';
 import { DecisionPages } from '../decisions/DecisionPages.tsx';
 import { graphql, SessionExpired } from '../api.ts';
 import { AvailableContext, loadAvailable, type Available } from '../available.ts';
 import { ActivitiesPage } from '../activities/ActivitiesPage.tsx';
-import { RoutesPage } from '../activities/RoutesPage.tsx';
 import { AutomationsPage } from '../automations/AutomationsPage.tsx';
 import { ReminderPages } from '../automations/ReminderPages.tsx';
 import { RemindersPage } from '../automations/RemindersPage.tsx';
@@ -17,14 +16,15 @@ import { BillsPage } from '../bills/BillsPage.tsx';
 import { ConnectionsPage } from '../connections/ConnectionsPage.tsx';
 import { SourcesPage } from '../sync/SourcesPage.tsx';
 import { JournalPage } from '../journal/JournalPage.tsx';
-import { ExplorePages } from '../explore/ExplorePages.tsx';
-import { movedTo } from '../explore/places.ts';
 import { FilesPage } from '../files/FilesPage.tsx';
 import { FoodPage, isFoodPath } from '../food/FoodPage.tsx';
 import { HealthPage, isHealthPath } from '../health/HealthPage.tsx';
 import { Home } from '../home/Home.tsx';
 import { InventoryPage } from '../inventory/InventoryPage.tsx';
 import { MailPage } from '../mail/MailPage.tsx';
+import { isOnMap } from '../mapPage/addresses.ts';
+import { MapPage } from '../mapPage/MapPage.tsx';
+import { movedTo } from '../mapPage/moved.ts';
 import { MediaPage } from '../media/MediaPage.tsx';
 import { bell } from '../ui/bell.tsx';
 import { NotificationsPage } from '../notifications/NotificationsPage.tsx';
@@ -34,8 +34,6 @@ import { SearchPage } from '../search/SearchPage.tsx';
 import { ShareScreen } from '../share/ShareScreen.tsx';
 import { SharesPage } from '../shares/SharesPage.tsx';
 import { ErrorNote } from '../ui/parts.tsx';
-import { SpotsPage } from '../spots/SpotsPage.tsx';
-import { SummitsPage } from '../summits/SummitsPage.tsx';
 import { TripsPage } from '../trips/TripsPage.tsx';
 import { VideosPage } from '../videos/VideosPage.tsx';
 import { WeatherPage } from '../weather/WeatherPage.tsx';
@@ -160,6 +158,9 @@ export function Shell({ token, profile, onSignOut, onSessionExpired }: Props) {
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [path, notifier, token]);
 
+  // the same one until the address changes, so that a page can keep what it made of it
+  const query = useMemo(() => new URLSearchParams(search), [search]);
+
   if (available === null) {
     return (
       <main className="centered">
@@ -168,7 +169,7 @@ export function Shell({ token, profile, onSignOut, onSessionExpired }: Props) {
     );
   }
 
-  const page: PageProps = { token, path, search: new URLSearchParams(search), navigate, onSessionExpired: sessionExpired };
+  const page: PageProps = { token, path, search: query, navigate, onSessionExpired: sessionExpired };
   if (path === '/morning') {
     return (
       <AvailableContext.Provider value={available}>
@@ -251,7 +252,7 @@ export function Shell({ token, profile, onSignOut, onSessionExpired }: Props) {
           )}
         </header>
 
-        <main className="content">
+        <main className={isOnMap(path) ? 'content of-map' : 'content'}>
           <OwnerName.Provider value={firstName(profile.name)}>
             <Page page={page} name={name} onEditing={setEditing} />
           </OwnerName.Provider>
@@ -301,11 +302,8 @@ function Page({ page, name, onEditing }: { page: PageProps; name: string | null;
   if (path === '/search') return <SearchPage key={page.search.get('q') ?? ''} {...page} />;
   if (path === '/notifications') return <NotificationsPage {...page} />;
   if (path === '/activities') return <ActivitiesPage {...page} />;
-  if (path === '/activities/map') return <RoutesPage {...page} />;
-  if (path === '/summits') return <SummitsPage {...page} />;
-  if (path === '/explore' || path.startsWith('/explore/')) return <ExplorePages {...page} />;
+  if (isOnMap(path)) return <MapPage {...page} />;
   if (path === '/trips') return <TripsPage {...page} />;
-  if (path === '/places') return <SpotsPage {...page} />;
   if (isHealthPath(path)) return <HealthPage {...page} />;
   if (isFoodPath(path)) return <FoodPage {...page} />;
   if (path === '/weather') return <WeatherPage {...page} />;

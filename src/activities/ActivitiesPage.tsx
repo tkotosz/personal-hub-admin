@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { graphql } from '../api.ts';
 import { useAvailable } from '../available.ts';
+import { isOnMap, MAP_PATHS } from '../mapPage/addresses.ts';
 import { PhotosDuring } from '../photos/PhotoGrid.tsx';
 import type { PageProps } from '../shell/Shell.tsx';
 import { count, hoursMinutes, km, sportName, when } from '../ui/format.ts';
@@ -108,7 +109,7 @@ function ActivityList({ token, path, search, navigate, onSessionExpired, shown, 
     </button>
   );
 
-  const map = addressWith('/activities/map', filters);
+  const map = addressWith(MAP_PATHS.routes, filters);
   const total = km(found.reduce((sum, a) => sum + a.distanceMeters, 0));
   return (
     <>
@@ -284,17 +285,18 @@ function OpenedActivity({ id, token, navigate, onSessionExpired }: { id: string;
   // Kept between renders: a new list would draw the map again.
   const places = useMemo(() => map?.summits.map((s) => s.summit), [map]);
 
+  const isFromMap = isOnMap(String(from));
   const back = (
     <a
       className="back"
       href="/activities"
       onClick={(e) => {
         e.preventDefault();
-        if (from === '/activities' || from === '/activities/map') history.back();
+        if (from === '/activities' || isFromMap) history.back();
         else navigate('/activities');
       }}
     >
-      ‹ {from === '/activities/map' ? 'Routes' : 'Activities'}
+      ‹ {isFromMap ? 'Map' : 'Activities'}
     </a>
   );
   if (activity === undefined) return <>{back}<ErrorNote message={error} /></>;

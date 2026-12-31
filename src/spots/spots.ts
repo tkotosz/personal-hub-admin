@@ -1,3 +1,4 @@
+import { MAP_PATHS } from '../mapPage/addresses.ts';
 import type { Spot, SpotChanges, SpotReference } from './api.ts';
 import { KIND_KEYS, KINDS, type SpotKind } from './kinds.ts';
 import { lengthText } from './near.ts';
@@ -45,11 +46,11 @@ export function addressOf({ show, country, kind, near, within }: SpotFilters, op
     if (within !== USUALLY_WITHIN) query.set('within', String(within));
   }
   if (opened !== undefined) query.set('place', opened);
-  return query.size === 0 ? '/places' : `/places?${query}`;
+  return query.size === 0 ? MAP_PATHS.visit : `${MAP_PATHS.visit}?${query}`;
 }
 
 /** A spot's own address, for links from elsewhere. */
-export const spotPath = (id: string): string => `/places?place=${encodeURIComponent(id)}`;
+export const spotPath = (id: string): string => `${MAP_PATHS.visit}?place=${encodeURIComponent(id)}`;
 
 export const matching = (spots: Spot[], { show, country, kind }: SpotFilters): Spot[] =>
   spots.filter((s) => (show === 'all' || s.been === (show === 'been')) && (country === null || countryOf(s) === country) && (kind === null || s.kind === kind));

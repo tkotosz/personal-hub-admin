@@ -1,6 +1,7 @@
 import { decoded } from '../activities/polyline.ts';
 import { activeFilters, addressWith, NO_FILTERS, type Filters } from '../activities/filters.ts';
 import type { Coordinate, Shaded } from '../activities/trackMap.ts';
+import { MAP_PATHS } from '../mapPage/addresses.ts';
 import { count } from '../ui/format.ts';
 import type { AnyCountry, Explored, PlacedTown, Shapes, Town, WithTowns } from './api.ts';
 import { boxOf, doMeet, polygonsOf, type Box, type Ring } from './shapes.ts';
@@ -11,12 +12,12 @@ import { boxOf, doMeet, polygonsOf, type Box, type Ring } from './shapes.ts';
 
 export type Level = { at: 'world' } | { at: 'country'; code: string } | { at: 'region'; id: string } | { at: 'towns' } | { at: 'town'; id: string };
 
-/** `/explore`, `/explore/FR`, `/explore/FR/123`, `/explore/towns` and `/explore/towns/123`; null for anything else. */
+/** `/map/places`, `/map/places/FR`, `/map/places/FR/123`, `/map/places/towns` and `/map/places/towns/123`; null for anything else. */
 export function levelOf(path: string): Level | null {
-  if (path === '/explore' || path === '/explore/') return { at: 'world' };
-  const [towns, town] = /^\/explore\/towns(?:\/(\d+))?\/?$/.exec(path) ?? [];
+  if (path === WORLD_PATH || path === `${WORLD_PATH}/`) return { at: 'world' };
+  const [towns, town] = /^\/map\/places\/towns(?:\/(\d+))?\/?$/.exec(path) ?? [];
   if (towns !== undefined) return town === undefined ? { at: 'towns' } : { at: 'town', id: `relation/${town}` };
-  const [, code, region] = /^\/explore\/([A-Z]{2})(?:\/(\d+|[A-Z]{2}))?\/?$/.exec(path) ?? [];
+  const [, code, region] = /^\/map\/places\/([A-Z]{2})(?:\/(\d+|[A-Z]{2}))?\/?$/.exec(path) ?? [];
   if (code === undefined) return null;
   if (region === undefined) return { at: 'country', code };
   if (/^\d+$/.test(region)) return { at: 'region', id: `relation/${region}` };
@@ -24,10 +25,11 @@ export function levelOf(path: string): Level | null {
   return region === code ? { at: 'region', id: code } : null;
 }
 
-export const countryPath = (code: string): string => `/explore/${code}`;
-export const regionPath = (code: string, id: string): string => `/explore/${code}/${numberOf(id)}`;
+export const WORLD_PATH = MAP_PATHS.places;
+export const countryPath = (code: string): string => `${WORLD_PATH}/${code}`;
+export const regionPath = (code: string, id: string): string => `${WORLD_PATH}/${code}/${numberOf(id)}`;
 export const townPath = (id: string): string => `${TOWNS_PATH}/${numberOf(id)}`;
-const TOWNS_PATH = '/explore/towns';
+const TOWNS_PATH = `${WORLD_PATH}/towns`;
 const numberOf = (id: string): string => id.replace(/^relation\//, '');
 
 /** What All towns shows of them, beside the filters: in which order, and only those new in a year. */
@@ -50,9 +52,8 @@ export function townsAddress(filters: Filters, { order, year }: TownChoice = { o
   return said.length === 0 ? address : `${address}${address.includes('?') ? '&' : '?'}${said.join('&')}`;
 }
 
-/** The towns' address of today for one from before they were in Explore, which links elsewhere may still have; null for any other. */
-export function movedTo(path: string, search: URLSearchParams): string | null {
-  if (path !== '/towns') return null;
+/** The towns' address of today for `/towns` with its query, where they were at first. */
+export function movedTown(search: URLSearchParams): string {
   const town = search.get('town') ?? '';
   return /^relation\/\d+$/.test(town) ? townPath(town) : townsAddress(NO_FILTERS, townChoiceOf(search, NO_FILTERS));
 }

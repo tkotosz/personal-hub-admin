@@ -20,9 +20,9 @@ const filters = (query: string) => filtersOf(new URLSearchParams(query));
 describe('the filters', () => {
   it('are read from the address and written to it', () => {
     expect(filters('')).toEqual(LEFT);
-    for (const query of ['show=been', 'show=all&country=FR&kind=waterfall', 'country=none', 'kind=route&near=falls&within=100', 'near=falls']) expect(addressOf(filters(query))).toBe(`/places?${query}`);
-    expect(addressOf(LEFT)).toBe('/places');
-    expect(addressOf({ ...LEFT, country: 'FR' }, 'falls')).toBe('/places?country=FR&place=falls');
+    for (const query of ['show=been', 'show=all&country=FR&kind=waterfall', 'country=none', 'kind=route&near=falls&within=100', 'near=falls']) expect(addressOf(filters(query))).toBe(`/map/visit?${query}`);
+    expect(addressOf(LEFT)).toBe('/map/visit');
+    expect(addressOf({ ...LEFT, country: 'FR' }, 'falls')).toBe('/map/visit?country=FR&place=falls');
   });
 
   it('leave out what the address says wrong', () => {

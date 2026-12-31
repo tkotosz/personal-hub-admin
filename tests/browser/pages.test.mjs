@@ -82,6 +82,8 @@ const PAGES = [
   '/notifications',
   '/activities',
   '/activities?from=2026-12-01',
+  '/map',
+  '/map/nowhere',
   '/activities/map',
   '/activities/map?sport=hiking',
   '/summits',
@@ -223,10 +225,7 @@ test('every page loads its data from the API without an error', async (t) => {
 test("Apps opens the pages beside a service's main one", async (t) => {
   const page = await openApp(t);
   for (const [name, address, shown] of [
-    ['Summits', /\/summits$/, page.getByRole('heading', { name: 'Summits' })],
-    ['Towns', /\/explore\/towns$/, page.getByRole('heading', { name: 'Towns' })],
-    ['Places to visit', /\/places$/, page.getByRole('heading', { name: 'Places to visit' })],
-    ['Explore', /\/explore$/, page.getByRole('heading', { name: 'Explore' })],
+    ['Map', /\/map$/, page.getByRole('heading', { name: 'Map' })],
     ['To decide', /\/decisions$/, page.getByRole('heading', { name: 'To decide' })],
     ['Reminders', /\/reminders$/, page.getByRole('heading', { name: 'Reminders' })],
     ['Brain', /\/brain\/memories$/, page.getByRole('heading', { name: 'Brain' })],
