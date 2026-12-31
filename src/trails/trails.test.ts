@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { encoded } from '../activities/polyline.ts';
 import type { Candidate, Trail, TrailOuting, TrailStage, TrailStamp } from './api.ts';
-import { aheadParts, chaptersOf, climbAhead, columnsOf, doneMetersOf, goesOnAt, isWalked, nextStage, paceOf, spotAt, stampsOf, wayOf, withDone } from './way.ts';
+import { aheadParts, chaptersOf, climbAhead, columnsOf, doneMetersOf, doneShares, goesOnAt, isWalked, nextStage, paceOf, spotAt, stampsOf, wayOf, withDone } from './way.ts';
 import { aboutCandidate, aboutChapter, datesOf, endOf, factsOf, listed, percent, rowsOf, shapeOf, stagesText, titleOf, whereText } from './words.ts';
 
 const HEIGHTS = [100, 110, 120, 130, 140, 150, 140, 130, 120, 110, 100];
@@ -32,6 +32,7 @@ describe('the way', () => {
     expect(doneMetersOf(first)).toBe(10_000);
     expect(doneMetersOf(second)).toBeCloseTo((7 / 11) * 10_000);
     expect(doneMetersOf(third)).toBe(0);
+    expect([first, second, third].map(doneShares)).toEqual([[{ from: 0, to: 1 }], [{ from: 0, to: 0.4 }, { from: 0.7, to: 0.8 }], []]);
     // up to the fifth point and down again
     expect([climbAhead(first), climbAhead(second), climbAhead(third)]).toEqual([0, 10, 50]);
   });

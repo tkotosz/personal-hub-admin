@@ -10,14 +10,14 @@ import { count } from '../ui/format.ts';
 import { useOver } from '../ui/useOver.ts';
 import { WithLinks } from '../ui/WithLinks.tsx';
 import { clock } from '../weather/words.ts';
-import type { Trail, TrailPhoto } from './api.ts';
+import type { Trail, TrailPhoto, TrailStage } from './api.ts';
 import { Asked, Others, type AskedTools } from './Asked.tsx';
 import { ChapterView, NO_CHAPTER, type ChapterTools } from './Chapter.tsx';
 import { PaceChart } from './PaceChart.tsx';
 import { Strip } from './Strip.tsx';
 import type { Look, OnTrailMap, TrailOnMap } from './trailMap.ts';
 import { TrailMap } from './TrailMap.tsx';
-import { chaptersOf, climbAhead, doneMetersOf, goesOnAt, nextStage, paceOf, spotAt, stampsOf, wayOf, type StageOnWay, type Way } from './way.ts';
+import { chaptersOf, climbAhead, doneMetersOf, doneShares, goesOnAt, nextStage, paceOf, spotAt, stampsOf, wayOf, type StageOnWay, type Way } from './way.ts';
 import { COLORS, dayIn, DONE_WORD, endOf, factsOf, kilometers, percent, shapeOf, whereText } from './words.ts';
 
 const wide = matchMedia('(min-width: 900px)');
@@ -179,6 +179,7 @@ function HowFar({ trail }: { trail: Trail }) {
           {count(stages.filter((s) => s.isDone).length)} of {counted(stages.length, 'stage', 'stages')}
         </span>
       </div>
+      <StageBar stages={stages} />
       {facts.length > 0 && (
         <div className="trail-facts">
           {facts.map((f) => (
@@ -190,6 +191,21 @@ function HowFar({ trail }: { trail: Trail }) {
         </div>
       )}
     </>
+  );
+}
+
+/** The whole trail in one row, a piece for each stage, as long as the stage is. The words above it say the same. */
+function StageBar({ stages }: { stages: TrailStage[] }) {
+  return (
+    <div className="trail-stages" aria-hidden="true">
+      {stages.map((s) => (
+        <span key={s.number} style={{ flexGrow: s.distanceMeters }}>
+          {doneShares(s).map(({ from, to }) => (
+            <i key={from} style={{ left: `${from * 100}%`, width: `${(to - from) * 100}%` }} />
+          ))}
+        </span>
+      ))}
+    </div>
   );
 }
 

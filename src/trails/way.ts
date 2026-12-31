@@ -41,6 +41,13 @@ export function doneMetersOf(stage: TrailStage): number {
   return (stage.doneParts.reduce((sum, { from, to }) => sum + to - from + 1, 0) / stage.heights.length) * stage.distanceMeters;
 }
 
+/** Where a stage is done, as shares of it from 0 to 1. */
+export function doneShares(stage: TrailStage): { from: number; to: number }[] {
+  if (stage.isDone) return [{ from: 0, to: 1 }];
+  const last = stage.heights.length - 1;
+  return stage.doneParts.map(({ from, to }) => ({ from: from / last, to: to / last }));
+}
+
 /** The parts of a stage still ahead; each begins and ends where a done one does, so the line has no gaps. */
 export function aheadParts(stage: TrailStage): StagePart[] {
   if (stage.isDone) return [];
