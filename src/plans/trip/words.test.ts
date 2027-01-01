@@ -11,8 +11,9 @@ test('a day is told as its chosen version says, and as the day itself where that
   expect(asChosen(day)).toMatchObject({ title: 'Beyond the mill', night: { name: 'Camping in the Dunes' }, timesNote: 'With breaks.' });
   expect(asChosen({ ...day, chosen: 0 }).title).toBe('To the mill');
   expect(asChosen({ ...day, versions: [] }).way).toBeNull();
-  expect(changesToo(day, '2027-05-31')).toBe('2 June');
-  expect(changesToo({ ...day, versions: [way({})] }, '2027-05-31')).toBeNull();
+  expect(changesToo(day, { from: '2027-05-31', to: '2027-06-03' })).toBe('2 June');
+  expect(changesToo(day, { from: '2027-05-31', to: '2027-06-01' }), 'the trip got shorter').toBeNull();
+  expect(changesToo({ ...day, versions: [way({})] }, { from: '2027-05-31', to: '2027-06-03' })).toBeNull();
 });
 
 test('times and lengths', () => {

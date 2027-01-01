@@ -471,6 +471,10 @@ whole with the `version` that was read; the code `CHANGED` says that somebody el
 it can go, and `chosen` is the place of the one that is the plan. Texts called rich are shown by `Rich` (`src/plans/text.tsx`), which lets only pages of the web
 and calls to +digits become links.
 
+- **The numbers of a trip in the year** (`YearTrip`) are what was planned, also once it is over, and none without a plan. What was done is told by the trip itself (`trip`).
+- **The pictures of the sights** are most of a long plan, megabytes of it. They are a question of their own (`loadPlanPictures`), asked once a day with sights is opened and for the file to take along.
+- **The ideas a plan came from** are only ids in it: their names are in the list of spots, which another service answers. Without it they have no name, and nothing else is missing.
+
 `/trips/<id>` shows the plan until the trip is over, and what was done from then on (`src/plans/trip/TripPages.tsx`); `?view=done` and `?view=plan` show the other
 one. A day of the plan is `/trips/<id>/day/<number>`. What was done is always told beside what was planned.
 

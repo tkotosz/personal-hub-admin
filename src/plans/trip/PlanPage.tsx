@@ -1,9 +1,11 @@
 import { ICONS, useIsWide, useOver } from '@tkotosz/adventure-kit/ui';
 import { today as dayNow } from '@tkotosz/adventure-kit/words';
-import { useEffect, useRef, useState, type CSSProperties, type TouchEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type TouchEvent } from 'react';
 import type { UserError } from '../../api.ts';
 import { ADVENTURES, BackToAdventures } from '../../adventures/Back.tsx';
+import { useAvailable } from '../../available.ts';
 import { useKept } from '../../explore/useKept.ts';
+import { loadSpots } from '../../ideas/api.ts';
 import type { PageProps } from '../../shell/Shell.tsx';
 import { changeTrip, changeTripHead, loadTrip, removeTrip, shareTrip, stopSharingTrip, type Shown, type Trip, type TripChanges } from '../../trips/api.ts';
 import type { DoneOuting } from '../../trails/api.ts';
@@ -12,9 +14,10 @@ import '../../trips/trip.css';
 import { Link } from '../../ui/Link.tsx';
 import { ErrorNote, Sheet } from '../../ui/parts.tsx';
 import { useApi } from '../../useApi.ts';
-import { changeTripPlan, choosePlanVersion, tickTripTodo, type PlanPeriod, type PlanPointKind, type TripPlan, type TripPlanChanges } from '../api.ts';
+import { changeTripPlan, choosePlanVersion, loadPlanPictures, tickTripTodo, withPictures, type PlanPeriod, type PlanPointKind, type TripPlan, type TripPlanChanges } from '../api.ts';
 import { colorOf } from '../color.ts';
 import { moveTrip } from '../move.ts';
+import { TakeAlong } from '../road/file/TakeAlong.tsx';
 import { DayStory } from './DayStory.tsx';
 import { saveAllGpx, saveFile, saveGpx } from './files.ts';
 import { trailAddress } from './OnTrail.tsx';
@@ -46,6 +49,8 @@ export function PlanPage({ token, plan, number, outings, keep, reload, navigate,
   const isWide = useIsWide();
   const own = useKept<Trip | null>(`trip ${id}`, () => loadTrip(token, id), onSessionExpired);
   const trip = own.value ?? null;
+  // only for the names of its ideas: when it fails, nothing else does
+  const { value: spots } = useKept('spots', () => loadSpots(token), onSessionExpired, useAvailable().queries.has('spots') && plan.head.ideas.length > 0);
   const { busy, error, setError, run, succeeded } = useApi(onSessionExpired);
   const [over, open, close, isOpen] = useOver<Over>();
   /** Of what is along the way, once the owner chose; until then what one needs on such a day. */
@@ -56,7 +61,11 @@ export function PlanPage({ token, plan, number, outings, keep, reload, navigate,
   const story = useRef<HTMLElement>(null);
   const address = `/trips/${encodeURIComponent(id)}`;
   const openDay = plan.days.find((day) => day.number === number);
-  const day = openDay === undefined ? null : asChosen(openDay);
+  /** Asked for once a day shows some, and not again while the page is open. */
+  const withSights = useRef(false);
+  withSights.current ||= openDay !== undefined && openDay.sights.length > 0;
+  const pictures = useKept(`plan pictures ${id}`, () => loadPlanPictures(token, id), onSessionExpired, withSights.current);
+  const day = useMemo(() => (openDay === undefined ? null : asChosen(pictures.value === undefined ? openDay : withPictures(openDay, pictures.value))), [openDay, pictures.value]);
   const [before, after] = day === null ? [] : [-1, 1].map((by) => plan.days.find((one) => one.number === day.number + by));
   const otherPlace = other !== null && other.number === day?.number ? other.place : null;
   const today = dayNow();
@@ -180,6 +189,7 @@ export function PlanPage({ token, plan, number, outings, keep, reload, navigate,
         </nav>
         {over === null && <ErrorNote message={error} />}
         {own.error !== null && <ErrorNote message={own.error} onRetry={() => void own.reload()} />}
+        {pictures.error !== null && <ErrorNote message={`The pictures are missing: ${pictures.error}`} onRetry={() => void pictures.reload()} />}
         {number !== null && day === null ? (
           <p className="plan-empty">The trip has no such day.</p>
         ) : day === null ? (
@@ -187,9 +197,11 @@ export function PlanPage({ token, plan, number, outings, keep, reload, navigate,
             plan={plan}
             trip={trip}
             outings={outings}
+            spots={spots}
             today={today}
             busy={busy}
             stage={between}
+            takeAlong={<TakeAlong plan={plan} token={token} onSessionExpired={onSessionExpired} />}
             navigate={navigate}
             onTick={(todo, isDone) => void change(() => tickTripTodo(token, id, todo.id, isDone), (now, { head }) => ({ ...now, head: { ...now.head, ...head } }))}
             onDaysOff={(areDaysOffApproved) => void changePlan({ areDaysOffApproved })}

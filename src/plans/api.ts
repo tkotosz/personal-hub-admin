@@ -1,5 +1,4 @@
 import { graphql, type UserError } from '../api.ts';
-import type { Spot } from '../ideas/api.ts';
 import type { AdventureState } from '../trails/api.ts';
 
 /**
@@ -21,7 +20,8 @@ export type PlanFile = { name: string; note: string | null; file: { id: string }
 export type PlanTrail = { id: string; name: string };
 /** Other days it could be on, such as two weeks later if the weather is bad. */
 export type PlanPeriod = { from: string; to: string; note: string | null };
-export type PlanIdea = Pick<Spot, 'id' | 'name' | 'kind'>;
+/** A saved place or route. What it is called is the service explore's to say: the list of spots has it, as long as the idea is there. */
+export type PlanIdea = { id: string };
 
 /** What was planned for the trip as a whole. */
 export type TripPlanHead = {
@@ -71,6 +71,7 @@ export type YearTrip = {
   state: AdventureState;
   /** Null for a trip nothing was planned for. */
   plan: TripPlanHead | null;
+  /** These and the outline are as planned, also once the trip is over: 0 and none without a plan. */
   rideDayCount: number;
   distanceMeters: number;
   climbMeters: number;
@@ -190,8 +191,8 @@ export type PlanSight = {
   longitude: number | null;
   /** Rich: who took the picture. */
   credit: string | null;
-  /** WebP in Base64. */
-  picture: string | null;
+  /** WebP in Base64, null without one. Left out until somebody asks for the pictures (`loadPlanPictures`). */
+  picture?: string | null;
 };
 
 export type PlanDay = {
@@ -231,15 +232,18 @@ export type PlanDay = {
 export type TripPlan = { trip: YearTrip; timeZone: string; head: TripPlanHead; days: PlanDay[] };
 
 /** What is left out stays as it is. Lists are given whole, and null empties a text. A todo without an id is a new one. */
-export type TripPlanChanges = Partial<Omit<TripPlanHead, 'ideas' | 'trail' | 'todos' | 'files'>> & { todos?: (Omit<PlanTodo, 'id'> & { id?: string })[]; ideaIds?: string[]; trailId?: string | null };
-/** Without a line it keeps the line, the heights and the distances it has. Its file stays, too. */
-export type PlanRouteInput = Omit<PlanRoute, 'line' | 'alongMeters' | 'heights' | 'file'> & Partial<Pick<PlanRoute, 'line' | 'alongMeters' | 'heights'>>;
+export type TripPlanChanges = Partial<Omit<TripPlanHead, 'ideas' | 'trail' | 'todos' | 'files'>> & { todos?: (Omit<PlanTodo, 'id'> & { id?: string })[]; files?: PlanFileInput[]; ideaIds?: string[]; trailId?: string | null };
+/** A file of the hub, or a new one: the text of a GPX file, which the hub then keeps. Without both, the file that is there stays. */
+type FileInput = { fileId?: string; gpx?: string };
+export type PlanFileInput = Omit<PlanFile, 'file'> & FileInput;
+type Drawn = 'distanceMeters' | 'climbMeters' | 'line' | 'alongMeters' | 'heights';
+/** Without a line it is drawn from a new file, else it keeps the line, the heights and the distances it has. A `gpx` needs a `fileName`. */
+export type PlanRouteInput = Omit<PlanRoute, Drawn | 'file'> & Partial<Pick<PlanRoute, Drawn>> & FileInput;
 /** A whole day. A sight without a picture keeps the one of that name. */
-export type PlanDayInput = Omit<PlanDay, 'number' | 'day' | 'version' | 'route' | 'versions' | 'otherWays' | 'sights'> & {
+export type PlanDayInput = Omit<PlanDay, 'number' | 'day' | 'version' | 'route' | 'versions' | 'otherWays'> & {
   route: PlanRouteInput | null;
   versions: (Omit<PlanVersion, 'route'> & { route: PlanRouteInput | null })[];
   otherWays: (Omit<PlanOtherWay, 'route'> & { route: PlanRouteInput })[];
-  sights: (Omit<PlanSight, 'picture'> & { picture?: string | null })[];
 };
 
 /** `plan` is what was asked for of it, null when nothing changed. */
@@ -248,7 +252,7 @@ export type PlanAnswer<T> = { plan: T | null; userErrors: UserError[] };
 const TODO = 'id what note due dueText isHard phone isDone';
 const HEAD = `summary color sleep people areDatesSettled daysOff areDaysOffApproved daysOffNote workDays pack leftBehind isOnSite otherDates { from to note }
   todos { ${TODO} } open { what note } tickets { what note state }
-  weather { place heightMeters dayAndNight coldestNight dryDays } log { day text } files { name note file { id } } ideas { id name kind } trail { id name } stages`;
+  weather { place heightMeters dayAndNight coldestNight dryDays } log { day text } files { name note file { id } } ideas { id } trail { id name } stages`;
 const YEAR_TRIP = `id name from to state rideDayCount distanceMeters climbMeters outline plan { ${HEAD} }`;
 const ROUTE = `distanceMeters climbMeters line alongMeters heights fileName file { id } unpaved { fromMeters toMeters } facts { name value } towns { alongMeters name }
   points { alongMeters kind name latitude longitude offMeters opening note url }`;
@@ -258,7 +262,7 @@ const DAY = `number day version kind title brief lead label timeZone chosen time
   versions { name endsThere title timesNote times { ${TIME} } route { ${ROUTE} } night { ${NIGHT} } goesWith { day version } }
   otherWays { name when minutes route { ${ROUTE} } }
   backup { title text note tooLate steps { what note length } legs { minutes rideMeters to ferry everyMinutes departures } }
-  sights { name where text url latitude longitude credit picture }`;
+  sights { name where text url latitude longitude credit }`;
 const PLAN = `timeZone trip { ${YEAR_TRIP} } head { ${HEAD} } days { ${DAY} }`;
 const ERRORS = 'userErrors { path code message }';
 
@@ -266,9 +270,20 @@ export async function loadTripYear(token: string, year: number): Promise<TripYea
   return (await graphql<{ tripYear: TripYear }>(token, `query TripYear($year: Int!) { tripYear(year: $year) { year daysOffAllowance trips { ${YEAR_TRIP} } } }`, { year })).tripYear;
 }
 
-/** Null when there is no such trip. */
+/** Null when there is no such trip. Without the pictures of its sights, which are most of a long plan: several megabytes. */
 export async function loadTripPlan(token: string, id: string): Promise<TripPlan | null> {
   return (await graphql<{ tripPlan: TripPlan | null }>(token, `query TripPlan($id: ID!) { tripPlan(id: $id) { ${PLAN} } }`, { id })).tripPlan;
+}
+
+/** The sights of each day, only with what shows which picture is whose. */
+export type PlanPictures = { number: number; sights: Required<Pick<PlanSight, 'name' | 'picture'>>[] }[];
+export async function loadPlanPictures(token: string, id: string): Promise<PlanPictures> {
+  return (await graphql<{ tripPlan: { days: PlanPictures } | null }>(token, 'query PlanPictures($id: ID!) { tripPlan(id: $id) { days { number sights { name picture } } } }', { id })).tripPlan?.days ?? [];
+}
+/** No two sights of a day have the same name. */
+export function withPictures<T extends Pick<PlanDay, 'number' | 'sights'>>(day: T, pictures: PlanPictures): T {
+  const own = pictures.find(({ number }) => number === day.number)?.sights;
+  return { ...day, sights: day.sights.map((sight) => ({ ...sight, picture: own?.find(({ name }) => name === sight.name)?.picture ?? null })) };
 }
 
 /** One mutation with an input; `asks` is what of the plan comes back. */

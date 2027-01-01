@@ -135,7 +135,7 @@ export function DayPage({ plan, days, day, choose, links, today }: Props) {
             <ul className="sights">
               {day.sights.map(({ name, where, text, url, picture }) => (
                 <li key={name}>
-                  {picture !== null && <img src={`data:image/webp;base64,${picture}`} alt="" width="600" height="400" />}
+                  {picture != null && <img src={`data:image/webp;base64,${picture}`} alt="" width="600" height="400" />}
                   <h3>{url === null ? name : <Rich text={`[${name.replace(/[[\]]/g, '')}](${url})`} />}</h3>
                   {where !== null && <small>{where}</small>}
                   {text !== null && (

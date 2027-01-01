@@ -92,11 +92,13 @@ export function nightText({ isBooked, season }: PlanNight): string {
 /** A night with a roof, as its name says; else a tent is drawn. */
 export const isRoof = ({ name }: PlanNight): boolean => /room|hotel|hostel|hut|apartment|pension|guest ?house|\bbed\b/i.test(name);
 
-/** The other days that change with a version of this one. */
-export const changesToo = ({ number, versions }: PlanDay, first: string): string | null => {
-  const others = [...new Set(versions.flatMap((way) => way.goesWith.map((pair) => pair.day)))].filter((other) => other !== number);
-  return others.length === 0 ? null : datesText(first, others);
+/** The other days of the trip that change with a version of this one: one that got shorter may have lost some. */
+export const changesToo = ({ number, versions }: PlanDay, { from, to }: { from: string; to: string }): string | null => {
+  const others = [...new Set(versions.flatMap((way) => way.goesWith.map((pair) => pair.day)))].filter((other) => other !== number && addDays(from, other - 1) <= to);
+  return others.length === 0 ? null : datesText(from, others);
 };
+/** What a day without a title is called. */
+export const untitled = (isOver: boolean): string => (isOver ? 'Nothing planned' : 'Nothing planned yet');
 
 /** More than half of the way to white: every second day on the map. */
 export const lighterOf = (color: string): string => `rgb(${[1, 3, 5].map((i) => Number.parseInt(color.slice(i, i + 2), 16)).map((part) => Math.round(part + (255 - part) * 0.55)).join(', ')})`;
