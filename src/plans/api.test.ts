@@ -5,9 +5,7 @@ import { decoded } from '@tkotosz/adventure-kit/map';
 import { makeExecutableSchema } from '@graphql-tools/schema';
 import { graphql } from 'graphql';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
-import { removeSpot } from '../ideas/api.ts';
 import { planMutations, planQueries, planTypes } from '../../mock/plans.ts';
-import { spotMutations } from '../../mock/spots.ts';
 import { trailQueries } from '../../mock/trails.ts';
 import { tripMutations } from '../../mock/trips.ts';
 import { loadTrail, loadTrailOutings } from '../trails/api.ts';
@@ -15,7 +13,7 @@ import { changeTripHead, createTrip, removeTrip } from '../trips/api.ts';
 import { changeTripPlan, choosePlanVersion, drawTripPlanDay, loadPlanPictures, loadTripPlan, loadTripYear, saveTripPlanDay, setDaysOffAllowance, tickTripTodo, withPictures, type PlanDay, type PlanDayInput, type PlanRoute } from './api.ts';
 import { moveTrip } from './move.ts';
 
-const schema = makeExecutableSchema({ typeDefs: readFileSync(new URL('../../schema/admin.graphql', import.meta.url), 'utf8'), resolvers: { Query: { ...trailQueries, ...planQueries }, Mutation: { ...spotMutations, ...tripMutations, ...planMutations }, ...planTypes } });
+const schema = makeExecutableSchema({ typeDefs: readFileSync(new URL('../../schema/admin.graphql', import.meta.url), 'utf8'), resolvers: { Query: { ...trailQueries, ...planQueries }, Mutation: { ...tripMutations, ...planMutations }, ...planTypes } });
 beforeAll(() => {
   // the token is the session
   vi.stubGlobal('fetch', async (_: string, { headers, body }: { headers: { authorization: string }; body: string }) => {
@@ -40,7 +38,7 @@ test('the year has its trips by date, also one that ends in the next', async () 
   expect(year.trips.map((t) => [t.id, t.state, t.plan !== null])).toEqual([
     ['geese', 'FINISHED', true], ['lantern-coast', 'ONGOING', true], ['quince', 'PLANNED', true], ['kettle-hill', 'PLANNED', true], ['marmalade', 'PLANNED', true], ['tin-bridge', 'PLANNED', false], ['fog', 'PLANNED', true],
   ]);
-  expect(year.trips[1]).toMatchObject({ rideDayCount: 3, plan: { ideas: [{ id: 'copper' }, { id: 'canal' }] } });
+  expect(year.trips[1]).toMatchObject({ rideDayCount: 3, plan: { color: '#45c4e6' } });
   expect((await loadTripYear('year', 2028)).trips.map((t) => t.id)).toEqual(['fog']);
   expect((await setDaysOffAllowance('year', 2028, 27)).userErrors).toEqual([]);
   expect([year.daysOffAllowance, (await loadTripYear('year', 2028)).daysOffAllowance, (await loadTripYear('year', 2026)).daysOffAllowance]).toEqual([25, 27, null]);
@@ -74,12 +72,6 @@ test('points and departures come in the order of the way and of the day, however
   const { plan, userErrors } = await saveTripPlanDay('order', 'lantern-coast', day, turned);
   expect(userErrors).toEqual([]);
   for (const { days } of [plan!, await planOf('order')]) expect([days[2].route!.points, days[2].backup]).toEqual([day.route!.points, day.backup]);
-});
-
-test('an idea that was removed is still an id of the plan, and nothing fails', async () => {
-  expect((await removeSpot('removed', 'copper')).userErrors).toEqual([]);
-  expect((await planOf('removed')).head.ideas).toEqual([{ id: 'copper' }, { id: 'canal' }]);
-  expect((await loadTripYear('removed', 2027)).trips[1].plan!.ideas).toHaveLength(2);
 });
 
 test('a trip that moves takes its plan along, one that gets shorter keeps what was planned for the days it lost', async () => {
@@ -181,6 +173,15 @@ test('a day is saved whole, keeps the lines and pictures that were left out, and
   expect(await loadPlanPictures('save', 'gone')).toEqual([]);
 });
 
+test('warnings, drives, links and where a sight is on the way are saved with a day', async () => {
+  const day = (await planOf('by car', 'kettle-hill')).days[0];
+  expect([day.warnings.length, day.drives.map(({ stops, line }) => [stops.length, line !== '']), day.links.length]).toEqual([3, [[3, true]], 2]);
+  const [drive] = day.drives;
+  const changes = { warnings: [{ what: 'Ice', note: null }], drives: [{ ...drive, name: 'Around', line: '' }], links: [], sights: [{ ...day.sights[0], alongMeters: 900, offMeters: 40 }] };
+  expect((await saveTripPlanDay('by car', 'kettle-hill', day, { ...inputOf(day), ...changes })).userErrors).toEqual([]);
+  expect((await planOf('by car', 'kettle-hill')).days[0]).toEqual({ ...day, ...changes, version: day.version + 1 });
+});
+
 test('a way is drawn for a day and for one of its versions', async () => {
   const before = (await planOf('draw')).days;
   const ofDay = (await drawTripPlanDay('draw', 'lantern-coast', 4, null, 'file')).plan!.days[3];
@@ -197,7 +198,7 @@ test('a trip from an idea has a plan with it, one from a name has none, and a re
   const { trip } = await createTrip('new', { ...dates, name: 'From an idea', ideaIds: ['copper'], areDatesSettled: false });
   await createTrip('new', { ...dates, name: 'From a name' });
   const { trips } = await loadTripYear('new', 2029);
-  expect(trips.map((t) => [t.name, t.plan?.areDatesSettled, t.plan?.ideas.map((i) => i.id)]).sort()).toEqual([['From a name', undefined, undefined], ['From an idea', false, ['copper']]]);
+  expect(trips.map((t) => [t.name, t.plan?.areDatesSettled]).sort()).toEqual([['From a name', undefined], ['From an idea', false]]);
   await removeTrip('new', trip!.id);
   expect((await loadTripYear('new', 2029)).trips).toHaveLength(1);
 });

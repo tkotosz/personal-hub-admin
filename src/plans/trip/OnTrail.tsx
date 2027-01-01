@@ -1,33 +1,28 @@
 import { kilometers, stagesText } from '@tkotosz/adventure-kit/words';
 import type { DoneOuting } from '../../trails/api.ts';
 import { Link } from '../../ui/Link.tsx';
-import type { TripPlanHead } from '../api.ts';
+import type { PlanTrail } from '../api.ts';
 
 export const trailAddress = ({ id }: { id: string }): string => `/trails/${encodeURIComponent(id)}`;
 
-type Props = {
-  /** The trail it is an outing on. */
-  trail: NonNullable<TripPlanHead['trail']>;
-  stages: number[];
-  /** What became part of the trail on its days. */
-  outings: DoneOuting[];
-  navigate: (to: string) => void;
-};
+/** `trail`: the one it is an outing on; `stages`: those it is for. */
+type Props = { trail: PlanTrail; stages: number[]; navigate: (to: string) => void };
 
-/** Which trail an outing is on and for which stages; once something was done, that stands beside what was planned. */
-export function OnTrail({ trail, stages, outings, navigate }: Props) {
-  const link = (text: string) => (
-    <Link className="plan-link" to={trailAddress(trail)} navigate={navigate}>
-      {text}
-    </Link>
-  );
-  if (outings.length === 0) {
-    return (
-      <p className="plan-hint">
-        {stages.length === 0 ? 'An outing on' : `${stagesText(stages)} of`} {link(trail.name)}
-      </p>
-    );
-  }
+const TrailLink = ({ trail, text, navigate }: Omit<Props, 'stages'> & { text: string }) => (
+  <Link className="plan-link" to={trailAddress(trail)} navigate={navigate}>
+    {text}
+  </Link>
+);
+
+/** Which trail an outing is on and for which stages, as a sentence. */
+export const OnTrail = ({ trail, stages, navigate }: Props) => (
+  <>
+    {stages.length === 0 ? 'An outing on' : `${stagesText(stages)} of`} <TrailLink trail={trail} text={trail.name} navigate={navigate} />.
+  </>
+);
+
+/** What of an outing became part of its trail, beside what was planned. `outings`: at least one. */
+export function DoneOnTrail({ trail, stages, outings, navigate }: Props & { outings: DoneOuting[] }) {
   const done = [...new Set(outings.flatMap((outing) => outing.stages))].sort((a, b) => a - b);
   return (
     <div className="plan-done">
@@ -36,7 +31,7 @@ export function OnTrail({ trail, stages, outings, navigate }: Props) {
       </b>
       <small>
         {stages.length > 0 && `Planned: ${stagesText(stages).toLowerCase()}. `}
-        {link('Its photos and notes are on the page of the trail')}
+        <TrailLink trail={trail} text="Its photos and notes are on the page of the trail" navigate={navigate} />
       </small>
     </div>
   );

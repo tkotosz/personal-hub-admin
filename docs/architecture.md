@@ -488,14 +488,21 @@ it can go, and `chosen` is the place of the one that is the plan. Texts called r
 and calls to +digits become links.
 
 - **The numbers of a trip in the year** (`YearTrip`) are what was planned, also once it is over, and none without a plan. What was done is told by the trip itself (`trip`).
-- **The pictures of the sights** are most of a long plan, megabytes of it. They are a question of their own (`loadPlanPictures`), asked once a day with sights is opened and for the file to take along.
-- **The ideas a plan came from** are only ids in it: their names are in the list of spots, which another service answers. Without it they have no name, and nothing else is missing.
+- **The pictures of the sights** are most of a long plan, megabytes of it. They are a question of their own (`loadPlanPictures`), asked once a day with sights is opened.
 
 `/trips/<id>` shows the plan until the trip is over, and what was done from then on (`src/plans/trip/TripPages.tsx`); `?view=done` and `?view=plan` show the other
 one. A day of the plan is `/trips/<id>/day/<number>`. What was done is always told beside what was planned.
 
+- **Both pages begin as a finished trip's** (`TripView` in the package): the title, when it is, the totals, the text. What is not settled is a to-do of the trip; the service keeps more than is shown here
+  (`pack`, `log`, `ideas`, `open`), and the app does not ask for it.
 - **One map** (`Stage.tsx`, `planMap.ts`) stays while the days change: beside the page from 900 px, between its parts on a phone. Its heights (`HeightsStrip.tsx`)
   are drawn here and not by the package, for the towns, the unpaved stretches and the marks along the way.
+- **Along the way** (`along.ts`) is one list of the points of the way and the sights. A sight that is the same place as a point, by its name or within 60 m of one for sights, takes its place and keeps both kinds:
+  without the sights it is that point again. A sight without a kilometer stands below the others. Every sign on the map is a button that leads to its item; what is hidden in the list has no sign. `nearSame` leaves out signs of one
+  kind that are close to each other on the way; the others, and that of the night, are moved beside each other (`apart.ts`), again at every zoom, so that none covers another.
+- **The ways by car** (`drives.ts`) are lines of their own on the map, along the roads or straight from stop to stop when nobody looked them up, and a link that opens Google Maps with all their stops by their
+  coordinates. The view is that of the hike or the ride: home is often an hour away, so the drives never widen it. Only a trip without any line
+  shows its drives instead.
 - **A day is told as its chosen version says** (`asChosen` in `words.ts`), and as the day itself where the version says nothing. Choosing one brings back the whole
   plan, because other days can go with it.
 - **The owner changes little by hand**: the name, the dates and the sentence, the text about the trip when it has one, whether the dates are settled, ticks, the version of a day, days off that are approved, and
@@ -505,14 +512,11 @@ one. A day of the plan is `/trips/<id>/day/<number>`. What was done is always to
   with what was done beside it, and what would lead to the page of photos leads to the trail. The trip keeps its page at `?view=done`, which leads to the trail from the days that
   are part of it. The plan leads there when that page has something of its own (`hasItsOwn` in `src/trips/words.ts`): a day's title, note or chosen photos, an activity that is not on
   the trail, a share, or a page on the owner's site, whose button is on the plan, too. When nothing of it became part, the trip has its page as any other.
-- **A day on foot** (`HIKE`) is walked: by its own rule for the time the rest takes, with its own words, and with food, shelters and views among what is shown first along the way.
+- **A day on foot** (`HIKE`) is walked: by its own rule for the time the rest takes, with its own words.
 - **How far down** a planned way goes is worked out here (`src/plans/loss.ts`), from its climb and the heights of its two ends, without what a ferry or a train
   goes up or down, and stands wherever the plan says the climb, but not in the year. A trip says it only when each of its days with a climb has heights.
-- **Other dates** are said under the numbers, here as in the year; `moveTrip` (`src/plans/move.ts`) makes them the trip's.
-- **GPX files** are those of the hub, as they were made for the bike computer or the watch; a way without one gets a file made of its line. All of them come in one
-  ZIP (`zip.ts`, files stored as they are), named by their day so they stand in order. One that can't be loaded is named, and the others are saved. A file of the whole trip has a
-  title, which may have no ending: it gets the one it has in the hub.
-- **What changed since the owner looked** is known by the device only (`plan.seen.<trip>` in the local storage).
+- **GPX files** are those of the hub, as they were made for the bike computer or the watch; a way without one gets a file made of its line. The page of
+  the trip lists each once with the days it is for, then the other files of the plan (`files.ts`). Those have a title, which may have no ending: it gets the one the file has in the hub.
 
 **The year** (`src/plans/year/`, on `/adventures`, another one with `?year=2028`) is one answer, `tripYear`. What it counts and says is in `year.ts`, without React.
 
@@ -520,8 +524,8 @@ one. A day of the plan is `/trips/<id>/day/<number>`. What was done is always to
   has is asked for in place, once a year. Only what Christmas would take is counted from the calendar.
 - **Public holidays** are Hungary's (`holidays.ts`), worked out for any year from the date of Easter.
 - **The calendar** is small months: trips in their color, days off, days of work on the way, free weekends from today on, and paler where the dates are
-  only a possibility or are other dates of a trip (`otherDates`). Moving a trip to those keeps the old ones as its other dates. Only a trip that has not begun
-  is offered other dates, and only those that have not begun either (`otherDatesOf`, also on the page of the trip).
+  only a possibility or are other dates of a trip (`otherDates`). Moving a trip to those (`moveTrip` in `src/plans/move.ts`) keeps the old ones as its other dates. Only a trip that has not begun
+  is offered other dates, and only those that have not begun either (`otherDatesOf`).
 - **Next to do** has the to-dos of all trips that are not over, by date. A tick shows at once and is taken back when the hub did not keep it. The days off of all trips are one thing
   to ask for, ticked trip by trip. When a trip gets other dates the service takes the approval back, so they are asked for again.
 - **Under way and finished** leaves out what is only planned, and the finished outings that became part of a trail, of any year: they are on the trail's page. The list of
@@ -531,7 +535,7 @@ one. A day of the plan is `/trips/<id>/day/<number>`. What was done is always to
 ### On the road
 
 `/trips/<id>/today` (`src/plans/road/`) is the plan on the day itself: the one thing to know now, the times as late as they are, and what comes next on the way.
-It is black on white with large text in any theme, for a phone in the sun, and has styles of its own (`usePageStyles`).
+It is black on white with large text in any theme, for a phone in the sun, and has styles of its own (`usePageStyles`). The warnings of the day stand right below that one thing.
 
 - **The sums are pure functions** of the day, the minute and what was chosen: `moment.ts` (which day and minute it is, sunset), `times.ts` (the times moved by the
   delay, what was missed, where one is), `places.ts` (the known places of a day), `way.ts` (the rest of the way, the way around), `opening.ts` and `card.ts` (what the card says). They know no clock of their own.
@@ -557,12 +561,9 @@ It is black on white with large text in any theme, for a phone in the sun, and h
   A 0 behind a country is a mistake, but not on Italy's landlines. Any white space or hyphen is one separator. Several whole ones in one field are as many calls, and so are two short ones.
   In a note (`numbersOf` in `src/plans/road/words.ts`) a number begins only with a + and its country, or is the whole 06 of Hungary. One separator at a time may stand in it; a slash or a dash with spaces ends it.
   Where it is known how long it is, it ends there. Elsewhere it is called only when nothing behind it can be the rest of it, or a count. Else it is shown as it is written, never a part of it. An amount (+2050, +10 000 Ft) is no number.
-- **The plan** is loaded again each time the page is seen again, and for the file to take along; without a network the one that is there stays. Points come sorted by kilometer and departures by time
+- **The plan** is loaded again each time the page is seen again; without a network the one that is there stays. Points come sorted by kilometer and departures by time
   (`src/plans/api.ts`): the hub keeps them as they were given.
 - **What is chosen** (version, delay, kilometer) stays in the browser, one document a trip (`keeping.ts`), by the day. A version is kept by its name, and only until the plan itself chooses another one.
-- **The file to take along** (`file/`) is one HTML page with the plan in it as JSON, the script and the styles. The button `TakeAlong` makes it in the browser from `/take-along.js`, which
-  `vite.take-along.ts` builds as one script (the development server builds it when it is asked for). It has the page for the road, an overview and every day with its pictures, a drawn line in place of
-  the map, and its pages behind the `#` of its address. A policy in it forbids loading anything. Where the phone gives a file no storage, what is chosen is kept in the address.
 
 ### Trails
 

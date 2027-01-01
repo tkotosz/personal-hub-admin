@@ -1,21 +1,17 @@
-import { ICONS, UpDown, WithLinks } from '@tkotosz/adventure-kit/ui';
-import { count, counted, kilometers, spanOf } from '@tkotosz/adventure-kit/words';
-import { useState, type ReactNode } from 'react';
-import type { Spot } from '../../ideas/api.ts';
-import { spotPath } from '../../ideas/spots.ts';
-import { SiteButton } from '../../site/SiteForm.tsx';
+import { Facts, UpDown, WithLinks, type Fact } from '@tkotosz/adventure-kit/ui';
+import { count, counted, kilometers } from '@tkotosz/adventure-kit/words';
+import type { ReactNode } from 'react';
 import type { Trip } from '../../trips/api.ts';
 import type { DoneOuting } from '../../trails/api.ts';
 import { Link } from '../../ui/Link.tsx';
-import type { PlanFile, PlanPeriod, PlanTodo, TripPlan } from '../api.ts';
+import type { PlanTodo, TripPlan } from '../api.ts';
 import { lossOf, lossOfAll } from '../loss.ts';
 import { Rich } from '../text.tsx';
-import { otherDatesOf, spanText } from '../year/year.ts';
-import { gpxFilesOf } from './files.ts';
-import { OnTrail } from './OnTrail.tsx';
+import { filesOf, type Download, type ListedFile } from './files.ts';
+import { DoneOnTrail, OnTrail } from './OnTrail.tsx';
 import { Call, Fold } from './parts.tsx';
 import { DAY_SIGNS, Sign } from './signs.tsx';
-import { asChosen, climbText, dateText, datesText, downText, isEmpty, markOf, newsOf, nightText, untitled, type DayAsChosen } from './words.ts';
+import { asChosen, climbFacts, climbText, dateText, datesText, downText, isEmpty, lengthText, nightText, sentence, untitled, whenText, type DayAsChosen } from './words.ts';
 
 type Props = {
   plan: TripPlan;
@@ -23,77 +19,61 @@ type Props = {
   trip: Trip | null;
   /** What was done on it and is part of its trail. */
   outings: DoneOuting[];
-  /** All ideas, which know their names; undefined while they are not there. */
-  spots: Spot[] | undefined;
   /** The day it is. */
   today: string;
   busy: boolean;
   /** The map, where the page has one between its parts. */
   stage: ReactNode;
-  /** The button that saves the plan as a file. */
-  takeAlong: ReactNode;
+  /** The page with its photos and notes; null while there is none. */
+  storyAddress: string | null;
   navigate: (to: string) => void;
   onTick: (todo: PlanTodo, isDone: boolean) => void;
   onDaysOff: (areApproved: boolean) => void;
-  /** Makes one of its other dates the dates of the trip. */
-  onMove: (to: PlanPeriod) => void;
-  onShare: () => void;
-  /** Opens the page of the trip, which is the one that can be on the owner's site. */
-  onSite: () => void;
-  onGpx: () => void;
-  onFile: (file: PlanFile) => void;
+  onFile: (file: Download) => void;
   onPointed: (day: number | null) => void;
 };
 
-const STATES = { PLANNED: 'Planned', ONGOING: 'Under way', FINISHED: 'Finished' };
-
-/** The plan of a trip: what it is, its days, what is to be done and is not settled, and folded all else. */
-export function Overview({ plan, trip, outings, spots, today, busy, stage, takeAlong, navigate, onTick, onDaysOff, onMove, onShare, onSite, onGpx, onFile, onPointed }: Props) {
+/** The plan of a trip: what it is, its days, what is to be done, and its files. */
+export function Overview({ plan, trip, outings, today, busy, stage, storyAddress, navigate, onTick, onDaysOff, onFile, onPointed }: Props) {
   const { trip: about, head } = plan;
   const isOver = about.state === 'FINISHED';
   const days = plan.days.map(asChosen);
   const nights = days.filter((day) => day.night !== null);
-  // one that was removed since is left out
-  const ideas = head.ideas.map(({ id }) => ({ id, name: spots?.find((spot) => spot.id === id)?.name })).filter(({ name }) => spots === undefined || name !== undefined);
+  const files = filesOf(plan);
   return (
     <>
-      <h1>{about.name}</h1>
-      {head.summary !== null && <p className="plan-lead">{head.summary}</p>}
+      <div className="trip-heading">
+        <h1>{about.name}</h1>
+        <p className="trip-sub">{whenText(about)}</p>
+      </div>
+      <Totals plan={plan} trip={trip} />
+      {head.trail !== null && outings.length > 0 && <DoneOnTrail trail={head.trail} stages={head.stages} outings={outings} navigate={navigate} />}
+      {(head.summary !== null || head.people !== null || (head.trail !== null && outings.length === 0)) && (
+        <p className="trip-text">
+          {[head.summary, head.people].map((text) => text !== null && `${sentence(text)} `)}
+          {head.trail !== null && outings.length === 0 && <OnTrail trail={head.trail} stages={head.stages} navigate={navigate} />}
+        </p>
+      )}
       {trip !== null && trip.text !== null && (
         <p className="trip-text">
           <WithLinks text={trip.text} />
         </p>
       )}
-      <Numbers plan={plan} trip={trip} />
-      {otherDatesOf(about, today).map((other) => (
-        <p key={other.from} className="plan-other">
-          Or {spanText(other.from, other.to)}
-          {other.note !== null && `: ${other.note}`}{' '}
-          <button type="button" className="btn small" disabled={busy} onClick={() => onMove(other)}>
-            Move it there
-          </button>
-        </p>
-      ))}
-      {head.trail !== null && <OnTrail trail={head.trail} stages={head.stages} outings={outings} navigate={navigate} />}
-      {head.people !== null && <p className="plan-hint">{head.people}</p>}
-      <div className="plan-acts">
-        {about.state === 'ONGOING' && (
-          <Link className="btn main" to={`/trips/${encodeURIComponent(about.id)}/today`} navigate={navigate}>
-            Today
-          </Link>
-        )}
-        <button type="button" className="btn" disabled={trip === null} onClick={onShare}>
-          {ICONS.share} {trip?.share == null ? 'Share' : 'Shared'}
-        </button>
-        {trip !== null && (trip.site !== null || outings.length > 0) && <SiteButton isOn={trip.site !== null} onClick={onSite} />}
-        {gpxFilesOf(plan).length > 0 && (
-          <button type="button" className="btn" disabled={busy} onClick={onGpx}>
-            <Sign name="down" /> GPX files
-          </button>
-        )}
-        {!isOver && !isEmpty(plan) && takeAlong}
-      </div>
-      {!isOver && <News plan={plan} />}
+      {(about.state === 'ONGOING' || storyAddress !== null) && (
+        <div className="plan-acts">
+          {about.state === 'ONGOING' && (
+            <Link className="btn main" to={`/trips/${encodeURIComponent(about.id)}/today`} navigate={navigate}>
+              Today
+            </Link>
+          )}
+          {storyAddress !== null && (
+            <Link className="btn" to={storyAddress} navigate={navigate}>
+              Photos and notes
+            </Link>
+          )}
+        </div>
+      )}
+      {head.weather.length > 0 && <Weather weather={head.weather} />}
       {isEmpty(plan) ? (
         <p className="plan-empty">{isOver ? 'Nothing was planned for this trip.' : 'Nothing is planned yet. Tell Claude where you want to go and what matters to you: the days, their times and nights, and what is to be done then stand here.'}</p>
       ) : (
@@ -110,106 +90,39 @@ export function Overview({ plan, trip, outings, spots, today, busy, stage, takeA
             </ol>
           </section>
           {!isOver && <Todos plan={plan} busy={busy} onTick={onTick} onDaysOff={onDaysOff} />}
-          {head.open.length > 0 && !isOver && (
+          {(nights.length > 0 || head.tickets.length > 0) && (
             <section>
-              <h2>Not settled yet</h2>
-              <ul className="plan-plain">
-                {head.open.map(({ what, note }, i) => (
-                  <li key={i}>
-                    <Rich text={what} />
-                    {note !== null && (
-                      <small>
-                        <Rich text={note} />
-                      </small>
-                    )}
-                  </li>
-                ))}
-              </ul>
+              {nights.length > 0 && (
+                <Fold title="Where you sleep" about={counted(nights.length, 'night', 'nights')}>
+                  <Nights days={nights} />
+                </Fold>
+              )}
+              {head.tickets.length > 0 && (
+                <Fold title="Tickets" about={count(head.tickets.length)}>
+                  <ul className="plan-plain">
+                    {head.tickets.map(({ what, note, state }, i) => (
+                      <li key={i}>
+                        <b>{what}</b>
+                        {note !== null && (
+                          <p>
+                            <Rich text={note} />
+                          </p>
+                        )}
+                        {state !== null && (
+                          <small>
+                            <Rich text={state} />
+                          </small>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </Fold>
+              )}
             </section>
           )}
-          <section>
-            {nights.length > 0 && (
-              <Fold title="Where you sleep" about={counted(nights.length, 'night', 'nights')}>
-                <Nights days={nights} />
-              </Fold>
-            )}
-            {head.tickets.length > 0 && (
-              <Fold title="Tickets" about={count(head.tickets.length)}>
-                <ul className="plan-plain">
-                  {head.tickets.map(({ what, note, state }, i) => (
-                    <li key={i}>
-                      <b>{what}</b>
-                      {note !== null && (
-                        <p>
-                          <Rich text={note} />
-                        </p>
-                      )}
-                      {state !== null && (
-                        <small>
-                          <Rich text={state} />
-                        </small>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </Fold>
-            )}
-            {head.pack.length > 0 && (
-              <Fold title="To pack" about="besides the usual">
-                <p className="plan-hint">
-                  The usual things are in your <Link className="" to="/inventory/kits" navigate={navigate}>kits</Link>. For this trip also:
-                </p>
-                <ul className="plan-plain">
-                  {head.pack.map((what, i) => (
-                    <li key={i}>{what}</li>
-                  ))}
-                </ul>
-              </Fold>
-            )}
-            {head.weather.length > 0 && (
-              <Fold title="Weather" about="what is usual then">
-                <Weather weather={head.weather} />
-              </Fold>
-            )}
-            {head.files.length > 0 && (
-              <Fold title="Files" about={count(head.files.length)}>
-                <ul className="plan-plain">
-                  {head.files.map((file, i) => (
-                    <li key={i}>
-                      <button type="button" className="plan-link" disabled={busy} onClick={() => onFile(file)}>
-                        {file.name}
-                      </button>
-                      {file.note !== null && (
-                        <small>
-                          <Rich text={file.note} />
-                        </small>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </Fold>
-            )}
-            {(ideas.length > 0 || head.log.length > 0) && (
-              <Fold title="Where this comes from">
-                <ul className="plan-plain">
-                  {ideas.map(({ id, name }) => (
-                    <li key={id}>
-                      <Link className="plan-link" to={spotPath(id)} navigate={navigate}>
-                        {name ?? 'An idea you saved'}
-                      </Link>
-                      {name !== undefined && <small>An idea you saved</small>}
-                    </li>
-                  ))}
-                  {head.log.map(({ day, text }, i) => (
-                    <li key={i}>
-                      {text}
-                      <small>{dateText(day)}</small>
-                    </li>
-                  ))}
-                </ul>
-              </Fold>
-            )}
-            {head.leftBehind.length > 0 && (
+          {files.length > 0 && <Files files={files} busy={busy} onFile={onFile} />}
+          {head.leftBehind.length > 0 && (
+            <section>
               <Fold title="Not taken over from the old page" about={count(head.leftBehind.length)}>
                 <p className="plan-hint">Found by comparing the two. To go through together: needed or not?</p>
                 <ul className="plan-plain">
@@ -218,56 +131,28 @@ export function Overview({ plan, trip, outings, spots, today, busy, stage, takeA
                   ))}
                 </ul>
               </Fold>
-            )}
-          </section>
+            </section>
+          )}
         </>
       )}
     </>
   );
 }
 
-/** When, how far and how high, and how it is spent. Once something was done, that stands first and the plan beside it. */
-function Numbers({ plan: { trip: about, head, days }, trip }: { plan: TripPlan; trip: Trip | null }) {
-  const isDone = about.state === 'FINISHED' && trip !== null && trip.distanceMeters > 0;
-  const onFoot = days.filter(({ kind }) => kind === 'HIKE').length;
-  const spent = about.rideDayCount > 0 ? `${counted(about.rideDayCount, 'day', 'days')} of riding` : onFoot > 0 ? `${counted(onFoot, 'day', 'days')} on foot` : 'planned';
-  const daysOff = head.daysOff.length === 0 ? null : `${counted(head.daysOff.length, 'day', 'days')} off work`;
+/** How long, how far and how high. Once something was done, that stands here and what was planned below it. */
+function Totals({ plan: { trip: about, days }, trip }: { plan: TripPlan; trip: Trip | null }) {
   const plannedLoss = lossOfAll(days.map((day) => asChosen(day).route));
-  const facts: Figure[] = [[spanOf(about.from, about.to), head.areDatesSettled || about.state !== 'PLANNED' ? STATES[about.state] : 'Only a possibility']];
-  if (isDone) {
-    facts.push([kilometers(trip.distanceMeters), about.distanceMeters > 0 ? `done, ${kilometers(about.distanceMeters)} planned` : 'done']);
-    const [down, plannedDown] = [downText(trip.elevationLossMeters), downText(plannedLoss)];
-    const [climb, planned] = [climbText(trip.elevationGainMeters), climbText(about.climbMeters)];
-    if (about.climbMeters === 0) facts.push(...climbFigures(trip.elevationGainMeters, trip.elevationLossMeters));
-    else facts.push([down === null ? climb : <UpDown up={climb} down={down} />, plannedDown === null ? `climbing, ${planned} planned` : <>planned <UpDown up={planned} down={plannedDown} /></>]);
-  } else {
-    if (about.distanceMeters > 0) facts.push([kilometers(about.distanceMeters), spent]);
-    facts.push(...climbFigures(about.climbMeters, plannedLoss));
-  }
-  if (head.sleep !== null) facts.push([head.sleep, daysOff ?? 'no day off']);
-  else if (daysOff !== null) facts.push([count(head.daysOff.length), head.daysOff.length === 1 ? 'day off work' : 'days off work']);
-  return <Figures facts={facts} />;
+  const isDone = about.state === 'FINISHED' && trip !== null && trip.distanceMeters > 0;
+  const { distanceMeters, climb, loss } = isDone ? { distanceMeters: trip.distanceMeters, climb: trip.elevationGainMeters, loss: trip.elevationLossMeters } : { distanceMeters: about.distanceMeters, climb: about.climbMeters, loss: plannedLoss };
+  const planned = lengthText(about.distanceMeters, about.climbMeters, plannedLoss);
+  const facts: Fact[] = [{ number: count(days.length), text: days.length === 1 ? 'day' : 'days' }, ...(distanceMeters > 0 ? [{ number: kilometers(distanceMeters), text: 'distance' }] : []), ...climbFacts(climb, loss)];
+  return (
+    <>
+      <Facts facts={facts} className="trip-totals" />
+      {isDone && planned !== '' && <p className="plan-hint">Planned: {planned}</p>}
+    </>
+  );
 }
-
-/** How far up, and beside it how far down. What there is none of says nothing. */
-export function climbFigures(climbMeters: number, lossMeters: number | null): Figure[] {
-  const down = downText(lossMeters);
-  if (climbMeters === 0) return down === null ? [] : [[down, 'down']];
-  return [down === null ? [climbText(climbMeters), 'climbing'] : [<UpDown up={climbText(climbMeters)} down={down} stacks />, 'up and down']];
-}
-
-/** What it is, and what it is called. */
-export type Figure = [ReactNode, ReactNode];
-export const Figures = ({ facts }: { facts: Figure[] }) => (
-  <dl className="plan-figures">
-    {facts.map(([value, name], i) => (
-      <div key={i}>
-        <dt>{name}</dt>
-        <dd>{value}</dd>
-      </div>
-    ))}
-  </dl>
-);
 
 function DayRow({ day, ridden, isOver, isToday, to, navigate }: { day: DayAsChosen; ridden: number; isOver: boolean; isToday: boolean; to: string; navigate: (to: string) => void }) {
   const { route, kind } = day;
@@ -284,7 +169,6 @@ function DayRow({ day, ridden, isOver, isToday, to, navigate }: { day: DayAsChos
       <span>
         <b>{day.title ?? untitled(isOver)}</b>
         {ridden > 0 ? meters > 0 && <small>Planned {kilometers(meters)}</small> : day.brief !== null && !isOver && <small>{day.brief}</small>}
-        {day.open.length > 0 && !isOver && <small className="open">Not settled yet</small>}
       </span>
       <span className="far">
         {ridden > 0 ? (
@@ -357,27 +241,35 @@ function Nights({ days }: { days: DayAsChosen[] }) {
   );
 }
 
+/** What is usual at that time of the year: one place in a line, several in a table. */
 function Weather({ weather }: { weather: TripPlan['head']['weather'] }) {
+  const placeOf = ({ place, heightMeters }: (typeof weather)[number]) => `${place}${heightMeters === null ? '' : `, ${count(heightMeters)} m`}`;
+  if (weather.length === 1) {
+    const [{ dayAndNight, coldestNight, dryDays }] = weather;
+    return (
+      <p className="plan-weather">
+        <b>Usual weather</b> in {placeOf(weather[0])}: {[dayAndNight !== null && `${dayAndNight} day and night`, coldestNight !== null && `coldest night ${coldestNight}`, dryDays !== null && `dry days ${dryDays}`].filter(Boolean).join(', ')}
+      </p>
+    );
+  }
+  const columns = ([['Day / night', 'dayAndNight'], ['Coldest', 'coldestNight'], ['Dry days', 'dryDays']] as const).filter(([, key]) => weather.some((one) => one[key] !== null));
   return (
-    <table className="plan-table">
+    <table className="plan-table plan-weather">
       <thead>
         <tr>
-          <th>Place</th>
-          <th>Day / night</th>
-          <th>Coldest night</th>
-          <th>Dry days</th>
+          <th>Usual weather</th>
+          {columns.map(([title]) => (
+            <th key={title}>{title}</th>
+          ))}
         </tr>
       </thead>
       <tbody>
-        {weather.map(({ place, heightMeters, dayAndNight, coldestNight, dryDays }, i) => (
+        {weather.map((one, i) => (
           <tr key={i}>
-            <td>
-              {place}
-              {heightMeters !== null && <small>{count(heightMeters)} m</small>}
-            </td>
-            <td>{dayAndNight}</td>
-            <td>{coldestNight}</td>
-            <td>{dryDays}</td>
+            <td>{placeOf(one)}</td>
+            {columns.map(([title, key]) => (
+              <td key={title}>{one[key]}</td>
+            ))}
           </tr>
         ))}
       </tbody>
@@ -385,29 +277,25 @@ function Weather({ weather }: { weather: TripPlan['head']['weather'] }) {
   );
 }
 
-/** What changed since the owner last said they saw it, which this browser remembers. */
-function News({ plan: { trip, head } }: { plan: TripPlan }) {
-  const key = `plan.seen.${trip.id}`;
-  const [seen, setSeen] = useState(() => localStorage.getItem(key));
-  const news = newsOf(head.log, seen);
-  if (news.length === 0) return null;
-  const markSeen = () => {
-    localStorage.setItem(key, markOf(news[0]));
-    setSeen(markOf(news[0]));
-  };
-  return (
-    <section className="plan-news" aria-label="Changed since you last looked">
-      <h2>
-        Changed since you last looked
-        <button type="button" onClick={markSeen}>
-          Seen
-        </button>
-      </h2>
-      <ul>
-        {news.map((entry, i) => (
-          <li key={i}>{entry.text}</li>
-        ))}
-      </ul>
-    </section>
-  );
-}
+const Files = ({ files, busy, onFile }: { files: ListedFile[]; busy: boolean; onFile: (file: Download) => void }) => (
+  <section>
+    <h2>Files</h2>
+    <ul className="plan-files" aria-label="Files">
+      {files.map((file, i) => (
+        <li key={i}>
+          <span>
+            <b>{file.name}</b>
+            {file.about !== null && (
+              <small>
+                <Rich text={file.about} />
+              </small>
+            )}
+          </span>
+          <button type="button" className="plan-chip" aria-label={`Download ${file.name}`} disabled={busy} onClick={() => onFile(file)}>
+            <Sign name="down" />
+          </button>
+        </li>
+      ))}
+    </ul>
+  </section>
+);

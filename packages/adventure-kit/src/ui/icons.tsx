@@ -20,7 +20,7 @@ export const ICONS = {
   pin: icon(<><path d="M20 10c0 5-8 12-8 12s-8-7-8-12a8 8 0 0 1 16 0Z" /><circle cx="12" cy="10" r="3" /></>),
   /** As the map draws one. */
   summit: icon(<path d="M12 5 21 20H3Z" fill="currentColor" />),
-  /** A box with an arrow out of it. */
-  share: icon(<path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M16 6l-4-4-4 4M12 2v13" />),
+  /** An arrow that curves to the right. */
+  share: icon(<path d="m15 17 5-5-5-5M4 18v-2a4 4 0 0 1 4-4h12" />),
   pen: icon(<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />),
 };

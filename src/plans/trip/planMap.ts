@@ -1,12 +1,14 @@
 import { boundsOf, firstName, keptFitted, lighten, mapOf } from '@tkotosz/adventure-kit/engine';
 import type { Coordinate } from '@tkotosz/adventure-kit/map';
-import { Marker, type ExpressionSpecification, type GeoJSONSource } from 'maplibre-gl';
-import type { PlanPoint } from '../api.ts';
+import { Marker, type ExpressionSpecification, type GeoJSONSource, type LngLatBounds, type MarkerOptions } from 'maplibre-gl';
+import type { PlanPointKind } from '../api.ts';
+import { setApart } from './apart.ts';
 import { POINT_KINDS, signElement } from './signs.tsx';
 
 /** A day with a line. What was ridden is the line of the day; then the planned one lies under it, pale and dashed. */
 export type DayLine = { number: number; /** On the map, such as its date. */ label: string; title: string; planned: Coordinate[]; ridden: Coordinate[][] };
-export type SightOnMap = { name: string; at: Coordinate; /** An address of a picture. */ picture: string | null; place: number };
+/** What has a sign of its own. `id`: its item on the page. `isPin`: a sight, with its picture where there is one (an address). */
+export type PlaceOnMap = { id: string; name: string; kind: PlanPointKind; /** Null: not on the way. */ alongMeters: number | null; at: Coordinate; isPin: boolean; picture: string | null };
 export type PlanOnMap = {
   /** The map fills the window: one finger moves it, as nothing scrolls there. */
   isFull: boolean;
@@ -19,8 +21,11 @@ export type PlanOnMap = {
   pointed: number | null;
   /** Another way the day can go, while it is shown. */
   other: Coordinate[];
-  points: PlanPoint[];
-  sights: SightOnMap[];
+  places: PlaceOnMap[];
+  withDrives: boolean;
+  /** The ways by car around the day, and where they stop. The view goes there by itself only when the trip has no other line. */
+  drives: Coordinate[][];
+  stops: { name: string; at: Coordinate }[];
   night: { name: string; at: Coordinate } | null;
   withPlanned: boolean;
 };
@@ -32,9 +37,17 @@ export type PlanMap = {
   fit: () => void;
   remove: () => void;
 };
-type Taps = { onDay: (number: number) => void; onSight: (place: number) => void; /** Whether it was moved by hand since it was fitted. */ onMoved: (isMoved: boolean) => void };
+type Taps = {
+  onDay: (number: number) => void;
+  /** A tap on the sign of a place. */
+  onPlace: (id: string) => void;
+  /** Whether it was moved by hand since it was fitted. */
+  onMoved: (isMoved: boolean) => void;
+};
 
 const NOT_OPEN = '#8b909b';
+/** No trip and no kind of point has it. */
+const BY_CAR = '#c8f25a';
 const DIMMED: ExpressionSpecification = ['literal', [1.2, 1.8]];
 
 const lineOf = (coordinates: Coordinate[], properties: Record<string, unknown>) => ({ type: 'Feature' as const, properties, geometry: { type: 'LineString' as const, coordinates } });
@@ -45,28 +58,41 @@ const ways = ({ days }: PlanOnMap) =>
 const plans = ({ days, withPlanned }: PlanOnMap) => collection(withPlanned ? days.filter(({ planned, ridden }) => ridden.length > 0 && planned.length > 1).map(({ number, planned }) => lineOf(planned, { number })) : []);
 const others = ({ other }: PlanOnMap) => collection(other.length > 1 ? [lineOf(other, {})] : []);
 
+const byCar = ({ drives, withDrives }: PlanOnMap) => collection((withDrives ? drives : []).map((line) => lineOf(line, {})));
+
 const linesOf = ({ planned, ridden }: DayLine): Coordinate[] => (ridden.length > 0 ? [...ridden.flat(), ...planned] : planned);
-function around({ days, day, other }: PlanOnMap): Coordinate[] {
+function around({ days, day, other, drives }: PlanOnMap): Coordinate[] {
+  if (days.length === 0) return drives.flat();
   const open = days.find(({ number }) => number === day);
   return open === undefined ? days.flatMap(linesOf) : [...linesOf(open), ...other];
 }
 
-/** Of the same kind and this near to each other on a day's way only the first is drawn; a ferry is never left out. */
-const nearSame = (points: PlanPoint[], way: number): PlanPoint[] => {
-  const shown: PlanPoint[] = [];
-  for (const point of points) {
-    if (point.kind === 'FERRY' || point.kind === 'WARNING' || !shown.some((other) => other.kind === point.kind && Math.abs(other.alongMeters - point.alongMeters) < way / 45)) shown.push(point);
+/** Of the same kind and this near to each other on a day's way only the first is drawn; a ferry, a warning and a sight with its own text are never left out. */
+function nearSame(places: PlaceOnMap[]): PlaceOnMap[] {
+  const shown: PlaceOnMap[] = [];
+  const near = Math.max(0, ...places.map(({ alongMeters }) => alongMeters ?? 0)) / 45;
+  for (const place of places) {
+    if (place.isPin || place.kind === 'FERRY' || place.kind === 'WARNING' || !shown.some((other) => !other.isPin && other.kind === place.kind && Math.abs(other.alongMeters! - place.alongMeters!) < near)) shown.push(place);
   }
   return shown;
-};
+}
+
+/** Above its place; near a side of what the map shows it goes inward, else the edge would cut it. */
+function nameBeside([longitude]: Coordinate, shown: LngLatBounds): MarkerOptions {
+  const share = (longitude - shown.getWest()) / (shown.getEast() - shown.getWest());
+  if (share < 0.25) return { anchor: 'bottom-left', offset: [-13, -17] };
+  return share > 0.75 ? { anchor: 'bottom-right', offset: [13, -17] } : { anchor: 'bottom', offset: [0, -17] };
+}
 
 /**
- * Draws a plan: the ways of the days with their dates, or one day with what is along it, its sights and its night. A tap on a way or
+ * Draws a plan: the ways of the days with their dates, or one day with what is along it, its drives and its night. A tap on a way or
  * its date opens that day.
  */
-export function showPlan(container: HTMLElement, start: PlanOnMap, isWide: boolean, { onDay, onSight, onMoved }: Taps, onFailed: () => void): PlanMap {
+export function showPlan(container: HTMLElement, start: PlanOnMap, isWide: boolean, { onDay, onPlace, onMoved }: Taps, onFailed: () => void): PlanMap {
   let content = start;
   let marks: Marker[] = [];
+  /** The signs of the open day, each so many pixels above its place. */
+  let signs: { mark: Marker; at: Coordinate; rise: number }[] = [];
   let dot: Marker | null = null;
   const isRoomy = () => isWide || content.isFull;
   // above are the buttons, and a sight stands above its place
@@ -78,7 +104,7 @@ export function showPlan(container: HTMLElement, start: PlanOnMap, isWide: boole
 
   const move = (isAnimated: boolean) => map.fitBounds(boundsOf(around(content)), { ...fit(), duration: isAnimated ? 900 : 0 });
 
-  function put(at: Coordinate, className: string, label: string, inside: (Node | string)[], onTap?: () => void): HTMLElement {
+  function put(at: Coordinate, className: string, label: string, inside: (Node | string)[], onTap?: () => void, where: MarkerOptions = {}): Marker {
     const made = document.createElement(onTap === undefined ? 'span' : 'button');
     made.className = className;
     made.title = label;
@@ -91,12 +117,23 @@ export function showPlan(container: HTMLElement, start: PlanOnMap, isWide: boole
         onTap();
       });
     }
-    marks.push(new Marker({ element: made, ...(className === 'plan-sight-pin' && { offset: [0, -24] as [number, number] }) }).setLngLat(at).addTo(map!));
-    return made;
+    const mark = new Marker({ element: made, ...where }).setLngLat(at).addTo(map!);
+    marks.push(mark);
+    return mark;
+  }
+  /** Every sign can be seen and tapped, at every zoom. */
+  function keepApart() {
+    const boxes = signs.map(({ mark, at, rise }) => {
+      const { x, y } = map!.project(at);
+      const { offsetWidth, offsetHeight } = mark.getElement();
+      return { x, y: y - rise, width: offsetWidth, height: offsetHeight };
+    });
+    setApart(boxes).forEach(([x, y], i) => signs[i].mark.setOffset([x, y - signs[i].rise]));
   }
   function placeMarks() {
     for (const mark of marks) mark.remove();
     marks = [];
+    signs = [];
     if (content.day === null) {
       for (const one of content.days) {
         const line = one.ridden[0] ?? one.planned;
@@ -104,15 +141,16 @@ export function showPlan(container: HTMLElement, start: PlanOnMap, isWide: boole
       }
       return;
     }
-    const way = content.points.at(-1)?.alongMeters ?? 0;
-    for (const { kind, name, alongMeters, latitude, longitude } of nearSame(content.points, way)) {
-      put([longitude, latitude], 'plan-point', `${name}, km ${Math.round(alongMeters / 1000)}`, [signElement(kind)]).style.setProperty('--kind', POINT_KINDS[kind].color);
+    if (content.withDrives) for (const { name, at } of content.stops) put(at, 'plan-stop', name, [signElement('car'), name], undefined, nameBeside(at, boundsOf(around(content))));
+    for (const { id, name, kind, alongMeters, at, isPin, picture } of nearSame(content.places)) {
+      const mark = put(at, isPin ? 'plan-sight-pin' : 'plan-point', alongMeters === null ? name : `${name}, km ${Math.round(alongMeters / 1000)}`, picture === null ? [signElement(kind)] : [], () => onPlace(id));
+      const sign = mark.getElement();
+      sign.style.setProperty('--kind', POINT_KINDS[kind].color);
+      if (picture !== null) sign.style.backgroundImage = `url(${picture})`;
+      signs.push({ mark, at, rise: isPin ? 24 : 0 });
     }
-    for (const { name, at, picture, place } of content.sights) {
-      const pin = put(at, 'plan-sight-pin', name, picture === null ? [signElement('SIGHT')] : [], () => onSight(place));
-      if (picture !== null) pin.style.backgroundImage = `url(${picture})`;
-    }
-    if (content.night !== null) put(content.night.at, 'plan-night-pin', content.night.name, [signElement('bed')]);
+    if (content.night !== null) signs.push({ mark: put(content.night.at, 'plan-night-pin', content.night.name, [signElement('bed')]), at: content.night.at, rise: 0 });
+    keepApart();
   }
   function paint() {
     if (map!.getLayer('ways') === undefined) return;
@@ -124,7 +162,7 @@ export function showPlan(container: HTMLElement, start: PlanOnMap, isWide: boole
     map!.setPaintProperty('ways', 'line-width', day === null ? 4 : byDay(4.5, 2.5));
     map!.setPaintProperty('ways-edge', 'line-opacity', day === null ? 0.7 : byDay(0.7, 0));
     map!.setPaintProperty('plans', 'line-opacity', day === null ? 0.75 : byDay(0.9, 0));
-    for (const [id, data] of [['ways', ways(content)], ['plans', plans(content)], ['other', others(content)]] as const) map!.getSource<GeoJSONSource>(id)?.setData(data);
+    for (const [id, data] of [['ways', ways(content)], ['plans', plans(content)], ['other', others(content)], ['drives', byCar(content)]] as const) map!.getSource<GeoJSONSource>(id)?.setData(data);
   }
 
   placeMarks();
@@ -133,7 +171,9 @@ export function showPlan(container: HTMLElement, start: PlanOnMap, isWide: boole
     lighten(map);
     const names = firstName(map);
     const layout = { 'line-join': 'round' as const, 'line-cap': 'round' as const };
-    for (const id of ['ways', 'plans', 'other']) map.addSource(id, { type: 'geojson', data: collection([]) });
+    for (const id of ['ways', 'plans', 'other', 'drives']) map.addSource(id, { type: 'geojson', data: collection([]) });
+    map.addLayer({ id: 'drives-edge', type: 'line', source: 'drives', layout, paint: { 'line-color': '#0c0d10', 'line-width': 5.5, 'line-opacity': 0.6 } }, names);
+    map.addLayer({ id: 'drives', type: 'line', source: 'drives', paint: { 'line-color': BY_CAR, 'line-width': 2.5, 'line-dasharray': [3, 2] } }, names);
     map.addLayer({ id: 'plans', type: 'line', source: 'plans', paint: { 'line-color': '#dfe3ea', 'line-width': 2.5, 'line-dasharray': DIMMED } }, names);
     map.addLayer({ id: 'ways-edge', type: 'line', source: 'ways', layout, paint: { 'line-color': '#0c0d10', 'line-width': 8 } }, names);
     map.addLayer({ id: 'ways', type: 'line', source: 'ways', layout }, names);
@@ -153,6 +193,7 @@ export function showPlan(container: HTMLElement, start: PlanOnMap, isWide: boole
   map.on('mousemove', ({ point }) => {
     map.getCanvas().style.cursor = dayNear(point, 6) === null ? '' : 'pointer';
   });
+  map.on('zoom', keepApart);
   const view = keptFitted(map, move, onMoved);
 
   return {
