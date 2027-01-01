@@ -55,9 +55,14 @@ export function adventuresLayer(map: LiveMap, roomOf: () => Rect): AdventuresLay
   /** From 0, dim, to 1. As a state of the line MapLibre only changes its numbers; for another paint property it makes all lines anew. */
   const setLight = (id: string, light: number) => map.setFeatureState({ source: 'adventures', id }, { light });
   function light() {
-    if (!isAdded()) return;
     const lit = pointed ?? shown?.lit ?? null;
     const unlit = new Set(lit === null ? shown?.unlit : []);
+    for (const { of, at } of labels) {
+      at.classList.toggle('on', of.id === lit);
+      at.classList.toggle('unlit', unlit.has(of.id));
+    }
+    // the names are there even while the browser has taken the lines away
+    if (!isAdded()) return;
     for (const id of unlit) {
       rising.delete(id);
       if (!dim.has(id)) setLight(id, 0);
@@ -78,13 +83,10 @@ export function adventuresLayer(map: LiveMap, roomOf: () => Rect): AdventuresLay
     map.setPaintProperty(GLOW, 'line-opacity', opacity(0.32, 0.55, 0.05));
     map.setPaintProperty('adventures-ahead', 'line-opacity', opacity(0.75, 1, 0.2));
     map.setPaintProperty('adventures-done', 'line-opacity', opacity(1, 1, 0.25));
-    for (const { of, at } of labels) {
-      at.classList.toggle('on', of.id === lit);
-      at.classList.toggle('unlit', dim.has(of.id));
-    }
   }
   /** With each picture the map draws: MapLibre fades no opacity that is not the same for all lines. */
   function rise() {
+    if (!isAdded()) return;
     for (const [id, since] of rising) {
       const part = isStill ? 1 : Math.min(1, (performance.now() - since) / RISE_MS);
       // as CSS does it (ease), so that the line and its name come up together
@@ -120,6 +122,8 @@ export function adventuresLayer(map: LiveMap, roomOf: () => Rect): AdventuresLay
   }
   function label() {
     const wanted = shown?.hasLabels === false ? [] : (shown?.adventures ?? []);
+    // only their light is another: to find a place measures every name and every line
+    if (wanted.length === labels.length && wanted.every((of, i) => of === labels[i].of)) return;
     // those that stay keep their element, and with it the focus
     const kept = labels.filter((l) => wanted.includes(l.of));
     for (const l of labels) if (!kept.includes(l)) l.marker.remove();
@@ -160,7 +164,7 @@ export function adventuresLayer(map: LiveMap, roomOf: () => Rect): AdventuresLay
     }
   }
   function paint() {
-    if (!isAdded()) return;
+    if (!isAdded()) return light();
     setShown(map, [GLOW, ...ADVENTURE_LINES], shown !== undefined);
     const now = shown?.adventures ?? [];
     if (now !== drawn) map.getSource<GeoJSONSource>('adventures')?.setData(data(now));
@@ -183,6 +187,12 @@ export function adventuresLayer(map: LiveMap, roomOf: () => Rect): AdventuresLay
         if (isDrawn || drawn.length === 0 || !map.isSourceLoaded('adventures')) return;
         isDrawn = true;
         shown?.onDrawn?.();
+      });
+      // A phone takes the drawing away from a page in the background. It comes back with its lines, but without their light.
+      map.on('style.load', () => {
+        dim = new Set();
+        rising.clear();
+        paint();
       });
       paint();
     },

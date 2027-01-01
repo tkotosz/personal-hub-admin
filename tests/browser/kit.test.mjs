@@ -125,6 +125,47 @@ test('kit: adventures that are not lit yet are dim with their names, and come up
   await brightUntil(page, ({ lantern, kettle }) => isLit(lantern) && isLit(kettle));
 });
 
+test('kit: nothing stays dim when the browser takes the drawing away meanwhile, and what is not lit yet is still dim after it', async (t) => {
+  const page = await openKit(t, WIDE, '?dim');
+  await page.waitForFunction(() => window.drawn.length > 0);
+  await page.mouse.move(5, 700);
+  const isDim = (points) => points < 60;
+  const isLit = (points) => points > 400;
+  const areDim = () => page.locator('.adventure-label').evaluateAll((all) => all.map((e) => e.matches('.unlit')));
+  await page.evaluate(() => {
+    const context = document.querySelector('canvas').getContext('webgl2').getExtension('WEBGL_lose_context');
+    window.take = () => new Promise((done) => { document.querySelector('canvas').addEventListener('webglcontextlost', () => done(), { once: true }); context.loseContext(); });
+    window.giveBack = () => context.restoreContext();
+  });
+
+  await page.evaluate(() => window.take());
+  await page.evaluate(() => window.unlit(['kettle']));
+  assert.deepEqual(await areDim(), [false, true], 'the names, without the lines');
+  await page.evaluate(() => window.giveBack());
+  await brightUntil(page, ({ lantern, kettle }) => isLit(lantern) && isDim(kettle));
+  assert.deepEqual(await areDim(), [false, true]);
+
+  await page.evaluate(() => window.take());
+  await page.evaluate(() => window.unlit([]));
+  await page.waitForFunction(() => [...document.querySelectorAll('.adventure-label')].every((e) => getComputedStyle(e).opacity === '1'));
+  await page.evaluate(() => window.giveBack());
+  await brightUntil(page, ({ lantern, kettle }) => isLit(lantern) && isLit(kettle));
+});
+
+test('kit: to light an adventure finds no place for the names again', async (t) => {
+  const page = await openKit(t, WIDE, '?dim');
+  await page.waitForFunction(() => window.drawn.length > 0);
+  await page.evaluate(() => {
+    const { get } = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth');
+    window.measured = 0;
+    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { get() { window.measured += this.matches('.adventure-label') ? 1 : 0; return get.call(this); } });
+  });
+  for (const unlit of [['kettle'], []]) await page.evaluate((unlit) => window.unlit(unlit), unlit);
+  assert.equal(await page.evaluate(() => window.measured), 0);
+  await page.evaluate(() => window.map.cover(90));
+  assert.ok(await page.evaluate(() => window.measured) > 0, 'but it does after a move');
+});
+
 test('kit: areas that are only the background are not tapped', async (t) => {
   const page = await openKit(t, WIDE);
   await button(page).waitFor();
