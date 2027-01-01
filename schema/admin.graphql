@@ -7360,6 +7360,10 @@ type Trip {
   durationSeconds: Int!
   elevationGainMeters: Float!
   """
+  How far down it went, all its days together. Null while it is not known of one that has a climb.
+  """
+  elevationLossMeters: Float
+  """
   Towns the owner was never in before.
   """
   newTownCount: Int!
@@ -7479,6 +7483,10 @@ type TripDay {
   durationSeconds: Int!
   elevationGainMeters: Float!
   """
+  How far down it went, all its activities together. Null while it is not known of one that has a climb, and for a day without any.
+  """
+  elevationLossMeters: Float
+  """
   Of its longest activity. Null for a day without one, and until it is known.
   """
   weather: TripWeather
@@ -7525,6 +7533,10 @@ type TripActivity {
   durationSeconds: Int!
   distanceMeters: Float!
   elevationGainMeters: Float
+  """
+  How far down it went: what was climbed, and how much lower than its start it ended. Null without its climb or its heights.
+  """
+  elevationLossMeters: Float
   """
   Lines in Google's encoded polyline format (5 decimals, latitude first). Empty without positions.
   """

@@ -3,13 +3,14 @@ import type { ReactNode } from 'react';
 import type { TripDay } from '../../trips/api.ts';
 import { Link } from '../../ui/Link.tsx';
 import type { PlanPointKind, PlanRoute, PlanSight, TripPlan } from '../api.ts';
+import { lossOf } from '../loss.ts';
 import { Rich } from '../text.tsx';
 import { gpxFileOf, type GpxFile } from './files.ts';
-import { Figures } from './Overview.tsx';
+import { climbFigures, Figures, type Figure } from './Overview.tsx';
 import { Backup, Fold, Night, Outside, Times } from './parts.tsx';
 import { POINT_KINDS, Sign } from './signs.tsx';
 import { pictureOf, sightId } from './Stage.tsx';
-import { asChosen, changesToo, climbText, dayText, lasting, routeText, untitled, type DayAsChosen } from './words.ts';
+import { asChosen, changesToo, climbText, dayText, downText, lasting, routeText, untitled, type DayAsChosen } from './words.ts';
 
 type Props = {
   plan: TripPlan;
@@ -40,6 +41,7 @@ export function DayStory({ plan, day, done, storyAddress, isOver, busy, stage, o
   const next = plan.days.find((one) => one.number === number + 1);
   const gpx = gpxFileOf(route, title);
   const changed = changesToo(day, trip);
+  const wentDown = done === null ? null : downText(done.elevationLossMeters);
   return (
     <>
       <p className="plan-date">
@@ -65,7 +67,7 @@ export function DayStory({ plan, day, done, storyAddress, isOver, busy, stage, o
       {done !== null ? (
         <div className="plan-done">
           <b>
-            {day.kind === 'HIKE' ? 'Walked' : 'Rode'} {[kilometers(done.distanceMeters), done.elevationGainMeters > 0 && `${climbText(done.elevationGainMeters)} up`].filter(Boolean).join(', ')}
+            {day.kind === 'HIKE' ? 'Walked' : 'Rode'} {[kilometers(done.distanceMeters), done.elevationGainMeters > 0 && `${climbText(done.elevationGainMeters)} up`, wentDown !== null && `${wentDown} down`].filter(Boolean).join(', ')}
           </b>
           <small>
             {route !== null && route.distanceMeters > 0 && `Planned ${routeText(route)}. `}
@@ -132,6 +134,7 @@ export function DayStory({ plan, day, done, storyAddress, isOver, busy, stage, o
             <ul className="plan-ways">
               {day.otherWays.map(({ name, when, minutes, route: its }, i) => {
                 const file = gpxFileOf(its, `${title}, ${name}`);
+                const down = downText(lossOf(its));
                 return (
                   <li key={i}>
                     <div>
@@ -139,7 +142,7 @@ export function DayStory({ plan, day, done, storyAddress, isOver, busy, stage, o
                         {name}, {kilometers(its.distanceMeters)}
                       </h3>
                       {when !== null && <p>{when}</p>}
-                      <small>{[its.climbMeters > 0 && `${climbText(its.climbMeters)} of climbing`, minutes !== null && `about ${lasting(minutes)}`, ...its.facts.map((fact) => `${fact.name.toLowerCase()} ${fact.value}`)].filter(Boolean).join(', ')}</small>
+                      <small>{[its.climbMeters > 0 && `${climbText(its.climbMeters)} ${down === null ? 'of climbing' : 'up'}`, down !== null && `${down} down`, minutes !== null && `about ${lasting(minutes)}`, ...its.facts.map((fact) => `${fact.name.toLowerCase()} ${fact.value}`)].filter(Boolean).join(', ')}</small>
                     </div>
                     <div className="plan-acts">
                       {its.line !== '' && (
@@ -184,11 +187,12 @@ export function DayStory({ plan, day, done, storyAddress, isOver, busy, stage, o
 }
 
 /** A way without a line is only a guess. What there is none of says nothing. */
-function numbersOf({ distanceMeters, climbMeters, line, facts }: PlanRoute): [string, string][] {
+function numbersOf(route: PlanRoute): Figure[] {
+  const { distanceMeters, climbMeters, line, facts } = route;
   return [
     [`${line === '' ? 'about ' : ''}${kilometers(distanceMeters)}`, 'distance'],
-    ...(climbMeters > 0 ? [[climbText(climbMeters), 'climbing'] as [string, string]] : []),
-    ...facts.filter(({ value }) => !/^0 /.test(value)).map(({ name, value }): [string, string] => [value, name.toLowerCase()]),
+    ...climbFigures(climbMeters, lossOf(route)),
+    ...facts.filter(({ value }) => !/^0 /.test(value)).map(({ name, value }): Figure => [value, name.toLowerCase()]),
   ];
 }
 

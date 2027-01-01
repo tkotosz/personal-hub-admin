@@ -14,7 +14,7 @@ import { thumbnails } from './thumbnails.ts';
 export type Context = { session: string; origin: string };
 type Shown = { withPhotos: boolean; withNotes: boolean };
 type Photo = { id: string; takenAt: string; isVideo: boolean; caption: string | null; position: Place | null; width: number; height: number; thumbnail: string | null; large: { id: string } | null };
-type Activity = { id: string; sport: string; name: string; startedAt: string; durationSeconds: number; distanceMeters: number; elevationGainMeters: number; route: string[]; heights: number[]; places: Place[] };
+type Activity = { id: string; sport: string; name: string; startedAt: string; durationSeconds: number; distanceMeters: number; elevationGainMeters: number; elevationLossMeters: number | null; route: string[]; heights: number[]; places: Place[] };
 type Town = { name: string; country: string; isFirst: boolean };
 type Summit = { name: string; isPass: boolean; elevationMeters: number | null; latitude: number; longitude: number; isFirst: boolean };
 type Day = { ownTitle: string | null; note: string | null; activities: Activity[]; leftOut: string[]; towns: Town[]; summits: Summit[]; photoCount: number; photos: string[]; arePhotosChosen?: boolean; mainPhotoId?: string | null; degrees: number; sky: string };
@@ -43,7 +43,12 @@ export function winding([a, b]: [number, number], [c, d]: [number, number], sway
 }
 const heights = (from: number, to: number, top: number) => Array.from({ length: 100 }, (_, i) => Math.round(from + (to - from) * (i / 99) + top * Math.sin((Math.PI * i) / 99) ** 2 + 25 * Math.sin(i / 5)));
 const activity = (id: string, sport: string, name: string, startedAt: string, hours: number, km: number, climb: number, places: Place[], up: number[]): Activity =>
-  ({ id, sport, name, startedAt, durationSeconds: hours * 3600, distanceMeters: km * 1000, elevationGainMeters: climb, route: places.length === 0 ? [] : [encoded(places)], heights: up, places });
+  ({ id, sport, name, startedAt, durationSeconds: hours * 3600, distanceMeters: km * 1000, elevationGainMeters: climb, elevationLossMeters: up.length === 0 ? null : Math.max(0, climb - (up.at(-1)! - up[0])), route: places.length === 0 ? [] : [encoded(places)], heights: up, places });
+/** Of several together; null when one with a climb does not say it. */
+const lossOf = (activities: Activity[]) => {
+  const known = activities.flatMap(({ elevationLossMeters }) => elevationLossMeters ?? []);
+  return known.length === 0 || activities.some((a) => a.elevationGainMeters > 0 && a.elevationLossMeters === null) ? null : known.reduce((all, loss) => all + loss, 0);
+};
 const quiet: Day = { ownTitle: null, note: null, activities: [], leftOut: [], towns: [], summits: [], photoCount: 0, photos: [], degrees: 14, sky: 'CLEAR' };
 const towns = (...names: string[]): Town[] => names.map((name) => ({ name, country: 'FR', isFirst: true }));
 
@@ -154,7 +159,7 @@ function shownDay(trip: Trip, on: string, number: number) {
   return {
     number, day: on, startsAt: midnight(on), endsAt: midnight(next(on)), title: kept.ownTitle ?? longest?.name ?? null, ownTitle: kept.ownTitle, note: kept.note,
     activities, leftOut: kept.activities.filter((a) => kept.leftOut.includes(a.id)), sport: longest?.sport ?? null,
-    distanceMeters: sum((a) => a.distanceMeters), durationSeconds: sum((a) => a.durationSeconds), elevationGainMeters: sum((a) => a.elevationGainMeters),
+    distanceMeters: sum((a) => a.distanceMeters), durationSeconds: sum((a) => a.durationSeconds), elevationGainMeters: sum((a) => a.elevationGainMeters), elevationLossMeters: lossOf(activities),
     weather: longest === undefined ? null : { temperatureCelsius: kept.degrees, lowestCelsius: kept.degrees - 3, highestCelsius: kept.degrees + 3, feelsLikeCelsius: kept.degrees, sky: kept.sky, daylight: true, wind: { metersPerSecond: 3, gustsMetersPerSecond: kept.sky === 'SHOWERS' ? 13 : 6, directionDegrees: 270 } },
     towns: kept.towns, summits: kept.summits, photos: kept.photos.map((id) => photo(trip, id, kept.activities.flatMap((a) => a.places))), photoCount: kept.photoCount, arePhotosChosen: kept.arePhotosChosen ?? false,
     mainPhotoId: kept.photos.find((id) => id === kept.mainPhotoId) ?? null,
@@ -171,7 +176,7 @@ function shown(trip: Trip, { session, origin }: Context) {
   return {
     id: trip.id, name: trip.name, from: trip.from, to: trip.to, timeZone: trip.timeZone, text: trip.text, days,
     cover: photos.find((p) => p.id === trip.coverPhotoId) ?? photos[Math.floor(photos.length / 2)] ?? null,
-    distanceMeters: sum((d) => d.distanceMeters), durationSeconds: sum((d) => d.durationSeconds), elevationGainMeters: sum((d) => d.elevationGainMeters),
+    distanceMeters: sum((d) => d.distanceMeters), durationSeconds: sum((d) => d.durationSeconds), elevationGainMeters: sum((d) => d.elevationGainMeters), elevationLossMeters: lossOf(days.flatMap((d) => d.activities)),
     isShared: trip.share !== null, ...siteFields(session, { ...trip, firstDay: trip.from }), share: trip.share && { ...trip.share, url: `${origin}/trip/${trip.share.address}`, sharedAt: SHARED_AT },
     newTownCount: sum((d) => d.towns.filter((t) => t.isFirst).length), newSummitCount: sum((d) => d.summits.filter((s) => s.isFirst).length),
   };

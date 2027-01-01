@@ -1,5 +1,6 @@
 import { addDays, count, listed, weekday } from '@tkotosz/adventure-kit/words';
 import type { PlanDay, PlanLogEntry, PlanNight, PlanRoute, PlanTime, PlanVersion, TripPlan } from '../api.ts';
+import { lossOf } from '../loss.ts';
 
 /** How a plan is told, and what follows from what was chosen in it: pure, so unit-tested. */
 
@@ -22,6 +23,9 @@ export function lasting(minutes: number): string {
 }
 /** To ten meters: a plan does not know it better. */
 export const climbText = (meters: number): string => `${count(Math.round(meters / 10) * 10)} m`;
+
+/** How far down, as `climbText`; null where there is nothing to say. */
+export const downText = (meters: number | null): string | null => (meters === null || Math.round(meters / 10) === 0 ? null : climbText(meters));
 
 const monthOf = (day: string) => new Date(`${day}T00:00Z`).toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' });
 /** `12 June` */
@@ -79,9 +83,11 @@ export function newsOf(log: PlanLogEntry[], seen: string | null): PlanLogEntry[]
 }
 export const markOf = ({ day, text }: PlanLogEntry): string => `${day} ${text}`;
 
-/** The way in a few words: `42 km and 560 m up`. */
-export function routeText({ distanceMeters, climbMeters }: Pick<PlanRoute, 'distanceMeters' | 'climbMeters'>): string {
-  return [distanceMeters > 0 && `${count(distanceMeters / 1000)} km`, climbMeters > 0 && `${climbText(climbMeters)} up`].filter(Boolean).join(' and ');
+/** The way in a few words: `42 km, 560 m up and 480 m down`. */
+export function routeText(route: Pick<PlanRoute, 'distanceMeters' | 'climbMeters' | 'alongMeters' | 'heights'>): string {
+  const { distanceMeters, climbMeters } = route;
+  const down = downText(lossOf(route));
+  return listed([...(distanceMeters > 0 ? [`${count(distanceMeters / 1000)} km`] : []), ...(climbMeters > 0 ? [`${climbText(climbMeters)} up`] : []), ...(down === null ? [] : [`${down} down`])]);
 }
 
 /** `Booked · open April to October` */

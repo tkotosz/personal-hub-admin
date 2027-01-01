@@ -447,6 +447,8 @@ folder (npm workspaces), the site as a packed file of a release.
   beside the routes shows the whole trip again and leads back to the top of the page, as on a trail. Numbers, summits and photos are elements over the
   map: numbers that would cover
   each other stand side by side, and photos close together are one with their number.
+- **How far down** a trip and each day went (`elevationLossMeters`) stands beside the climb, and below it on a phone, where a row of numbers has no room for
+  both. The hub works it out. While it does not know it nothing is said.
 - **Pictures.** The small ones (400 pixels) come with the trip. A large one is a file of its own, loaded when it comes near the
   screen and kept while the page is open. Until the hub has it the small one stays.
 - **The cover and the main photos** are two choices, made below a photo in the viewer. The cover is at the top of the page and changes no day. Each day can
@@ -493,6 +495,8 @@ one. A day of the plan is `/trips/<id>/day/<number>`. What was done is always to
   are part of it. The plan leads there when that page has something of its own (`hasItsOwn` in `src/trips/words.ts`): a day's title, note or chosen photos, an activity that is not on
   the trail, a share, or a page on the owner's site, whose button is on the plan, too. When nothing of it became part, the trip has its page as any other.
 - **A day on foot** (`HIKE`) is walked: by its own rule for the time the rest takes, with its own words, and with food, shelters and views among what is shown first along the way.
+- **How far down** a planned way goes is worked out here (`src/plans/loss.ts`), from its climb and the heights of its two ends, without what a ferry or a train
+  goes up or down, and stands wherever the plan says the climb, but not in the year. A trip says it only when each of its days with a climb has heights.
 - **Other dates** are said under the numbers, here as in the year; `moveTrip` (`src/plans/move.ts`) makes them the trip's.
 - **GPX files** are those of the hub, as they were made for the bike computer or the watch; a way without one gets a file made of its line. All of them come in one
   ZIP (`zip.ts`, files stored as they are), named by their day so they stand in order. One that can't be loaded is named, and the others are saved. A file of the whole trip has a

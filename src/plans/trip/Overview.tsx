@@ -1,4 +1,4 @@
-import { ICONS, WithLinks } from '@tkotosz/adventure-kit/ui';
+import { ICONS, UpDown, WithLinks } from '@tkotosz/adventure-kit/ui';
 import { count, counted, kilometers, spanOf } from '@tkotosz/adventure-kit/words';
 import { useState, type ReactNode } from 'react';
 import type { Spot } from '../../ideas/api.ts';
@@ -8,13 +8,14 @@ import type { Trip } from '../../trips/api.ts';
 import type { DoneOuting } from '../../trails/api.ts';
 import { Link } from '../../ui/Link.tsx';
 import type { PlanFile, PlanPeriod, PlanTodo, TripPlan } from '../api.ts';
+import { lossOf, lossOfAll } from '../loss.ts';
 import { Rich } from '../text.tsx';
 import { otherDatesOf, spanText } from '../year/year.ts';
 import { gpxFilesOf } from './files.ts';
 import { OnTrail } from './OnTrail.tsx';
 import { Call, Fold } from './parts.tsx';
 import { DAY_SIGNS, Sign } from './signs.tsx';
-import { asChosen, climbText, dateText, datesText, isEmpty, markOf, newsOf, nightText, untitled, type DayAsChosen } from './words.ts';
+import { asChosen, climbText, dateText, datesText, downText, isEmpty, markOf, newsOf, nightText, untitled, type DayAsChosen } from './words.ts';
 
 type Props = {
   plan: TripPlan;
@@ -231,21 +232,36 @@ function Numbers({ plan: { trip: about, head, days }, trip }: { plan: TripPlan; 
   const onFoot = days.filter(({ kind }) => kind === 'HIKE').length;
   const spent = about.rideDayCount > 0 ? `${counted(about.rideDayCount, 'day', 'days')} of riding` : onFoot > 0 ? `${counted(onFoot, 'day', 'days')} on foot` : 'planned';
   const daysOff = head.daysOff.length === 0 ? null : `${counted(head.daysOff.length, 'day', 'days')} off work`;
-  const facts: [string, string][] = [[spanOf(about.from, about.to), head.areDatesSettled || about.state !== 'PLANNED' ? STATES[about.state] : 'Only a possibility']];
-  if (isDone) facts.push([kilometers(trip.distanceMeters), about.distanceMeters > 0 ? `done, ${kilometers(about.distanceMeters)} planned` : 'done'], [climbText(trip.elevationGainMeters), about.climbMeters > 0 ? `climbing, ${climbText(about.climbMeters)} planned` : 'climbing']);
-  else {
+  const plannedLoss = lossOfAll(days.map((day) => asChosen(day).route));
+  const facts: Figure[] = [[spanOf(about.from, about.to), head.areDatesSettled || about.state !== 'PLANNED' ? STATES[about.state] : 'Only a possibility']];
+  if (isDone) {
+    facts.push([kilometers(trip.distanceMeters), about.distanceMeters > 0 ? `done, ${kilometers(about.distanceMeters)} planned` : 'done']);
+    const [down, plannedDown] = [downText(trip.elevationLossMeters), downText(plannedLoss)];
+    const [climb, planned] = [climbText(trip.elevationGainMeters), climbText(about.climbMeters)];
+    if (about.climbMeters === 0) facts.push(...climbFigures(trip.elevationGainMeters, trip.elevationLossMeters));
+    else facts.push([down === null ? climb : <UpDown up={climb} down={down} />, plannedDown === null ? `climbing, ${planned} planned` : <>planned <UpDown up={planned} down={plannedDown} /></>]);
+  } else {
     if (about.distanceMeters > 0) facts.push([kilometers(about.distanceMeters), spent]);
-    if (about.climbMeters > 0) facts.push([climbText(about.climbMeters), 'climbing']);
+    facts.push(...climbFigures(about.climbMeters, plannedLoss));
   }
   if (head.sleep !== null) facts.push([head.sleep, daysOff ?? 'no day off']);
   else if (daysOff !== null) facts.push([count(head.daysOff.length), head.daysOff.length === 1 ? 'day off work' : 'days off work']);
   return <Figures facts={facts} />;
 }
 
-export const Figures = ({ facts }: { facts: [string, string][] }) => (
+/** How far up, and beside it how far down. What there is none of says nothing. */
+export function climbFigures(climbMeters: number, lossMeters: number | null): Figure[] {
+  const down = downText(lossMeters);
+  if (climbMeters === 0) return down === null ? [] : [[down, 'down']];
+  return [down === null ? [climbText(climbMeters), 'climbing'] : [<UpDown up={climbText(climbMeters)} down={down} stacks />, 'up and down']];
+}
+
+/** What it is, and what it is called. */
+export type Figure = [ReactNode, ReactNode];
+export const Figures = ({ facts }: { facts: Figure[] }) => (
   <dl className="plan-figures">
-    {facts.map(([value, name]) => (
-      <div key={name}>
+    {facts.map(([value, name], i) => (
+      <div key={i}>
         <dt>{name}</dt>
         <dd>{value}</dd>
       </div>
@@ -257,6 +273,8 @@ function DayRow({ day, ridden, isOver, isToday, to, navigate }: { day: DayAsChos
   const { route, kind } = day;
   const meters = route?.distanceMeters ?? 0;
   const sign = day.version === 0 ? undefined : DAY_SIGNS[kind];
+  const climb = route !== null && route.climbMeters > 0 ? climbText(route.climbMeters) : null;
+  const down = route === null ? null : downText(lossOf(route));
   return (
     <Link className={[kind !== 'RIDE' && kind !== 'HIKE' && 'quiet', isToday && 'today'].filter(Boolean).join(' ')} to={to} navigate={navigate}>
       <span className="date">
@@ -274,7 +292,7 @@ function DayRow({ day, ridden, isOver, isToday, to, navigate }: { day: DayAsChos
         ) : meters > 0 ? (
           <>
             {kilometers(meters)}
-            {route!.climbMeters > 0 && <small>{climbText(route!.climbMeters)}</small>}
+            {(climb ?? down) !== null && <small>{down === null ? climb : <UpDown up={climb} down={down} stacks />}</small>}
           </>
         ) : (
           sign !== undefined && <Sign name={sign} />

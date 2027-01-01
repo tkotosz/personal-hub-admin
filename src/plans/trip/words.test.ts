@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { PlanDay, PlanNight, PlanTime, PlanVersion } from '../api.ts';
-import { asChosen, changesToo, climbText, clock, datesText, doubtText, isRoof, lasting, latestLeave, lighterOf, neededText, newsOf, markOf, nightText, routeText } from './words.ts';
+import { asChosen, changesToo, climbText, clock, datesText, doubtText, downText, isRoof, lasting, latestLeave, lighterOf, neededText, newsOf, markOf, nightText, routeText } from './words.ts';
 
 const time = (more: Partial<PlanTime>) => ({ at: 690, beThereBy: null, wayMinutes: null, leaveFrom: null, source: null, doubt: null, ...more }) as PlanTime;
 const night = (more: Partial<PlanNight>): PlanNight => ({ name: 'Camping in the Dunes', text: null, url: null, phone: null, season: null, isBooked: false, ...more });
@@ -19,7 +19,9 @@ test('a day is told as its chosen version says, and as the day itself where that
 test('times and lengths', () => {
   expect([530, 600, 1470].map(clock)).toEqual(['8:50', '10:00', '0:30']);
   expect([0, 45, 120, 190].map(lasting)).toEqual(['0 min', '45 min', '2 h', '3 h 10 min']);
-  expect([climbText(1234), routeText({ distanceMeters: 42_400, climbMeters: 561 }), routeText({ distanceMeters: 14_500, climbMeters: 0 }), routeText({ distanceMeters: 0, climbMeters: 0 })]).toEqual(['1 230 m', '42 km and 560 m up', '15 km', '']);
+  const way = (distanceMeters: number, climbMeters: number, ...heights: number[]) => routeText({ distanceMeters, climbMeters, heights, alongMeters: heights.map((_, i) => i * 1000) });
+  expect([climbText(1234), way(42_400, 561), way(42_400, 561, 300, 220), way(14_500, 0), way(14_500, 0, 300, 100), way(0, 0)]).toEqual(['1 230 m', '42 km and 560 m up', '42 km, 560 m up and 640 m down', '15 km', '15 km and 200 m down', '']);
+  expect([downText(1234), downText(4), downText(null)]).toEqual(['1 230 m', null, null]);
 });
 
 test('dates by their numbers: three in a row as a span, across months, in any order', () => {

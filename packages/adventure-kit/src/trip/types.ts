@@ -13,6 +13,8 @@ export type TripShown = {
   days: DayShown[];
   distanceMeters: number;
   elevationGainMeters: number;
+  /** How far down it went: null, or left out, where that is not known. */
+  elevationLossMeters?: number | null;
   /** Such as Europe/Paris: without it no times are told. */
   timeZone?: string;
 };
@@ -28,6 +30,7 @@ export type DayShown = {
   distanceMeters: number;
   durationSeconds: number;
   elevationGainMeters: number;
+  elevationLossMeters?: number | null;
   weather: { temperatureCelsius: number; lowestCelsius: number; highestCelsius: number; sky: Sky; daylight: boolean; wind: Wind } | null;
   /** All it came through and to, known before or not, in the order they were reached. */
   towns: { name: string }[];

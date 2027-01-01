@@ -6,6 +6,11 @@ main a[href^='http']::after { content: ' \2197'; font-size: .85em; }
 .figures div { display: flex; flex-direction: column-reverse; }
 .figures dt { font-size: 15px; color: var(--soft); }
 .figures dd { font-size: 20px; line-height: 1.2; font-weight: 650; }
+/* how far down stands under how far up, where the word for it would be */
+.up-down > span { display: block; white-space: nowrap; }
+.up-down [role='img'] { line-height: 0; }
+.figures .up-down > span + span { font-size: 15px; line-height: 1.5; font-weight: 400; color: var(--soft); }
+.figures dt:has(+ dd .up-down) { display: none; }
 .brief { margin-top: 16px; padding: 11px 16px; border-radius: 12px; background: color-mix(in srgb, var(--c) 15%, var(--card)); font-weight: 580; }
 .line { margin: 20px -16px 0; background: #e8eaed; }
 .line:empty { display: none; }

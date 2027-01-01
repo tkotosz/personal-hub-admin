@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { at, time, withTimes } from './made.ts';
-import { clock, duration, numbersOf, soon, sourceText, titleOf, zoneText } from './words.ts';
+import { climbWords, clock, duration, numbersOf, soon, sourceText, titleOf, zoneText } from './words.ts';
 
 it('writes minutes as clocks, lengths and how soon', () => {
   expect([clock(at(8, 5)), clock(1470), clock(-30), clock(0)]).toEqual(['8:05', '0:30', '23:30', '0:00']);
@@ -63,4 +63,9 @@ it('shows all of what it can not read in a note, and no stump of it', () => {
 
 it('offers both numbers of one field', () => {
   expect(numbersOf(withTimes([time(at(9), 'Taxi', { phone: '1818 / 1819' })])).map(({ name, address }) => [name, address])).toEqual([['Taxi', 'tel:1818'], ['Taxi', 'tel:1819'], ['Emergency', 'tel:112']]);
+});
+
+it('how far up a way goes, and down where its heights are known', () => {
+  const words = (climbMeters: number, ...heights: number[]) => climbWords({ climbMeters, heights, alongMeters: heights.map((_, i) => i * 1000) }).join(', ');
+  expect([words(1260, 300, 180), words(260), words(260, 100, 360), words(0, 400, 100), words(0)]).toEqual(['1 260 m up, 1 380 m down', '260 m of climbing', '260 m of climbing', '300 m down', '']);
 });

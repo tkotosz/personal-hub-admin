@@ -48,7 +48,10 @@ test('a trip on a phone: the map stays and follows the day that is read, and the
   await page.getByRole('link', { name: /^The Copper Kettle Way/ }).click();
   await page.getByRole('heading', { name: 'The Copper Kettle Way' }).waitFor();
   await map(page).locator('canvas.maplibregl-canvas').waitFor();
-  assert.deepEqual(await page.locator('.trip-totals > div').allTextContents(), ['5days', '210 kmdistance', '2 310 mclimb', '16towns', '3summits']);
+  assert.deepEqual(await page.locator('.trip-totals > div').allTextContents(), ['5days', '210 kmdistance', '↑ 2 310 m ↓ 2 265 mup and down', '16towns', '3summits']);
+  const rowsOf = (selector) => page.locator(selector).evaluateAll((all) => new Set(all.map((one) => Math.round(one.getBoundingClientRect().top))).size);
+  assert.equal(await rowsOf('.trip-totals > div'), 1, 'how far down stands below how far up, so the numbers stay in one row');
+  assert.deepEqual(await day(page, 1).locator('.trip-numbers > div').allInnerTexts(), ['62.4 km\ndistance', '5h 15m\ntime', '↑ 410 m\n↓ 220 m']);
   assert.deepEqual(await read(page), [[], []], 'the whole trip first');
   await day(page, 1).getByText('Fri 1 May · 08:30 to 13:45 · ⛅ 10 to 16° · 💨 11 km/h W', { exact: true }).waitFor();
   await day(page, 5).getByText('💨 11 km/h W, gusts 47').waitFor();
@@ -85,6 +88,7 @@ test('a trip on the map: its days, summits and photos, which can be hidden', asy
   await map(page).locator('canvas.maplibregl-canvas').waitFor();
   assert.deepEqual((await map(page).locator('.trip-number').allTextContents()).sort(), ['1', '2', '3', '4', '5']);
   assert.deepEqual(await map(page).locator('.trip-peak').allTextContents(), ['Kettle Hill', 'Goose Saddle', 'Fog Pass']);
+  assert.deepEqual(await day(page, 1).locator('.trip-numbers > div').allInnerTexts(), ['62.4 km\ndistance', '5h 15m\ntime', '↑ 410 m ↓ 220 m\nup and down']);
   const pins = map(page).locator('.trip-pin');
   assert.ok((await pins.count()) > 1);
   await page.getByRole('button', { name: 'Photos', exact: true }).click();

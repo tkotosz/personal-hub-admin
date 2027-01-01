@@ -1,3 +1,6 @@
+import { count } from '@tkotosz/adventure-kit/words';
+import type { PlanRoute } from '../api.ts';
+import { lossOf } from '../loss.ts';
 import type { RoadDay } from './choices.ts';
 import { callable, telAddress } from '../text.tsx';
 
@@ -13,6 +16,12 @@ export function clock(minute: number): string {
 export function duration(minutes: number): string {
   const m = Math.round(minutes);
   return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60}` : ''}`;
+}
+
+/** `560 m up`, `480 m down`; `560 m of climbing` alone. */
+export function climbWords(route: Pick<PlanRoute, 'climbMeters' | 'alongMeters' | 'heights'>): string[] {
+  const [up, down] = [route.climbMeters, lossOf(route) ?? 0];
+  return [...(up > 0 ? [`${count(up)} m ${down > 0 ? 'up' : 'of climbing'}`] : []), ...(down > 0 ? [`${count(down)} m down`] : [])];
 }
 
 /** `now`, `in 1 minute`, `in 2 h 15` */

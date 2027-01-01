@@ -11,7 +11,7 @@ knows nothing of where it comes from. React components and styles, no dependency
 | `…/map` | What the map is given (`OnMap` and its types), where someone was (`beenAreas`, `areasByZoom`), shapes, polylines with 5 or 4 decimals (`decoded`, `decoded4`), `setMapWorker` |
 | `…/engine` | The map itself: `showHubMap`, and `mapOf` for other maps. It brings MapLibre along (1 MB), so import it only with `import()` |
 | `…/words` | Days, numbers, sports and weather in words, and what a list of adventures says: pure functions |
-| `…/ui` | Parts for the pages around the views: pictures, a video (`Video`), icons, a box for a map, `useOver`, `useIsWide` |
+| `…/ui` | Parts for the pages around the views: pictures, a video (`Video`), how far up and down (`UpDown`), icons, a box for a map, `useOver`, `useIsWide` |
 | `…/tokens.css`, `…/styles.css` | The colors; everything else. An app loads the tokens, its own styles, then `styles.css` |
 
 ## Using it
@@ -37,6 +37,8 @@ const pictures = { small: (photo) => photo.picture.small, large: (photo) => phot
   can be left out, is the photo itself, for the viewer only. `clip`, which can be left out too, is what plays of a video: see below. Keep the object (outside the component, or `useMemo`): another one asks again.
 - **`mainPhotoId`** of a day or an outing, which can be left out: its large photo, first in the row on a phone. Without it the first landscape photo is large, else
   the first. The cover of a trip or a trail changes no day.
+- **`elevationLossMeters`** of a trip and its days, which can be null or left out: how far down it went, beside the climb (`↑ 1 250 m ↓ 1 480 m`).
+  On a phone it stands below the climb, in the place of its word. `UpDown` of `…/ui` draws the two on other pages.
 - **Videos** (`isVideo`) have a ▶. With `pictures.clip` they play in the viewer, after a tap and without sound until that is turned on; nothing
   is asked for before, and going on to another photo ends it. It gives the address of the video, or a promise for one that has to be loaded
   or made first: `tell('Loading, 40%')` is shown meanwhile, null is the answer when it can't be played (what was told last stays), and `signal`
@@ -78,4 +80,4 @@ empty Vite app and builds that. `src/imports.test.ts` checks that it imports not
 
 A release: raise `version` in `package.json`, and once that is on `main` push the tag `kit-v<version>`. The workflow `kit.yml` runs the checks and
 makes a GitHub release with the packed file, which another app installs by its address:
-`https://github.com/tkotosz/personal-hub-admin/releases/download/kit-v0.5.1/tkotosz-adventure-kit-0.5.1.tgz`.
+`https://github.com/tkotosz/personal-hub-admin/releases/download/kit-v0.6.0/tkotosz-adventure-kit-0.6.0.tgz`.
