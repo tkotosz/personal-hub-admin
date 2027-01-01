@@ -32,9 +32,9 @@ HTTP on port 8081: the page guests of a shared trip get, for a public address (`
 The app calls the hub's API on its own address (`docs/architecture.md`).
 
 **The services it needs.** A page whose service is not there, or is older, can't load its data. For the owner's site it needs `activities` 1.23.0,
-`explore` 0.12.0, and of two services a release newer than these, so they are deployed before this app:
+`explore` 0.12.0, and these two, which are deployed before this app:
 
-| Service | Newer than | For |
+| Service | From | For |
 |---|---|---|
-| `inventory` | 1.6.0 | the photo of a thing chosen for visitors (`chooseSitePhoto`, `Item.sitePhoto`) and `InventoryKit.privateElsewhere`: without them no thing and no kit can be opened |
-| `trips` | 0.7.0 | `photos` of `showOnSite` and `isPending` of its answer: without them no trip or trail can be put on the site or changed there |
+| `inventory` | 1.7.0 | the photo of a thing chosen for visitors (`chooseSitePhoto`, `Item.sitePhoto`) and `InventoryKit.privateElsewhere`: without them no thing and no kit can be opened |
+| `trips` | 0.8.0 | `photos` of `showOnSite` and `isPending` of its answer: without them no trip or trail can be put on the site or changed there |

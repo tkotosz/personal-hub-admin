@@ -27,7 +27,7 @@ type Activity {
   sport: String!
   startedAt: DateTime!
   """
-  Elapsed time, seconds.
+  Seconds. For most activities the time the recording ran, without its pauses.
   """
   durationSeconds: Int!
   """
@@ -173,11 +173,11 @@ type ActivityOverview {
   sport: String!
   startedAt: DateTime!
   """
-  When it was over, with the pauses in the recording, which durationSeconds leaves out. Null until the original file was read: when it ended is not known then.
+  When it was over, with the pauses in the recording, which durationSeconds leaves out. Null until the original file was read, soon after it came in: when it ended is not known then.
   """
   endedAt: DateTime
   """
-  Elapsed time, seconds.
+  Seconds. For most activities the time the recording ran, without its pauses.
   """
   durationSeconds: Int!
   """
@@ -196,6 +196,9 @@ type ActivityOverview {
   Its route, to draw it: lines in Google's encoded polyline format (5 decimals, latitude first), simplified to 10 meters and cut at the pauses in the recording. Virtual rides have one too, in their game's world. Null until the original file was read, soon after it came in; empty without positions or without a file.
   """
   route: [String!]
+  """
+  Whether the owner keeps it off the map of their site.
+  """
   isOffSite: Boolean!
 }
 
@@ -11490,17 +11493,6 @@ input ShareTripInput {
   withNotes: Boolean! = true
 }
 
-input TrailSourceInput {
-  """
-  At most 120 characters.
-  """
-  name: String!
-  """
-  An https address, at most 300 characters.
-  """
-  url: String!
-}
-
 input ShowOnSiteInput {
   """
   Of a trip or a trail.
@@ -11519,6 +11511,17 @@ input ShowOnSiteInput {
   The photos the page shows now. Where the photos of a day (an outing) are still the hub's suggestion, these become the chosen ones, as far as they are of that day: as far as the hub still suggests them. Left out: suggestions stay suggestions, and are not on the site.
   """
   photos: [ID!]
+}
+
+input TrailSourceInput {
+  """
+  At most 120 characters.
+  """
+  name: String!
+  """
+  An https address, at most 300 characters.
+  """
+  url: String!
 }
 
 input LeaveOutTripActivityInput {
