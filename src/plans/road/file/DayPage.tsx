@@ -181,7 +181,7 @@ export function DayPage({ plan, days, day, choose, links, today }: Props) {
             ))}
           </Section>
         )}
-        {route?.fileName != null && <p className="hint">Route file for the bike computer: {route.fileName}</p>}
+        {route?.fileName != null && <p className="hint">Route file for the {day.kind === 'HIKE' ? 'watch' : 'bike computer'}: {route.fileName}</p>}
         {after !== undefined && (
           <a className="next" href={links.day(after.number)}>
             <span>

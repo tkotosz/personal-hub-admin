@@ -93,12 +93,13 @@ const BOARDING = 5;
  * The way around, worked out from a minute on: the next ferry of each list, and the longest wait where only "about every so many
  * minutes" is known. `arrivesAt` is null when a ferry does not go any more that day.
  */
-export function around(legs: PlanBackup['legs'], from: number): { steps: AroundStep[]; arrivesAt: number | null } {
+export function around(kind: PlanDayKind, legs: PlanBackup['legs'], from: number): { steps: AroundStep[]; arrivesAt: number | null } {
   const steps: AroundStep[] = [];
+  const go = kind === 'HIKE' ? 'Walk' : 'Ride';
   let at = from;
   for (const leg of legs) {
     if (leg.ferry === null) {
-      steps.push({ when: clock(at), what: `Ride ${leg.rideMeters === null ? '' : `${Math.round(leg.rideMeters / 1000)} km `}to ${leg.to ?? 'the end'}`, end: `there ${clock(at + leg.minutes)}` });
+      steps.push({ when: clock(at), what: `${go} ${leg.rideMeters === null ? '' : `${Math.round(leg.rideMeters / 1000)} km `}to ${leg.to ?? 'the end'}`, end: `there ${clock(at + leg.minutes)}` });
       at += leg.minutes;
     } else if (leg.everyMinutes !== null) {
       steps.push({ when: `by ${clock(at + leg.everyMinutes)}`, what: `Ferry ${leg.ferry}`, end: `about every ${leg.everyMinutes === 60 ? 'hour' : `${leg.everyMinutes} min`}` });

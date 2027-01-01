@@ -9,6 +9,7 @@ const SIGNS = {
   camp: 'M12 5 3.5 19h17zM12 12l-3.5 7M12 12l3.5 7',
   bed: 'M3 18V7M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5M7 11.5h.01',
   sight: 'm12 4 2.3 5 5.4.6-4 3.7 1.1 5.4-4.8-2.7-4.8 2.7 1.1-5.4-4-3.7 5.4-.6z',
+  view: 'M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6zM12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
   swim: 'M3 11c2-1.5 4-1.5 6 0s4 1.5 6 0 4-1.5 6 0M3 16c2-1.5 4-1.5 6 0s4 1.5 6 0 4-1.5 6 0',
   tool: 'M14.5 6.5a4 4 0 0 0 5 5L12 19a2.5 2.5 0 0 1-3.5-3.5l7.5-7.5z',
   ferry: 'M4 14h16l-2.5 5h-11zM7 14V9h8l2 5M10 9V5.5',
@@ -34,10 +35,10 @@ export const Sign = ({ of }: { of: SignName }) => (
   </svg>
 );
 
-/** In the order they are listed. The last three are for days on foot. */
-export const POINTS: Record<PlanPointKind | 'PARKING' | 'FOOD' | 'VIEW', { sign: SignName; name: string }> = {
+/** In the order they are listed. */
+export const POINTS: Record<PlanPointKind, { sign: SignName; name: string }> = {
   WATER: { sign: 'water', name: 'Water' }, BAKERY: { sign: 'bread', name: 'Bakeries' }, SHOP: { sign: 'shop', name: 'Shops' }, FOOD: { sign: 'food', name: 'Food' }, CAMP: { sign: 'camp', name: 'Campsites' },
-  SHELTER: { sign: 'shelter', name: 'Shelters' }, SWIM: { sign: 'swim', name: 'Swimming' }, SIGHT: { sign: 'sight', name: 'Sights' }, VIEW: { sign: 'sight', name: 'Views' }, BIKE: { sign: 'tool', name: 'Bike help' },
+  SHELTER: { sign: 'shelter', name: 'Shelters' }, SWIM: { sign: 'swim', name: 'Swimming' }, SIGHT: { sign: 'sight', name: 'Sights' }, VIEW: { sign: 'view', name: 'Views' }, BIKE: { sign: 'tool', name: 'Bike help' },
   FERRY: { sign: 'ferry', name: 'Ferries' }, TUNNEL: { sign: 'tunnel', name: 'Tunnels' }, STAMP: { sign: 'stamp', name: 'Stamps' }, PARKING: { sign: 'parking', name: 'Parking' }, WARNING: { sign: 'warning', name: 'Careful' },
 };
 /** Of a day without kilometers. */

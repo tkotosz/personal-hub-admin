@@ -33,7 +33,8 @@ export function RoadView({ plan, choices, choose, now, links }: Props) {
 }
 
 /** What is asked for along the way, the nearest of each; further beside it nobody goes. */
-const AHEAD: (PlanPointKind | 'FOOD')[] = ['WATER', 'BAKERY', 'SHOP', 'FOOD', 'SWIM', 'CAMP'];
+const AHEAD: PlanPointKind[] = ['WATER', 'BAKERY', 'SHOP', 'FOOD', 'SWIM', 'CAMP'];
+const AHEAD_ON_FOOT: PlanPointKind[] = [...AHEAD, 'SHELTER'];
 const HAVE_HOURS: string[] = ['BAKERY', 'SHOP', 'FOOD'];
 const TOO_FAR_OFF = 600;
 /** One is there already. */
@@ -227,14 +228,14 @@ function Slider({ max, value, onSlide, onSet }: { max: number; value: number; on
   return <input ref={input} type="range" min={0} max={max} value={value} onChange={(e) => onSlide(Number(e.target.value))} />;
 }
 
-/** The next water, food, swim and campsite, with whether it is open when one gets there. */
+/** The next water, food, swim and campsite, and on foot the next shelter, with whether it is open when one gets there. */
 function Ahead({ day, position, choiceAt, minute }: { day: RoadDay; position: Position; choiceAt: number | undefined; minute: number }) {
   const points = day.route?.points ?? [];
   const here = position.km * 1000;
   // ahead of the plan, or behind it, since the kilometer was set
   const shift = position.isSet && choiceAt !== undefined ? choiceAt - timeAt(position.anchors, here) : 0;
   const week = (new Date(`${day.day}T00:00Z`).getUTCDay() + 6) % 7;
-  const next = AHEAD.flatMap((kind) => points.find((point) => point.kind === kind && point.alongMeters > here + TOO_NEAR && (point.offMeters ?? 0) < TOO_FAR_OFF) ?? []).sort((a, b) => a.alongMeters - b.alongMeters);
+  const next = (day.kind === 'HIKE' ? AHEAD_ON_FOOT : AHEAD).flatMap((kind) => points.find((point) => point.kind === kind && point.alongMeters > here + TOO_NEAR && (point.offMeters ?? 0) < TOO_FAR_OFF) ?? []).sort((a, b) => a.alongMeters - b.alongMeters);
   const has = (kinds: string[]) => points.some((point) => kinds.includes(point.kind));
   const none = [!has(['WATER']) && 'water', !has(HAVE_HOURS) && 'food'].filter(Boolean);
   return (
@@ -275,10 +276,10 @@ function Ahead({ day, position, choiceAt, minute }: { day: RoadDay; position: Po
 /** Later than this one does not want to arrive. */
 const LATE_ARRIVAL = 20 * 60 + 30;
 
-/** What to do instead: around when the plan falls through, the other versions of the day, and other ways to ride. */
+/** What to do instead: around when the plan falls through, the other versions of the day, and other ways to go. */
 function Ways({ day, minute, links, onTake }: { day: RoadDay; minute: number; links: RoadLinks; onTake: (version: number) => void }) {
   const { backup, otherWays, versions } = day;
-  const way = backup === null || backup.legs.length === 0 ? null : around(backup.legs, minute);
+  const way = backup === null || backup.legs.length === 0 ? null : around(day.kind, backup.legs, minute);
   return (
     <>
       {backup !== null && (

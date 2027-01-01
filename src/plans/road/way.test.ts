@@ -66,7 +66,7 @@ describe('the way around', () => {
   const legs = [ride(40, 10, 'the pier'), ferry(15, 'Green', { everyMinutes: 60 }), ride(30, 8, 'Mill'), ferry(20, 'Blue', { departures: [at(10), at(12), at(14)] }), ride(60, 15, 'the campsite')];
 
   it('takes the next ferry of a list, and the longest wait for the others', () => {
-    expect(around(legs, at(8))).toEqual({
+    expect(around('RIDE', legs, at(8))).toEqual({
       arrivesAt: at(13, 20),
       steps: [
         { when: '8:00', what: 'Ride 10 km to the pier', end: 'there 8:40' },
@@ -77,10 +77,13 @@ describe('the way around', () => {
       ],
     });
   });
+  it('is walked on a day on foot', () => {
+    expect(around('HIKE', [ride(90, 6, 'the road')], at(8)).steps[0].what).toBe('Walk 6 km to the road');
+  });
   it('needs five minutes at the ferry, and stops at the last one', () => {
-    expect(around(legs, at(9, 30)).arrivesAt).toBe(at(13, 20));
-    expect(around(legs, at(9, 31)).arrivesAt).toBe(at(15, 20));
-    const late = around(legs, at(12));
+    expect(around('RIDE', legs, at(9, 30)).arrivesAt).toBe(at(13, 20));
+    expect(around('RIDE', legs, at(9, 31)).arrivesAt).toBe(at(15, 20));
+    const late = around('RIDE', legs, at(12));
     expect(late.arrivesAt).toBeNull();
     expect(late.steps.at(-1)).toEqual({ when: '', what: 'No more ferry Blue today', end: 'last 14:00' });
   });
