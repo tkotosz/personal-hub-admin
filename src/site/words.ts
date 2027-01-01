@@ -33,8 +33,9 @@ export const whatIsShown = (what: What): string[] => [
   what === 'trip'
     ? 'The days that have been over for 24 hours. Later ones come by themselves once they are.'
     : 'The outings of days that have been over for 24 hours, and how far the trail is with them. Later ones come by themselves.',
-  'Whole routes, from where they start to where they end.',
-  `The photos this page shows now, what is written under them and where they were taken. From then on they are the chosen ones: ${what === 'trip' ? 'a day' : 'an outing'} that comes later has no photos there until you choose some.`,
+  `Whole routes, from where they start to where they end, also of activities you keep off your site’s map. To keep one out, ${what === 'trip' ? 'take it out of the trip, where you edit its day' : 'say that it is not part of the trail'}.`,
+  `Its name, ${what === 'trip' ? 'the titles of the days and the names of the activities' : 'the names of its stages and of the activities'}, with your notes or without.`,
+  `The photos this page shows now${what === 'trip' ? ', what is written under them' : ''} and where they were taken. From then on they are the chosen ones: ${what === 'trip' ? 'a day' : 'an outing'} that comes later has no photos there until you choose some.`,
   'What you change or rename later goes out by itself.',
 ];
 
@@ -42,3 +43,23 @@ export const NOTES: Record<What, string> = {
   trip: 'The text about the trip and your notes of the days',
   trail: 'The text about the trail and your notes of the outings',
 };
+
+/** What is said of the notes while it is on the site: without them other words of the owner are still shown. */
+export function notesText(what: What, withNotes: boolean): string {
+  const notes = `${NOTES[what].charAt(0).toLowerCase()}${NOTES[what].slice(1)}`;
+  if (withNotes) return `With ${notes}.`;
+  const shown = what === 'trip' ? 'Its name, the titles of the days, the names of the activities and what is written under photos' : 'Its name and the names of its stages and of the activities';
+  return `Without ${notes}. ${shown} are shown.`;
+}
+
+/**
+ * For a call that may have been done although no usable answer came. `found`: its place on the site when the page was loaded again after
+ * it, undefined when it could not be.
+ */
+export function withoutAnswer(message: string, wanted: 'show' | 'takeOff', found: SitePage | null | undefined): string {
+  const first = `There was no clear answer: ${message.replace(/\.$/, '')}.`;
+  if (found === undefined) return first;
+  if (wanted === 'takeOff') return `${first} ${found === null ? 'It is not on your site any more.' : 'It is still on your site.'}`;
+  // a slow hub may be at it even now
+  return `${first} ${found === null ? 'It is not on your site now, but may still come there: look again in a minute.' : 'It is on your site.'}`;
+}

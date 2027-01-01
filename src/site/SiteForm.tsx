@@ -3,7 +3,7 @@ import { loadConfig } from '../auth.ts';
 import type { OnSite, SiteChoice } from './api.ts';
 import { globe } from './sign.tsx';
 import './site.css';
-import { addressBefore, NOTES, whatIsShown } from './words.ts';
+import { addressBefore, NOTES, notesText, whatIsShown } from './words.ts';
 
 type What = 'trip' | 'trail';
 type Props = {
@@ -61,7 +61,7 @@ export function SiteForm({ what, of, busy, onShow, onTakeOff }: Props) {
         </a>
       </p>
       <p className="muted">
-        {site.withNotes ? 'With your texts and notes.' : 'Without your texts and notes.'}
+        {notesText(what, site.withNotes)}
         {site.source !== null && ` Made by ${site.source.name}, ${site.source.url}.`} What you change on this page goes out by itself.
       </p>
       <div className="opts">

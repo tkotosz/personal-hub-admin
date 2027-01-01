@@ -9,6 +9,13 @@ const open = (page, name = 'Show on my site') => page.getByRole('button', { name
 const fits = (page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 /** From now on these operations fail; none: all work again. */
 const fail = (page, ...operations) => page.context().addCookies([{ name: 'mock-fail', value: operations.join(','), url: APP }]);
+/** From now on the hub does this, but its answer is lost on the way. */
+const loseAnswer = (page, operation) =>
+  page.route('**/graphql', async (route) => {
+    if (!new RegExp(`^\\s*mutation ${operation}\\b`).test(route.request().postDataJSON()?.query ?? '')) return route.fallback();
+    await route.fetch();
+    await route.fulfill({ status: 502, contentType: 'text/plain', body: 'Bad gateway' });
+  });
 /** How often the page asked for an operation. */
 function countOf(page, operation) {
   const asked = { times: 0 };
@@ -24,7 +31,7 @@ for (const [name, viewport] of SCREENS) {
     const sent = recordMutations(page);
     const loaded = countOf(page, 'Trip');
     await open(page);
-    for (const said of ['over for 24 hours', 'Whole routes', 'The photos this page shows now', 'goes out by itself']) await dialog(page).getByText(said).waitFor();
+    for (const said of ['over for 24 hours', 'also of activities you keep off your site’s map', 'the titles of the days and the names of the activities', 'The photos this page shows now', 'goes out by itself']) await dialog(page).getByText(said).waitFor();
     await dialog(page).getByText('https://example.org/adventures/the-copper-kettle-way-2026', { exact: true }).waitFor();
     await dialog(page).getByLabel('The end of its address').fill('kettle-way');
     await dialog(page).getByText('https://example.org/adventures/kettle-way', { exact: true }).waitFor();
@@ -42,7 +49,7 @@ for (const [name, viewport] of SCREENS) {
     await dialog(page).getByText('at once').waitFor();
     await dialog(page).getByRole('checkbox', { name: /^The text about the trip/ }).uncheck();
     await dialog(page).getByRole('button', { name: 'Save' }).click();
-    await dialog(page).getByText('Without your texts and notes.').waitFor();
+    await dialog(page).getByText('Without the text about the trip and your notes of the days. Its name, the titles of the days,').waitFor();
     await page.goBack();
     await dialog(page).waitFor({ state: 'detached' });
     // sharing is another thing
@@ -216,7 +223,51 @@ test('a trip that is on the site but could not be loaded again says so', async (
   await fail(page);
   await page.getByRole('button', { name: 'Retry' }).click();
   await page.getByText('could not be loaded again').waitFor({ state: 'detached' });
+
+  // changed, and not loaded again once more: once it is taken off, nothing says that it is there
+  await open(page, 'On my site');
+  await dialog(page).getByRole('button', { name: 'Change' }).click();
+  await fail(page, 'Trip');
+  await dialog(page).getByRole('button', { name: 'Save' }).click();
+  await dialog(page).getByText('It is on your site, but this page could not be loaded again').waitFor();
+  await dialog(page).getByRole('button', { name: 'Take it off' }).and(page.locator(':enabled')).click();
+  await dialog(page).getByRole('button', { name: 'Show on my site' }).and(page.locator(':enabled')).waitFor();
+  await page.goBack();
+  await dialog(page).waitFor({ state: 'detached' });
+  await page.getByRole('button', { name: 'Show on my site', exact: true }).waitFor();
+  assert.equal(await page.getByText('It is on your site').count(), 0);
 });
+
+for (const [what, path] of [['trip', '/trips/kettle'], ['trail', '/trails/lantern']]) {
+  test(`a ${what} whose answer is lost is shown as it is on the site`, async (t) => {
+    const page = await openApp(t, { path });
+    await loseAnswer(page, '(ShowOnSite|TakeOffSite)');
+    await open(page);
+    if (what === 'trail') {
+      await dialog(page).getByLabel('Who made the trail').fill('The Lantern Society');
+      await dialog(page).getByLabel('Their website').fill('https://lanterns.example.org/');
+    }
+    await dialog(page).getByRole('button', { name: 'Show on my site' }).click();
+    await dialog(page).getByRole('link', { name: /^https:/ }).waitFor();
+    await dialog(page).getByRole('alert').getByText(/^There was no clear answer: .* It is on your site\.$/).waitFor();
+    await dialog(page).getByRole('button', { name: 'Take it off' }).and(page.locator(':enabled')).click();
+    await dialog(page).getByText('It is not on your site any more.').waitFor();
+    await dialog(page).getByRole('button', { name: 'Show on my site' }).waitFor();
+
+    // nor can the page be loaded again
+    await fail(page, what === 'trip' ? 'Trip' : 'Trail');
+    await dialog(page).getByRole('button', { name: 'Show on my site' }).and(page.locator(':enabled')).click();
+    await dialog(page).getByText('It is not known whether it is on your site').waitFor();
+    assert.ok(await fits(page), 'nothing is wider than the screen');
+    await page.goBack();
+    await dialog(page).waitFor({ state: 'detached' });
+    await page.getByText('It is not known whether it is on your site').waitFor();
+    await fail(page);
+    await page.getByRole('button', { name: 'Retry' }).click();
+    await page.getByRole('button', { name: 'On my site', exact: true }).waitFor();
+    assert.equal(await page.getByText('It is not known').count(), 0);
+  });
+}
 
 test('a trip can be shared and on the site at once, and its guests learn nothing of the site', async (t) => {
   const owner = await openApp(t, { path: '/trips/kettle' });

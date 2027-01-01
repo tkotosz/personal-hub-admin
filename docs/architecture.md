@@ -463,7 +463,8 @@ visitors get, and this app never reads those.
 - **A trip or a trail** (`SiteForm.tsx`, beside sharing, which is another thing: each can be on alone). Before it is turned on the form says what
   visitors will see. `showOnSite` makes the photos the page shows the chosen ones, also when only something else is changed, so the
   page is loaded again after it (`useSite.ts`) and then shows what visitors see. A trail needs the name and the website of who made it. Every
-  error code of the service has a sentence of this app (`words.ts`; a test reads the codes from the schema).
+  error code of the service has a sentence of this app (`words.ts`; a test reads the codes from the schema). A call without a usable
+  answer may have been done all the same, so the page is loaded again after that, too; when it can't be, it says that nobody knows.
 - **Its address** comes from the service once it is there. Before that the service only knows its end: the rest is the setting `SITE_HOST`, which
   reaches the app in `/config.json`.
 - **The map** (`SiteMap.tsx`, at the end of Everything on `/map`) is one switch, though the routes are of the service activities and the places of

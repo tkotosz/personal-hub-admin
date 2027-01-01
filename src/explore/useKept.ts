@@ -9,7 +9,8 @@ const kept = new Map<string, unknown>();
 /**
  * An answer of the service, asked for each time the page opens or its `key` changes; what was there before is shown
  * meanwhile, and so is the answer of the key before (`isOld`): a changed filter does not empty the page. `keep` puts what a
- * change made of the answer in its place, without asking again. Nothing is asked while it is not `isWanted`.
+ * change made of the answer in its place, without asking again. `reload` gives the new answer, undefined when there was none.
+ * Nothing is asked while it is not `isWanted`.
  */
 export function useKept<T>(key: string, ask: () => Promise<T>, onSessionExpired: () => void, isWanted = true) {
   const { error, run } = useApi(onSessionExpired);
@@ -26,6 +27,7 @@ export function useKept<T>(key: string, ask: () => Promise<T>, onSessionExpired:
         const answer = await asking.current();
         if (changed === changes.current) kept.set(key, answer);
         redraw((n) => n + 1);
+        return answer;
       }),
     [run, key],
   );

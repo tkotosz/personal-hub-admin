@@ -138,9 +138,9 @@ export default function TripPage({ token, id, navigate, onSessionExpired }: Page
           <ErrorNote message={`The photos of day ${choice.day.number} are not saved: ${photos.error}`} onRetry={() => void savePhotos(choice.day, choice.ids)} />
         </div>
       )}
-      {site.problem !== null && (
+      {site.problem !== null && over?.what !== 'site' && (
         <div className="trip-problem">
-          <ErrorNote message={site.problem} onRetry={() => void reload()} />
+          <ErrorNote message={site.problem} onRetry={site.retry} />
         </div>
       )}
       {over?.what === 'trip' && (
@@ -161,6 +161,7 @@ export default function TripPage({ token, id, navigate, onSessionExpired }: Page
         <Sheet title={trip.site === null ? 'Show on my site' : 'On my site'} onClose={close}>
           <SiteForm what="trip" of={trip} busy={busy} onShow={site.show} onTakeOff={() => void site.takeOff()} />
           <ErrorNote message={problem} />
+          <ErrorNote message={site.problem} onRetry={site.retry} />
         </Sheet>
       )}
       {over?.what === 'day' && (

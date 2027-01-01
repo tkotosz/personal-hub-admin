@@ -152,7 +152,7 @@ export default function TrailPage({ token, id, navigate, onSessionExpired }: Pag
       <div className="trip-problem">
         <ErrorNote message={over === null ? problem : null} onRetry={given === null ? undefined : () => void answerHere(given.activityId, given.isPart)} />
         {choice !== null && photos.error !== null && <ErrorNote message={`The photos of ${choice.outing.activity.name} are not saved: ${photos.error}`} onRetry={() => void savePhotos(choice.outing, choice.ids)} />}
-        <ErrorNote message={site.problem} onRetry={() => void reload()} />
+        <ErrorNote message={over?.what === 'site' ? null : site.problem} onRetry={site.retry} />
       </div>
       {over?.what === 'trail' && (
         <Sheet title="Edit the trail" onClose={close}>
@@ -166,6 +166,7 @@ export default function TrailPage({ token, id, navigate, onSessionExpired }: Pag
         <Sheet title={trail.site === null ? 'Show on my site' : 'On my site'} onClose={close}>
           <SiteForm what="trail" of={trail} busy={busy} onShow={site.show} onTakeOff={() => void site.takeOff()} />
           <ErrorNote message={problem} />
+          <ErrorNote message={site.problem} onRetry={site.retry} />
         </Sheet>
       )}
       {over?.what === 'outing' && (
