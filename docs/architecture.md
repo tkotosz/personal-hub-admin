@@ -417,7 +417,7 @@ folder (npm workspaces), the site as a packed file of a release.
 
 ### Trips
 
-`/trips/<id>` (`src/trips/`, and the package's `src/trip/`) is a trip: its days with notes, photos, numbers, weather, new towns and new summits, beside one map.
+`/trips/<id>` (`src/trips/`, and the package's `src/trip/`) is a trip: its days with notes, photos, numbers, weather with the wind, towns and summits, beside one map.
 
 - **For a guest, too:** they get the same view without tools. `TripPage` is the owner's: it loads the trip and saves changes.
 - **Sharing** (`ShareForm.tsx`) makes a link everyone can open, with or without the photos and the texts, and ends it. The guest's

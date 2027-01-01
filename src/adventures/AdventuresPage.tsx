@@ -47,7 +47,7 @@ export function AdventuresPage({ token, navigate, onSessionExpired }: PageProps)
       <ErrorNote message={error} onRetry={() => void reload()} />
       {adventures === undefined && error === null && <p className="muted">Loading…</p>}
       {adventures?.length === 0 && (
-        <p className="page-note">No adventures yet. Give a trip its name and dates: its activities, photos, weather, new towns and new summits come by themselves. A trail is a long way done in many outings: it starts with a GPX file of its stages.</p>
+        <p className="page-note">No adventures yet. Give a trip its name and dates: its activities, photos, weather, towns and summits come by themselves. A trail is a long way done in many outings: it starts with a GPX file of its stages.</p>
       )}
       <PicturesFrom pictures={pictures}>
         <div className="trips">

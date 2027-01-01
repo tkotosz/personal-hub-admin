@@ -34,7 +34,7 @@ export function daysOnMap(trip: TripShown, pictures: Pictures<PhotoShown>): DayO
       isRest: d.activities.length === 0,
       lines,
       at: lines[0]?.[0] ?? photos[0]?.at ?? null,
-      summits: d.summits.filter((s) => s.isFirst).map((s) => ({ name: s.name, at: [s.longitude, s.latitude] })),
+      summits: d.summits.map((s) => ({ name: s.name, at: [s.longitude, s.latitude] })),
       photos,
     };
   });

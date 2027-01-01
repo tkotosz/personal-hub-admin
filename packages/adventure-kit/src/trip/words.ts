@@ -2,20 +2,23 @@ import type { Fact } from '../ui/Facts.tsx';
 import type { Slide } from '../ui/Viewer.tsx';
 import { shortDay } from '../words/days.ts';
 import { count, hoursMinutes, km } from '../words/format.ts';
-import { clock, skySign, temperatures } from '../words/weather.ts';
+import { clock, skySign, temperatures, windOfDay } from '../words/weather.ts';
 import type { DayShown, TripShown } from './types.ts';
 
 /** How a trip is written and measured: pure, so unit-tested. Hours are the trip's own, not the browser's. */
 
 /** The trip in numbers; what there is none of is left out. */
 export function totalsOf(trip: TripShown): Fact[] {
-  const { days, distanceMeters, elevationGainMeters, newTownCount, newSummitCount } = trip;
+  const { days, distanceMeters, elevationGainMeters } = trip;
+  // a day often starts where the one before ended
+  const towns = new Set(days.flatMap((d) => d.towns.map((t) => t.name))).size;
+  const summits = new Set(days.flatMap((d) => d.summits.map((s) => `${s.name} ${s.latitude} ${s.longitude}`))).size;
   return [
     { number: count(days.length), text: days.length === 1 ? 'day' : 'days' },
     ...(distanceMeters > 0 ? [{ number: km(distanceMeters), text: 'distance' }] : []),
     ...(elevationGainMeters > 0 ? [{ number: `${count(elevationGainMeters)} m`, text: 'climb' }] : []),
-    ...(newTownCount > 0 ? [{ number: count(newTownCount), text: newTownCount === 1 ? 'new town' : 'new towns' }] : []),
-    ...(newSummitCount > 0 ? [{ number: count(newSummitCount), text: newSummitCount === 1 ? 'new summit' : 'new summits' }] : []),
+    ...(towns > 0 ? [{ number: count(towns), text: towns === 1 ? 'town' : 'towns' }] : []),
+    ...(summits > 0 ? [{ number: count(summits), text: summits === 1 ? 'summit' : 'summits' }] : []),
   ];
 }
 
@@ -31,7 +34,7 @@ export function numbersOf(day: DayShown): Fact[] {
 /** What a day is called: one without a name of any kind is a quiet one. */
 export const titleOf = (day: DayShown): string => day.title ?? 'A day without an activity';
 
-/** `Fri 1 May · 09:10 to 17:32 · ☀️ 12°`; without the times where they are not told. */
+/** `Fri 1 May · 09:10 to 17:32 · ☀️ 12° · 💨 13 km/h NW`; without the times where they are not told. */
 export function aboutDay(day: DayShown, timeZone: string | undefined): string {
   const parts = [shortDay(day.day)];
   const times = day.activities.flatMap(({ startedAt, durationSeconds }) => (startedAt === undefined ? [] : [{ startedAt, endsAt: Date.parse(startedAt) + durationSeconds * 1000 }]));
@@ -39,25 +42,21 @@ export function aboutDay(day: DayShown, timeZone: string | undefined): string {
     parts.push(`${clock(times[0].startedAt, timeZone)} to ${clock(new Date(Math.max(...times.map((t) => t.endsAt))).toISOString(), timeZone)}`);
   }
   if (day.weather !== null) {
-    const { sky, daylight, temperatureCelsius, lowestCelsius, highestCelsius } = day.weather;
-    parts.push(`${skySign(sky, daylight)} ${temperatures(temperatureCelsius, lowestCelsius, highestCelsius)}`);
+    const { sky, daylight, temperatureCelsius, lowestCelsius, highestCelsius, wind } = day.weather;
+    parts.push(`${skySign(sky, daylight)} ${temperatures(temperatureCelsius, lowestCelsius, highestCelsius)}`, windOfDay(wind));
   }
   return parts.join(' · ');
 }
 
-/** `First time on Kettle Hill, 1 345 m`, `First time over Fog Pass` */
-export function firstSummits(day: DayShown): string[] {
-  return day.summits.filter((s) => s.isFirst).map((s) => `First time ${s.isPass ? 'over' : 'on'} ${s.name}${s.elevationMeters === null ? '' : `, ${count(s.elevationMeters)} m`}`);
-}
+/** `Kettle Hill 1 345 m`, or the name alone. */
+export const summitsOf = (day: DayShown): string[] => day.summits.map((s) => (s.elevationMeters === null ? s.name : `${s.name} ${count(s.elevationMeters)} m`));
 
-const NAMED = 8;
-/** The new towns of a day: the first few by name, and how many more there are. */
-export function firstTowns(day: DayShown): { text: string; more: string[] } | null {
-  const names = day.towns.filter((t) => t.isFirst).map((t) => t.name);
-  if (names.length === 0) return null;
+const NAMED = 12;
+/** The first few of a long list, and the rest of it. */
+export function firstFew(names: string[]): { shown: string[]; more: string[] } {
   // one or two more are named as well, instead of being counted
   const shown = names.length <= NAMED + 2 ? names.length : NAMED;
-  return { text: `${names.length === 1 ? 'New town' : `${count(names.length)} new towns`}: ${names.slice(0, shown).join(', ')}`, more: names.slice(shown) };
+  return { shown: names.slice(0, shown), more: names.slice(shown) };
 }
 
 /** The lowest and highest place of the whole trip; at least 200 meters apart, so that a flat trip looks flat. */

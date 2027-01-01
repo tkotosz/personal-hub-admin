@@ -1,5 +1,5 @@
 import type { PhotoShown } from '../ui/pictures.tsx';
-import type { Sky } from '../words/weather.ts';
+import type { Sky, Wind } from '../words/weather.ts';
 
 /** What a trip's page draws, and no more: an app's own types may have more, and are given as they are. */
 export type TripShown = {
@@ -13,8 +13,6 @@ export type TripShown = {
   days: DayShown[];
   distanceMeters: number;
   elevationGainMeters: number;
-  newTownCount: number;
-  newSummitCount: number;
   /** Such as Europe/Paris: without it no times are told. */
   timeZone?: string;
 };
@@ -30,9 +28,11 @@ export type DayShown = {
   distanceMeters: number;
   durationSeconds: number;
   elevationGainMeters: number;
-  weather: { temperatureCelsius: number; lowestCelsius: number; highestCelsius: number; sky: Sky; daylight: boolean } | null;
-  towns: { name: string; isFirst: boolean }[];
-  summits: { name: string; isPass: boolean; elevationMeters: number | null; latitude: number; longitude: number; isFirst: boolean }[];
+  weather: { temperatureCelsius: number; lowestCelsius: number; highestCelsius: number; sky: Sky; daylight: boolean; wind: Wind } | null;
+  /** All it came through and to, known before or not, in the order they were reached. */
+  towns: { name: string }[];
+  /** Passes, too. */
+  summits: { name: string; elevationMeters: number | null; latitude: number; longitude: number }[];
   photos: PhotoShown[];
 };
 

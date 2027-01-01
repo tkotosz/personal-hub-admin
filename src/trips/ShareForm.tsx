@@ -26,7 +26,7 @@ export function ShareForm({ name, share, busy, onShare, onStop }: Props) {
     <div className="form">
       <p className="muted">
         {share === null
-          ? 'Everyone with the link will see this page, without a login: the days with their routes, numbers, weather, new towns and new summits. They can’t change anything.'
+          ? 'Everyone with the link will see this page, without a login: the days with their routes, numbers, weather, towns and summits. They can’t change anything.'
           : 'Everyone with this link sees the trip. What you change here reaches them a few seconds later.'}
       </p>
       {share !== null && <TripLink name={name} url={share.url} />}
