@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Picture, type PhotoShown } from './pictures.tsx';
+import { ICONS } from './icons.tsx';
+import { Picture, useGiven, type PhotoShown } from './pictures.tsx';
+import { Video } from './Video.tsx';
 
 /** What only the owner does with a photo; each gives whether it worked. The app styles its buttons and fields (`.btn`, `.error`). */
 export type PhotoTools = {
@@ -21,6 +23,9 @@ export function Viewer({ of, slides: all, first, coverId, tools, onClose }: { of
   const slides = useRef<HTMLDivElement>(null);
   const [position, setAt] = useState(() => Math.max(0, all.findIndex(({ photo }) => photo.id === first)));
   const [isWriting, setIsWriting] = useState(false);
+  /** The video that was tapped, until another photo comes. */
+  const [playing, setPlaying] = useState<string | null>(null);
+  const pictures = useGiven();
   // others may have been chosen while it is open
   const at = Math.min(position, all.length - 1);
   const isEmpty = all.length === 0;
@@ -56,7 +61,8 @@ export function Viewer({ of, slides: all, first, coverId, tools, onClose }: { of
         else onClose();
       }}
       onKeyDown={(e) => {
-        if (isWriting) return;
+        // in a video the arrows are its own
+        if (isWriting || e.target instanceof HTMLVideoElement) return;
         if (e.key === 'ArrowLeft') step(-1);
         if (e.key === 'ArrowRight') step(1);
       }}
@@ -70,11 +76,33 @@ export function Viewer({ of, slides: all, first, coverId, tools, onClose }: { of
           if (now === at || all[now] === undefined) return;
           setAt(now);
           setIsWriting(false);
+          setPlaying(null);
         }}
       >
         {all.map((one, i) => (
           <div key={one.photo.id} className="trip-slide" aria-hidden={i !== at}>
             <Picture photo={one.photo} alt={one.photo.caption ?? ''} isLarge={Math.abs(i - at) <= 1} isWhole={i === at} />
+            {one.photo.isVideo && pictures.clip !== undefined && (
+              one.photo.hasClip === false ? (
+                <p className="trip-film"><span>The video is not ready to play yet.</span></p>
+              ) : playing === one.photo.id ? (
+                <Video load={(...how) => pictures.clip!(one.photo, ...how)} />
+              ) : (
+                <button
+                  type="button"
+                  className="trip-play"
+                  aria-label="Play the video"
+                  tabIndex={i === at ? 0 : -1}
+                  onClick={() => {
+                    setPlaying(one.photo.id);
+                    // the button goes; the keys still lead to the next photo
+                    slides.current?.focus();
+                  }}
+                >
+                  {ICONS.play}
+                </button>
+              )
+            )}
           </div>
         ))}
       </div>

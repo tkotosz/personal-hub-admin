@@ -12,6 +12,7 @@ export const ICONS = {
   /** A cup: a day without an activity. */
   rest: icon(<path d="M17 8h1a4 4 0 0 1 0 8h-1M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4ZM7 2v2M11 2v2" />),
   photo: icon(<><rect x="3" y="3" width="18" height="18" rx="3" /><circle cx="9" cy="9" r="1.8" /><path d="m21 15-4.5-4.5L6 21" /></>),
+  play: icon(<path d="M8 5v14l11-7Z" fill="currentColor" />),
   whole: icon(<path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5" />),
   /** A town on the map. */
   pin: icon(<><path d="M20 10c0 5-8 12-8 12s-8-7-8-12a8 8 0 0 1 16 0Z" /><circle cx="12" cy="10" r="3" /></>),

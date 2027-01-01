@@ -5,6 +5,7 @@ import type { UserError } from '../api.ts';
 import { useKept } from '../explore/useKept.ts';
 import { downloadFile } from '../files/api.ts';
 import { loadOriginal } from '../photos/original.ts';
+import { loadVideo } from '../photos/video.ts';
 import type { TripPlan } from '../plans/api.ts';
 import { asChosen, routeText } from '../plans/trip/words.ts';
 import type { PageProps } from '../shell/Shell.tsx';
@@ -64,7 +65,7 @@ export default function TripPage({ token, id, plan, navigate, onSessionExpired }
     const { route, title } = asChosen(day);
     return { text: (route && routeText(route)) || (title ?? 'see the plan'), to: `${address}/day/${number}` };
   };
-  const pictures = usePictures((fileId) => downloadFile(token, fileId), (photoId, signal) => loadOriginal(token, photoId, signal));
+  const pictures = usePictures((fileId) => downloadFile(token, fileId), (photoId, signal) => loadOriginal(token, photoId, signal), (photoId, ...how) => loadVideo(token, photoId, ...how));
   const site = useSite({ token, id, api: own, keep, reload, error });
 
   /** Makes a change and puts what came back into the trip; whether it worked. */

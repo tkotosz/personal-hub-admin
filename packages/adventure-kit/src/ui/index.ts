@@ -7,4 +7,5 @@ export { Picture, PicturesFrom, type PhotoShown, type Pictures } from './picture
 export { SportSign } from './SportSign.tsx';
 export { useIsWide } from './useIsWide.ts';
 export { useOver } from './useOver.ts';
+export { Video, type LoadVideo } from './Video.tsx';
 export { WithLinks } from './WithLinks.tsx';

@@ -21,7 +21,7 @@ file of the GitHub release `kit-vX.Y.Z`; its `README.md` says what is in it.
 
 `tkotosz/personal-hub-admin:X.Y.Z`, published by the release `vX.Y.Z`. HTTP on port 8080: the app.
 HTTP on port 8081: the page guests of a shared trip get, for a public address (`/trip/<address>` and its files below
-`/trip-page/assets/`). It asks `/trip/<address>/data` and `/trip/<address>/photos/<name>` on the same address, which the service
+`/trip-page/assets/`). It asks `/trip/<address>/data`, `/trip/<address>/photos/<name>` and, for a video, `/trip/<address>/photos/<name>/clip` on the same address, which the service
 `trips` answers.
 
 | Setting | What it is |
@@ -37,6 +37,6 @@ The app calls the hub's API on its own address (`docs/architecture.md`).
 | Service | From | For |
 |---|---|---|
 | `inventory` | 1.7.0 | the photo of a thing chosen for visitors (`chooseSitePhoto`, `Item.sitePhoto`) and `InventoryKit.privateElsewhere`: without them no thing and no kit can be opened |
-| `photos` | 1.4.0 | the file of a photo itself (`Photo.original`): without it the deck shows small pictures only, and the viewer the large ones |
-| `trips` | 0.9.0 | the year (`tripYear`) and what is planned for a trip (`tripPlan`): without them neither the page Adventures nor a trip can be opened; the main photo of a day and of an outing (`mainPhotoId`, 0.8.2): without it no trail can be opened |
+| `photos` | 1.5.0 | the file of a photo itself (`Photo.original`, from 1.4.0): without it the deck shows small pictures only, and the viewer the large ones; `Photo.clip`, `Photo.clipState` and `makeClips`: without them no video plays |
+| `trips` | 0.10.0 | the year (`tripYear`) and what is planned for a trip (`tripPlan`, from 0.9.0): without them neither the page Adventures nor a trip can be opened; the main photo of a day and of an outing (`mainPhotoId`, 0.8.2): without it no trail can be opened; `hasClip` and the clips of a shared trip: without them no video plays for guests |
 | `explore` | 0.15.0 | the star of an idea (`Spot.isStarred`): without it the ideas can't be opened |
