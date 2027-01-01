@@ -81,6 +81,22 @@ export function photosOfTripDay(from: string | undefined) {
   })).reverse();
 }
 
+const madeLarge = new Set<string>();
+/**
+ * The files of a photo of a trip or an outing, by its id: the tenth is a HEIC file, which browsers can't draw and which has no large picture
+ * until it is asked for; what is said to be the eleventh's is no picture. Null for other photos.
+ */
+export function filesOfPhoto(session: string, id: string) {
+  const i = Number(/^(?:\d{4}-\d\d-\d\d|w\d)-(\d+)$/.exec(id)?.[1] ?? NaN);
+  if (Number.isNaN(i)) return null;
+  const isHeic = i === 10;
+  return {
+    original: { id: i === 11 ? 'damaged' : `trip-picture-${i}`, mediaType: isHeic ? 'image/heic' : 'image/jpeg' },
+    large: isHeic && !madeLarge.has(`${session} ${id}`) ? null : { id: `trip-picture-${i}` },
+  };
+}
+export const makeLarge = (session: string, ids: string[]): void => ids.forEach((id) => void madeLarge.add(`${session} ${id}`));
+
 const PICTURE = /^\/ids\/trip-picture-(\d+)$/;
 /** A large picture: hills in one of a few colors. */
 export function tripPicture(path: string): string | null {

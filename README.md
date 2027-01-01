@@ -37,4 +37,5 @@ The app calls the hub's API on its own address (`docs/architecture.md`).
 | Service | From | For |
 |---|---|---|
 | `inventory` | 1.7.0 | the photo of a thing chosen for visitors (`chooseSitePhoto`, `Item.sitePhoto`) and `InventoryKit.privateElsewhere`: without them no thing and no kit can be opened |
+| `photos` | 1.4.0 | the file of a photo itself (`Photo.original`): without it the deck shows small pictures only, and the viewer the large ones |
 | `trips` | 0.8.0 | `photos` of `showOnSite` and `isPending` of its answer: without them no trip or trail can be put on the site or changed there |

@@ -55,6 +55,8 @@ export type TripDay = {
   photos: TripPhoto[];
   /** All that were taken on the day. */
   photoCount: number;
+  /** False: the hub suggests the ones that are shown. */
+  arePhotosChosen: boolean;
 };
 
 /** What guests see besides the days: both can be left out. */
@@ -86,7 +88,7 @@ export type Answer<T> = { trip: T | null; userErrors: UserError[] };
 export const PICTURES = 'thumbnail large { id }';
 const SHARE = 'url withPhotos withNotes';
 const PHOTO = `id takenAt isVideo caption position { latitude longitude } width height ${PICTURES}`;
-const DAY = `number day startsAt endsAt title ownTitle note sport distanceMeters durationSeconds elevationGainMeters photoCount
+const DAY = `number day startsAt endsAt title ownTitle note sport distanceMeters durationSeconds elevationGainMeters photoCount arePhotosChosen
   activities { id sport name startedAt durationSeconds distanceMeters route heights }
   leftOut { id sport name distanceMeters }
   weather { temperatureCelsius lowestCelsius highestCelsius sky daylight wind { metersPerSecond gustsMetersPerSecond directionDegrees } }

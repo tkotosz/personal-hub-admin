@@ -240,13 +240,13 @@ export async function uploadBeside(token: string, path: string, file: File, onPr
 }
 
 /** The file's bytes, through the file route, as a blob (to play, show or save). */
-export const downloadFile = (token: string, id: string): Promise<Blob> => download(token, `/ids/${encodeURIComponent(id)}`);
+export const downloadFile = (token: string, id: string, signal?: AbortSignal): Promise<Blob> => download(token, `/ids/${encodeURIComponent(id)}`, signal);
 
 /** The same by the file's path. */
 export const downloadPath = (token: string, path: string): Promise<Blob> => download(token, `/files/${encodePath(path)}`);
 
-async function download(token: string, address: string): Promise<Blob> {
-  const response = await fetch(address, { headers: { authorization: `Bearer ${token}` } });
+async function download(token: string, address: string, signal?: AbortSignal): Promise<Blob> {
+  const response = await fetch(address, { headers: { authorization: `Bearer ${token}` }, signal });
   if (!response.ok) throw await failure(response);
   return response.blob();
 }
