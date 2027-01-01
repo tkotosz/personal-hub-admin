@@ -87,9 +87,9 @@ const takenAt = (of: Lap, i: number) => new Date(Date.parse(startOf(of)) + (8 + 
 function linesOf(lake: Lake, { rides }: Lap): Point[][] {
   const all = rides.reduce((sum, { kilometers }) => sum + kilometers, 0);
   let from = 0;
-  return rides.map(({ id, kilometers }) => {
+  return rides.map(({ kilometers }) => {
     const to = from + kilometers / all;
-    const line = lake.water.way(from, to, id.length + kilometers);
+    const line = lake.water.way(from, to, kilometers);
     from = to;
     return line;
   });

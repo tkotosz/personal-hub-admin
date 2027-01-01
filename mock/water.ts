@@ -1,4 +1,4 @@
-/** Invented lakes: water that exists nowhere, and ways around it. Also in the mock of the owner's site, so both show the same. */
+/** Invented lakes: water that exists nowhere, and ways around it. The mocks of personal-hub-admin and of personal-hub-site have the same file, so both show the same. */
 export type Point = [latitude: number, longitude: number];
 export type Water = {
   /** Closed lines. */
