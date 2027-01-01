@@ -443,7 +443,7 @@ folder (npm workspaces), the site as a packed file of a release.
   it, and only what is on top of another. The picker's choice is saved however it is closed (`onClosed`), and a day's words that were not saved are
   there when its form opens again.
 - **The picker** (`PhotoPicker.tsx`) shows a day's photos as a grid and as a deck (`PhotoDeck.tsx`, with Deck Kit's card): the ones nothing was said of yet,
-  or the chosen ones once more. What a swipe does is in `sorting.ts`. A photo passed over is remembered in the hub's preferences, one document
+  or the chosen ones once more. What a swipe does is in `sorting.ts`; up shows the photo large (`PhotoCloseUp.tsx`, `src/ui/zoom.ts`), and each choice offers its Undo for a moment. A photo passed over is remembered in the hub's preferences, one document
   a day (`photo-deck.<trip>.<day>`, or `photo-deck.<activity>` on a trail), so the deck goes on on any device. The deck loads the photos themselves, the one on top before
   all others and the next four before their turn, and lets go of those behind (`useNearPhotos.ts`). Chosen photos are saved (`useSaver.ts`, one day after the other) when the picker closes, when
   the next day comes, and when the phone turns to another app; a day opened again before that is done starts from what is on its way (`unsaved`). A suggestion

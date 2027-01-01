@@ -2,19 +2,23 @@
 .photo-deck { position: fixed; inset: 0; z-index: 20; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; background: #0b0c0e; outline: 0; overflow: hidden; overscroll-behavior: none; user-select: none; }
 .photo-deck > header { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: calc(6px + env(safe-area-inset-top, 0px)) 8px 6px 16px; color: var(--muted); font-size: 14px; }
 .photo-deck > header button { display: grid; place-items: center; width: 44px; height: 44px; margin-left: auto; color: #fff; }
-.photo-deck-stage { position: relative; grid-row: 2; }
+.photo-deck-stage { position: relative; grid-area: 2 / 1; }
 .photo-deck .swipe-card, .photo-deck-next { position: absolute; inset: 0; }
 .photo-deck .swipe-card { touch-action: none; cursor: grab; }
 /* the next one is there when this one goes, and not in the way of looking at it */
 .photo-deck-next { opacity: .25; }
 .photo-deck-shot { position: relative; display: grid; width: 100%; height: 100%; margin: 0; background: #0b0c0e; }
 .photo-deck-shot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; -webkit-user-drag: none; pointer-events: none; }
-.photo-deck-shot figcaption { position: absolute; left: 50%; bottom: 8px; padding: 3px 10px; border-radius: 99px; background: #000a; color: #fff; font-size: 12px; white-space: nowrap; transform: translateX(-50%); }
+.photo-deck-about { position: absolute; left: 50%; bottom: 8px; padding: 3px 10px; border-radius: 99px; background: #000a; color: #fff; font-size: 12px; white-space: nowrap; transform: translateX(-50%); }
 .photo-deck .swipe-intent { position: absolute; top: 16%; left: 50%; padding: 8px 20px; border: 3px solid; border-radius: 12px; background: #000a; font-size: 24px; font-weight: 800; transform: translateX(-50%) rotate(-6deg); }
 .photo-deck .tone-yes { color: #7ddc9a; }
 .photo-deck .tone-no { color: #ff8f8f; }
 .photo-deck .tone-maybe { color: #ffd479; }
-.photo-deck .tone-undo { color: #cfd3da; }
+.photo-deck .tone-view { color: #8ec5ff; }
+/* what the last swipe did, over the photo for a moment: above the time it was taken */
+.photo-deck-done { grid-area: 2 / 1; place-self: end center; z-index: 1; display: flex; align-items: center; margin: 0 12px 40px; padding-left: 16px; border-radius: 10px; background: #26282e; font-size: 14px; box-shadow: 0 2px 12px #0008; pointer-events: none; }
+/* a swipe may start on the words */
+.photo-deck-done button { pointer-events: auto; min-height: 44px; padding: 0 16px; color: #8ec5ff; font-weight: 600; }
 .photo-deck-full { grid-row: 3; margin: 6px 16px 0; color: var(--muted); font-size: 13px; text-align: center; }
 .photo-deck-bar { grid-row: 4; display: grid; grid-template-columns: repeat(4, minmax(0, 120px)); justify-content: center; gap: 8px; padding: 8px 12px calc(10px + env(safe-area-inset-bottom, 0px)); }
 .photo-deck-bar button { display: grid; justify-items: center; gap: 2px; min-height: 52px; padding: 6px 4px; border-radius: 14px; background: #1a1c21; font-size: 13px; font-weight: 600; }
@@ -26,3 +30,8 @@
 .photo-deck-problem { position: absolute; top: calc(56px + env(safe-area-inset-top, 0px)); left: 12px; right: 12px; z-index: 2; }
 .photo-deck-problem .error { margin: 0; background: color-mix(in srgb, var(--bad) 14%, #15161a); }
 .photo-deck-wait { grid-row: 2; display: grid; align-content: center; justify-items: center; padding: 16px; color: var(--muted); }
+/* One photo over the deck, to look at closely. */
+.photo-close-up { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #000; overflow: hidden; outline: 0; touch-action: none; user-select: none; cursor: grab; }
+.photo-close-up img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; will-change: transform; }
+.photo-close-up button { position: absolute; top: calc(8px + env(safe-area-inset-top, 0px)); right: 8px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #000a; color: #fff; }
+.photo-close-up .photo-deck-about { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
