@@ -14,8 +14,9 @@ export type PhotosChange = (now: KitPhoto[]) => KitPhoto[] | null;
 
 const ifThere = (fileId: string, change: PhotosChange): PhotosChange => (now) => (now.some((photo) => photo.fileId === fileId) ? change(now) : null);
 
-export const withPhoto = (photo: KitPhoto): PhotosChange => (now) => (now.length < MOST_PHOTOS ? [...now, photo] : null);
 export const withTitle = (fileId: string, title: string | null): PhotosChange => ifThere(fileId, (now) => now.map((photo) => (photo.fileId === fileId ? { ...photo, title } : photo)));
+/** One that is there already was added before, and only the answer was lost: it gets the title, and is not added twice. */
+export const withPhoto = (photo: KitPhoto): PhotosChange => (now) => withTitle(photo.fileId, photo.title)(now) ?? (now.length < MOST_PHOTOS ? [...now, photo] : null);
 export const withoutPhoto = (fileId: string): PhotosChange => ifThere(fileId, (now) => now.filter((photo) => photo.fileId !== fileId));
 
 /** The middle of an outline, in percent of the photo's width and height. */

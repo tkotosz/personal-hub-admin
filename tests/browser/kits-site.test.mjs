@@ -200,6 +200,30 @@ test('a photo that could not be saved is not uploaded again, and one of no kind 
   assert.equal(uploads, 1);
 });
 
+test('a photo whose answer was lost is added again, and is in the kit once', async (t) => {
+  const page = await openApp(t, { path: '/inventory/kits/gravel' });
+  await button(page, 'Add a photo').click();
+  await dialog(page).getByLabel('A photo of it all packed').setInputFiles(await pngOf(page, 'left.png', 300, 200));
+  let lost = 0;
+  await page.route('**/graphql', async (route) => {
+    if (lost > 0 || !route.request().postDataJSON().query.includes('SetKitPhotos')) return route.fallback();
+    lost++;
+    await route.fetch();
+    await route.abort('connectionaborted');
+  });
+  await button(dialog(page), 'Add').click();
+  await dialog(page).getByRole('alert').waitFor();
+  assert.equal(lost, 1);
+  await dialog(page).getByLabel('Title').fill('From the left');
+  await button(dialog(page), 'Add').click();
+  await dialog(page).waitFor({ state: 'detached' });
+  await photos(page).getByText('From the left').waitFor();
+  assert.equal(await photos(page).getByRole('figure').count(), 1);
+  await page.reload();
+  await photos(page).getByText('From the left').waitFor();
+  assert.equal(await photos(page).getByRole('figure').count(), 1);
+});
+
 test('a photo is changed in the kit as it is now: outlines traced meanwhile stay, and one that is gone is said to be', async (t) => {
   const page = await openApp(t, { path: '/inventory/kits/camp' });
   const sent = recordMutations(page);

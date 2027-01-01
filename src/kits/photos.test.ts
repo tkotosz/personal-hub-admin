@@ -15,6 +15,11 @@ describe('the photos are changed as they are now', () => {
     expect(withPhoto(right)([left])).toEqual([left, right]);
     expect(withPhoto(front)([left, right])).toBeNull();
   });
+  it('has one only once when its answer was lost and it is added again', () => {
+    const traced = { ...right, outlines: [{ bag: 'Roll', path: 'M1 1L9 9Z' }] };
+    expect(withPhoto({ ...right, title: 'From the right' })([traced])).toEqual([{ ...traced, title: 'From the right' }]);
+    expect(withPhoto(right)([left, traced])).toEqual([left, traced]);
+  });
   it('keeps the outlines that came meanwhile', () => {
     const traced = { ...right, outlines: [{ bag: 'Roll', path: 'M1 1L9 9Z' }] };
     expect(withTitle('right', 'From the right')([left, traced])).toEqual([left, { ...traced, title: 'From the right' }]);
