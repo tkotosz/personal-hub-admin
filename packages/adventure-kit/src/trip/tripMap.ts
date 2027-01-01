@@ -1,5 +1,5 @@
 import { Marker, type ExpressionSpecification, type GeoJSONSource, type PaddingOptions } from 'maplibre-gl';
-import { boundsOf, lighten, mapOf } from '../map/base.ts';
+import { boundsOf, keptFitted, lighten, mapOf } from '../map/base.ts';
 import { button, element, photoPins } from '../map/elements.ts';
 import type { Coordinate } from '../map/types.ts';
 import { dayColor } from './dayColors.ts';
@@ -47,7 +47,6 @@ export function showTrip(container: HTMLElement, start: Start, { onDay, onPoint,
   let pins: Marker[] = [];
   let fixed: Marker[] = [];
   let numbers: { of: DayOnMap; marker: Marker; element: HTMLElement }[] = [];
-  const isStill = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const fit = { padding: start.padding as Required<PaddingOptions>, maxZoom: 14.5 };
   const shown = () => days.find((d) => d.number === day);
   const around = (): Coordinate[] => {
@@ -63,7 +62,7 @@ export function showTrip(container: HTMLElement, start: Start, { onDay, onPoint,
   const move = (isAnimated: boolean) => {
     // the name of a summit is to the right of it
     const padding = { ...fit.padding, right: fit.padding.right + ((shown()?.summits.length ?? 0) > 0 ? 56 : 0) };
-    map.fitBounds(boundsOf(around()), { padding, maxZoom: fit.maxZoom, duration: isAnimated && !isStill ? 900 : 0 });
+    map.fitBounds(boundsOf(around()), { padding, maxZoom: fit.maxZoom, duration: isAnimated ? 900 : 0 });
   };
 
   function placeFixed() {
@@ -151,16 +150,7 @@ export function showTrip(container: HTMLElement, start: Start, { onDay, onPoint,
     });
     map.on('mouseout', () => onPoint(null));
   }
-  // The box gets its size, or another one, after the map was made.
-  let size = `${container.clientWidth} ${container.clientHeight}`;
-  const resized = new ResizeObserver(() => {
-    const now = `${container.clientWidth} ${container.clientHeight}`;
-    if (now === size) return;
-    size = now;
-    map.resize();
-    move(false);
-  });
-  resized.observe(container);
+  const view = keptFitted(map, move);
 
   return {
     draw: (next) => {
@@ -174,7 +164,7 @@ export function showTrip(container: HTMLElement, start: Start, { onDay, onPoint,
       day = next;
       paint();
       placePhotos();
-      move(true);
+      view.show();
     },
     point: (next) => {
       pointed = next;
@@ -185,7 +175,7 @@ export function showTrip(container: HTMLElement, start: Start, { onDay, onPoint,
       placePhotos();
     },
     remove: () => {
-      resized.disconnect();
+      view.stop();
       map.remove();
     },
   };
