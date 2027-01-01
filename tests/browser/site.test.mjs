@@ -16,6 +16,7 @@ const loseAnswer = (page, operation) =>
     await route.fetch();
     await route.fulfill({ status: 502, contentType: 'text/plain', body: 'Bad gateway' });
   });
+const ask = (page, query) => page.evaluate(async (query) => (await (await fetch('/graphql', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ query }) })).json()).data, query);
 /** How often the page asked for an operation. */
 function countOf(page, operation) {
   const asked = { times: 0 };
@@ -64,9 +65,11 @@ for (const [name, viewport] of SCREENS) {
     assert.equal(await dialog(page).getByLabel('The end of its address').inputValue(), 'kettle-way', 'its address stays kept');
     await page.goBack();
     await page.getByRole('button', { name: 'Show on my site', exact: true }).waitFor();
+    const { trip } = await ask(page, 'query { trip(id: "kettle") { days { photos { id } } } }');
+    const photos = trip.days.flatMap((day) => day.photos.map(({ id }) => id));
     assert.deepEqual(sent, [
-      { name: 'ShowOnSite', variables: { input: { id: 'kettle', slug: 'kettle-way', withNotes: true } } },
-      { name: 'ShowOnSite', variables: { input: { id: 'kettle', slug: 'kettle-way', withNotes: false } } },
+      { name: 'ShowOnSite', variables: { input: { id: 'kettle', slug: 'kettle-way', withNotes: true, photos } } },
+      { name: 'ShowOnSite', variables: { input: { id: 'kettle', slug: 'kettle-way', withNotes: false, photos } } },
       { name: 'TakeOffSite', variables: { id: 'kettle' } },
     ]);
     await noScreenError(page, 'a trip');
@@ -94,10 +97,33 @@ for (const [name, viewport] of SCREENS) {
     assert.equal(loaded.times, 1, 'the page is loaded again');
     assert.equal(await dialog(page).getByLabel('Who made the trail').inputValue(), 'The Lantern Society', 'who made it is kept');
     const source = { name: 'The Lantern Society', url: 'https://lanterns.example.org/' };
+    const { trail } = await ask(page, 'query { trail(id: "lantern") { outings { photos { photo { id } } arePhotosChosen } } }');
+    const photos = trail.outings.flatMap((outing) => outing.photos.map(({ photo }) => photo.id));
+    assert.ok(photos.length > 0 && trail.outings.every((outing) => outing.arePhotosChosen === outing.photos.length > 0), 'what was shown is chosen');
     assert.deepEqual(sent, [
-      { name: 'ShowOnSite', variables: { input: { id: 'lantern', slug: 'the-lantern-way-2025', withNotes: true, source } } },
+      { name: 'ShowOnSite', variables: { input: { id: 'lantern', slug: 'the-lantern-way-2025', withNotes: true, source, photos } } },
       { name: 'TakeOffSite', variables: { id: 'lantern' } },
     ]);
+  });
+
+  test(`the photos sent are those the page shows at that moment, also once some were chosen on it, on ${name}`, async (t) => {
+    const page = await openApp(t, { path: '/trips/kettle', viewport });
+    const days = async () => (await ask(page, 'query { trip(id: "kettle") { days { photos { id } arePhotosChosen } } }')).trip.days;
+    const before = await days();
+    assert.ok(before.every((day) => !day.arePhotosChosen));
+    await page.locator('[data-day="2"]').getByRole('button', { name: '4 of 120 photos shown' }).click();
+    await page.locator('.trip-picks [aria-pressed="true"]').first().click();
+    await page.goBack();
+    await page.locator('[data-day="2"]').getByRole('button', { name: '3 of 120 photos shown' }).and(page.locator(':enabled')).waitFor();
+    const now = await days();
+    const shown = now.flatMap((day) => day.photos.map(({ id }) => id));
+    assert.equal(shown.length, before.flatMap((day) => day.photos).length - 1);
+    const sent = recordMutations(page);
+    await open(page);
+    await dialog(page).getByRole('button', { name: 'Show on my site' }).click();
+    await dialog(page).getByRole('link', { name: /^https:/ }).waitFor();
+    assert.deepEqual(sent[0].variables.input.photos, shown);
+    assert.deepEqual((await days()).map((day) => day.arePhotosChosen), now.map((day) => day.photos.length > 0), 'a day without a photo on the page has none chosen');
   });
 
   test(`an activity is kept off the site's map and put back, on ${name}`, async (t) => {
@@ -130,7 +156,7 @@ for (const [name, viewport] of SCREENS) {
     const row = page.getByRole('region', { name: 'My site' });
     await row.getByText('Not shown').waitFor();
     await row.getByRole('button').click();
-    for (const said of ['Every route, whole', 'the last 24 hours', 'made anew each night']) await sheet.getByText(said).waitFor();
+    for (const said of ['Every route, whole', 'the last 24 hours', 'deleted or cut in Garmin or Strava stays as the hub has it', 'made anew each night']) await sheet.getByText(said).waitFor();
     assert.equal(await sheet.locator('.facts').count(), 0);
     await sheet.getByRole('button', { name: 'Show my map' }).click();
     await sheet.getByRole('button', { name: 'Take it off' }).waitFor();
@@ -210,6 +236,24 @@ test('why a trip can not be put on the site is said in words', async (t) => {
   await open(none);
   await dialog(none).getByRole('button', { name: 'Show on my site' }).click();
   await dialog(none).getByText('The hub does not know your site').waitFor();
+});
+
+test('when the other services do not answer, what was changed is there and the rest is said to follow', async (t) => {
+  const page = await openApp(t, { path: '/trips/kettle', session: 'site-waiting' });
+  const note = dialog(page).getByText(/^What you changed here is on your site\. The rest, .* follows by itself/);
+  await open(page);
+  await dialog(page).getByRole('button', { name: 'Show on my site' }).click();
+  await dialog(page).getByRole('link', { name: /^https:/ }).waitFor();
+  assert.equal(await note.count(), 0);
+  await dialog(page).getByRole('button', { name: 'Change' }).and(page.locator(':enabled')).click();
+  await dialog(page).getByRole('checkbox', { name: /^The text about the trip/ }).uncheck();
+  await dialog(page).getByRole('button', { name: 'Save' }).click();
+  await note.waitFor();
+  await dialog(page).getByText('Without the text about the trip').waitFor();
+  assert.equal(await dialog(page).getByRole('alert').count(), 0, 'it is no failure');
+  await dialog(page).getByRole('button', { name: 'Take it off' }).and(page.locator(':enabled')).click();
+  await dialog(page).getByRole('button', { name: 'Show on my site' }).waitFor();
+  assert.equal(await note.count(), 0);
 });
 
 test('a trip that is on the site but could not be loaded again says so', async (t) => {

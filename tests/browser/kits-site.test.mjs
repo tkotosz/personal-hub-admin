@@ -14,6 +14,18 @@ const isLoaded = (page, n = 0) => page.waitForFunction((n) => document.querySele
 const fail = (page, ...operations) => page.context().addCookies([{ name: 'mock-fail', value: operations.join(','), url: APP }]);
 const ask = (page, query, variables) =>
   page.evaluate(async (body) => (await (await fetch('/graphql', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json()).data, { query, variables });
+/** From now on the hub does this, but its answer is lost on the way, the first time. */
+async function loseFirst(page, operation) {
+  const lost = { times: 0 };
+  await page.route('**/graphql', async (route) => {
+    if (lost.times > 0 || !route.request().postDataJSON().query.includes(operation)) return route.fallback();
+    lost.times++;
+    await route.fetch();
+    await route.abort('connectionaborted');
+  });
+  return lost;
+}
+const entry = (page, name) => page.locator('.list > .r').filter({ hasText: name });
 /** A picture of this size, as a file to choose. */
 async function pngOf(page, name, width, height) {
   const base64 = await page.evaluate(([width, height]) => {
@@ -90,6 +102,73 @@ for (const [name, viewport] of SCREENS) {
     await page.reload();
     await photos(page).getByText('From the right').waitFor();
     await noScreenError(page, 'a kit with photos');
+  });
+
+  test(`the photo of a thing that visitors see is chosen, changed and taken back, on ${name}`, async (t) => {
+    const page = await openApp(t, { path: '/inventory/kits/camp', viewport });
+    const sent = recordMutations(page);
+    await button(page, 'Show on my site').click();
+    await dialog(page).getByText('the photo you chose for your site').waitFor();
+    const without = dialog(page).locator('.site-photos');
+    assert.equal(await without.getAttribute('open'), null, 'many are folded away');
+    await without.getByText('8 things in it have no photo chosen for your site').click();
+    await without.getByRole('link', { name: 'Stove choose one ›' }).waitFor();
+    await without.getByRole('link', { name: 'Enamel mug has no photo yet ›' }).waitFor();
+    assert.equal(await without.getByText(/Cash|Head lamp/).count(), 0, 'what visitors do not see needs none');
+    assert.ok(await fits(page), 'nothing is wider than the screen');
+    await without.getByRole('link', { name: 'Tent choose one ›' }).click();
+
+    await page.getByRole('heading', { name: 'Tent', exact: true }).waitFor();
+    await page.getByText('Visitors of your site see only the photo you choose').waitFor();
+    await page.waitForFunction(() => [...document.querySelectorAll('.site-photo img')].filter((img) => img.naturalWidth > 0).length === 2);
+    assert.equal(await page.getByText('On my site', { exact: true }).count(), 0, 'none is chosen by itself');
+    assert.equal(await entry(page, 'The zip wants').getByRole('button', { name: /on my site/ }).count(), 0, 'a note is no photo');
+    await button(page, 'Show this one on my site: tent-pitched.svg').click();
+    await entry(page, 'tent-pitched.svg').getByText('On my site', { exact: true }).waitFor();
+    await button(page, 'Show this one on my site: tent-packed.svg').click();
+    await entry(page, 'tent-packed.svg').getByText('On my site', { exact: true }).waitFor();
+    assert.equal(await page.getByText('On my site', { exact: true }).count(), 1);
+    assert.ok(await fits(page), 'nothing is wider than the screen');
+    await page.reload();
+    await button(page, 'Don’t show it: tent-packed.svg').click();
+    await page.getByText('Visitors see no photo of it now.').waitFor();
+    assert.equal(await page.getByText('On my site', { exact: true }).count(), 0);
+    await button(page, 'Show this one on my site: tent-pitched.svg').click();
+    await page.getByText('This is the photo visitors see now.').waitFor();
+    assert.deepEqual(sent.map(({ name, variables }) => [name, variables.itemId, variables.entryId]), ['entry-tent-pitched', 'entry-tent-packed', null, 'entry-tent-pitched'].map((id) => ['ChooseSitePhoto', 'tent', id]));
+
+    await page.goto(`${APP}/inventory/kits/camp`);
+    await button(page, 'Show on my site').click();
+    await button(dialog(page), 'Show on my site').click();
+    await dialog(page).getByText('Everyone can see it on your site:').waitFor();
+    await without.getByText('7 things in it have no photo chosen for your site').click();
+    await without.getByRole('link', { name: 'Stove choose one ›' }).waitFor();
+    assert.equal(await without.getByText('Tent').count(), 0);
+    await noScreenError(page, 'a kit on the site');
+  });
+
+  test(`what is private in another kit is warned of, on ${name}`, async (t) => {
+    const page = await openApp(t, { path: '/inventory/kits/empty', viewport });
+    await button(page, 'Add a thing').click();
+    await dialog(page).getByLabel('Find a thing').fill('ridge');
+    await dialog(page).getByRole('button', { name: /^Tent/ }).click();
+    await dialog(page).getByLabel('Group').fill('Sleeping');
+    await dialog(page).getByLabel('Only for me: never shown to others in this kit').check();
+    await button(dialog(page), 'Add').click();
+    await dialog(page).getByText('Tent is in it. What else?').waitFor();
+    await page.goto(`${APP}/inventory/kits/camp`);
+    await button(page, 'Show on my site').waitFor();
+    assert.equal(await page.getByText('only for you in another kit').count(), 0, 'nobody sees it yet');
+    await button(page, 'Show on my site').click();
+    await dialog(page).getByText('Visitors will see Tent here, though it is only for you in another kit.').waitFor();
+    await button(dialog(page), 'Show on my site').click();
+    const warning = 'Visitors can see Tent here, though it is only for you in another kit.';
+    await dialog(page).getByText(warning).waitFor();
+    assert.ok(await fits(page), 'nothing is wider than the screen');
+    await page.goBack();
+    await dialog(page).waitFor({ state: 'detached' });
+    await page.getByText(warning).waitFor();
+    await noScreenError(page, 'a kit on the site');
   });
 
   test(`a kit is put on the site, given another address and taken off, on ${name}`, async (t) => {
@@ -206,16 +285,10 @@ test('a photo whose answer was lost is added again, and is in the kit once', asy
   const page = await openApp(t, { path: '/inventory/kits/gravel' });
   await button(page, 'Add a photo').click();
   await dialog(page).getByLabel('A photo of it all packed').setInputFiles(await pngOf(page, 'left.png', 300, 200));
-  let lost = 0;
-  await page.route('**/graphql', async (route) => {
-    if (lost > 0 || !route.request().postDataJSON().query.includes('SetKitPhotos')) return route.fallback();
-    lost++;
-    await route.fetch();
-    await route.abort('connectionaborted');
-  });
+  const lost = await loseFirst(page, 'SetKitPhotos');
   await button(dialog(page), 'Add').click();
   await dialog(page).getByRole('alert').waitFor();
-  assert.equal(lost, 1);
+  assert.equal(lost.times, 1);
   await dialog(page).getByLabel('Title').fill('From the left');
   await button(dialog(page), 'Add').click();
   await dialog(page).waitFor({ state: 'detached' });
@@ -224,6 +297,44 @@ test('a photo whose answer was lost is added again, and is in the kit once', asy
   await page.reload();
   await photos(page).getByText('From the left').waitFor();
   assert.equal(await photos(page).getByRole('figure').count(), 1);
+});
+
+test('a photo whose answer was lost when it was taken off is off, and not taken off elsewhere', async (t) => {
+  const page = await openApp(t, { path: '/inventory/kits/camp' });
+  await button(page, 'Change the photo “From the left”').click();
+  const lost = await loseFirst(page, 'SetKitPhotos');
+  const takeOff = async () => {
+    if ((await button(dialog(page), 'Yes, take it off').count()) === 0) await button(dialog(page), 'Take it off').click();
+    await button(dialog(page), 'Yes, take it off').click();
+  };
+  await takeOff();
+  await dialog(page).getByRole('alert').waitFor();
+  assert.equal(lost.times, 1);
+  const sent = recordMutations(page);
+  await takeOff();
+  await dialog(page).waitFor({ state: 'detached' });
+  await photos(page).getByText('The photo is off the kit.').waitFor();
+  assert.equal(await photos(page).getByRole('figure').count(), 0);
+  assert.equal(await page.getByText('elsewhere').count(), 0);
+  assert.equal(sent.length, 1, 'nothing is saved a second time');
+  await button(page, 'Add a photo').click();
+  await dialog(page).getByLabel('A photo of it all packed').setInputFiles(await pngOf(page, 'left.png', 300, 200));
+  await button(dialog(page), 'Add').click();
+  await isLoaded(page);
+  assert.equal(await page.getByText('The photo is off the kit.').count(), 0);
+});
+
+test('a choice whose answer was lost is shown as it is, and the chosen photo goes with its entry', async (t) => {
+  const page = await openApp(t, { path: '/inventory?item=stove' });
+  const lost = await loseFirst(page, 'ChooseSitePhoto');
+  await button(page, 'Show this one on my site: stove.svg').click();
+  await page.getByRole('alert').waitFor();
+  assert.equal(lost.times, 1);
+  await entry(page, 'stove.svg').getByText('On my site', { exact: true }).waitFor();
+  await entry(page, 'stove.svg').getByRole('button', { name: 'Remove' }).click();
+  await page.getByText('Nothing yet.').waitFor();
+  const { item } = await ask(page, 'query ($id: ID!) { item(id: $id) { sitePhoto { id } } }', { id: 'stove' });
+  assert.equal(item.sitePhoto, null);
 });
 
 test('a photo is changed in the kit as it is now: outlines traced meanwhile stay, and one that is gone is said to be', async (t) => {

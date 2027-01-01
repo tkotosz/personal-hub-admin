@@ -366,8 +366,8 @@ made of, with what they weigh. `/inventory/kits/<id>` is one kit; search results
 - **Photos** (`KitPhotos.tsx`): one or two of it all packed, uploaded as they are into `inventory/kits/<kit id>/` of the hub's files, with the
   size they are shown in. The outlines of the bags are measured in that size and traced by Claude, there is no drawing tool: the
   page says so where a photo has none. They come from elsewhere while the page is open, so a change of the photos that is refused
-  (`KIT_CHANGED`) is made once more on the kit as it is now. `draft.ts` gives the outline of a bag its new name, and lets it go with the
-  bag. Numbers stand on the bags and their names below the photo, as names of bags side by side would cover each other. A photo that is
+  (`KIT_CHANGED`) is made once more on the kit as it is now. One to take off that is off already is done, as its
+  answer may have been lost. `draft.ts` gives the outline of a bag its new name, and lets it go with the bag. Numbers stand on the bags and their names below the photo, as names of bags side by side would cover each other. A photo that is
   taken off stays in the hub's files.
 - **On the scale** (`?weigh`, `Weigh.tsx`) goes through what was never weighed at home. A weight belongs to the item, so it counts in
   every kit; only a part of an item and a thing in words have their own.
@@ -467,20 +467,25 @@ The owner has a public site of their own, a repository of its own. What is on it
 visitors get, and this app never reads those.
 
 - **A trip or a trail** (`SiteForm.tsx`, beside sharing, which is another thing: each can be on alone). Before it is turned on the form says what
-  visitors will see. `showOnSite` makes the photos the page shows the chosen ones, also when only something else is changed, so the
-  page is loaded again after it (`useSite.ts`) and then shows what visitors see. A trail needs the name and the website of who made it. Every
+  visitors will see. Only photos the owner sees become the chosen ones: `showOnSite` is told which the page shows at that moment (`photosShown`), also
+  when only something else is changed, and the page is loaded again after it (`useSite.ts`) and then shows what visitors see. When the service could not
+  ask the others (`isPending`), what was changed is there, and the form says that the rest follows. A trail needs the name and the website of who made it. Every
   error code of the service has a sentence of this app (`words.ts`; a test reads the codes from the schema). A call without a usable
   answer may have been done all the same, so the page is loaded again after that, too; when it can't be, it says that nobody knows.
 - **An address** comes from the service once the page is there. Before that the service only knows its end: the rest is the setting `SITE_HOST`, which
   reaches the app in `/config.json`.
 - **A kit** (`KitSiteForm.tsx`, on its page) is shown below `/gear/`. The form says what visitors will see and what they never do; the service
   inventory leaves that out and makes its copy anew with every change, so nothing is loaded again. While there is nothing in it that
-  visitors may see (`isShown`), its page says so and why.
+  visitors may see (`isShown`), its page says so and why. "Only for me" is said of a line, so a thing can be private in one kit and seen in
+  another: the form and, once the kit is there, its page warn of those (`privateElsewhere`).
+- **The photo of a thing** is chosen on its page (`ItemPhoto.tsx`), for every kit at once; none is by itself. The form of a kit lists the things
+  visitors see without one, each leading to its page. A choice without an answer may have been kept all the same, so the thing is loaded again after it.
 - **The map** (`SiteMap.tsx`, at the end of Everything on `/map`) is one switch, though the routes are of the service activities and the places of
   explore. Each half is asked and switched on its own (`map.ts`). When only one could be switched the page says which, asks that one
   again, as it may have been done without an answer, and offers to do the rest or to take all of it off. A half that could not be asked counts as
   not known, never as off.
-- **An activity** is kept off that map on its own page (`OffSite.tsx`). An adventure on the site still draws it.
+- **An activity** is kept off that map on its own page (`OffSite.tsx`). An adventure on the site still draws it. One that is deleted or cut at Garmin or Strava
+  stays as the hub has it, so this switch is the only way to take it alone off the map; the map's sheet says so.
 - **Nothing of it is in the guests' page**: neither code nor styles, which is why `site.css` is not in `styles.css` (`src/guest/imports.test.ts`
   lists what guests load).
 
