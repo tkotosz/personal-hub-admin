@@ -46,6 +46,8 @@ type Props<T extends TrailShown> = {
   bar: ReactNode;
   /** Null for everyone else: then there is no button, form, link or word of the owner's. */
   tools: TrailTools<T> | null;
+  /** Its color where the app shows it elsewhere, too; else the one all trails of its kind have. */
+  color?: string;
   /** Below the credits. */
   foot?: ReactNode;
 };
@@ -57,7 +59,7 @@ const NOTHING_ASKED: TrailTools['asked']['routes'] = [];
  * whole trail are the way around. On a phone they and the map stay on top; on wide screens the map is on the right and the
  * heights are at the bottom.
  */
-export function TrailView<T extends TrailShown>({ trail, pictures, bar, tools, foot }: Props<T>) {
+export function TrailView<T extends TrailShown>({ trail, pictures, bar, tools, color = TRAIL_COLORS[trail.kind], foot }: Props<T>) {
   const isWide = useIsWide();
   const [chosen, setLook] = useState<Look>(null);
   const [viewed, view, closeViewer] = useOver<{ ids: string[]; first: string }>();
@@ -69,7 +71,6 @@ export function TrailView<T extends TrailShown>({ trail, pictures, bar, tools, f
   const chapters = useMemo(() => chaptersOf(way, trail.outings), [way, trail.outings]);
   const next = nextStage(way, trail.outings);
   const ahead = way.stages.filter((s) => !s.isDone);
-  const color = TRAIL_COLORS[trail.kind];
   const stamps = useMemo(() => stampsOf(chapters, trail.stamps), [chapters, trail.stamps]);
   // the owner's trail changes while it is open; everyone else's outings are known by their place
   const keys = useMemo(() => new Map<OutingShown, string>(trail.outings.map((o, i) => [o, tools === null ? String(i) : tools.outingKey(o)])), [trail.outings, tools === null]);

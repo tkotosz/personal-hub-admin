@@ -38,6 +38,8 @@ const pictures = { small: (photo) => photo.picture.small, large: (photo) => phot
 - **`tools`** is what only the owner has: the buttons in a photo, and slots for what stands below a day or an outing. With null there
   is no button, form, link or word of theirs, and a trail's stamps are stamping points passed. With tools the app styles `.btn` and
   `.error` itself.
+- **`color`** of a `TrailView`: its color where the app shows the trail elsewhere, too, as on a map of all. Without it, trails on foot
+  have one and trails by bike another.
 - The photos over the page add a step to the browser's history, so Back closes them (`useOver`).
 
 ## The map
@@ -52,7 +54,9 @@ another object. `map.draw(content)` changes it, `map.go(focus)` moves it. Null, 
 
 - **Adventures** are bright lines with a glow, dashed where they are ahead, each with its name beside it where there is room. With an
   `href` the name is a link, else a button; both, and a tap on the line, call `onOpen(id)`. `lit` makes one stand out, as the mouse
-  and the focus do.
+  and the focus do. `onPoint(id)` tells the page which one that is, or null.
+- **Areas and routes with `isBackground`** are only to be seen: a tap goes to what is under them, and areas are fainter and without borders.
+- **`onMoved(view)`** after each move tells how close the map is: for what is only loaded up close.
 - **As the top of a page:** `isFixed` (nothing moves it but the app, so the page scrolls), `covered` with all four edges, `onReady`, then
   `map.fly(focus)`, a slow flight from the globe that tells when it is there. `hasLabels: false` keeps the names away until then.
 
