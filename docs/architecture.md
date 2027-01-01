@@ -449,6 +449,14 @@ folder (npm workspaces), the site as a packed file of a release.
   the next day comes, and when the phone turns to another app; a day opened again before that is done starts from what is on its way (`unsaved`). A suggestion
   that was gone through in a deck is saved as it is, or the hub would suggest others later.
 
+### Planned trips
+
+What is planned for a trip is asked for on its own (`src/plans/api.ts`): the year (`tripYear`) and a trip with its whole plan (`tripPlan`).
+Times are minutes since midnight of their day and days are numbers, so a trip that is moved takes its plan along. A day is saved
+whole with the `version` that was read; the code `CHANGED` says that somebody else saved it since. A day also has `versions`, the ways
+it can go, and `chosen` is the place of the one that is the plan. Texts called rich are shown by `Rich` (`src/plans/text.tsx`), which lets only pages of the web
+and calls to +digits become links.
+
 ### Trails
 
 `/trails/<id>` (`src/trails/`, and the package's `src/trail/`) is a long way done in many outings, in stages: how much of it is done, what comes next, and what was

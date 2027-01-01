@@ -37,6 +37,7 @@ import { activityOverview } from './activities.ts';
 import { activityTowns, exploreMutations, exploreQueries, exploreTypes } from './explore.ts';
 import { kitMutations, kitPicture, kitQueries } from './kits.ts';
 import { orderMutations, orderQueries } from './orders.ts';
+import { planMutations, planQueries, planTypes } from './plans.ts';
 import { spotMutations, spotQueries } from './spots.ts';
 import { thumbnails } from './thumbnails.ts';
 import { endedAt, isOffSite, SITE_HOST, siteMapMutations, siteMapQueries, siteMutations } from './site.ts';
@@ -469,6 +470,7 @@ function mockSchema(): GraphQLSchema {
         ...exploreQueries,
         ...spotQueries,
         ...tripQueries,
+        ...planQueries,
         ...trailQueries,
         ...siteMapQueries,
         ...orderQueries,
@@ -493,6 +495,7 @@ function mockSchema(): GraphQLSchema {
       },
       ActivityOverview: { isOffSite, endedAt },
       ...exploreTypes,
+      ...planTypes,
       // as the video editor in the frame, so the hub can make its videos
       Library: { wornwaysVersion: () => editor.version },
       Mutation: {
@@ -630,6 +633,7 @@ function mockSchema(): GraphQLSchema {
         ignoreSummitPhotos,
         ...spotMutations,
         ...tripMutations,
+        ...planMutations,
         ...trailMutations,
         ...siteMutations(findForSite),
         ...siteMapMutations,

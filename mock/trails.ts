@@ -153,7 +153,7 @@ function shown(trail: Trail, session: string) {
 }
 
 const kept = new Map<string, Trail[]>();
-function trailsOf(session: string): Trail[] {
+export function trailsOf(session: string): Trail[] {
   const own = kept.get(session) ?? (session === 'trips-none' ? [] : [LANTERN, GOOSE, DUCK]);
   kept.set(session, own);
   return own;
