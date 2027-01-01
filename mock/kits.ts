@@ -1,6 +1,6 @@
 /**
  * Made-up things and kits: one with bags and two variants, some of whose things have no weight, are private or are gone; the parts
- * of a bike; and an empty one. The first has a drawn photo with outlines of two of its bags. The sums are made as the service makes
+ * of a bike; and an empty one. The first has a drawn photo with outlines of three of its bags, two of which touch. The sums are made as the service makes
  * them, and so is what it says of the owner's site. What is changed is kept per session; the session `kits-none` has none, and
  * `site-none` is a hub without a site.
  */
@@ -26,7 +26,8 @@ type State = { items: Item[]; kits: Kit[]; slugs: Record<string, string> };
 /** What is on the drawn photo, in its own pixels. */
 const ROLL = 'M1010 318C1010 292 1030 276 1060 276L1180 276C1212 276 1230 294 1230 322L1230 380C1230 408 1212 424 1180 424L1060 424C1030 424 1010 408 1010 380Z';
 const SIDE = 'M250 520C250 500 264 488 284 488L420 488C442 488 456 500 456 522L446 742C445 764 430 778 408 778L296 778C274 778 260 764 259 742Z';
-const KIT_PHOTO = `<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="1000" viewBox="0 0 1500 1000"><rect width="1500" height="1000" fill="#cfd8d3"/><path d="M0 760H1500V1000H0Z" fill="#8fa08c"/><g fill="none" stroke="#2b3138" stroke-width="18"><circle cx="390" cy="720" r="190"/><circle cx="1110" cy="720" r="190"/></g><g fill="none" stroke="#b4532a" stroke-width="24" stroke-linejoin="round"><path d="M390 720 560 400 980 400 700 720ZM700 720 540 340M1110 720 970 340"/></g><path d="M480 336H610M960 336H1060" stroke="#2b3138" stroke-width="22" stroke-linecap="round"/><path d="${ROLL}" fill="#35586c"/><path d="${SIDE}" fill="#d1a23c"/></svg>`;
+const TOP = 'M880 346C880 338 886 332 894 332L996 332C1004 332 1010 338 1010 346L1010 388L880 388Z';
+const KIT_PHOTO = `<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="1000" viewBox="0 0 1500 1000"><rect width="1500" height="1000" fill="#cfd8d3"/><path d="M0 760H1500V1000H0Z" fill="#8fa08c"/><g fill="none" stroke="#2b3138" stroke-width="18"><circle cx="390" cy="720" r="190"/><circle cx="1110" cy="720" r="190"/></g><g fill="none" stroke="#b4532a" stroke-width="24" stroke-linejoin="round"><path d="M390 720 560 400 980 400 700 720ZM700 720 540 340M1110 720 970 340"/></g><path d="M480 336H610M960 336H1060" stroke="#2b3138" stroke-width="22" stroke-linecap="round"/><path d="${ROLL}" fill="#35586c"/><path d="${SIDE}" fill="#d1a23c"/><path d="${TOP}" fill="#7a4b6a"/></svg>`;
 /** The picture at an address of the file route: the drawn one, else null. */
 export const kitPicture = (path: string): string | null => (path === '/ids/kit-photo-left' ? KIT_PHOTO : null);
 
@@ -50,10 +51,10 @@ const made = (): State => ({
   ],
   kits: [
     { id: 'camp', version: 1, photos: [
-      { fileId: 'kit-photo-left', path: 'inventory/kits/camp/left.svg', name: 'left.svg', mediaType: 'image/svg+xml', size: 1200, title: 'From the left', width: 1500, height: 1000, outlines: [{ bag: 'Handlebar', path: ROLL }, { bag: 'Left side', path: SIDE }] },
+      { fileId: 'kit-photo-left', path: 'inventory/kits/camp/left.svg', name: 'left.svg', mediaType: 'image/svg+xml', size: 1200, title: 'From the left', width: 1500, height: 1000, outlines: [{ bag: 'Handlebar', path: ROLL }, { bag: 'Left side', path: SIDE }, { bag: 'Top tube bag', path: TOP }] },
     ], input: {
       name: 'Camping by bike', text: 'Two nights in a tent, with coffee in the morning.', facts: [{ name: 'Nights', value: '2' }], variants: ['Summer', 'Winter'],
-      bags: [{ name: 'Handlebar', liters: 14, itemId: 'roll' }, { name: 'Left side', liters: 6 }, { name: 'Pockets' }],
+      bags: [{ name: 'Handlebar', liters: 14, itemId: 'roll' }, { name: 'Left side', liters: 6 }, { name: 'Pockets' }, { name: 'Top tube bag', liters: 1 }],
       groups: [
         { name: 'Sleeping', lines: [
           { itemId: 'tent', part: 'poles', weight: { grams: 290, from: 'MAKER' }, bag: 'Left side' }, { itemId: 'tent', part: 'fly and inner', weight: { grams: 890, from: 'MAKER' }, bag: 'Handlebar' },

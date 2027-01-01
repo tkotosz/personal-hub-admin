@@ -367,7 +367,8 @@ made of, with what they weigh. `/inventory/kits/<id>` is one kit; search results
   size they are shown in. The outlines of the bags are measured in that size and traced by Claude, there is no drawing tool: the
   page says so where a photo has none. They come from elsewhere while the page is open, so a change of the photos that is refused
   (`KIT_CHANGED`) is made once more on the kit as it is now. `draft.ts` gives the outline of a bag its new name, and lets it go with the
-  bag. On a narrow photo numbers stand on the bags and their names below it. A photo that is taken off stays in the hub's files.
+  bag. Numbers stand on the bags and their names below the photo, as names of bags side by side would cover each other. A photo that is
+  taken off stays in the hub's files.
 - **On the scale** (`?weigh`, `Weigh.tsx`) goes through what was never weighed at home. A weight belongs to the item, so it counts in
   every kit; only a part of an item and a thing in words have their own.
 - **By kind or by bag** and the variant shown are in the address (`?by=bag&for=Winter`), so coming back from a thing finds them.

@@ -25,20 +25,22 @@ async function pngOf(page, name, width, height) {
 }
 
 for (const [name, viewport] of SCREENS) {
-  test(`a photo of a kit shows its bags with their names, on ${name}`, async (t) => {
+  test(`a photo of a kit shows its bags, each with a number and its name below, on ${name}`, async (t) => {
     const page = await openApp(t, { path: '/inventory/kits/camp', viewport });
     await photos(page).getByText('From the left').scrollIntoViewIfNeeded();
     await isLoaded(page);
     const bags = photos(page).getByRole('list', { name: 'Bags on the photo' }).getByRole('listitem');
-    assert.deepEqual(await bags.allInnerTexts().then((all) => all.map((text) => text.replace(/^\d\s*/, ''))), ['Handlebar', 'Left side']);
-    assert.equal(await photos(page).locator('svg path').count(), 2);
-    // on a phone numbers stand on the photo, and the names below it
-    const isNarrow = viewport === PHONE;
-    assert.equal(await bags.first().locator('i').isVisible(), isNarrow);
-    assert.equal(await photos(page).locator('.names').isVisible(), isNarrow);
+    assert.deepEqual(await bags.allInnerTexts().then((all) => all.map((text) => text.replace(/^\d\s*/, ''))), ['Handlebar', 'Left side', 'Top tube bag']);
+    assert.equal(await photos(page).locator('svg path').count(), 3);
+    // names would cover each other on bags that touch
+    assert.equal(await bags.locator('i:visible').count(), 3);
+    assert.deepEqual(await photos(page).locator('.names > span:visible').allInnerTexts().then((all) => all.map((text) => text.replace(/\s+/g, ' '))), ['1 Handlebar', '2 Left side', '3 Top tube bag']);
+    const places = await bags.evaluateAll((all) => all.map((one) => one.getBoundingClientRect().toJSON()));
+    const isOver = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    assert.ok(!places.some((a, i) => places.slice(0, i).some((b) => isOver(a, b))), 'no number covers another');
     const [photo, label] = [await photos(page).locator('.kit-photo').boundingBox(), await bags.first().boundingBox()];
     const middle = [(1120 / 1500) * photo.width + photo.x, (350 / 1000) * photo.height + photo.y];
-    assert.ok(label.x < middle[0] && label.x + label.width > middle[0] && label.y < middle[1] && label.y + label.height > middle[1], 'the name is on its bag');
+    assert.ok(label.x < middle[0] && label.x + label.width > middle[0] && label.y < middle[1] && label.y + label.height > middle[1], 'the number is on its bag');
     assert.ok(Math.abs(photo.width / photo.height - 1.5) < 0.02, 'the photo has its shape');
     assert.ok(await fits(page), 'nothing is wider than the screen');
     await noScreenError(page, 'a kit with a photo');
@@ -238,8 +240,8 @@ test('a photo is changed in the kit as it is now: outlines traced meanwhile stay
   await button(dialog(page), 'Save').click();
   await dialog(page).waitFor({ state: 'detached' });
   await photos(page).getByText('From the left side').waitFor();
-  assert.equal(await photos(page).getByRole('listitem').count(), 3);
-  assert.deepEqual(sent.filter(({ name }) => name === 'SetKitPhotos').map(({ variables }) => [variables.version, variables.photos[0].outlines.length]), [[1, 2], [2, 3]]);
+  assert.equal(await photos(page).getByRole('listitem').count(), 4);
+  assert.deepEqual(sent.filter(({ name }) => name === 'SetKitPhotos').map(({ variables }) => [variables.version, variables.photos[0].outlines.length]), [[1, 3], [2, 4]]);
 
   await button(page, 'Change the photo “From the left side”').click();
   await ask(page, setPhotos, { id: 'camp', version: 3, photos: [] });
@@ -255,7 +257,7 @@ test('a bag with an outline gets another name and is taken out, and its outline 
   await button(page, 'Save').click();
   await photos(page).getByText('From the left').waitFor();
   const bags = photos(page).getByRole('listitem');
-  assert.equal(await bags.count(), 1);
+  assert.equal(await bags.count(), 2);
   assert.match(await bags.first().textContent(), /Right side$/);
 });
 

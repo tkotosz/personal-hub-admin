@@ -121,7 +121,7 @@ async function shownSize(file: File): Promise<{ width: number; height: number }>
 
 type PhotoProps = { photo: KitPhoto; kit: WholeKit; token: string; onChange: () => void; onSessionExpired: () => void };
 
-/** A photo with the outlines of its bags. On a narrow one their names would cover it: numbers stand there, and the names below. */
+/** A photo with the outlines of its bags. Names of bags side by side would cover each other: numbers stand there, and the names below. */
 function PhotoOfKit({ photo, kit, token, onChange, onSessionExpired }: PhotoProps) {
   const { fileId, title, width, height, outlines } = photo;
   const [problem, setProblem] = useState<string | null>(null);
@@ -152,10 +152,8 @@ function PhotoOfKit({ photo, kit, token, onChange, onSessionExpired }: PhotoProp
             <ul aria-label="Bags on the photo">
               {outlines.map(({ bag, path }, i) => {
                 const [across, down] = middleOf(path, photo);
-                // a name near an edge goes inward from its bag, so that it stays on the photo
-                const back = across < 15 ? 0 : across > 85 ? 100 : 50;
                 return (
-                  <li key={bag} style={{ left: `${across}%`, top: `${down}%`, transform: `translate(-${back}%, -50%)` }}>
+                  <li key={bag} style={{ '--across': `${across}%`, '--down': `${down}%` } as CSSProperties}>
                     <i aria-hidden="true">{i + 1}</i>
                     <span>{bag}</span>
                   </li>

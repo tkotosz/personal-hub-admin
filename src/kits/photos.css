@@ -1,24 +1,17 @@
-/* a kit's photos, with the outlines of its bags; --shape is the photo's width by its height */
+/* a kit's photos, with the outlines of its bags, a number on each and the names below; --shape is the photo's width by its height */
 .kit-photos { margin: 14px 0; }
 .kit-photos .all { display: flex; flex-wrap: wrap; gap: 14px; }
-.kit-photos figure { container-type: inline-size; flex: 1 1 340px; min-width: 0; max-width: min(860px, 80vh * var(--shape)); margin: 0; }
+.kit-photos figure { flex: 1 1 340px; min-width: 0; max-width: min(860px, 80vh * var(--shape)); margin: 0; }
 .kit-photo { position: relative; aspect-ratio: var(--shape); border-radius: 14px; overflow: hidden; background: var(--card); }
 .kit-photo > :is(img, svg) { position: absolute; inset: 0; width: 100%; height: 100%; }
 .kit-photo > img { object-fit: cover; color: transparent; }
 .kit-photo path { fill: #ffffff1f; stroke: #fff; stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .kit-photo > svg { filter: drop-shadow(0 0 2px #000c); }
 .kit-photo ul { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
-.kit-photo li { position: absolute; padding: 2px 9px; border-radius: 99px; background: #0e0f11d9; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
-.kit-photo li i { display: none; }
+.kit-photo li { position: absolute; left: clamp(12px, var(--across), 100% - 12px); top: clamp(12px, var(--down), 100% - 12px); display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 4px; border-radius: 99px; background: #0e0f11d9; font-size: 12px; font-weight: 600; transform: translate(-50%, -50%); }
+.kit-photo li span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .kit-photos i { font-style: normal; }
 .kit-photos figcaption { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 8px 2px 0; font-size: 14px; overflow-wrap: anywhere; }
 .kit-photos figcaption p { grid-column: 1 / -1; margin: 0; font-size: 13px; }
-.kit-photos figcaption .names { display: none; flex-wrap: wrap; gap: 4px 14px; }
+.kit-photos figcaption .names { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .names i { display: inline-grid; place-items: center; min-width: 18px; height: 18px; border-radius: 99px; background: var(--line); font-size: 11px; font-weight: 600; }
-/* narrow: numbers on the photo, the names below it */
-@container (max-width: 559px) {
-  .kit-photo li { display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 4px; font-size: 12px; }
-  .kit-photo li i { display: inline; }
-  .kit-photo li span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .kit-photos figcaption .names { display: flex; }
-}
