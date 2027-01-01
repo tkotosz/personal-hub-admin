@@ -1,7 +1,7 @@
 import type { Photo } from '../photos/api.ts';
 
 /** As many as the service takes for a day or an outing. */
-export const MOST = 50;
+export const MOST = 200;
 
 /** What was said of the photos of a day, by id: the ones on the page, and the ones that don't belong there. */
 export type Said = { picked: ReadonlySet<string>; passed: ReadonlySet<string> };
