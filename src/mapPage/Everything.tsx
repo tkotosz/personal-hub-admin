@@ -6,7 +6,7 @@ import { hasRoute } from '../activities/overview.ts';
 import { cornersOf, countryPath, dayText, inOrder, townPath, townsAddress, whereText, WORLD_PATH } from '../explore/places.ts';
 import type { PageProps } from '../shell/Shell.tsx';
 import { SiteMap } from '../site/SiteMap.tsx';
-import { spotPath } from '../spots/spots.ts';
+import { spotPath } from '../ideas/spots.ts';
 import { summitPath } from '../summits/api.ts';
 import { Link } from '../ui/Link.tsx';
 import { MAP_PATHS } from './addresses.ts';

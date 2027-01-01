@@ -4,8 +4,8 @@ import { isVirtual } from '../activities/filters.ts';
 import { routesOf, useOverview, type Overview } from '../activities/overview.ts';
 import { loadTowns, loadTownsShapes, loadWorld, loadWorldShapes, type Country, type PlacedTown } from '../explore/api.ts';
 import { useBorders, useKept } from '../explore/useKept.ts';
-import { loadSpots, type Spot } from '../spots/api.ts';
-import { pinsOf } from '../spots/pins.ts';
+import { loadSpots, type Spot } from '../ideas/api.ts';
+import { pinsOf } from '../ideas/pins.ts';
 import { loadSummits, type VisitedSummit } from '../summits/api.ts';
 import type { LayerId } from './layers.ts';
 

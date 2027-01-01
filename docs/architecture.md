@@ -375,7 +375,7 @@ made of, with what they weigh. `/inventory/kits/<id>` is one kit; search results
 
 ## Places to visit
 
-`/map/visit` (`src/spots/`) shows the places the owner saw in videos and wants to go to. In the code and in the explore service's API
+`/map/visit` (`src/ideas/`) shows the places the owner saw in videos and wants to go to. In the code and in the explore service's API
 one is a **spot**: there a place is a country, a region or a town. An agent saves them; the page is for looking and small
 corrections. The pages of where the owner has been know nothing of them.
 
