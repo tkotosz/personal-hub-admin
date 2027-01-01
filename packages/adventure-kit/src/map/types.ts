@@ -50,18 +50,22 @@ export type PhotoOnMap = { id: string; picture: string | undefined; at: Coordina
 
 /**
  * Everything on the map at one time; what is left out is not shown. A layer is drawn again only when it is another object, so
- * keep them (useMemo). `isQuiet`: there beside what the map is about, so it holds back.
+ * keep them (useMemo). `isQuiet`: there beside what the map is about, so it holds back. `isBackground`: only to be seen, fainter
+ * still; a tap goes to what is under it.
  */
 export type OnMap = {
-  areas?: Partial<Record<AreaLevel, Areas>> & { isQuiet?: boolean };
-  /** `marked`: these stand out, the others step back. `isBackground`: only to be seen, a tap goes to what is under them. */
+  areas?: Partial<Record<AreaLevel, Areas>> & { isQuiet?: boolean; isBackground?: boolean };
+  /** `marked`: these stand out, the others step back. */
   routes?: { routes: Route[]; marked?: string[]; isQuiet?: boolean; isBackground?: boolean };
   /** `marked`: the opened one, with a light around it. */
   summits?: { peaks: Peak[]; marked?: string | null; isQuiet?: boolean };
   /** `marked`: the one whose lines stand out. */
   pins?: { pins: Pin[]; marked?: string | null };
-  /** `lit`: this one stands out, the others step back. `hasLabels: false`: their names are not there yet, as while the map flies to them. */
-  adventures?: { adventures: AdventureOnMap[]; lit?: string | null; hasLabels?: boolean; onOpen: (id: string) => void };
+  /**
+   * `lit`: this one stands out, the others step back. `hasLabels: false`: their names are not there yet, as while the map flies to
+   * them. `onPoint`: the one under the mouse or with the focus, or null, so that the page can light up what it has of it.
+   */
+  adventures?: { adventures: AdventureOnMap[]; lit?: string | null; hasLabels?: boolean; onOpen: (id: string) => void; onPoint?: (id: string | null) => void };
   /** Those close together are one pin, with their number. */
   photos?: { photos: PhotoOnMap[]; onOpen: (ids: string[]) => void };
 };

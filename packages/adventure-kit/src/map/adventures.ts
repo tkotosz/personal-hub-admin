@@ -54,6 +54,7 @@ export function adventuresLayer(map: LiveMap, roomOf: () => Rect): AdventuresLay
     if (id === pointed) return;
     pointed = id;
     light();
+    shown?.onPoint?.(id);
   };
   const open = (id: string) => shown?.onOpen(id);
 
@@ -120,9 +121,9 @@ export function adventuresLayer(map: LiveMap, roomOf: () => Rect): AdventuresLay
     const now = shown?.adventures ?? [];
     if (now !== drawn) map.getSource<GeoJSONSource>('adventures')?.setData(data(now));
     drawn = now;
-    if (!now.some((a) => a.id === pointed)) pointed = null;
     label();
     light();
+    if (pointed !== null && !now.some((a) => a.id === pointed)) point(null);
   }
   return {
     add: (under) => {

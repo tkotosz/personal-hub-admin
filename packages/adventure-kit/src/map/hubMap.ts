@@ -34,6 +34,8 @@ type Start = {
   isFixed?: boolean;
   /** Everything it starts with is on it. */
   onReady?: () => void;
+  /** After each move, by hand or not: what is only seen up close can be loaded then. */
+  onMoved?: (view: View) => void;
 };
 
 const LEVELS: AreaLevel[] = ['countries', 'regions', 'towns'];
@@ -82,10 +84,11 @@ export function showHubMap(container: HTMLElement, start: Start, onTap: (tap: Ta
   };
   let content: OnMap = {};
   const draw = (next: OnMap) => {
+    const { isQuiet, isBackground } = next.areas ?? {};
     for (const { level, layer } of levels) {
       const [now, before] = [next.areas?.[level], content.areas?.[level]];
-      if (now === before && next.areas?.isQuiet === content.areas?.isQuiet) continue;
-      layer.draw(now && { ...now, isQuiet: next.areas?.isQuiet });
+      if (now === before && isQuiet === content.areas?.isQuiet && isBackground === content.areas?.isBackground) continue;
+      layer.draw(now && { ...now, isQuiet, isBackground });
     }
     routes.draw(next.routes);
     pins.draw(next.pins);
@@ -128,9 +131,11 @@ export function showHubMap(container: HTMLElement, start: Start, onTap: (tap: Ta
     pinPhotos();
     start.onReady?.();
   });
+  const viewed = (): View => ({ center: map.getCenter().toArray(), zoom: map.getZoom() });
   map.on('moveend', () => {
     adventures.place();
     if (content.photos !== undefined) pinPhotos();
+    start.onMoved?.(viewed());
   });
 
   const isThere = (layer: string) => map.getLayer(layer) !== undefined && map.getLayoutProperty(layer, 'visibility') !== 'none';
@@ -171,7 +176,7 @@ export function showHubMap(container: HTMLElement, start: Start, onTap: (tap: Ta
       const ids = [...new Set(found.map((f) => String(f.properties.id)))];
       if (ids.length > 0) return { tap: { on: 'routes', ids }, name: ids.length === 1 ? found[0].properties.name : `${ids.length} activities` };
     }
-    const [area] = near(point, 0, LEVELS);
+    const [area] = content.areas?.isBackground === true ? [] : near(point, 0, LEVELS);
     return area === undefined ? null : { tap: { on: area.layer.id as AreaLevel, ids: [String(area.properties.id)] }, name: area.properties.name };
   }
   map.on('click', ({ point }) => {
@@ -213,7 +218,7 @@ export function showHubMap(container: HTMLElement, start: Start, onTap: (tap: Ta
       if (map.isMoving()) await map.once('moveend');
     },
     cover,
-    view: () => ({ center: map.getCenter().toArray(), zoom: map.getZoom() }),
+    view: viewed,
     remove: () => map.remove(),
   };
 }

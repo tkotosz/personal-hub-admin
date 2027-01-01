@@ -45,6 +45,47 @@ test('kit: a tap on a line opens its adventure, and the one that is lit stands o
   assert.equal(await page.locator('.adventure-label.on').count(), 1);
 });
 
+test('kit: the app is told which adventure the mouse or the focus is on', async (t) => {
+  const page = await openKit(t, WIDE);
+  await button(page).waitFor();
+  await page.mouse.move(5, 700);
+  await page.evaluate(() => { window.pointed.length = 0; });
+  const { x, y, width, height } = await button(page).boundingBox();
+  await button(page).hover();
+  await page.mouse.move(5, 700);
+  await link(page).focus();
+  await link(page).blur();
+  assert.deepEqual(await page.evaluate(() => window.pointed), ['kettle', null, 'lantern', null]);
+  // its line is on one side of its name
+  await page.evaluate(() => { window.pointed.length = 0; });
+  for (let tries = 0; tries < 20 && (await page.evaluate(() => window.pointed.length)) === 0; tries++) {
+    for (const dy of [height / 2 + 13, -height / 2 - 13]) await page.mouse.move(x + width / 2 + (tries % 2), y + height / 2 + dy);
+    await page.waitForTimeout(100);
+  }
+  assert.equal(await page.evaluate(() => window.pointed[0]), 'kettle');
+});
+
+test('kit: areas that are only the background are not tapped', async (t) => {
+  const page = await openKit(t, WIDE);
+  await button(page).waitFor();
+  // away from the lines and the photos
+  const at = [320, 560];
+  /** Taps until it is drawn. */
+  const tapped = async (isBackground) => {
+    await page.evaluate((isBackground) => { window.opened.length = 0; window.drawAreas(isBackground); }, isBackground);
+    for (let tries = 0; tries < 20 && !(await opened(page)).includes('countries'); tries++) {
+      await page.mouse.click(...at);
+      await page.waitForTimeout(100);
+    }
+    return (await opened(page)).at(-1);
+  };
+  assert.equal(await tapped(false), 'countries');
+  assert.equal(await page.locator('.hub-map-name').count(), 1);
+  assert.equal(await tapped(true), 'nothing');
+  await page.mouse.move(at[0] + 3, at[1]);
+  assert.equal(await page.locator('.hub-map-name').count(), 0);
+});
+
 test('kit: on a phone the page scrolls past the map, which flew to the adventures', async (t) => {
   const page = await openKit(t, { ...PHONE, height: 500 }, '?flight');
   assert.equal(await page.locator('.adventure-label').count(), 0, 'no names on the way');
@@ -65,6 +106,7 @@ test('kit: a flight that begins while the map still moves is over when it is the
     await map.fly(focus);
     return [there, away, map.view().zoom];
   });
+  assert.ok(Math.abs((await page.evaluate(() => window.zooms.at(-1))) - flown) < 0.01, 'the app is told where it came to');
   assert.ok(there - away > 0.5, `on its way out: ${there}, ${away}`);
   assert.ok(Math.abs(there - flown) < 0.01, `there: ${there}, ${flown}`);
 });

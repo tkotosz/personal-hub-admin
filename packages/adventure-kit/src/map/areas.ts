@@ -8,14 +8,15 @@ const CLOSEST = 24;
 // As numbers, for the style.
 const [BORDER_ONLY, PALE] = [-2, -1];
 const strengthOf = ({ strength }: Area): number => (strength === null ? BORDER_ONLY : strength === 'pale' ? PALE : strength);
+type Held = { isQuiet?: boolean; isBackground?: boolean };
 type Value = string | number | ExpressionSpecification;
 const byKind = (borderOnly: Value, pale: Value, colored: Value): ExpressionSpecification => ['match', ['get', 'strength'], BORDER_ONLY, borderOnly, PALE, pale, colored] as ExpressionSpecification;
 
 /** A level of areas filled with color, by their strength; one without color is there all the same, to be tapped. */
-export function areasLayer(map: LiveMap, level: AreaLevel): Layer<Areas & { isQuiet?: boolean }> {
+export function areasLayer(map: LiveMap, level: AreaLevel): Layer<Areas & Held> {
   const areTowns = level === 'towns';
   const [fill, borders, outline, names] = [level, `${level}-borders`, `${level}-outline`, `${level}-names`];
-  let shown: (Areas & { isQuiet?: boolean }) | undefined;
+  let shown: (Areas & Held) | undefined;
   let drawn: Areas = { areas: [] };
 
   const areaData = (areas: Area[]) =>
@@ -35,9 +36,11 @@ export function areasLayer(map: LiveMap, level: AreaLevel): Layer<Areas & { isQu
     if (shown.outline !== drawn.outline) map.getSource<GeoJSONSource>(outline)?.setData({ type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: shown.outline ?? [] } });
     drawn = shown;
     for (const id of [fill, borders, outline]) map.setLayerZoomRange(id, shown.minZoom ?? 0, shown.maxZoom ?? CLOSEST);
-    const held = shown.isQuiet === true ? 0.5 : 1;
+    const isBackground = shown.isBackground === true;
+    const held = isBackground ? 0.4 : shown.isQuiet === true ? 0.5 : 1;
     map.setPaintProperty(fill, 'fill-opacity', byKind(0, 0.1 * held, ['+', 0.15 * held, ['*', 0.45 * held, ['get', 'strength']]]));
-    map.setPaintProperty(borders, 'line-opacity', byKind((areTowns ? 0.28 : 0.45) * held, 0.45 * held, 0.8 * held));
+    // a border is for what can be tapped
+    map.setPaintProperty(borders, 'line-opacity', isBackground ? 0 : byKind((areTowns ? 0.28 : 0.45) * held, 0.45 * held, 0.8 * held));
     map.setPaintProperty(outline, 'line-opacity', 0.7 * held);
   }
 

@@ -52,6 +52,8 @@ it('has nothing of the owner on a trail without tools', () => {
   expect(page).toContain('aria-label="Stamping points passed"');
   expect(page).toContain('First steps');
   expect(page).toContain('The end');
+  expect(page).toContain('--trail:#4aa8ff');
+  expect(shown(<TrailView trail={trail} pictures={pictures} bar={null} tools={null} color="#a48bff" />)).toContain('--trail:#a48bff');
   expect(page.replaceAll(/class="[^"]*"/g, '')).not.toMatch(OWNERS);
   const owners = shown(<TrailView trail={trail} pictures={pictures} bar={null} tools={trailTools} />);
   expect(owners).toMatch(/Is this part of it\?.*Edit the outing.*Not part of it/);
