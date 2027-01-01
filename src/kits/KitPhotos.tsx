@@ -25,16 +25,19 @@ export function KitPhotos({ kit, token, onKit, onSessionExpired }: Props) {
   const [uploaded, setUploaded] = useState<number | null>(null);
   /** The last file put into the hub: when only the kit could not be saved, it is not sent again. */
   const last = useRef<{ file: File; photo: KitPhoto } | null>(null);
+  const [isTakenOff, setIsTakenOff] = useState(false);
   useEffect(() => setError(null), [over, setError]);
 
   /** Changes the photos the kit has; once more on the kit as it is now when it was changed elsewhere, as Claude does when it traces the bags. */
-  const change = async (prepare: () => Promise<PhotosChange> | PhotosChange, elsewhere: string): Promise<void> => {
+  const change = async (prepare: () => Promise<PhotosChange> | PhotosChange, elsewhere: string): Promise<boolean> => {
     const from = over;
+    setIsTakenOff(false);
     const answer = await run(async (): Promise<{ userErrors: UserError[] }> => {
       const to = await prepare();
       const save = async (now: WholeKit | null, isLast: boolean): Promise<{ userErrors: UserError[] }> => {
         const photos = now === null ? null : to(now.photos);
         if (now === null || photos === null) return { userErrors: [{ path: null, code: 'ELSEWHERE', message: elsewhere }] };
+        if (photos === now.photos) return { userErrors: [] };
         const { kit: saved, userErrors } = await setKitPhotos(token, now, photos);
         if (saved !== null) onKit(saved);
         if (isLast || !userErrors.some(({ code }) => code === 'KIT_CHANGED')) return { userErrors };
@@ -44,7 +47,9 @@ export function KitPhotos({ kit, token, onKit, onSessionExpired }: Props) {
       };
       return save(kit, false);
     });
-    if (succeeded(answer) && from !== null && isOpen(from)) close();
+    const isDone = succeeded(answer);
+    if (isDone && from !== null && isOpen(from)) close();
+    return isDone;
   };
   const add = async (file: File, title: string | null) => {
     await change(async () => {
@@ -72,6 +77,11 @@ export function KitPhotos({ kit, token, onKit, onSessionExpired }: Props) {
           {kit.photos.length === 0 && <span className="muted">One or two of it all packed.</span>}
         </p>
       )}
+      {isTakenOff && (
+        <p className="ok" role="status">
+          The photo is off the kit.
+        </p>
+      )}
       {over === null && <ErrorNote message={error} />}
       {over?.sheet === 'add' && (
         <Sheet title="Add a photo" onClose={close}>
@@ -85,7 +95,7 @@ export function KitPhotos({ kit, token, onKit, onSessionExpired }: Props) {
             photo={over.photo}
             busy={busy}
             onSave={(title) => void change(() => withTitle(over.photo.fileId, title), gone)}
-            onTakeOff={() => void change(() => withoutPhoto(over.photo.fileId), gone)}
+            onTakeOff={() => void change(() => withoutPhoto(over.photo.fileId), gone).then(setIsTakenOff)}
           />
           <ErrorNote message={error} />
         </Sheet>

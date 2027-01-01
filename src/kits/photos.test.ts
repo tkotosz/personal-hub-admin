@@ -24,10 +24,13 @@ describe('the photos are changed as they are now', () => {
     const traced = { ...right, outlines: [{ bag: 'Roll', path: 'M1 1L9 9Z' }] };
     expect(withTitle('right', 'From the right')([left, traced])).toEqual([left, { ...traced, title: 'From the right' }]);
   });
-  it('takes one off, and changes nothing when it was taken off elsewhere', () => {
+  it('takes one off, and gives one that is gone no title', () => {
     expect(withoutPhoto('left')([left, right])).toEqual([right]);
-    expect(withoutPhoto('left')([right])).toBeNull();
     expect(withTitle('left', null)([])).toBeNull();
+  });
+  it('has nothing to do for one that is off already, as when the answer was lost', () => {
+    const now = [right];
+    expect(withoutPhoto('left')(now)).toBe(now);
   });
 });
 

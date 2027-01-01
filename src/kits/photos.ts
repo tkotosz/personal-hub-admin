@@ -9,7 +9,7 @@ export const MOST_PHOTOS = 2;
 /** Where the inventory looks for a kit's photo in the hub's files. */
 export const photoPath = (kitId: string, name: string): string => `inventory/kits/${kitId}/${cleanName(name)}`;
 
-/** A change of a kit's photos, made on those it has now. Null when it can't be made on them: the kit was changed elsewhere. */
+/** A change of a kit's photos, made on those it has now: the same ones when there is nothing to do. Null when it can't be made on them: the kit was changed elsewhere. */
 export type PhotosChange = (now: KitPhoto[]) => KitPhoto[] | null;
 
 const ifThere = (fileId: string, change: PhotosChange): PhotosChange => (now) => (now.some((photo) => photo.fileId === fileId) ? change(now) : null);
@@ -17,7 +17,8 @@ const ifThere = (fileId: string, change: PhotosChange): PhotosChange => (now) =>
 export const withTitle = (fileId: string, title: string | null): PhotosChange => ifThere(fileId, (now) => now.map((photo) => (photo.fileId === fileId ? { ...photo, title } : photo)));
 /** One that is there already was added before, and only the answer was lost: it gets the title, and is not added twice. */
 export const withPhoto = (photo: KitPhoto): PhotosChange => (now) => withTitle(photo.fileId, photo.title)(now) ?? (now.length < MOST_PHOTOS ? [...now, photo] : null);
-export const withoutPhoto = (fileId: string): PhotosChange => ifThere(fileId, (now) => now.filter((photo) => photo.fileId !== fileId));
+/** One that is off already is as it was asked for, whoever took it off: it may have been this page, and only the answer was lost. */
+export const withoutPhoto = (fileId: string): PhotosChange => (now) => ifThere(fileId, (all) => all.filter((photo) => photo.fileId !== fileId))(now) ?? now;
 
 /** The middle of an outline, in percent of the photo's width and height. */
 export function middleOf(path: string, { width, height }: Pick<KitPhoto, 'width' | 'height'>): [across: number, down: number] {
