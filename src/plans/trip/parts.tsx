@@ -1,21 +1,23 @@
 import type { ReactNode } from 'react';
 import type { PlanBackup, PlanNight, PlanTime } from '../api.ts';
-import { Rich, telAddress } from '../text.tsx';
+import { callable, Rich } from '../text.tsx';
 import { Sign } from './signs.tsx';
 import { clock, doubtText, isRoof, neededText, nightText } from './words.ts';
 
 /** What the page of a plan and that of a day are both made of. */
 
-/** A call to a number; nothing for one that can't be called. */
-export function Call({ phone, label = phone }: { phone: string | null; label?: string | null }) {
-  const address = phone === null ? null : telAddress(phone);
-  if (address === null) return null;
-  return (
-    <a className="plan-call" href={address}>
+/** A call to a number; one that can't be called is there to read. Of two each has its number. */
+export function Call({ phone, label }: { phone: string | null; label?: string }) {
+  if (phone === null) return null;
+  const numbers = callable(phone);
+  if (numbers.length === 0) return <span className="plan-call">{phone}</span>;
+  const links = numbers.map((number) => (
+    <a key={number.address} className="plan-call" href={number.address}>
       <Sign name="phone" />
-      {label}
+      {(numbers.length === 1 ? label : undefined) ?? number.phone}
     </a>
-  );
+  ));
+  return links.length === 1 ? links[0] : <span className="plan-calls">{links}</span>;
 }
 
 export function Fold({ title, about, children }: { title: string; about?: string; children: ReactNode }) {

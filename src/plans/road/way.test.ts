@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PlanLeg } from '../api.ts';
-import { at, route, time, version, withTimes } from './made.ts';
-import { anchorsOf, around, placeAt, restOfWay, timeAt } from './way.ts';
+import { at, route } from './made.ts';
+import { around, placeAt, restOfWay, timeAt } from './way.ts';
 
 describe('the rest of the way', () => {
   it('by bike: the flat, the climbs still ahead and what is unpaved, in steps of 5 minutes', () => {
@@ -27,37 +27,10 @@ describe('the rest of the way', () => {
   });
 });
 
-describe('where one is when', () => {
-  const along = (day: Parameters<typeof anchorsOf>[0]) => anchorsOf(day).anchors.map((anchor) => [anchor.along / 1000, anchor.at]);
-
-  it('takes the times at a kilometer, the start before them and the arrival after them', () => {
-    const day = withTimes([time(at(7), 'Breakfast'), time(at(8), 'Leave the campsite'), time(at(10), 'Mill', { alongMeters: 30_000 }), time(at(12), 'Camping at the Lock'), time(at(20), 'Supper')], { route: route(50) });
-    expect(along(day)).toEqual([[0, at(8)], [30, at(10)], [50, at(12)]]);
-    const { anchors, isGuess } = anchorsOf(day);
-    expect(isGuess).toBe(false);
-    expect([placeAt(anchors, at(6)), placeAt(anchors, at(9)), placeAt(anchors, at(11)), placeAt(anchors, at(23))]).toEqual([0, 15_000, 40_000, 50_000]);
-    expect([timeAt(anchors, 0), timeAt(anchors, 15_000), timeAt(anchors, 50_000)]).toEqual([at(8), at(9), at(12)]);
-  });
-  it('starts when the train arrives, and stays where the boat leaves until it is there', () => {
-    const day = withTimes([time(at(6), 'Train', { kind: 'FIXED', arrivesAt: at(9) }), time(at(11), 'Boat', { kind: 'FIXED', alongMeters: 20_000, arrivesAt: at(12) }), time(at(13), 'At the campsite', { alongMeters: 30_000 })], { route: route(30) });
-    expect(along(day)).toEqual([[0, at(9)], [20, at(11)], [20, at(12)], [30, at(13)]]);
-    expect(placeAt(anchorsOf(day).anchors, at(11, 30))).toBe(20_000);
-  });
-  it('is at the end when the rest of the ride has to be done', () => {
-    const day = withTimes([time(at(8), 'Leave'), time(at(18), 'Train', { kind: 'FIXED', isRestOfRide: true, beThereBy: at(17, 45) })], { route: route(60) });
-    expect(along(day)).toEqual([[0, at(8)], [60, at(17, 45)]]);
-  });
-  it('works out from the pace what the times do not say', () => {
-    expect(along(withTimes([], { route: route(40) }))).toEqual([[0, at(8, 30)], [40, at(10, 25)]]);
-    expect(anchorsOf(withTimes([], { route: route(40) })).isGuess).toBe(true);
-    const noStart = withTimes([time(at(12), 'Over the top', { kind: 'AIM', alongMeters: 20_000 })], { route: route(40), versions: [version('The plan', [time(at(12), 'Over the top', { kind: 'AIM', alongMeters: 20_000 })], { endsThere: false })] });
-    expect(along(noStart)).toEqual([[0, at(11, 5)], [20, at(12)], [40, at(13)]]);
-  });
-  it('nobody has to be at a road when it closes', () => {
-    const day = withTimes([time(at(8), 'Leave'), time(at(9), 'Closes', { kind: 'CLOSES', alongMeters: 10_000 }), time(at(10), 'Mill', { alongMeters: 20_000 })], { route: route(20) });
-    expect(along(day)).toEqual([[0, at(8)], [20, at(10)]]);
-  });
-  it('a day without a way stays where it is', () => expect(along(withTimes([time(at(9), 'Museum')]))).toEqual([[0, at(8, 30)]]));
+it('between two places one is where the time is, and nowhere else', () => {
+  const anchors = [{ along: 0, at: at(8) }, { along: 20_000, at: at(10) }, { along: 20_000, at: at(11) }, { along: 50_000, at: at(12) }];
+  expect([at(6), at(9), at(10, 30), at(11, 30), at(23)].map((minute) => placeAt(anchors, minute))).toEqual([0, 10_000, 20_000, 35_000, 50_000]);
+  expect([0, 10_000, 20_000, 50_000].map((along) => timeAt(anchors, along))).toEqual([at(8), at(9), at(10), at(12)]);
 });
 
 describe('the way around', () => {

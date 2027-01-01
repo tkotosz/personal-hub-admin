@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import type { PlanPointKind, TripPlan } from '../api.ts';
 import { colorOf } from '../color.ts';
 import { Rich } from '../text.tsx';
+import { holidaysOf } from '../year/holidays.ts';
 import { cardOf, type CardAction, type RoadCard } from './card.ts';
 import { choosing, roadDays, type DayChoices, type RoadDay } from './choices.ts';
 import { DrawnLine } from './DrawnLine.tsx';
@@ -64,6 +65,14 @@ function Today({ plan, days, index, minute, zone, choices, choose, now, links }:
   // said when it is not the one of the trip, or not the one of this phone
   const isOtherZone = (day.timeZone !== null && day.timeZone !== plan.timeZone) || clocksIn(zone, now).minute !== ownClock;
   const late = choice.late ?? 0;
+  const isLate = late > 0 && (position.isLate || state.times.some((time) => !time.isPast && (time.isLate || time.unsure !== null || time.isLost)));
+  const start = position.isGuess ? ` and a start at ${clock(position.known.at)}` : '';
+  /** What the kilometer is from. */
+  const from = !position.isSet
+    ? `, by the plan${start}. Slide to where you are`
+    : position.km === position.known.km
+      ? `, as you set it at ${clock(position.known.at)}`
+      : `, reckoned from km ${position.known.km}, where you were at ${clock(position.known.at)}. Slide to where you are`;
 
   const act = (action: Exclude<CardAction, { kind: 'call' }>) => {
     if (action.kind === 'ways') setSheet('ways');
@@ -88,28 +97,34 @@ function Today({ plan, days, index, minute, zone, choices, choose, now, links }:
           {isOtherZone && ` ${zoneText(zone)}`}
         </p>
         <h1>{titleOf(day)}</h1>
-        <p>{[length > 0 && `${count(Math.max(0, length - position.km))} km to go`, sunsetAt !== null && `sunset ${clock(sunsetAt)}`].filter(Boolean).join(' · ')}</p>
+        <p>
+          {[isLate && state.times.length === 0 && `${late} min late`, length > 0 && (position.isUnknown ? `${count(length)} km today` : `${count(Math.max(0, length - position.km))} km to go`), sunsetAt !== null && `sunset ${clock(sunsetAt)}`].filter(Boolean).join(' · ')}
+        </p>
         <NotSettled open={day.open} />
         <Card card={card} act={act} />
         {state.times.length > 0 && (
-          <Section title={<>Times{late > 0 && <span className="late">, {late} min late</span>}</>}>
+          <Section title={<>Times{isLate && <span className="late">, {late} min late</span>}</>}>
             <Times times={state.times} year={day.day.slice(0, 4)} />
             {isOtherZone && <p className="hint">All times are {zoneText(zone)} ({zone}).</p>}
           </Section>
         )}
         {route !== null && length > 0 && (
           <Section title="Ahead of you">
-            {route.line !== '' && <Heights route={route} at={sliding ?? position.km} />}
+            {route.line !== '' && <Heights route={route} at={sliding ?? (position.isUnknown ? null : position.km)} />}
             <label>
               <small>
-                At km <b className="num">{sliding ?? position.km}</b>
-                {position.isSet
-                  ? choice.kmAt !== undefined && `, as you set it at ${clock(choice.kmAt)}`
-                  : `, by the plan${position.isGuess ? ` and a start at ${clock(position.anchors[0].at)}` : ''}. Slide to where you are`}
+                {position.isUnknown && sliding === null ? (
+                  `${position.isSet ? `From km ${position.known.km} at ${clock(position.known.at)}` : `By the plan${start}`} you could be there by now. Slide to where you are`
+                ) : (
+                  <>
+                    At km <b className="num">{sliding ?? position.km}</b>
+                    {from}
+                  </>
+                )}
               </small>
               <Slider max={Math.floor(length)} value={sliding ?? position.km} onSlide={setSliding} onSet={(km) => (setSliding(null), change({ [day.day]: { km, kmAt: minute } }, false))} />
             </label>
-            <Ahead day={day} position={position} choiceAt={choice.kmAt} minute={minute} />
+            <Ahead day={day} position={position} minute={minute} zone={zone} />
           </Section>
         )}
         {day.night !== null && (
@@ -175,12 +190,18 @@ function Today({ plan, days, index, minute, zone, choices, choose, now, links }:
       {sheet === 'call' && (
         <Sheet title="Call" onClose={() => setSheet(null)}>
           <div className="big">
-            {numbersOf(day).map(({ name, phone, address }) => (
-              <a key={address} href={address}>
-                {name}
-                <small className="num">{phone}</small>
-              </a>
-            ))}
+            {numbersOf(day).map(({ name, phone, address }) =>
+              address === null ? (
+                <p key={phone}>
+                  {name}: <span className="num">{phone}</span>
+                </p>
+              ) : (
+                <a key={address} href={address}>
+                  {name}
+                  <small className="num">{phone}</small>
+                </a>
+              ),
+            )}
           </div>
         </Sheet>
       )}
@@ -229,21 +250,21 @@ function Slider({ max, value, onSlide, onSet }: { max: number; value: number; on
 }
 
 /** The next water, food, swim and campsite, and on foot the next shelter, with whether it is open when one gets there. */
-function Ahead({ day, position, choiceAt, minute }: { day: RoadDay; position: Position; choiceAt: number | undefined; minute: number }) {
+function Ahead({ day, position, minute, zone }: { day: RoadDay; position: Position; minute: number; zone: string }) {
   const points = day.route?.points ?? [];
   const here = position.km * 1000;
-  // ahead of the plan, or behind it, since the kilometer was set
-  const shift = position.isSet && choiceAt !== undefined ? choiceAt - timeAt(position.anchors, here) : 0;
   const week = (new Date(`${day.day}T00:00Z`).getUTCDay() + 6) % 7;
   const next = (day.kind === 'HIKE' ? AHEAD_ON_FOOT : AHEAD).flatMap((kind) => points.find((point) => point.kind === kind && point.alongMeters > here + TOO_NEAR && (point.offMeters ?? 0) < TOO_FAR_OFF) ?? []).sort((a, b) => a.alongMeters - b.alongMeters);
   const has = (kinds: string[]) => points.some((point) => kinds.includes(point.kind));
+  // the clocks do not tell the country: trips to its neighbors keep this zone, too
+  const isPerhapsHoliday = zone === 'Europe/Budapest' && holidaysOf(Number(day.day.slice(0, 4))).has(day.day);
   const none = [!has(['WATER']) && 'water', !has(HAVE_HOURS) && 'food'].filter(Boolean);
   return (
     <>
       {next.length > 0 && (
         <ul className="ahead" aria-label="Ahead of you">
           {next.map((point) => {
-            const hours = openAt(point.opening, week, Math.max(minute, Math.round(timeAt(position.anchors, point.alongMeters) + shift)));
+            const hours = openAt(point.opening, week, Math.max(minute, Math.round(timeAt(position.anchors, point.alongMeters))), isPerhapsHoliday);
             return (
               <li key={`${point.kind} ${point.alongMeters}`}>
                 <Sign of={POINTS[point.kind].sign} />
@@ -255,19 +276,20 @@ function Ahead({ day, position, choiceAt, minute }: { day: RoadDay; position: Po
                     {hours !== null ? (
                       <>
                         {' · '}
-                        <span className={hours.isOpen ? 'open' : 'shut'}>{hours.text}</span>
+                        <span className={hours.isOpen === null ? undefined : hours.isOpen ? 'open' : 'shut'}>{hours.text}</span>
                       </>
                     ) : (
                       HAVE_HOURS.includes(point.kind) && ' · hours not known'
                     )}
                   </small>
                 </span>
-                <span className="far num">{point.alongMeters - here < 500 ? '<1' : count((point.alongMeters - here) / 1000)} km</span>
+                {!position.isUnknown && <span className="far num">{point.alongMeters - here < 500 ? '<1' : count((point.alongMeters - here) / 1000)} km</span>}
               </li>
             );
           })}
         </ul>
       )}
+      {isPerhapsHoliday && next.some(({ kind }) => HAVE_HOURS.includes(kind)) && <p className="hint">It is a public holiday in Hungary: shops may be closed there.</p>}
       {none.length > 0 && <p className="hint">No {none.join(' or ')} in this plan yet: ask Claude to add the places along the line.</p>}
     </>
   );
@@ -309,7 +331,7 @@ function Ways({ day, minute, links, onTake }: { day: RoadDay; minute: number; li
             <Backup backup={backup} />
           )}
           <p>
-            {backup.note !== null && <Rich text={backup.note} />} {backup.tooLate !== null && (way === null || way.arrivesAt === null || way.arrivesAt > LATE_ARRIVAL) && <b>{backup.tooLate}</b>}
+            {backup.note !== null && <Rich text={backup.note} />} {backup.tooLate !== null && (way === null || way.arrivesAt === null || way.arrivesAt > LATE_ARRIVAL) && <b><Rich text={backup.tooLate} /></b>}
           </p>
         </>
       )}

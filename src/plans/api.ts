@@ -270,9 +270,21 @@ export async function loadTripYear(token: string, year: number): Promise<TripYea
   return (await graphql<{ tripYear: TripYear }>(token, `query TripYear($year: Int!) { tripYear(year: $year) { year daysOffAllowance trips { ${YEAR_TRIP} } } }`, { year })).tripYear;
 }
 
+const rising = (of: PlanRoute | null): PlanRoute | null => of && { ...of, points: of.points.toSorted((a, b) => a.alongMeters - b.alongMeters) };
+/** The hub keeps points and departures as they were given, so one added later stands at the end: here they come by kilometer and by time. */
+const inOrder = (plan: TripPlan): TripPlan => ({
+  ...plan,
+  days: plan.days.map((day) => ({
+    ...day, route: rising(day.route), versions: day.versions.map((version) => ({ ...version, route: rising(version.route) })), otherWays: day.otherWays.map((way) => ({ ...way, route: rising(way.route)! })),
+    backup: day.backup && { ...day.backup, legs: day.backup.legs.map((leg) => ({ ...leg, departures: leg.departures.toSorted((a, b) => a - b) })) },
+  })),
+});
+const answerInOrder = ({ plan, userErrors }: PlanAnswer<TripPlan>): PlanAnswer<TripPlan> => ({ plan: plan && inOrder(plan), userErrors });
+
 /** Null when there is no such trip. Without the pictures of its sights, which are most of a long plan: several megabytes. */
 export async function loadTripPlan(token: string, id: string): Promise<TripPlan | null> {
-  return (await graphql<{ tripPlan: TripPlan | null }>(token, `query TripPlan($id: ID!) { tripPlan(id: $id) { ${PLAN} } }`, { id })).tripPlan;
+  const { tripPlan } = await graphql<{ tripPlan: TripPlan | null }>(token, `query TripPlan($id: ID!) { tripPlan(id: $id) { ${PLAN} } }`, { id });
+  return tripPlan && inOrder(tripPlan);
 }
 
 /** The sights of each day, only with what shows which picture is whose. */
@@ -297,16 +309,17 @@ async function change<T>(token: string, field: string, input: object, asks: stri
 export const changeTripPlan = (token: string, tripId: string, changes: TripPlanChanges) => change<Pick<TripPlan, 'head'>>(token, 'changeTripPlan', { tripId, ...changes }, `head { ${HEAD} }`);
 
 /** `version` is the one of the day that was read: the code CHANGED says that it is another one by now. */
-export const saveTripPlanDay = (token: string, tripId: string, { number, version }: Pick<PlanDay, 'number' | 'version'>, day: PlanDayInput) =>
-  change<TripPlan>(token, 'saveTripPlanDay', { tripId, number, version, day }, PLAN);
+export const saveTripPlanDay = async (token: string, tripId: string, { number, version }: Pick<PlanDay, 'number' | 'version'>, day: PlanDayInput) =>
+  answerInOrder(await change<TripPlan>(token, 'saveTripPlanDay', { tripId, number, version, day }, PLAN));
 
 /** Gives a day, or the one of its `versions` at this place, the way in a GPX file of the hub. */
-export const drawTripPlanDay = (token: string, tripId: string, number: number, version: number | null, fileId: string) => change<TripPlan>(token, 'drawTripPlanDay', { tripId, number, version, fileId }, PLAN);
+export const drawTripPlanDay = async (token: string, tripId: string, number: number, version: number | null, fileId: string) =>
+  answerInOrder(await change<TripPlan>(token, 'drawTripPlanDay', { tripId, number, version, fileId }, PLAN));
 
 /** What goes with it is chosen on other days, too, so the whole plan comes back. */
 export async function choosePlanVersion(token: string, tripId: string, number: number, version: number): Promise<PlanAnswer<TripPlan>> {
   const query = `mutation ChoosePlanVersion($tripId: ID!, $number: Int!, $version: Int!) { choosePlanVersion(tripId: $tripId, number: $number, version: $version) { plan { ${PLAN} } ${ERRORS} } }`;
-  return (await graphql<{ choosePlanVersion: PlanAnswer<TripPlan> }>(token, query, { tripId, number, version })).choosePlanVersion;
+  return answerInOrder((await graphql<{ choosePlanVersion: PlanAnswer<TripPlan> }>(token, query, { tripId, number, version })).choosePlanVersion);
 }
 
 export async function tickTripTodo(token: string, tripId: string, todoId: string, isDone: boolean): Promise<PlanAnswer<{ head: Pick<TripPlanHead, 'todos'> }>> {

@@ -68,9 +68,11 @@
 .plan-todos b { display: block; font-weight: 550; line-height: 1.35; }
 .plan-todos p { color: var(--soft); font-size: 14.5px; line-height: 1.4; }
 .plan-todos .hard { color: var(--not-sure); }
-.plan-todos .plan-call { grid-column: 2; justify-self: start; margin-top: 6px; }
+.plan-todos :is(.plan-call, .plan-calls) { grid-column: 2; justify-self: start; margin-top: 6px; }
 .plan .plan-call { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 5px 10px; border-radius: 9px; background: var(--card2); font-size: 14.5px; white-space: nowrap; text-decoration: none; font-variant-numeric: tabular-nums; }
+.plan-calls { display: inline-flex; flex-direction: column; gap: 6px; }
 .plan-call svg { width: 15px; height: 15px; }
+.plan span.plan-call { padding: 0; background: none; }
 .plan-plain li { padding: 9px 0; border-top: 1px solid var(--line); }
 .plan-plain li:first-child { border: 0; padding-top: 0; }
 .plan-plain :is(small, button) { display: block; }
@@ -205,4 +207,4 @@
 .plan.wide .plan-notes { grid-template-columns: 1fr 1fr; gap: 20px 30px; }
 .plan.wide .plan-sights { gap: 22px 16px; }
 .plan.wide .plan-todos li { grid-template-columns: 22px minmax(0, 1fr) auto; }
-.plan.wide .plan-todos .plan-call { grid-column: 3; margin-top: 0; }
+.plan.wide .plan-todos :is(.plan-call, .plan-calls) { grid-column: 3; margin-top: 0; }

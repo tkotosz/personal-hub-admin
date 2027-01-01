@@ -115,12 +115,12 @@ describe('a train at the end of the ride', () => {
     expect(road(ride, at(15)).card.lines[1]).toMatch(/if you are at the kilometer below\.$/);
   });
   it('is missed when one is too far from it', () => {
-    const late = road(ride, at(15, 51), { km: 40, kmAt: at(15, 30) });
+    const late = road(ride, at(15, 51), { km: 40, kmAt: at(15, 51) });
     expect([late.card.isBad, late.card.lines, late.buttons]).toEqual([true, ['40 km to go, about 1 h 55: you had to leave here by 15:50, to be there by 17:45.', 'One more at 20:00.'], []]);
   });
   it('but a kilometer set long ago says nothing of that: it asks where one is', () => {
-    const { card } = road(ride, at(16, 1), { km: 40, kmAt: at(15, 30) });
-    expect([card.isBad, card.lines[1]]).toEqual([false, '40 km to go, about 1 h 55 from the kilometer below, and the latest time to leave there was **15:50**. Slide to where you are.']);
+    const { card } = road(ride, at(16, 30), { km: 30, kmAt: at(15, 55) });
+    expect([card.isBad, card.lines[1]]).toEqual([false, '34 km to go, about 1 h 40 from the kilometer below, and the latest time to leave there was **16:05**. Slide to where you are.']);
   });
 });
 
@@ -143,7 +143,25 @@ describe('a day without fixed times', () => {
   it('and when one is there', () => {
     expect(road(day(1, { route: route(80) }), at(19), { km: 80, kmAt: at(19) }, day(2, { brief: 'The early boat' })).card).toMatchObject({ big: null, what: 'You are there. Nothing else today.', lines: ['Tomorrow: The early boat'] });
     expect(road(planned([time(at(8), 'Leave'), time(at(12), 'At the campsite')], { route: route(40) }), at(13)).card.what).toBe('You are there. Nothing else today.');
+    // the kilometer that was set counts more than the clock
+    expect(road(planned([time(at(8), 'Leave'), time(at(12), 'At the campsite')], { route: route(40) }), at(13), { km: 15, kmAt: at(13) }).card).toMatchObject({ label: 'To go', big: '25 km' });
     expect([road(day(1, { kind: 'REST' }), at(9)).card.what, road(day(1), at(9)).card.what]).toEqual(['Nothing fixed today.', 'Nothing fixed today.']);
+  });
+  it('but never by a guess: then it asks where one is, and the whole way is ahead', () => {
+    const { card, position } = road(day(1, { route: route(80), night }), at(14));
+    expect([card.what, card.big, card.lines]).toEqual(['By now you could be there', null, ['Are you? Slide to where you are, below. The whole way is 80 km, about 3 h 50 of riding.', 'Tonight: Camping at the Lock']]);
+    expect(position).toMatchObject({ km: 0, isUnknown: true });
+    // a time to leave says nothing of when one arrives
+    expect(road(planned([time(at(8), 'Leave')], { route: route(80) }), at(14)).card.what).toBe('By now you could be there');
+    expect(road(planned([time(at(6), 'Train', { kind: 'FIXED', arrivesAt: at(11) })], { route: route(80) }), at(11, 10)).card.big).toBe('77 km');
+  });
+  it('a day of travel tells of its way while it is surely ahead', () => {
+    const travel = planned([time(at(6), 'Train', { kind: 'FIXED', arrivesAt: at(11) })], { kind: 'TRAVEL', route: route(20) });
+    expect([road(travel, at(11, 1)).card.big, road(travel, at(20)).card.what]).toEqual(['20 km', 'By now you could be there']);
+  });
+  it('a delay moves the start that is guessed', () => {
+    const ride = day(1, { route: route(80) });
+    expect([road(ride, at(10)).position.km, road(ride, at(10), { late: 60, lateAt: at(10) }).position.km]).toEqual([31, 10]);
   });
 });
 

@@ -1,6 +1,6 @@
 // The page for the road and the file to take along: today of The Lantern Coast, 6 May 2027 in the mock, and its other days.
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -131,6 +131,40 @@ test('today on the road: a road the tide closes, after midnight, and a day by ot
   await page.reload();
   await page.getByText('Sunday 9 May, 8:00 London time').waitFor();
   assert.match((await lines(page))[0], /^Leave by 8:15, at the latest 8:31\. In 15 minutes\.$/);
+});
+
+test('today on the road: what was changed meanwhile is there when the page is seen again, and the old plan stays when that fails', async (t) => {
+  const page = await onTheRoad(t, '2027-05-06T05:10Z');
+  const back = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  let [asked, isDown] = [0, false];
+  await page.route('**/graphql**', async (route) => {
+    if (!route.request().postData().includes('query TripPlan(')) return route.fallback();
+    asked++;
+    if (isDown) return route.fulfill({ json: { errors: [{ message: 'The trips can not be reached.' }] } });
+    const answer = await route.fetch();
+    return route.fulfill({ response: answer, body: (await answer.text()).replaceAll('Over Fog Pass to the island', 'Around Fog Pass to the island') });
+  });
+  await back();
+  await page.getByRole('heading', { name: 'Around Fog Pass to the island' }).waitFor();
+  isDown = true;
+  const failed = page.waitForResponse('**/graphql**');
+  await back();
+  await (await failed).finished();
+  await page.getByRole('heading', { name: 'Around Fog Pass to the island' }).waitFor();
+  assert.equal(asked, 2);
+});
+
+test('the file to take along has the plan as it is by now, not as it was when the page was opened', async (t) => {
+  const page = await openApp(t, { path: TODAY });
+  await page.getByRole('button', { name: 'Take it along' }).waitFor();
+  await page.route('**/graphql**', async (route) => {
+    if (!route.request().postData().includes('query TripPlan(')) return route.fallback();
+    const answer = await route.fetch();
+    return route.fulfill({ response: answer, body: (await answer.text()).replaceAll('Over Fog Pass to the island', 'Around Fog Pass to the island') });
+  });
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Take it along' }).click()]);
+  const text = await readFile(await download.path(), 'utf8');
+  assert.deepEqual([text.includes('Around Fog Pass to the island'), text.includes('Over Fog Pass to the island')], [true, false]);
 });
 
 test('today on the road: the links stay in the app, whose own look comes back', async (t) => {

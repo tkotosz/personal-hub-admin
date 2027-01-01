@@ -1,8 +1,7 @@
 import type { PlanBackup, PlanDayKind, PlanRoute } from '../api.ts';
-import type { RoadDay } from './choices.ts';
 import { clock } from './words.ts';
 
-/** How long the rest of a way takes, where one is by the plan, and the way around. */
+/** How long the rest of a way takes, where one is between two places, and the way around. */
 
 /** Meters climbed from a place to the end, as the heights say; less than 5 meters are no climb. */
 function climbFrom({ alongMeters, heights }: PlanRoute, from: number): number {
@@ -35,43 +34,6 @@ export function restOfWay(kind: PlanDayKind, route: PlanRoute, from: number): nu
 
 /** Places on the way with their minutes, both rising: where one is when. */
 export type Anchor = { along: number; at: number };
-/** When a day without any time is taken to start. */
-const USUAL_START = 510;
-const ARRIVAL = /\b(camp|hut\b|hotel|hostel|room|home)/i;
-
-/**
- * Where one is when, by the times of the day: those at a kilometer, the start before them and the arrival after them. What is not
- * in the times is worked out from the pace. `isGuess`: no time says when the day starts.
- */
-export function anchorsOf(day: Pick<RoadDay, 'kind' | 'route' | 'times' | 'endsThere'>): { anchors: Anchor[]; isGuess: boolean } {
-  const { kind, route, times, endsThere } = day;
-  if (route === null) return { anchors: [{ along: 0, at: USUAL_START }], isGuess: true };
-  const pace = (from: number, to: number) => restOfWay(kind, route, from) - restOfWay(kind, route, to);
-  const anchors: Anchor[] = [];
-  let [first, last] = [times.length, -1];
-  times.forEach((time, i) => {
-    const along = time.isRestOfRide ? route.distanceMeters : time.alongMeters;
-    // nobody has to be at a road when it closes
-    if (along === null || time.kind === 'CLOSES') return;
-    anchors.push({ along, at: time.isRestOfRide ? (time.beThereBy ?? time.at) : time.at });
-    if (time.arrivesAt !== null && !time.isRestOfRide) anchors.push({ along, at: time.arrivesAt });
-    [first, last] = [Math.min(first, i), i];
-  });
-  const isGuess = times.length === 0;
-  if (anchors.length === 0 || anchors[0].along > 0) {
-    const isPlace = (time: RoadDay['times'][number]) => time.kind === 'MOVING' || time.kind === 'FIXED';
-    const before = anchors.length === 0 ? times.find(isPlace) : times.slice(0, first).findLast(isPlace);
-    const start = before === undefined ? (anchors.length === 0 ? USUAL_START : anchors[0].at - pace(0, anchors[0].along)) : anchors.length === 0 ? before.at : (before.arrivesAt ?? before.at);
-    anchors.unshift({ along: 0, at: start });
-  }
-  const end = anchors.at(-1)!;
-  if (route.distanceMeters > end.along + 500) {
-    const after = times.slice(last + 1).filter((time) => time.at > end.at);
-    const arrival = endsThere ? (after.find((time) => ARRIVAL.test(time.what) && !/^leave/i.test(time.what)) ?? after.at(-1)) : undefined;
-    anchors.push({ along: route.distanceMeters, at: arrival?.at ?? end.at + pace(end.along, route.distanceMeters) });
-  }
-  return { anchors, isGuess };
-}
 
 function between(anchors: Anchor[], value: number, by: 'along' | 'at', wanted: 'along' | 'at'): number {
   if (value <= anchors[0][by]) return anchors[0][wanted];
