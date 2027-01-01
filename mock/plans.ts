@@ -21,7 +21,7 @@ const at = (hour: number, minute = 0) => hour * 60 + minute;
 // ---- what is left out is null ----
 
 const NO_HEAD: Head = {
-  summary: null, color: null, sleep: null, people: null, areDatesSettled: true, daysOff: [], areDaysOffApproved: false, daysOffNote: null, workDays: [], todos: [], open: [], tickets: [], pack: [],
+  summary: null, color: null, sleep: null, people: null, areDatesSettled: true, otherDates: [], daysOff: [], areDaysOffApproved: false, daysOffNote: null, workDays: [], todos: [], open: [], tickets: [], pack: [],
   weather: [], log: [], ideaIds: [], trail: null, leftBehind: [], isOnSite: false,
 };
 const NO_DAY: Day = {
@@ -257,7 +257,7 @@ const PLANS: Record<string, Plan> = {
       7: { ...NO_DAY, version: 1, kind: 'WORK', title: 'Work from Fernhollow' },
     },
   },
-  marmalade: { head: { ...NO_HEAD, summary: 'Seven mills, if the autumn is dry.', areDatesSettled: false, daysOff: [1, 4], todos: [todo('marmalade-dates', 'Decide on the weekend', { due: '2027-08-31' })], ideaIds: ['mills'] }, days: {} },
+  marmalade: { head: { ...NO_HEAD, summary: 'Seven mills, if the autumn is dry.', areDatesSettled: false, otherDates: [{ from: '2027-10-22', to: '2027-10-25', note: 'Two weeks later, when it rains.' }], daysOff: [1, 4], todos: [todo('marmalade-dates', 'Decide on the weekend', { due: '2027-08-31' })], ideaIds: ['mills'] }, days: {} },
   fog: { head: { ...NO_HEAD, summary: 'Two huts, a stove and no plans.', color: '#c5a8ff', sleep: 'Rooms', people: 'With Robin and Alex', daysOff: [1, 2, 3], log: [{ day: '2027-01-02', text: 'The dates.' }] }, days: { 3: { ...NO_DAY, version: 1, kind: 'HIKE', title: 'Up Kettle Hill for the last light', open: ['Is there snow?'] } } },
 };
 const ALLOWANCES: Record<number, number> = { 2027: 25 };

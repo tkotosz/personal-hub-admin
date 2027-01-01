@@ -7673,6 +7673,10 @@ type TripPlanHead {
   """
   areDatesSettled: Boolean!
   """
+  Other days it could be on.
+  """
+  otherDates: [PlanPeriod!]!
+  """
   Numbers of the days of the trip that need a day off work.
   """
   daysOff: [Int!]!
@@ -7716,6 +7720,15 @@ type TripPlanHead {
   Whether its name, sentence, month and length are on the owner's site.
   """
   isOnSite: Boolean!
+}
+
+"""
+Such as two weeks later if the weather is bad.
+"""
+type PlanPeriod {
+  from: String!
+  to: String!
+  note: String
 }
 
 type PlanTodo {
@@ -8119,6 +8132,7 @@ input ChangeTripPlanInput {
   sleep: String
   people: String
   areDatesSettled: Boolean
+  otherDates: [PlanPeriodInput!]
   daysOff: [Int!]
   areDaysOffApproved: Boolean
   daysOffNote: String
@@ -8136,6 +8150,12 @@ input ChangeTripPlanInput {
   trailId: ID
   leftBehind: [String!]
   isOnSite: Boolean
+}
+
+input PlanPeriodInput {
+  from: String!
+  to: String!
+  note: String
 }
 
 input PlanTodoInput {

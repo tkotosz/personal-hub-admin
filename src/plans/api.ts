@@ -17,6 +17,8 @@ export type PlanTicket = { what: string; note: string | null; state: string | nu
 export type PlanWeather = { place: string; heightMeters: number | null; dayAndNight: string | null; coldestNight: string | null; dryDays: string | null };
 export type PlanLogEntry = { day: string; text: string };
 export type PlanTrail = { id: string; name: string };
+/** Other days it could be on, such as two weeks later if the weather is bad. */
+export type PlanPeriod = { from: string; to: string; note: string | null };
 export type PlanIdea = Pick<Spot, 'id' | 'name' | 'kind'>;
 
 /** What was planned for the trip as a whole. */
@@ -30,6 +32,7 @@ export type TripPlanHead = {
   people: string | null;
   /** False while the dates are only a possibility. */
   areDatesSettled: boolean;
+  otherDates: PlanPeriod[];
   /** Numbers of the days that need a day off work. */
   daysOff: number[];
   areDaysOffApproved: boolean;
@@ -236,7 +239,7 @@ export type PlanDayInput = Omit<PlanDay, 'number' | 'day' | 'version' | 'route' 
 export type PlanAnswer<T> = { plan: T | null; userErrors: UserError[] };
 
 const TODO = 'id what note due dueText isHard phone isDone';
-const HEAD = `summary color sleep people areDatesSettled daysOff areDaysOffApproved daysOffNote workDays pack leftBehind isOnSite
+const HEAD = `summary color sleep people areDatesSettled daysOff areDaysOffApproved daysOffNote workDays pack leftBehind isOnSite otherDates { from to note }
   todos { ${TODO} } open { what note } tickets { what note state }
   weather { place heightMeters dayAndNight coldestNight dryDays } log { day text } ideas { id name kind } trail { id name }`;
 const YEAR_TRIP = `id name from to state rideDayCount distanceMeters climbMeters outline plan { ${HEAD} }`;
