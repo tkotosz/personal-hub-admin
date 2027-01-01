@@ -11,7 +11,7 @@ knows nothing of where it comes from. React components and styles, no dependency
 | `…/map` | What the map is given (`OnMap` and its types), where someone was (`beenAreas`, `areasByZoom`), shapes, polylines with 5 or 4 decimals (`decoded`, `decoded4`), `setMapWorker` |
 | `…/engine` | The map itself: `showHubMap`, and `mapOf` for other maps. It brings MapLibre along (1 MB), so import it only with `import()` |
 | `…/words` | Days, numbers, sports and weather in words, and what a list of adventures says: pure functions |
-| `…/ui` | Parts for the pages around the views: pictures, icons, a box for a map, `useOver` |
+| `…/ui` | Parts for the pages around the views: pictures, icons, a box for a map, `useOver`, `useIsWide` |
 | `…/tokens.css`, `…/styles.css` | The colors; everything else. An app loads the tokens, its own styles, then `styles.css` |
 
 ## Using it
@@ -38,6 +38,8 @@ const pictures = { small: (photo) => photo.picture.small, large: (photo) => phot
 - **`tools`** is what only the owner has: the buttons in a photo, and slots for what stands below a day or an outing. With null there
   is no button, form, link or word of theirs, and a trail's stamps are stamping points passed. With tools the app styles `.btn` and
   `.error` itself.
+- **`planned`** of a `TripView`: encoded lines of the ways that were planned, drawn pale and dashed under the routes, with a button that hides them.
+  Nothing else of a plan is known here, and a page for others leaves it out.
 - **`color`** of a `TrailView`: its color where the app shows the trail elsewhere, too, as on a map of all. Without it, trails on foot
   have one and trails by bike another.
 - The photos over the page add a step to the browser's history, so Back closes them (`useOver`).

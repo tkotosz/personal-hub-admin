@@ -13,6 +13,8 @@ export type TripOnMap = {
   show: (day: number | null) => void;
   /** The day the mouse is on, here or elsewhere on the page: its route stands out. */
   point: (day: number | null) => void;
+  /** Other lines that were planned. */
+  planned: (lines: Coordinate[][]) => void;
   photosShown: (shown: boolean) => void;
   remove: () => void;
 };
@@ -22,6 +24,8 @@ type TripTaps = { onDay: (day: number | null) => void; onPoint: (day: number | n
 type Start = {
   days: DayOnMap[];
   day: number | null;
+  /** What was planned: to be seen under the routes, and nothing to tap. */
+  planned: Coordinate[][];
   withPhotos: boolean;
   /** What lies over the map, so the routes stay clear of it. */
   padding: PaddingOptions;
@@ -36,13 +40,15 @@ const routeData = (days: DayOnMap[]) => ({
   features: days.filter((d) => d.lines.length > 0).map((d) => ({ type: 'Feature' as const, properties: { day: d.number, color: dayColor(d.number) }, geometry: { type: 'MultiLineString' as const, coordinates: d.lines } })),
 });
 
+const plannedData = (lines: Coordinate[][]) => ({ type: 'Feature' as const, properties: {}, geometry: { type: 'MultiLineString' as const, coordinates: lines.filter((line) => line.length > 1) } });
+
 /**
  * Draws a trip: every day's route, the days' numbers where they start, the summits reached for the first time, and the photos
  * where they were taken. `onDay`: a tap on a route or a number, null on none of them; `onPoint`: the same for the mouse on its
  * way; `onPhotos`: a tap on a photo or a group of them, with their ids.
  */
 export function showTrip(container: HTMLElement, start: Start, { onDay, onPoint, onPhotos }: TripTaps, onFailed: () => void): TripOnMap {
-  let { days, day, withPhotos } = start;
+  let { days, day, planned, withPhotos } = start;
   let pointed: number | null = null;
   let pins: Marker[] = [];
   let fixed: Marker[] = [];
@@ -56,7 +62,7 @@ export function showTrip(container: HTMLElement, start: Start, { onDay, onPoint,
     return own.length > 0 ? own : days.flatMap(placesOf);
   };
   const map = mapOf(container, around(), onFailed, { fillsPage: true, fit });
-  if (map === null) return { draw: () => {}, show: () => {}, point: () => {}, photosShown: () => {}, remove: () => {} };
+  if (map === null) return { draw: () => {}, show: () => {}, point: () => {}, planned: () => {}, photosShown: () => {}, remove: () => {} };
   map.touchZoomRotate.disableRotation();
   map.dragRotate.disable();
 
@@ -120,6 +126,8 @@ export function showTrip(container: HTMLElement, start: Start, { onDay, onPoint,
     container.querySelector('.maplibregl-compact-show')?.classList.remove('maplibregl-compact-show');
     lighten(map);
     map.addSource('trip', { type: 'geojson', data: routeData(days) });
+    map.addSource('planned', { type: 'geojson', data: plannedData(planned) });
+    map.addLayer({ id: 'planned', type: 'line', source: 'planned', paint: { 'line-color': '#dfe3ea', 'line-width': 2.5, 'line-opacity': 0.75, 'line-dasharray': [1.2, 1.8] } });
     const line = { type: 'line' as const, source: 'trip', layout: { 'line-join': 'round' as const, 'line-cap': 'round' as const } };
     map.addLayer({ ...line, id: 'trip-edge', paint: { 'line-color': '#0b0c0e', 'line-width': 7, 'line-opacity': 0.7 } });
     map.addLayer({ ...line, id: 'trip', paint: { 'line-color': ['get', 'color'], 'line-width': 3.5 } });
@@ -179,6 +187,10 @@ export function showTrip(container: HTMLElement, start: Start, { onDay, onPoint,
     point: (next) => {
       pointed = next;
       paint();
+    },
+    planned: (next) => {
+      planned = next;
+      map.getSource<GeoJSONSource>('planned')?.setData(plannedData(planned));
     },
     photosShown: (next) => {
       withPhotos = next;

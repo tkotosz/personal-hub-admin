@@ -26,13 +26,17 @@ type Props<T extends TripShown> = {
   tools: TripTools<T> | null;
   /** Below the credits. */
   foot?: ReactNode;
+  /** Encoded lines of the ways that were planned: under the routes, pale and dashed, with a button that hides them. Keep the list: another one is drawn again. */
+  planned?: string[];
 };
+
+const NOTHING: string[] = [];
 
 /**
  * A trip on one page. On a phone the map stays on top and follows the day that is read; on wide screens the days are on the left
  * and the map on the right. Everything it shows is in `trip` and `pictures`.
  */
-export function TripView<T extends TripShown>({ trip, pictures, bar, tools, foot }: Props<T>) {
+export function TripView<T extends TripShown>({ trip, pictures, bar, tools, foot, planned }: Props<T>) {
   const isWide = useIsWide();
   const [day, setDay] = useState<number | null>(null);
   /** The day the mouse is on, on the map or on the heights. */
@@ -43,7 +47,7 @@ export function TripView<T extends TripShown>({ trip, pictures, bar, tools, foot
   const lineAt = useCallback(() => (stuck.current === null ? innerHeight * 0.35 : stuck.current.offsetHeight + 90), []);
   const goTo = useReading(page, lineAt, setDay);
 
-  const map = <TripMap trip={trip} pictures={pictures} day={day} pointed={pointed} isWide={isWide} onDay={goTo} onWhole={() => goTo(null)} onPoint={setPointed} onPhotos={(ids) => view({ ids, first: ids[0] })} />;
+  const map = <TripMap trip={trip} pictures={pictures} planned={planned ?? NOTHING} day={day} pointed={pointed} isWide={isWide} onDay={goTo} onWhole={() => goTo(null)} onPoint={setPointed} onPhotos={(ids) => view({ ids, first: ids[0] })} />;
   const ribbon = <Ribbon days={trip.days} day={day} pointed={pointed} onDay={goTo} onPoint={setPointed} />;
   const heading = (
     <div className="trip-heading">
