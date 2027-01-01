@@ -1,11 +1,13 @@
 import { keyDirections, SwipeCard, useSwipeKeys, type Direction, type SwipeCardHandle } from '@tkotosz/deck-kit';
 import { clock, count } from '@tkotosz/adventure-kit/words';
+import { useOver } from '@tkotosz/adventure-kit/ui';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { Photo } from '../photos/api.ts';
 import { loadOriginal } from '../photos/original.ts';
 import { useNearPhotos } from '../photos/useNearPhotos.ts';
+import { PhotoCloseUp } from './PhotoCloseUp.tsx';
 import { comingOf, decided, hasRoom, MOST, pileOf, sortingOf, topOf, undone, type Choice, type Pile, type Said } from './sorting.ts';
 import './deck.css';
 
@@ -13,12 +15,22 @@ import './deck.css';
 const AHEAD = 4;
 /** A little longer than a card takes to leave, in milliseconds. */
 const LEAVES = 300;
-const CHOICES: Partial<Record<Direction, Choice>> = { left: 'no', right: 'yes', up: 'maybe' };
+/** A card told to go is seen to move after this, in milliseconds. */
+const STARTS = 50;
+/** Up is no choice: it shows the photo large. */
+const CHOICES: Partial<Record<Direction, Choice>> = { left: 'no', right: 'yes', down: 'maybe' };
 const ICONS = { left: ArrowLeft, up: ArrowUp, down: ArrowDown, right: ArrowRight };
 const WORDS = {
   rest: { left: 'Nope', right: 'Add' },
   chosen: { left: 'Take out', right: 'Keep' },
 };
+/** What is said after a choice. */
+const DONE: Record<Pile, Record<Choice, string>> = {
+  rest: { yes: 'Added', no: 'Passed over', maybe: 'Comes again at the end' },
+  chosen: { yes: 'Kept', no: 'Taken out', maybe: 'Comes again at the end' },
+};
+/** How long it stays, in milliseconds: as in the mail deck. */
+const SAID_FOR = 5000;
 
 type Props = {
   /** What the photos are of: `day 3`. */
@@ -41,8 +53,9 @@ type Props = {
 };
 
 /**
- * The photos of a day one after the other, each as large as the screen: to the right it goes on the page, to the left it doesn't, up it
- * comes again at the end, down takes the last choice back.
+ * The photos of a day one after the other, each as large as the screen: to the right it goes on the page, to the left it doesn't, down it
+ * comes again at the end, up it is there to look at closely. After a choice there is an Undo for a moment, and
+ * Ctrl+Z or Backspace always.
  */
 export function PhotoDeck({ name, pile, photos, timeZone, said, onSay, problem, onReview, next, token, onClose }: Props) {
   const [sorting, setSorting] = useState(() => sortingOf(pileOf(pile, photos, said)));
@@ -72,18 +85,66 @@ export function PhotoDeck({ name, pile, photos, timeZone, said, onSay, problem, 
     };
   }, []);
   useSwipeKeys(card, top !== null, keyDirections);
+  // over the deck, so Back leads to it again
+  const [closeUp, look, endLook] = useOver<string>();
+  /** The card is put back after it went up. */
+  const [returns, setReturns] = useState(0);
+  /** The choice just made, with its Undo. */
+  const [done, setDone] = useState<{ choice: Choice; step: number } | null>(null);
+  useEffect(() => {
+    if (done === null) return;
+    const timer = setTimeout(() => setDone(null), SAID_FOR);
+    return () => clearTimeout(timer);
+  }, [done]);
 
   const undo = () => {
     const back = undone(sorting);
     if (back === null) return;
     setSorting(back.sorting);
+    setDone(null);
     onSay(back.said, back.sorting.before.length > 0);
   };
+  const undoing = useRef(undo);
+  undoing.current = undo;
+  /** After the choice of a card on its way out is told. */
+  const onceTold = (then: () => void) => void setTimeout(() => (isLeaving() ? setTimeout(then, LEAVES) : then()), STARTS);
+  const undoSoon = () => onceTold(() => undoing.current());
+  /** The button is tapped again while it waits: still one choice. */
+  const isWaiting = useRef(false);
+  const undoOnce = () => {
+    if (isWaiting.current) return;
+    isWaiting.current = true;
+    onceTold(() => {
+      isWaiting.current = false;
+      undoing.current();
+    });
+  };
+  /** The deck closes as soon as the card is gone: no photo opens over it any more. */
+  const isClosing = useRef(false);
+  const close = () => {
+    isClosing.current = true;
+    onceTold(onClose);
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const isUndo = e.key === 'Backspace' || (e.key.toLowerCase() === 'z' && (e.ctrlKey || e.metaKey) && !e.shiftKey);
+      if (!isUndo || e.repeat || document.querySelector('dialog[open]') !== null) return;
+      e.preventDefault();
+      undoSoon();
+    };
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  }, []);
   const act = (direction: Direction) => {
     const choice = CHOICES[direction];
-    if (choice === undefined) return undo();
+    if (choice === undefined) {
+      setReturns((n) => n + 1);
+      if (top !== null && !isClosing.current) look(top);
+      return;
+    }
     const now = decided(sorting, said, choice);
     setSorting(now.sorting);
+    setDone({ choice, step: now.sorting.before.length });
     onSay(now.said, now.sorting.before.length > 0);
   };
 
@@ -91,11 +152,12 @@ export function PhotoDeck({ name, pile, photos, timeZone, said, onSay, problem, 
   const canAdd = pile === 'chosen' || hasRoom(said);
   const actions = [
     { direction: 'left', label: WORDS[pile].left, tone: 'no', isOn: true },
-    { direction: 'up', label: 'Maybe', tone: 'maybe', isOn: true },
-    { direction: 'down', label: 'Undo', tone: 'undo', isOn: before.length > 0 },
+    { direction: 'up', label: 'View', tone: 'view', isOn: true },
+    { direction: 'down', label: 'Maybe', tone: 'maybe', isOn: true },
     { direction: 'right', label: WORDS[pile].right, tone: 'yes', isOn: canAdd },
   ] as const;
-  const shot = (id: string) => <Shot photo={photos.find((p) => p.id === id)!} address={addresses.get(id)} timeZone={timeZone} />;
+  const photoOf = (id: string) => photos.find((p) => p.id === id)!;
+  const shot = (id: string) => <Shot photo={photoOf(id)} address={addresses.get(id)} timeZone={timeZone} />;
 
   return (
     <DeckScreen
@@ -107,7 +169,7 @@ export function PhotoDeck({ name, pile, photos, timeZone, said, onSay, problem, 
         </span>
       }
       // a choice just made is still told
-      onClose={() => (isLeaving() ? setTimeout(onClose, LEAVES) : onClose())}
+      onClose={close}
     >
       {problem !== null && <div className="photo-deck-problem">{problem}</div>}
       {top === null ? (
@@ -134,10 +196,16 @@ export function PhotoDeck({ name, pile, photos, timeZone, said, onSay, problem, 
             {coming[0] !== undefined && coming[0] !== top && (
               <div className="photo-deck-next" aria-hidden="true">{shot(coming[0])}</div>
             )}
-            <SwipeCard ref={card} key={`${deck.round}:${deck.at}`} actions={isPinched ? [] : actions.filter((a) => a.isOn)} onAction={act}>
+            <SwipeCard ref={card} key={`${deck.round}:${deck.at}:${returns}`} actions={isPinched ? [] : actions.filter((a) => a.isOn)} onAction={act}>
               {shot(top)}
             </SwipeCard>
           </div>
+          {done !== null && (
+            <div key={done.step} className="photo-deck-done" role="status">
+              {DONE[pile][done.choice]}
+              <button type="button" onClick={undoOnce}>Undo</button>
+            </div>
+          )}
           {!canAdd && <p className="photo-deck-full" role="status">There is room for {MOST}. Take one out to add another.</p>}
           <nav className="photo-deck-bar" aria-label="What to do with the photo">
             {actions.map(({ direction, label, tone, isOn }) => {
@@ -152,6 +220,7 @@ export function PhotoDeck({ name, pile, photos, timeZone, said, onSay, problem, 
           </nav>
         </>
       )}
+      {closeUp !== null && <PhotoCloseUp src={addresses.get(closeUp) ?? smallOf(photoOf(closeUp))} name={`Photo at ${clock(photoOf(closeUp).takenAt, timeZone)}, large`} about={aboutOf(photoOf(closeUp), addresses.get(closeUp), timeZone)} onClose={endLook} />}
     </DeckScreen>
   );
 }
@@ -169,7 +238,8 @@ export function DeckScreen({ name, head, onClose, children }: { name: string; he
   }, []);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      // what lies over the deck closes by itself
+      if (event.key === 'Escape' && document.querySelector('dialog[open]') === null) onClose();
     };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
@@ -188,18 +258,21 @@ export function DeckScreen({ name, head, onClose, children }: { name: string; he
   );
 }
 
+const smallOf = ({ thumbnail }: Photo): string | undefined => (thumbnail === null ? undefined : `data:image/webp;base64,${thumbnail}`);
+
+/** When it was taken, and whether this is the photo itself yet. */
+function aboutOf(photo: Photo, address: string | null | undefined, timeZone: string): string {
+  const at = clock(photo.takenAt, timeZone);
+  if (address === undefined) return `${at} · loading…`;
+  return address === null ? `${at} · only the small picture could be loaded` : at;
+}
+
 /** The small picture at once, the photo itself as soon as it is there. */
 function Shot({ photo, address, timeZone }: { photo: Photo; address: string | null | undefined; timeZone: string }) {
-  const at = clock(photo.takenAt, timeZone);
-  const small = photo.thumbnail === null ? undefined : `data:image/webp;base64,${photo.thumbnail}`;
   return (
     <figure className="photo-deck-shot">
-      <img src={address ?? small} alt={`Photo at ${at}`} draggable={false} className={address ? undefined : 'small'} />
-      <figcaption>
-        {at}
-        {address === undefined && ' · loading…'}
-        {address === null && ' · only the small picture could be loaded'}
-      </figcaption>
+      <img src={address ?? smallOf(photo)} alt={`Photo at ${clock(photo.takenAt, timeZone)}`} draggable={false} />
+      <figcaption className="photo-deck-about">{aboutOf(photo, address, timeZone)}</figcaption>
     </figure>
   );
 }
