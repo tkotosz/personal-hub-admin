@@ -1,4 +1,5 @@
 import type { UserError } from '../api.ts';
+import type { Kit } from '../kits/api.ts';
 import type { OnSite, SitePage } from './api.ts';
 
 /** What the forms of the owner's site say, and what a change makes of a trip or a trail: pure, so unit-tested. */
@@ -13,13 +14,24 @@ const SENTENCES: Record<string, string> = {
   INVALID_SOURCE: 'Who made the trail needs a name of at most 120 characters and a website that starts with https://, without a user name or a password in it.',
 };
 
-/** An error of the service as a sentence for the owner; one this app does not know stays as it came. */
-export const inWords = (error: UserError): UserError => ({ ...error, message: SENTENCES[error.code] ?? error.message });
+const OF_A_KIT: Record<string, string> = {
+  ...SENTENCES,
+  SLUG_TAKEN: 'Another kit has this address, or had it before. Choose another one.',
+  NOTHING_TO_SHOW: 'There is nothing in it that visitors may see: only things that are just for you, or that you no longer have.',
+  NO_SITE: 'The hub does not know your site: its address is not set (SITE_BASE_URL of the service inventory).',
+};
 
-/** What every address of an adventure on the site begins with. `host`: empty when the app was not told it. */
-export function addressBefore(page: SitePage | null, host: string): string {
+/** An error of a service as a sentence for the owner; one this app does not know stays as it came. */
+export const inWords = (error: UserError): UserError => ({ ...error, message: SENTENCES[error.code] ?? error.message });
+export const kitInWords = (error: UserError): UserError => ({ ...error, message: OF_A_KIT[error.code] ?? error.message });
+
+/** The part of the site something is in. */
+export type Folder = 'adventures' | 'gear';
+
+/** What every address of a part of the site begins with. `host`: empty when the app was not told it. */
+export function addressBefore(page: { url: string; slug: string } | null, host: string, folder: Folder): string {
   if (page !== null) return page.url.slice(0, page.url.length - page.slug.length);
-  return `${host === '' ? '' : `https://${host}`}/adventures/`;
+  return `${host === '' ? '' : `https://${host}`}/${folder}/`;
 }
 
 /** The trip or trail with what the service says of its place on the site now. */
@@ -42,3 +54,20 @@ export const NOTES: Record<What, string> = {
   trip: 'The text about the trip and your notes of the days',
   trail: 'The text about the trail and your notes of the outings',
 };
+
+/** What visitors will see of a kit, and what they never do. */
+export const KIT_SHOWN = [
+  'Its name, the text about it, its facts, variants, groups and bags, as they are written here.',
+  'Of each thing its name, brand and model, how many, what it weighs and who says so, the sentence about it, its official page and its first photo.',
+  'The photos of it all packed, with the outlines of its bags. Pictures come a minute or two later.',
+  'What you change later, in the kit or in a thing of it, goes out by itself.',
+];
+export const KIT_HIDDEN = [
+  'What a thing cost, where it was bought, its serial number, its details, and where you keep it.',
+  'Notes: neither those of a thing nor those of its line in the kit.',
+  'Things that are only for you, and that there are any. What you no longer have is left out the same way.',
+];
+
+/** Why visitors do not see a kit that is on the site. */
+export const whyNotShown = ({ describes }: Pick<Kit, 'describes'>): string =>
+  `Visitors don’t see it now: ${describes === null ? 'all that is in it is only for you, or you no longer have it' : `it is about ${describes.name}, which you no longer have`}. It comes back by itself when that changes.`;

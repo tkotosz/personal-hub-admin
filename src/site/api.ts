@@ -1,6 +1,6 @@
 import { graphql, type UserError } from '../api.ts';
 import type { MapPart, SitePlaces, SiteRoutes } from './map.ts';
-import { inWords } from './words.ts';
+import { inWords, kitInWords } from './words.ts';
 
 /** Who made a trail, and their website: its page on the site names them. */
 export type TrailSource = { name: string; url: string };
@@ -43,6 +43,28 @@ export async function takeOffSite(token: string, id: string): Promise<PageAnswer
 export async function keepActivityOffSite(token: string, id: string, isOff: boolean): Promise<{ activity: { isOffSite: boolean } | null; userErrors: UserError[] }> {
   const query = `mutation KeepActivityOffSite($id: ID!, $isOff: Boolean!) { keepActivityOffSite(id: $id, isOff: $isOff) { activity { isOffSite } ${ERRORS} } }`;
   return (await graphql<{ keepActivityOffSite: { activity: { isOffSite: boolean } | null; userErrors: UserError[] } }>(token, query, { id, isOff })).keepActivityOffSite;
+}
+
+/** Where a kit is on the site. `isShown`: false while there is nothing in it that visitors may see. */
+export type KitSite = { url: string; slug: string; isShown: boolean };
+/** What a kit knows of the site: `site` is null while it is not there, `siteSlug` the last part of its address as of a trip. */
+export type KitOnSite = { site: KitSite | null; siteSlug: string };
+
+export const KIT_SITE = 'site { url slug isShown } siteSlug';
+
+type KitAnswer = { kit: KitOnSite | null; userErrors: UserError[] };
+
+/** Puts a kit on the site, or gives it another address there. */
+export async function showKitOnSite(token: string, kitId: string, slug: string): Promise<KitAnswer> {
+  const query = `mutation ShowKitOnSite($input: ShowKitOnSiteInput!) { showKitOnSite(input: $input) { kit { ${KIT_SITE} } ${ERRORS} } }`;
+  const { showKitOnSite: answer } = await graphql<{ showKitOnSite: KitAnswer }>(token, query, { input: { kitId, slug } });
+  return { ...answer, userErrors: answer.userErrors.map(kitInWords) };
+}
+
+export async function takeKitOffSite(token: string, id: string): Promise<KitAnswer> {
+  const query = `mutation TakeKitOffSite($id: ID!) { takeKitOffSite(id: $id) { kit { ${KIT_SITE} } ${ERRORS} } }`;
+  const { takeKitOffSite: answer } = await graphql<{ takeKitOffSite: KitAnswer }>(token, query, { id });
+  return { ...answer, userErrors: answer.userErrors.map(kitInWords) };
 }
 
 // ---- the map: half of it is of the service activities, half of explore. Each half is asked and switched on its own, so one

@@ -1,9 +1,9 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { loadConfig } from '../auth.ts';
+import { useState, type FormEvent } from 'react';
+import { AddressField, Says, SiteLink } from './Address.tsx';
 import type { OnSite, SiteChoice } from './api.ts';
 import { globe } from './sign.tsx';
 import './site.css';
-import { addressBefore, NOTES, whatIsShown } from './words.ts';
+import { NOTES, whatIsShown } from './words.ts';
 
 type What = 'trip' | 'trail';
 type Props = {
@@ -15,10 +15,10 @@ type Props = {
   onTakeOff: () => void;
 };
 
-/** In the bar of a trip and of a trail, beside sharing: on a phone there is room for two words. */
+/** In the bar of a trip and of a trail, beside sharing, and on a kit: on a phone there is room for two words. */
 export function SiteButton({ isOn, onClick }: { isOn: boolean; onClick: () => void }) {
   return (
-    <button type="button" className="btn" aria-label={isOn ? 'On my site' : 'Show on my site'} onClick={onClick}>
+    <button type="button" className="btn site-button" aria-label={isOn ? 'On my site' : 'Show on my site'} onClick={onClick}>
       {globe} {isOn ? 'On my site' : 'My site'}
     </button>
   );
@@ -32,7 +32,7 @@ export function SiteForm({ what, of, busy, onShow, onTakeOff }: Props) {
     return (
       <>
         <p className="muted">Everyone can see it there, without a link or a login. This is apart from sharing with a link: each can be on alone. Visitors will see:</p>
-        <WhatIsShown what={what} />
+        <Says all={whatIsShown(what)} />
         <Choices what={what} of={of} busy={busy} action={busy ? 'Putting it on your site…' : 'Show on my site'} onSave={(choice) => void onShow(choice)} />
       </>
     );
@@ -55,11 +55,7 @@ export function SiteForm({ what, of, busy, onShow, onTakeOff }: Props) {
   return (
     <>
       <p className="muted">Everyone can see it on your site:</p>
-      <p className="site-address">
-        <a href={site.url} target="_blank" rel="noreferrer">
-          {site.url}
-        </a>
-      </p>
+      <SiteLink url={site.url} />
       <p className="muted">
         {site.withNotes ? 'With your texts and notes.' : 'Without your texts and notes.'}
         {site.source !== null && ` Made by ${site.source.name}, ${site.source.url}.`} What you change on this page goes out by itself.
@@ -77,51 +73,19 @@ export function SiteForm({ what, of, busy, onShow, onTakeOff }: Props) {
   );
 }
 
-function WhatIsShown({ what }: { what: What }) {
-  return (
-    <ul className="site-says">
-      {whatIsShown(what).map((one) => (
-        <li key={one}>{one}</li>
-      ))}
-    </ul>
-  );
-}
-
 type ChoicesProps = { what: What; of: OnSite; busy: boolean; action: string; onSave: (choice: SiteChoice) => void; onCancel?: () => void };
 
 function Choices({ what, of: { site, siteSlug, siteSource }, busy, action, onSave, onCancel }: ChoicesProps) {
   const [slug, setSlug] = useState(siteSlug);
   const [withNotes, setWithNotes] = useState(site?.withNotes ?? true);
   const [source, setSource] = useState(siteSource ?? { name: '', url: '' });
-  const [host, setHost] = useState('');
-  // before it is on the site only the app's settings say where that is
-  useEffect(() => {
-    if (site === null) void loadConfig().then((config) => setHost(config.siteHost ?? ''), () => undefined);
-  }, [site]);
   const save = (e: FormEvent) => {
     e.preventDefault();
     onSave({ slug, withNotes, ...(what === 'trail' && { source: { name: source.name.trim(), url: source.url.trim() } }) });
   };
   return (
     <form className="form" onSubmit={save} inert={busy}>
-      <label>
-        The end of its address
-        <input
-          value={slug}
-          required
-          maxLength={80}
-          pattern="[a-z0-9]+(-[a-z0-9]+)*"
-          title="Small letters, digits and single hyphens between them"
-          autoCapitalize="none"
-          autoComplete="off"
-          spellCheck={false}
-          onChange={(e) => setSlug(e.target.value)}
-        />
-        <span className="site-address">
-          {addressBefore(site, host)}
-          {slug}
-        </span>
-      </label>
+      <AddressField page={site} folder="adventures" slug={slug} onChange={setSlug} />
       {what === 'trail' && (
         <>
           <label>

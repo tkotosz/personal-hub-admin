@@ -1,23 +1,29 @@
 import { useOver, WithLinks } from '@tkotosz/adventure-kit/ui';
 import { useEffect, useState, type ReactNode } from 'react';
+import type { UserError } from '../api.ts';
 import { useKept } from '../explore/useKept.ts';
 import type { PageProps } from '../shell/Shell.tsx';
+import { showKitOnSite, takeKitOffSite, type KitOnSite } from '../site/api.ts';
+import { KitSiteForm } from '../site/KitSiteForm.tsx';
+import { SiteButton } from '../site/SiteForm.tsx';
+import { whyNotShown } from '../site/words.ts';
 import { Link } from '../ui/Link.tsx';
-import { Back, Chips, ErrorNote, Facts, PageHead, Pill } from '../ui/parts.tsx';
+import { Back, Chips, ErrorNote, Facts, PageHead, Pill, Sheet } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
-import { addToKit, deleteKit, getKit, saveKit, type Kit, type KitInput, type KitLineInput, type KitPayload } from './api.ts';
+import { addToKit, deleteKit, getKit, saveKit, type Kit, type KitInput, type KitLineInput, type KitPayload, type WholeKit } from './api.ts';
 import { AddThing, ChangeLine } from './LineSheets.tsx';
 import { KitEdit } from './KitEdit.tsx';
+import { KitPhotos } from './KitPhotos.tsx';
 import { aboutSum, inputOf, isSameName, kitPath, lineAbout, lineName, NO_BAG, partsOf, placeNow, sectionsOf, sumOf, sumText, sumWords, toWeigh, withLine, withoutLine, type Part, type Place, type Placed, type Section } from './kits.ts';
 import { gramsText } from '../inventory/weights.ts';
 
 type By = 'kind' | 'bag';
 /** The form over the page. A line's keeps the kit it was opened from: the kit on the page may be read again meanwhile. */
-type Over = { sheet: 'add' } | { sheet: 'line'; kit: Kit; place: Place };
+type Over = { sheet: 'add' | 'site' } | { sheet: 'line'; kit: Kit; place: Place };
 
-/** A kit (`/inventory/kits/<id>`): what it weighs, its things by kind or by bag (`?by=bag`), for one of its variants (`?for=`). `?edit` changes its frame. */
+/** A kit (`/inventory/kits/<id>`): what it weighs, its photos, its things by kind or by bag (`?by=bag`), for one of its variants (`?for=`). `?edit` changes its frame. */
 export function KitView({ token, id, search, navigate, onSessionExpired }: PageProps & { id: string }) {
-  const { value: kit, error, reload, keep } = useKept<Kit | null>(`kit:${id}`, () => getKit(token, id), onSessionExpired);
+  const { value: kit, error, reload, keep } = useKept<WholeKit | null>(`kit:${id}`, () => getKit(token, id), onSessionExpired);
   const { busy, error: problem, setError, run, succeeded } = useApi(onSessionExpired);
   const [chosen, setChosen] = useState<{ by: By; variant: string | null }>({ by: search.get('by') === 'bag' ? 'bag' : 'kind', variant: search.get('for') });
   const [over, open, close, isOpen] = useOver<Over>();
@@ -37,6 +43,14 @@ export function KitView({ token, id, search, navigate, onSessionExpired }: PageP
     const saved = result.kit;
     keep(() => saved);
     return 'saved';
+  };
+  /** Puts what the service says of the kit's place on the owner's site into the page; whether it worked. */
+  const putOnSite = async (call: () => Promise<{ kit: KitOnSite | null; userErrors: UserError[] }>): Promise<boolean> => {
+    const result = await run(call);
+    if (!succeeded(result) || result?.kit == null) return false;
+    const { site, siteSlug } = result.kit;
+    keep((now) => now && { ...now, site, siteSlug });
+    return true;
   };
   /** Saves what a line's form does to the kit it was opened from, or else to the kit as it is now, when that still has the line as it was. */
   const changeLine = async (form: Extract<Over, { sheet: 'line' }>, change: (now: Kit, place: Place) => KitInput): Promise<void> => {
@@ -93,6 +107,7 @@ export function KitView({ token, id, search, navigate, onSessionExpired }: PageP
     <>
       {back}
       <PageHead title={kit.name}>
+        <SiteButton isOn={kit.site !== null} onClick={() => open({ sheet: 'site' })} />
         <button className="btn" onClick={() => navigate(`${kitPath(id)}?edit`)}>
           Edit
         </button>
@@ -106,6 +121,7 @@ export function KitView({ token, id, search, navigate, onSessionExpired }: PageP
           <WithLinks text={kit.text} />
         </p>
       )}
+      {kit.site?.isShown === false && <p className="page-note">It is on your site. {whyNotShown(kit)}</p>}
       {kit.variants.length > 1 && <Chips label="For" value={variant} choices={kit.variants.map((name) => ({ value: name, label: name }))} onChange={(next) => look({ variant: next })} />}
 
       {kit.groups.length === 0 && kit.describes === null && <p className="page-note">Nothing is in it yet.</p>}
@@ -118,6 +134,8 @@ export function KitView({ token, id, search, navigate, onSessionExpired }: PageP
         )}
         <Facts facts={kit.facts.map(({ name, value }) => [name, value])} />
       </section>
+
+      <KitPhotos kit={kit} token={token} onKit={(now) => keep(() => now)} onSessionExpired={onSessionExpired} />
 
       {kit.bags.length > 0 && kit.groups.length > 0 && (
         <Chips<By>
@@ -147,7 +165,7 @@ export function KitView({ token, id, search, navigate, onSessionExpired }: PageP
       </div>
       {isDeleting && (
         <div className="confirm">
-          Delete {kit.name} for good? The things in it stay in the inventory.
+          Delete {kit.name} for good? The things in it stay in the inventory.{kit.site !== null && ' It goes from your site, too.'}
           <button
             className="btn danger"
             disabled={busy}
@@ -172,6 +190,12 @@ export function KitView({ token, id, search, navigate, onSessionExpired }: PageP
           onClose={close}
           onAdd={async (group: string, line: KitLineInput) => (await save(() => addToKit(token, { kitId: id, group, line }))) === 'saved'}
         />
+      )}
+      {over?.sheet === 'site' && (
+        <Sheet title={kit.site === null ? 'Show on my site' : 'On my site'} onClose={close}>
+          <KitSiteForm kit={kit} busy={busy} onShow={(slug) => putOnSite(() => showKitOnSite(token, id, slug))} onTakeOff={() => void putOnSite(() => takeKitOffSite(token, id))} />
+          <ErrorNote message={problem} />
+        </Sheet>
       )}
       {over?.sheet === 'line' && (
         <ChangeLine

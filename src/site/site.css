@@ -9,6 +9,7 @@
 .site-off small { margin-top: 3px; color: var(--muted); font-size: 13px; line-height: 1.45; }
 .site-says + .facts { margin: 12px 0; }
 .trip-bar .btn { white-space: nowrap; }
+.site-button svg { width: 16px; height: 16px; }
 /* a phone's bar has room for "Shared", "On my site" and "Edit" only without their icons */
 @media (max-width: 480px) {
   .trip-bar .btn { padding: 7px 10px; }
