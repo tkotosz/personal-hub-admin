@@ -18,6 +18,10 @@ const SIGNS = {
   FOOD: 'M7 4v6a2 2 0 0 0 4 0V4M9 4v16M17 20V4c-2.5 1-3 4-3 8h3',
   VIEW: 'M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6zM12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
   bed: 'M3 18V7M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5M7 11.5h.01',
+  car: 'M4.5 17v-4.5L6.7 7h10.6l2.2 5.5V17zM4.5 12.5h15M7 17v2M17 17v2M8 14.8h.01M16 14.8h.01',
+  way: 'M5 19.5c8 0 3-8 7.5-8s-.5-7 6.5-7M5 19.5h.01M19 4.5h.01',
+  page: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM3.5 12h17M12 3.5c-5 5-5 12 0 17M12 3.5c5 5 5 12 0 17',
+  out: 'M8 16l8.5-8.5M9.5 7.5h7v7',
   phone: 'M6 3.5h3l1.5 4.5-2 1.5a11 11 0 0 0 6 6l1.5-2 4.5 1.5v3a2 2 0 0 1-2 2C11 20 4 13 4 5.5a2 2 0 0 1 2-2z',
   left: 'm14 6-6 6 6 6',
   right: 'm10 6 6 6-6 6',
@@ -65,9 +69,3 @@ export const POINT_KINDS: Record<PlanPointKind, { label: string; color: string }
   STAMP: { label: 'Stamps', color: '#fb923c' },
   PARKING: { label: 'Parking', color: '#7aa2ff' },
 };
-const ON_THE_WAY: PlanPointKind[] = ['WARNING', 'WATER', 'BAKERY', 'CAMP', 'FERRY', 'TUNNEL', 'STAMP', 'PARKING'];
-const BY_BIKE: ReadonlySet<PlanPointKind> = new Set(ON_THE_WAY);
-/** There is less along a day on foot, and one goes there for the views. */
-const ON_FOOT: ReadonlySet<PlanPointKind> = new Set([...ON_THE_WAY, 'FOOD', 'SHELTER', 'VIEW']);
-/** Those shown until the owner chooses others: what one needs on the way. */
-export const shownFirst = (kind: PlanDayKind | undefined): ReadonlySet<PlanPointKind> => (kind === 'HIKE' ? ON_FOOT : BY_BIKE);

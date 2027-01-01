@@ -5,9 +5,8 @@ import { ErrorNote } from '../../ui/parts.tsx';
 import { usePageStyles } from '../../ui/pageStyles.ts';
 import { loadTripPlan, type TripPlan } from '../api.ts';
 import { roadDays } from './choices.ts';
-import { useNow, useRoadKept } from './keeping.ts';
+import { useChoices, useNow } from './keeping.ts';
 import { momentIn } from './moment.ts';
-import { TakeAlong } from './file/TakeAlong.tsx';
 import css from './road.css?inline';
 import { RoadView } from './RoadView.tsx';
 import { Sign } from './signs.tsx';
@@ -19,7 +18,7 @@ const WHITE = { light: '#ffffff', dark: '#ffffff' };
 export default function TodayPage({ token, id, navigate, onSessionExpired }: PageProps & { id: string }) {
   usePageStyles(css, WHITE);
   const { value: plan, error, reload } = useKept<TripPlan | null>(`plan ${id}`, () => loadTripPlan(token, id), onSessionExpired);
-  const { kept, choose } = useRoadKept(id);
+  const { choices, choose } = useChoices(id);
   const now = useNow();
   const trip = `/trips/${encodeURIComponent(id)}`;
 
@@ -44,8 +43,8 @@ export default function TodayPage({ token, id, navigate, onSessionExpired }: Pag
     return () => document.removeEventListener('click', onClick);
   }, [navigate]);
 
-  if (plan != null && momentIn(roadDays(plan.days, kept.days), plan.timeZone, kept.days, now) !== null) {
-    return <RoadView plan={plan} choices={kept.days} choose={choose} now={now} links={{ plan: trip, day: (number) => `${trip}/day/${number}` }} />;
+  if (plan != null && momentIn(roadDays(plan.days, choices), plan.timeZone, choices, now) !== null) {
+    return <RoadView plan={plan} choices={choices} choose={choose} now={now} links={{ plan: trip, day: (number) => `${trip}/day/${number}` }} />;
   }
   return (
     <div className="road plain">
@@ -63,11 +62,8 @@ export default function TodayPage({ token, id, navigate, onSessionExpired }: Pag
           <>
             <h1>{plan.trip.name}</h1>
             <p>
-              This page is for the days of the trip, {dayMonth(plan.trip.from)} to {dayMonth(plan.trip.to)}. To have it without a network, save the plan on the phone before.
+              This page is for the days of the trip, {dayMonth(plan.trip.from)} to {dayMonth(plan.trip.to)}.
             </p>
-            <div className="acts">
-              <TakeAlong plan={plan} token={token} onSessionExpired={onSessionExpired} />
-            </div>
           </>
         )}
       </main>

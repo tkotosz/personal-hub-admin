@@ -1,61 +1,24 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { withChoices, type DayChoices } from './choices.ts';
 
-/** What is kept of a trip on the road: what was chosen for its days, and what is in the bags already. */
-export type Kept = { days: DayChoices; packed: string[] };
-const NOTHING: Kept = { days: {}, packed: [] };
-
-const read = (text: string | null | undefined): Kept => {
+function read(key: string): DayChoices {
   try {
-    return { ...NOTHING, ...(JSON.parse(text ?? '{}') as Partial<Kept>) };
+    return (JSON.parse(localStorage.getItem(key) ?? '{}') as { days?: DayChoices }).days ?? {};
   } catch {
-    return NOTHING; // not ours
-  }
-};
-
-/** The page of the address, before what is kept in it: `#day/3~…`. */
-export const pageInAddress = (): string => location.hash.slice(1).split('~')[0];
-
-type Keeper = { read: () => Kept; write: (kept: Kept) => void };
-/** In the browser, or in the address where a page may keep nothing: a file opened from the phone's Downloads. */
-export function keeperOf(tripId: string): Keeper {
-  const key = `plan-road.${tripId}`;
-  try {
-    localStorage.setItem(`${key}.try`, '1');
-    localStorage.removeItem(`${key}.try`);
-    return { read: () => read(localStorage.getItem(key)), write: (kept) => localStorage.setItem(key, JSON.stringify(kept)) };
-  } catch {
-    return {
-      read: () => {
-        try {
-          // what is kept may have a ~ in it, which stays as it is in an address
-          return read(decodeURIComponent(location.hash.slice(location.hash.indexOf('~') + 1)));
-        } catch {
-          return NOTHING;
-        }
-      },
-      write: (kept) => history.replaceState(history.state, '', `#${pageInAddress()}~${encodeURIComponent(JSON.stringify(kept))}`),
-    };
+    return {}; // not ours
   }
 }
 
-/** What is kept, and how to change it. `stay` writes it once more: a link within the page leads to an address without it. */
-export function useRoadKept(tripId: string) {
-  const [keeper] = useState(() => keeperOf(tripId));
-  const [kept, setKept] = useState(keeper.read);
-  const put = useCallback(
-    (next: Kept) => {
-      setKept(next);
-      keeper.write(next);
-    },
-    [keeper],
-  );
-  return {
-    kept,
-    choose: (changes: DayChoices) => put({ ...kept, days: withChoices(kept.days, changes) }),
-    pack: (packed: string[]) => put({ ...kept, packed }),
-    stay: () => keeper.write(kept),
+/** What was chosen for the days of a trip on the road: kept in the browser. */
+export function useChoices(tripId: string) {
+  const key = `plan-road.${tripId}`;
+  const [choices, setChoices] = useState(() => read(key));
+  const choose = (changes: DayChoices) => {
+    const days = withChoices(choices, changes);
+    setChoices(days);
+    localStorage.setItem(key, JSON.stringify({ days }));
   };
+  return { choices, choose };
 }
 
 /** The moment: looked at every half a minute, and as soon as the page is seen again, such as after an hour in the bag. */

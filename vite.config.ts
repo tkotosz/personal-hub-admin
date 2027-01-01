@@ -6,7 +6,6 @@ import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
 import { mockApi } from './mock/mock-api.ts';
 import { cartScript, cartScriptPath, scriptVersion } from './src/lunch/cart-script.ts';
-import { takeAlongScript } from './vite.take-along.ts';
 
 /** Tálválogató's cart script for the phone, a file of its own beside the app. */
 const cartScriptFile = (): Plugin => {
@@ -63,7 +62,7 @@ const wornwaysApp = (): Plugin => {
 // `npm run mock`: the same app against the mock API (mock/mock-api.ts): no platform needed; the
 // browser tests use it.
 export default defineConfig(({ mode }) => ({
-  plugins: [react(), cartScriptFile(), wornwaysApp(), takeAlongScript(), ...(mode === 'mock' ? [mockApi()] : [])],
+  plugins: [react(), cartScriptFile(), wornwaysApp(), ...(mode === 'mock' ? [mockApi()] : [])],
   server:
     mode === 'mock'
       ? { host: true, port: 5180, strictPort: true }

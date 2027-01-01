@@ -1878,7 +1878,7 @@ type Mutation {
   """
   takeOffSite(id: ID!): SitePagePayload!
   """
-  Changes the plan of a trip as a whole, or begins it. Codes, here and below: NOT_FOUND, MISSING, INVALID, INVALID_LINK, NO_HTML, TOO_LONG, TOO_MANY, TOO_LARGE, TWICE, NOT_AS_MANY, CHANGED and those of a GPX file; `path` leads to the mistake.
+  Changes the plan of a trip as a whole, or begins it. Codes, here and below: NOT_FOUND, MISSING, INVALID, INVALID_LINK, NO_HTML, TOO_LONG, TOO_MANY, TOO_FEW, TOO_LARGE, TWICE, NOT_AS_MANY, CHANGED and those of a GPX file; `path` leads to the mistake.
   """
   changeTripPlan(input: ChangeTripPlanInput!): TripPlanPayload!
   """
@@ -8040,7 +8040,7 @@ type TripPlanHead {
   """
   What is not settled yet.
   """
-  open: [PlanNote!]!
+  open: [PlanNote!]! @deprecated(reason: "What is not settled is a to-do of the trip.")
   tickets: [PlanTicket!]!
   """
   What to take besides the usual things.
@@ -8212,9 +8212,21 @@ type PlanDay {
   """
   notes: [PlanNote!]!
   """
+  What to look out for on this day, such as no water on the way. `note` is rich.
+  """
+  warnings: [PlanNote!]!
+  """
+  The ways by car around the day, in the order they are driven: to the start, and home.
+  """
+  drives: [PlanDrive!]!
+  """
+  Pages about the day elsewhere, such as the official one of the stage.
+  """
+  links: [PlanLink!]!
+  """
   Plain.
   """
-  open: [String!]!
+  open: [String!]! @deprecated(reason: "What is not settled is a to-do of the trip.")
   otherWays: [PlanOtherWay!]!
   backup: PlanBackup
   sights: [PlanSight!]!
@@ -8425,6 +8437,39 @@ type PlanLeg {
   departures: [Int!]!
 }
 
+type PlanDrive {
+  """
+  Such as To the start.
+  """
+  name: String!
+  """
+  At least two, in the order they are reached.
+  """
+  stops: [PlanStop!]!
+  minutes: Int
+  distanceMeters: Float
+  """
+  Encoded polyline (5 decimals, latitude first) along the roads, at most 600 points. Empty: nobody looked it up; the app draws it straight from stop to stop.
+  """
+  line: String!
+}
+
+type PlanStop {
+  name: String!
+  """
+  What is done there, such as Leave car A.
+  """
+  what: String
+  latitude: Float!
+  longitude: Float!
+}
+
+type PlanLink {
+  name: String!
+  url: String!
+  note: String
+}
+
 type PlanSight {
   name: String!
   where: String
@@ -8432,6 +8477,14 @@ type PlanSight {
   url: String
   latitude: Float
   longitude: Float
+  """
+  Where on the way it is, or where one leaves the way for it. Null: not on the way, such as one to see after the hike.
+  """
+  alongMeters: Int
+  """
+  How far from the way.
+  """
+  offMeters: Int
   """
   Rich: who took it.
   """
@@ -12432,6 +12485,12 @@ input PlanDayInput {
   timesNote: String
   night: PlanNightInput
   notes: [PlanNoteInput!]! = []
+  warnings: [PlanNoteInput!]! = []
+  """
+  At most 10, in the order they are driven.
+  """
+  drives: [PlanDriveInput!]! = []
+  links: [PlanLinkInput!]! = []
   open: [String!]! = []
   """
   At most 20, each with a name of its own.
@@ -12598,6 +12657,39 @@ input PlanLegInput {
   departures: [Int!]! = []
 }
 
+input PlanDriveInput {
+  name: String!
+  """
+  At least 2 and at most 20, in the order they are reached.
+  """
+  stops: [PlanStopInput!]!
+  """
+  At most 4320.
+  """
+  minutes: Int
+  distanceMeters: Float
+  """
+  At least 2 and at most 600 points, or empty. Left out it is empty, also when there was one.
+  """
+  line: String
+}
+
+input PlanStopInput {
+  name: String!
+  what: String
+  latitude: Float!
+  longitude: Float!
+}
+
+input PlanLinkInput {
+  name: String!
+  """
+  An https:// or http:// address.
+  """
+  url: String!
+  note: String
+}
+
 input PlanSightInput {
   name: String!
   where: String
@@ -12605,6 +12697,8 @@ input PlanSightInput {
   url: String
   latitude: Float
   longitude: Float
+  alongMeters: Int
+  offMeters: Int
   credit: String
   """
   WebP in Base64, at most 100 KB. Left out: the one of the sight with this name. An empty text takes it away.

@@ -10,19 +10,16 @@ import { DrawnLine } from './DrawnLine.tsx';
 import { Heights } from './Heights.tsx';
 import { clocksIn, endPlace, momentIn, sunset } from './moment.ts';
 import { openAt } from './opening.ts';
-import { Call, Night, Notes, NotSettled, Section, Times } from './parts.tsx';
-import { POINTS, Sign } from './signs.tsx';
+import { Call, Night, Notes, Section, Times, Warnings } from './parts.tsx';
+import { AHEAD_SIGNS, Sign } from './signs.tsx';
 import { moved, positionOf, type Position } from './times.ts';
 import { around, timeAt } from './way.ts';
 import { climbWords, clock, dayMonth, duration, numbersOf, titleOf, zoneText } from './words.ts';
 
-/** Where the links of the page lead: to the addresses of the app, or within the file to take along. */
-export type RoadLinks = { plan: string; day: (number: number) => string };
+/** Where the links of the page lead. */
+type RoadLinks = { plan: string; day: (number: number) => string };
 type Props = { plan: TripPlan; choices: DayChoices; choose: (changes: DayChoices) => void; now: Date; links: RoadLinks };
 type SheetName = 'late' | 'ways' | 'call';
-
-/** The trip's color, for the styles. */
-export const inColor = ({ trip, head }: TripPlan) => ({ '--c': colorOf(head.color, trip.id) }) as CSSProperties;
 
 /** The day of today on the road: the one thing to know now, its times as late as they are, and what comes next on the way. Null when the trip is not on. */
 export function RoadView({ plan, choices, choose, now, links }: Props) {
@@ -83,7 +80,7 @@ function Today({ plan, days, index, minute, zone, choices, choose, now, links }:
   const setLate = (minutes: number) => change({ [day.day]: { late: minutes, lateAt: minute, onTheWay: undefined } });
 
   return (
-    <div className="road" style={inColor(plan)}>
+    <div className="road" style={{ '--c': colorOf(plan.head.color, plan.trip.id) } as CSSProperties}>
       <main tabIndex={-1}>
         <nav className="top" aria-label="Trip">
           <a href={links.plan}>
@@ -100,8 +97,8 @@ function Today({ plan, days, index, minute, zone, choices, choose, now, links }:
         <p>
           {[isLate && state.times.length === 0 && `${late} min late`, length > 0 && (position.isUnknown ? `${count(length)} km today` : `${count(Math.max(0, length - position.km))} km to go`), sunsetAt !== null && `sunset ${clock(sunsetAt)}`].filter(Boolean).join(' · ')}
         </p>
-        <NotSettled open={day.open} />
         <Card card={card} act={act} />
+        {day.warnings.length > 0 && <Warnings warnings={day.warnings} />}
         {state.times.length > 0 && (
           <Section title={<>Times{isLate && <span className="late">, {late} min late</span>}</>}>
             <Times times={state.times} year={day.day.slice(0, 4)} />
@@ -140,7 +137,7 @@ function Today({ plan, days, index, minute, zone, choices, choose, now, links }:
       </main>
       {route !== null && route.line !== '' && (
         <aside>
-          <DrawnLine days={[day]} label="The line of the day" />
+          <DrawnLine line={route.line} />
         </aside>
       )}
       <nav className="bar" aria-label="On the road">
@@ -285,7 +282,7 @@ function Ahead({ day, position, minute, zone }: { day: RoadDay; position: Positi
             const hours = openAt(point.opening, week, Math.max(minute, Math.round(timeAt(position.anchors, point.alongMeters))), isPerhapsHoliday);
             return (
               <li key={`${point.kind} ${point.alongMeters}`}>
-                <Sign of={POINTS[point.kind].sign} />
+                <Sign of={AHEAD_SIGNS[point.kind]!} />
                 <span>
                   <b>{/^(water|tap)$/i.test(point.name) ? 'Water' : point.name}</b>
                   <small>
@@ -379,7 +376,7 @@ function Ways({ day, minute, links, onTake }: { day: RoadDay; minute: number; li
 }
 
 /** What to do when the plan falls through, as it was written down. */
-export const Backup = ({ backup }: { backup: NonNullable<RoadDay['backup']> }) => (
+const Backup = ({ backup }: { backup: NonNullable<RoadDay['backup']> }) => (
   <>
     {backup.text !== null && (
       <p>

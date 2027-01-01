@@ -14,14 +14,11 @@ export type PlanNote = { what: string; note: string | null };
 /** `note` and `state` are rich. */
 export type PlanTicket = { what: string; note: string | null; state: string | null };
 export type PlanWeather = { place: string; heightMeters: number | null; dayAndNight: string | null; coldestNight: string | null; dryDays: string | null };
-export type PlanLogEntry = { day: string; text: string };
 /** A file that belongs to the plan: the line of the whole trip, a ticket, the old itinerary. */
 export type PlanFile = { name: string; note: string | null; file: { id: string } };
 export type PlanTrail = { id: string; name: string };
 /** Other days it could be on, such as two weeks later if the weather is bad. */
 export type PlanPeriod = { from: string; to: string; note: string | null };
-/** A saved place or route. What it is called is the service explore's to say: the list of spots has it, as long as the idea is there. */
-export type PlanIdea = { id: string };
 
 /** What was planned for the trip as a whole. */
 export type TripPlanHead = {
@@ -43,16 +40,8 @@ export type TripPlanHead = {
   /** Numbers of the days the owner works from there. */
   workDays: number[];
   todos: PlanTodo[];
-  /** What is not settled yet. */
-  open: PlanNote[];
   tickets: PlanTicket[];
-  /** What to take besides the usual things. */
-  pack: string[];
   weather: PlanWeather[];
-  /** What changed in it, the latest first. */
-  log: PlanLogEntry[];
-  /** The ideas it came from. */
-  ideas: PlanIdea[];
   /** The trail it is an outing on. */
   trail: PlanTrail | null;
   /** The numbers of the stages of that trail it is for. */
@@ -189,11 +178,22 @@ export type PlanSight = {
   url: string | null;
   latitude: number | null;
   longitude: number | null;
+  /** Where on the way it is, or where one leaves the way for it. Null: not on the way, such as one to see after the hike. */
+  alongMeters: number | null;
+  /** How far from the way. */
+  offMeters: number | null;
   /** Rich: who took the picture. */
   credit: string | null;
   /** WebP in Base64, null without one. Left out until somebody asks for the pictures (`loadPlanPictures`). */
   picture?: string | null;
 };
+
+/** `what`: what is done there, such as Leave the first car. */
+export type PlanStop = { name: string; what: string | null; latitude: number; longitude: number };
+/** A way by car around the day, such as To the start. At least two stops. `line` is encoded, empty when nobody looked it up. */
+export type PlanDrive = { name: string; stops: PlanStop[]; minutes: number | null; distanceMeters: number | null; line: string };
+/** A page about the day elsewhere, such as the official one of its stage. */
+export type PlanLink = { name: string; url: string; note: string | null };
 
 export type PlanDay = {
   number: number;
@@ -221,8 +221,11 @@ export type PlanDay = {
   night: PlanNight | null;
   /** Good to know. */
   notes: PlanNote[];
-  /** What is not settled yet, plain. */
-  open: string[];
+  /** What to look out for, such as no water on the way. */
+  warnings: PlanNote[];
+  /** In the order they are driven. */
+  drives: PlanDrive[];
+  links: PlanLink[];
   otherWays: PlanOtherWay[];
   backup: PlanBackup | null;
   sights: PlanSight[];
@@ -232,7 +235,7 @@ export type PlanDay = {
 export type TripPlan = { trip: YearTrip; timeZone: string; head: TripPlanHead; days: PlanDay[] };
 
 /** What is left out stays as it is. Lists are given whole, and null empties a text. A todo without an id is a new one. */
-export type TripPlanChanges = Partial<Omit<TripPlanHead, 'ideas' | 'trail' | 'todos' | 'files'>> & { todos?: (Omit<PlanTodo, 'id'> & { id?: string })[]; files?: PlanFileInput[]; ideaIds?: string[]; trailId?: string | null };
+export type TripPlanChanges = Partial<Omit<TripPlanHead, 'trail' | 'todos' | 'files'>> & { todos?: (Omit<PlanTodo, 'id'> & { id?: string })[]; files?: PlanFileInput[]; trailId?: string | null };
 /** A file of the hub, or a new one: the text of a GPX file, which the hub then keeps. Without both, the file that is there stays. */
 type FileInput = { fileId?: string; gpx?: string };
 export type PlanFileInput = Omit<PlanFile, 'file'> & FileInput;
@@ -250,19 +253,20 @@ export type PlanDayInput = Omit<PlanDay, 'number' | 'day' | 'version' | 'route' 
 export type PlanAnswer<T> = { plan: T | null; userErrors: UserError[] };
 
 const TODO = 'id what note due dueText isHard phone isDone';
-const HEAD = `summary color sleep people areDatesSettled daysOff areDaysOffApproved daysOffNote workDays pack leftBehind isOnSite otherDates { from to note }
-  todos { ${TODO} } open { what note } tickets { what note state }
-  weather { place heightMeters dayAndNight coldestNight dryDays } log { day text } files { name note file { id } } ideas { id } trail { id name } stages`;
+const HEAD = `summary color sleep people areDatesSettled daysOff areDaysOffApproved daysOffNote workDays leftBehind isOnSite otherDates { from to note }
+  todos { ${TODO} } tickets { what note state }
+  weather { place heightMeters dayAndNight coldestNight dryDays } files { name note file { id } } trail { id name } stages`;
 const YEAR_TRIP = `id name from to state rideDayCount distanceMeters climbMeters outline plan { ${HEAD} }`;
 const ROUTE = `distanceMeters climbMeters line alongMeters heights fileName file { id } unpaved { fromMeters toMeters } facts { name value } towns { alongMeters name }
   points { alongMeters kind name latitude longitude offMeters opening note url }`;
 const NIGHT = 'name text url phone season isBooked';
 const TIME = 'at kind what note stay alongMeters beThereBy wayMinutes leaveFrom readyAt isRestOfRide arrivesAt why ifMissed phone source doubt opensAt';
-const DAY = `number day version kind title brief lead label timeZone chosen timesNote open route { ${ROUTE} } night { ${NIGHT} } notes { what note }
+const DAY = `number day version kind title brief lead label timeZone chosen timesNote route { ${ROUTE} } night { ${NIGHT} } notes { what note } warnings { what note }
+  drives { name minutes distanceMeters line stops { name what latitude longitude } } links { name url note }
   versions { name endsThere title timesNote times { ${TIME} } route { ${ROUTE} } night { ${NIGHT} } goesWith { day version } }
   otherWays { name when minutes route { ${ROUTE} } }
   backup { title text note tooLate steps { what note length } legs { minutes rideMeters to ferry everyMinutes departures } }
-  sights { name where text url latitude longitude credit }`;
+  sights { name where text url latitude longitude alongMeters offMeters credit }`;
 const PLAN = `timeZone trip { ${YEAR_TRIP} } head { ${HEAD} } days { ${DAY} }`;
 const ERRORS = 'userErrors { path code message }';
 

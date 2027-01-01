@@ -1,4 +1,4 @@
-// The plan of a trip: before and while it is on, its days beside one map, what the owner changes by hand, its GPX files, and what stays of it
+// The plan of a trip: before and while it is on, its days beside one map, what the owner changes by hand, its files, and what stays of it
 // once the trip is over. In the mock it is 6 May 2027, day 3 of The Lantern Coast, so the browser's clock says so, too.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -19,7 +19,14 @@ const rows = (page) => page.locator('.plan-days a');
 const heading = (page, name) => page.getByRole('heading', { name, level: 1 });
 const fold = (page, title) => page.locator('summary').filter({ hasText: title });
 const isPressed = (button) => button.getAttribute('aria-pressed');
-const figures = (page) => page.locator('.plan-figures > div').evaluateAll((all) => all.map((one) => `${one.querySelector('dd').textContent} ${one.querySelector('dt').textContent}`));
+/** When it is, as it stands under the title. */
+const when = (page) => page.locator('.trip-heading p').textContent();
+/** The totals: each number and what it counts. */
+const figures = (page) => page.locator('.trip-totals > div').evaluateAll((all) => all.map((one) => [...one.children].map((part) => part.textContent).join(' ')));
+/** The headings of the parts of the page, and where its map is, from top to bottom. */
+const parts = (page) => page.locator('main').evaluate((main) => [...main.querySelectorAll('h1, h2, summary, .trip-totals, .trip-text, .plan-weather, .plan-stage, .plan-next')]
+  .filter((one) => one.closest('.plan-map') === null)
+  .map((one) => ({ 'trip-totals': 'TOTALS', 'trip-text': 'TEXT', 'plan-stage': 'MAP', 'plan-next': 'NEXT' })[one.className] ?? (one.classList.contains('plan-weather') ? 'WEATHER' : one.firstChild.textContent)));
 /** What a button downloads: its name and its bytes. */
 async function download(page, button) {
   const [file] = await Promise.all([page.waitForEvent('download'), button.click()]);
@@ -29,7 +36,11 @@ async function download(page, button) {
 test('a trip under way: the numbers, the days with what was ridden, and what is folded', async (t) => {
   const page = await openTrip(t, '/trips/lantern-coast');
   await heading(page, 'The Lantern Coast').waitFor();
-  assert.deepEqual(await figures(page), ['4 to 9 May 2027 Under way', '180 km 3 days of riding', '1 480 m climbing', 'Tent, one night in a room 4 days off work']);
+  assert.equal(await when(page), 'Under way: 2027 May 4–9');
+  assert.deepEqual(await figures(page), ['6 days', '180 km distance', '1 480 m climb']);
+  await page.getByText('From the old mill to the island with the lanterns, and home by train. With Robin, who has the stove.').waitFor();
+  assert.deepEqual(await parts(page), ['The Lantern Coast', 'TOTALS', 'TEXT', 'WEATHER', 'MAP', 'The days', 'To do', 'Done', 'Where you sleep', 'Tickets', 'Files', 'Not taken over from the old page']);
+  assert.equal(await page.getByText(/Changed since|To pack|Not settled|Where this comes from|days off work/).count(), 0);
   await rows(page).first().getByText('Planned 19 km').waitFor();
   assert.equal(await rows(page).count(), 6);
   assert.deepEqual(await page.locator('.plan-days .today b').allTextContents(), ['6', 'Over Fog Pass to the island']);
@@ -38,30 +49,17 @@ test('a trip under way: the numbers, the days with what was ridden, and what is 
   await rows(page).nth(2).getByText('The boat at 11:30').waitFor();
   // day 4 has a climb and no heights: neither it nor the trip says how far down it goes
   assert.deepEqual(await rows(page).locator('.far small').allTextContents(), ['↑ 260 m ↓ 630 m', '240 m', '↑ 410 m ↓ 270 m']);
-  await rows(page).nth(2).getByText('Not settled yet').waitFor();
   assert.equal(await page.getByRole('link', { name: 'Today' }).getAttribute('href'), '/trips/lantern-coast/today');
   await map(page).locator('canvas.maplibregl-canvas').waitFor();
   assert.deepEqual(await map(page).locator('.plan-date-pin').allTextContents(), ['4', '5', '6', '8']);
 
   await page.getByText('Where you sleep').click();
   assert.equal(await page.locator('details[open] .plan-table tr').count(), 5);
-  await page.getByText('Where this comes from').click();
-  assert.equal(await page.getByRole('link', { name: 'The Copper Kettle Road' }).getAttribute('href'), '/adventures/ideas?place=copper');
+  assert.deepEqual(await page.locator('.plan-weather tbody td:first-child').allTextContents(), ['Copperton, 380 m', 'Lantern Island, 5 m']);
   await page.getByText('Not taken over from the old page').click();
   await page.getByText('The number of the bike shop in Dovetail').waitFor();
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), PHONE.width, 'nothing is wider than the phone');
   await noScreenError(page, 'a plan');
-});
-
-test('what changed since the owner looked is told until they have seen it', async (t) => {
-  const page = await openTrip(t, '/trips/lantern-coast');
-  const news = page.getByRole('region', { name: 'Changed since you last looked' });
-  await news.getByText('The room in Marmalade is booked.').waitFor();
-  await news.getByRole('button', { name: 'Seen' }).click();
-  assert.equal(await news.count(), 0);
-  await page.reload();
-  await heading(page, 'The Lantern Coast').waitFor();
-  assert.equal(await news.count(), 0);
 });
 
 test('to-dos and the days off are ticked, and what is done can be taken back', async (t) => {
@@ -92,7 +90,7 @@ test('a name, the dates and a sentence are changed by hand, whether the dates ar
   const page = await openTrip(t, '/trips/marmalade');
   const sent = recordMutations(page);
   const form = page.getByRole('dialog', { name: 'Edit the trip' });
-  await page.getByText('Only a possibility').waitFor();
+  assert.equal(await when(page), 'Perhaps: 2027 October 8–11');
   await page.getByRole('button', { name: 'Edit' }).click();
   await form.getByRole('textbox', { name: 'Name' }).fill('Seven Mills');
   await form.getByLabel('Last day').fill('2027-10-12');
@@ -103,7 +101,7 @@ test('a name, the dates and a sentence are changed by hand, whether the dates ar
   await form.waitFor({ state: 'detached' });
   await heading(page, 'Seven Mills').waitFor();
   await page.getByText('Seven mills in five days.').waitFor();
-  assert.equal((await figures(page))[0], '8 to 12 October 2027 Planned');
+  assert.equal(await when(page), 'Planned: 2027 October 8–12');
   assert.equal(await rows(page).count(), 5);
   assert.deepEqual(sent, [
     { name: 'ChangeTripPlan', variables: { input: { tripId: 'marmalade', summary: 'Seven mills in five days.', areDatesSettled: true, isOnSite: true } } },
@@ -168,30 +166,6 @@ test('a trip and a day nothing was planned for say so, and a day that is not in 
   await page.getByText('The trip has no such day.').waitFor();
 });
 
-test('the ideas a trip came from are named once they are there, and nothing else waits for them', async (t) => {
-  const page = await openTrip(t, '/trips/lantern-coast', { fail: ['Spots'] });
-  const ideas = page.locator('details[open] a[href^="/adventures/ideas"]');
-  await rows(page).first().waitFor();
-  await fold(page, 'Where this comes from').click();
-  assert.deepEqual(await ideas.allTextContents(), ['An idea you saved', 'An idea you saved']);
-  assert.equal(await page.getByText(/made-up failure/).count(), 0);
-  await page.goto(`${APP}/adventures`);
-  await page.getByRole('region', { name: 'Planned' }).getByText('To Tin Bridge and back').waitFor();
-
-  // one that was removed since is left out
-  await page.context().clearCookies({ name: 'mock-fail' });
-  await page.route('**/graphql', async (route) => {
-    if (!route.request().postData().includes('query Spots ')) return route.fallback();
-    const answer = await route.fetch();
-    const { data } = await answer.json();
-    return route.fulfill({ response: answer, json: { data: { spots: data.spots.filter(({ id }) => id !== 'canal') } } });
-  });
-  await page.goto(`${APP}/trips/lantern-coast`);
-  await fold(page, 'Where this comes from').click();
-  await page.getByRole('link', { name: 'The Copper Kettle Road' }).waitFor();
-  assert.deepEqual(await ideas.allTextContents(), ['The Copper Kettle Road']);
-});
-
 test('a trip that moves and gets shorter shows the days it has, and the others again when it gets longer', async (t) => {
   const page = await openTrip(t, '/trips/quince');
   const form = page.getByRole('dialog', { name: 'Edit the trip' });
@@ -233,17 +207,19 @@ test('a trip without a plan that begins, and one that is over, are the page of w
   assert.equal(await page.getByRole('link', { name: 'The plan' }).count() + (await page.getByText(/^Planned/).count()), 0);
   await page.goto(`${APP}/trips/kettle?view=plan`);
   await page.getByText('Nothing was planned for this trip.').waitFor();
-  assert.match((await figures(page)).join(), /^1 to 5 May 2026 Finished,[\d  ]+ km done,↑ [\d  ]+ m ↓ [\d  ]+ m up and down$/);
+  assert.equal(await when(page), 'Finished: 2026 May 1–5');
+  assert.match((await figures(page)).join(), /^5 days,[\d  ]+ km distance,↑ [\d  ]+ m ↓ [\d  ]+ m up and down$/);
   await page.goto(`${APP}/trips/kettle/day/2`);
   await page.getByText('Nothing was planned for this day.').waitFor();
 });
 
-test('a day: its times, the night, what to know, its sights and what is along the way', async (t) => {
+test('a day: its times, the night, what to know, and one list of the sights and what is along the way', async (t) => {
   const page = await openTrip(t, '/trips/lantern-coast/day/3');
   await heading(page, 'Over Fog Pass to the island').waitFor();
   await page.getByText('Thursday 6 May').waitFor();
   assert.deepEqual(await figures(page), ['53 km distance', '↑ 260 m ↓ 630 m up and down', '45 min ferry']);
-  await page.getByText('Does the 11:30 boat go in May?').waitFor();
+  assert.deepEqual(await parts(page), ['Over Fog Pass to the island', 'TOTALS', 'TEXT', 'Warnings', 'MAP', 'Resources', 'Times', 'The night', 'Another way', 'No boat: around over the causeway', 'Along the way', 'NEXT']);
+  assert.equal(await page.getByText('The boat at 11:30', { exact: true }).count(), 0, 'the short line is for the list of the days');
   const boat = page.getByRole('list', { name: 'Times' }).getByRole('listitem').nth(3);
   assert.match(await boat.textContent(), /^11:30Boat to Lantern IslandThe small one, at the end of the pier\. · be there by 11:10, leave at 8:30 at the latestNot confirmed: A timetable of 2024\. Another page knows only one boat a day\.km 40$/);
   assert.equal(await boat.getAttribute('class'), 'fixed');
@@ -252,15 +228,12 @@ test('a day: its times, the night, what to know, its sights and what is along th
   await page.getByText('Ride to the causeway and over it').waitFor();
 
   const along = page.getByRole('list', { name: 'Along the way' }).getByRole('listitem');
-  assert.equal(await along.count(), 5);
-  const shops = page.getByRole('button', { name: 'Shops 1' });
-  assert.equal(await isPressed(shops), 'false');
-  await shops.click();
+  assert.equal(await along.count(), 7, 'every kind is shown from the start');
   assert.match(await along.nth(3).textContent(), /^39Harbor Storeopen Mo-Su 07:00-21:00$/);
   await map(page).locator('canvas.maplibregl-canvas').waitFor();
-  assert.equal(await map(page).locator('.plan-point').count(), 6, 'on the map, too');
+  assert.equal(await map(page).locator('.plan-point').count(), 7, 'on the map, too');
   await page.getByRole('button', { name: 'Tunnels 1' }).click();
-  assert.deepEqual([await along.count(), await map(page).locator('.plan-point').count()], [5, 5]);
+  assert.deepEqual([await along.count(), await map(page).locator('.plan-point').count()], [6, 6]);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), PHONE.width, 'nothing is wider than the phone');
 
   // the next day has sights with pictures, and no line of its own
@@ -268,7 +241,8 @@ test('a day: its times, the night, what to know, its sights and what is along th
   await page.waitForURL(/\/day\/4$/);
   await heading(page, 'Around the island on foot').waitFor();
   assert.equal((await figures(page))[0], 'about 15 km distance');
-  await page.waitForFunction(() => document.querySelectorAll('.plan-sights img').length === 2);
+  await page.waitForFunction(() => document.querySelectorAll('.plan-points img').length === 2);
+  assert.deepEqual(await page.getByRole('list', { name: 'Sights' }).locator('div > b').allTextContents(), ['The old lighthouse', 'Whistling Arch', 'The Soup House']);
   await page.getByText('Who took the photos').click();
   assert.equal(await page.getByRole('link', { name: 'no rights kept' }).getAttribute('href'), 'https://example.com/license');
 });
@@ -334,8 +308,6 @@ test('on a wide screen the map stays beside the days, and another way is shown o
   const show = page.locator('.plan-ways').getByRole('button', { name: 'Show' });
   await show.click();
   await page.locator('.plan-ways').getByRole('button', { name: 'Hide' }).waitFor();
-  await map(page).getByRole('button', { name: 'Chapel of the Umbrella' }).click();
-  await page.waitForFunction(() => document.querySelector('#plan-sight-0').getBoundingClientRect().top < innerHeight);
   await noScreenError(page, 'a day of a plan');
 });
 
@@ -344,9 +316,9 @@ test('a swipe leads to the next day, and Back to the trip', async (t) => {
   await rows(page).nth(3).click();
   await page.waitForURL(/\/day\/4$/);
   const touch = await fingers(page);
-  await touch('touchStart', [330, 300]);
-  await touch('touchMove', [200, 305]);
-  await touch('touchMove', [120, 308]);
+  await touch('touchStart', [330, 150]);
+  await touch('touchMove', [200, 155]);
+  await touch('touchMove', [120, 158]);
   await touch('touchEnd');
   await page.waitForURL(/\/day\/5$/);
   await page.goBack();
@@ -356,19 +328,19 @@ test('a swipe leads to the next day, and Back to the trip', async (t) => {
   await rows(page).first().waitFor();
 });
 
-test('the GPX files: that of a day as it is in the hub, and all of them in one ZIP', async (t) => {
+test('the files of a trip, each with a button: every GPX file with its day, then the others', async (t) => {
   const page = await openTrip(t, '/trips/lantern-coast/day/2');
   const own = await download(page, page.getByRole('button', { name: 'GPX file for the bike computer' }));
   assert.deepEqual([own.name, own.bytes.toString()], ['lantern-2.gpx', 'A made-up file body.\n']);
   assert.equal((await download(page, page.getByRole('button', { name: 'GPX file of By the road' }))).name, 'lantern-2-road.gpx');
   await page.goto(`${APP}/trips/lantern-coast`);
-  const all = await download(page, page.getByRole('button', { name: 'GPX files' }));
-  assert.equal(all.name, 'The Lantern Coast.zip');
-  const names = [...all.bytes.toString('latin1').matchAll(/PK\x01\x02[\s\S]{42}([ -~]+\.gpx)/g)].map(([, name]) => name);
-  assert.deepEqual(names, ['00 The coast, all six days.gpx', '01 lantern-1.gpx', '02 lantern-2.gpx', '02 lantern-2-quince.gpx', '02 lantern-2-road.gpx', '03 lantern-3.gpx', '03 lantern-3-quince.gpx', '05 lantern-5.gpx']);
-  await fold(page, 'Files').click();
-  assert.equal((await download(page, page.getByRole('button', { name: 'Train to Umbrella Row.pdf' }))).name, 'Train to Umbrella Row.pdf');
-  assert.equal((await download(page, page.getByRole('button', { name: 'The coast, all six days' }))).name, 'The coast, all six days.gpx');
+  const files = page.getByRole('list', { name: 'Files' }).getByRole('listitem');
+  await files.first().waitFor();
+  assert.deepEqual(await files.locator('b').allTextContents(), ['lantern-1.gpx', 'lantern-2.gpx', 'lantern-2-quince.gpx', 'lantern-2-road.gpx', 'lantern-3.gpx', 'lantern-3-quince.gpx', 'lantern-5.gpx', 'The coast, all six days', 'Train to Umbrella Row.pdf']);
+  assert.deepEqual(await files.nth(2).locator('small').allTextContents(), ['Wednesday 5 May, Ride on to Quince Point']);
+  for (const [i, name] of ['lantern-1.gpx', 'lantern-2.gpx', 'lantern-2-quince.gpx', 'lantern-2-road.gpx', 'lantern-3.gpx', 'lantern-3-quince.gpx', 'lantern-5.gpx', 'The coast, all six days.gpx', 'Train to Umbrella Row.pdf'].entries()) {
+    assert.equal((await download(page, files.nth(i).getByRole('button'))).name, name);
+  }
 });
 
 test('a way without a file is downloaded as a GPX of its line', async (t) => {
@@ -407,7 +379,8 @@ test('a finished trip keeps its page, with what was planned beside each day, and
 
   await page.getByRole('link', { name: 'The plan' }).click();
   await page.waitForURL(/\/trips\/geese\?view=plan$/);
-  await page.getByText(/^done, \d+ km planned$/).waitFor();
+  await page.getByText(/^Planned: \d+ km, .* m up and .* m down$/).waitFor();
+  assert.match((await figures(page)).join(), /^3 days,\d+ km distance,/);
   assert.equal(await page.getByText('To do').count(), 0, 'nothing is left to do');
   await rows(page).nth(1).getByText('Planned 45 km').waitFor();
   await page.getByRole('link', { name: 'Photos and notes' }).click();
@@ -426,45 +399,125 @@ test('a finished trip that gets another name and dates on its page has them in i
   await page.waitForURL(/\?view=plan$/);
   await heading(page, 'Four Geese').waitFor();
   await page.waitForFunction(() => document.querySelectorAll('.plan-days a').length === 4);
-  assert.equal((await figures(page))[0], '2 to 5 April 2027 Finished');
+  assert.equal(await when(page), 'Finished: 2027 April 2–5');
 });
 
-test('an outing on a trail: its stages, two days on foot, and the other dates it can be moved to', async (t) => {
+test('an outing on a trail: its stages, and two days on foot', async (t) => {
   const page = await openTrip(t, '/trips/kettle-hill');
-  assert.deepEqual(await figures(page), ['21 to 22 August 2027 Planned', '44 km 2 days on foot', '↑ 890 m ↓ 1 060 m up and down', 'Hut no day off']);
-  await page.getByText('Stages 4 and 5 of The Lantern Way').waitFor();
+  assert.equal(await when(page), 'Planned: 2027 August 21–22');
+  assert.deepEqual(await figures(page), ['2 days', '44 km distance', '↑ 890 m ↓ 1 060 m up and down']);
+  await page.getByText('Two days on foot over the highest place of the trail. With Robin, in two cars. Stages 4 and 5 of The Lantern Way.').waitFor();
   assert.equal(await page.getByRole('link', { name: 'The Lantern Way' }).getAttribute('href'), '/trails/lantern');
-  await page.getByText('Or 4 to 5 September: Two weeks later, if it rains.').waitFor();
-  await page.getByRole('button', { name: 'Move it there' }).click();
-  await page.getByText('Or 21 to 22 August').waitFor();
-  assert.equal((await figures(page))[0], '4 to 5 September 2027 Planned');
-  await rows(page).first().getByText('Sat4').waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Move it there' }).count() + (await page.getByText(/4 to 5 September|no day off/).count()), 0);
+  // Share and Edit stand beside each other at the right
+  const [share, edit] = [await page.getByRole('button', { name: 'Share', exact: true }).boundingBox(), await page.getByRole('button', { name: 'Edit' }).boundingBox()];
+  assert.ok(share.y === edit.y && edit.x - share.x - share.width < 12 && PHONE.width - edit.x - edit.width < 24);
   await noScreenError(page, 'an outing on foot');
 
   await rows(page).first().click();
   await heading(page, 'Quince to Kettle Hill').waitFor();
+  assert.equal(await when(page), 'Saturday 21 August · Stage 4');
+  assert.deepEqual(await parts(page), ['Quince to Kettle Hill', 'TOTALS', 'TEXT', 'Warnings', 'MAP', 'Resources', 'Times', 'The night', 'Good to know', 'Along the way', 'Who took the photos', 'NEXT']);
   assert.match(await page.getByRole('list', { name: 'Times' }).textContent(), /Leave the first car in Copperton.*Park the second car in Quince.*Supper in the hut/);
-  const along = page.getByRole('list', { name: 'Along the way' }).getByRole('listitem');
-  assert.deepEqual(await along.allTextContents(), [
-    '0Parking at the old millFree, ten places.', '5Spring at the ford', '9Lookout over the Quince', '10The Goose Innopen We-Su 11:00-18:00 · Soup all day.',
-    '17Stamp at the Fog Hut', '17Fog HutThree walls and a bench.', '23Edge of Kettle Hill80 m off the route',
-  ]);
-  await map(page).locator('canvas.maplibregl-canvas').waitFor();
-  assert.equal(await map(page).locator('.plan-point').count(), 7);
-  await page.getByRole('button', { name: 'Views 2' }).click();
-  await page.getByRole('button', { name: 'Parking 1' }).click();
-  assert.deepEqual([await along.count(), await map(page).locator('.plan-point').count()], [4, 4]);
   await page.getByRole('button', { name: 'GPX file for the watch' }).waitFor();
   assert.equal(await page.getByText(/\b(rid(e|ing|den)|rode|bike)\b/i).count(), 0, 'nobody rides');
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), PHONE.width, 'nothing is wider than the phone');
 });
 
-test('dates it can not be moved to stay as they are, and say why', async (t) => {
-  const page = await openTrip(t, '/trips/kettle-hill', { fail: ['ChangeTrip'] });
-  await page.getByRole('button', { name: 'Move it there' }).click();
-  await page.getByText(/made-up failure/).waitFor();
-  await page.getByText('Or 4 to 5 September: Two weeks later, if it rains.').waitFor();
-  assert.equal((await figures(page))[0], '21 to 22 August 2027 Planned');
+test('a day: its warnings look like warnings, and its resources lead to the file, the way by car and pages elsewhere', async (t) => {
+  const page = await openTrip(t, '/trips/kettle-hill/day/1');
+  const warnings = page.getByRole('list', { name: 'Warnings' }).getByRole('listitem');
+  assert.deepEqual(await warnings.locator('div > b').allTextContents(), ['No water after the ford', 'Hunters are out on Saturdays', 'The shop in Quince is closed until Monday']);
+  await warnings.first().getByText('Fill all bottles at kilometer 5: the next tap is in the hut.').waitFor();
+  assert.equal(await warnings.locator('svg').count(), 3);
+  assert.equal(await warnings.getByRole('link', { name: 'days' }).getAttribute('href'), 'https://hunters.example.com/days');
+
+  const resources = page.getByRole('list', { name: 'Resources' });
+  assert.deepEqual(await resources.locator('b').allTextContents(), ['GPX file for the watch', 'Home → Copperton, behind the church → Quince, the old mill', 'Stage 4 on the page of the Lantern Way', 'Webcam on Kettle Hill']);
+  const drive = resources.getByRole('link', { name: /^Home → / });
+  assert.equal(await drive.getAttribute('href'), 'https://www.google.com/maps/dir/?api=1&origin=44.9%2C5.1&destination=45.36%2C5.75&waypoints=45.38%2C6.2&travelmode=driving');
+  assert.deepEqual(await drive.locator('small').allTextContents(), ['To the start · 1 h 55 min · 131 km · in Google Maps', 'Copperton, behind the church: leave the first car · Quince, the old mill: park the second one']);
+  assert.equal(await resources.getByRole('link', { name: /^Webcam/ }).getAttribute('href'), 'https://webcam.example.com/kettle-hill');
+  assert.equal((await download(page, resources.getByRole('button'))).name, 'kettle-1.gpx');
+});
+
+test('along the way: points and sights in one list, a place that is both only once, and a kind that is hidden has no sign on the map', async (t) => {
+  const page = await openTrip(t, '/trips/kettle-hill/day/1', { viewport: WIDE });
+  const along = page.getByRole('list', { name: 'Along the way' }).getByRole('listitem');
+  assert.deepEqual(await along.allTextContents(), [
+    '0Parking at the old millFree, ten places.', '5Spring at the ford', '9Lookout over the QuinceThe river makes three bends at once here. Best before ten.', '10The Goose Innopen We-Su 11:00-18:00 · Soup all day.',
+    '13The Humming StoneA path to the left, behind the third gate · 250 m off the routePut an ear to it.', '17Stamp at the Fog Hut', '17Fog HutThree walls and a bench.', '23The Sea of Fog80 m off the routeOn most mornings the valley is full to the brim.',
+  ]);
+  const elsewhere = page.getByRole('list', { name: 'Not on the way' }).getByRole('listitem');
+  assert.deepEqual(await elsewhere.allTextContents(), ['The Museum of KettlesIn Copperton, near the churchFour hundred kettles, and one that sings. Open until noon.']);
+  assert.equal(await elsewhere.getByRole('link', { name: 'The Museum of Kettles' }).first().getAttribute('href'), 'https://kettles.example.com');
+  await page.waitForFunction(() => document.querySelectorAll('.plan-points img').length === 3);
+
+  const signs = map(page).locator(':is(.plan-point, .plan-sight-pin)');
+  await map(page).locator('canvas.maplibregl-canvas').waitFor();
+  assert.equal(await map(page).locator('.plan-sight-pin').count(), 4);
+  for (const kind of ['Sights 4', 'Views 2', 'Parking 1']) assert.equal(await isPressed(page.getByRole('button', { name: kind })), 'true');
+  const all = await signs.count();
+  await page.getByRole('button', { name: 'Parking 1' }).click();
+  assert.deepEqual([await along.count(), await signs.count()], [7, all - 1]);
+  await page.getByRole('button', { name: 'Sights 4' }).click();
+  assert.deepEqual([await along.count(), await elsewhere.count(), await map(page).locator('.plan-sight-pin').count()], [6, 0, 0], 'a sight that is a view, too, is still one');
+  await page.getByRole('button', { name: 'Views 2' }).click();
+  assert.equal(await along.count(), 4);
+});
+
+for (const [name, viewport] of [['a phone', PHONE], ['a wide screen', WIDE]]) {
+  test(`a tap on a sign of the map leads to its item in the list, on ${name}`, async (t) => {
+    const page = await openTrip(t, '/trips/kettle-hill/day/1', { viewport });
+    await page.waitForFunction(() => document.querySelectorAll('.plan-points img').length === 3);
+    for (const [sign, item] of [['Spring at the ford, km 5', 'Spring at the ford'], ['The Humming Stone, km 13', 'The Humming Stone'], ['The Museum of Kettles', 'The Museum of Kettles']]) {
+      await page.evaluate(() => scrollTo(0, 0));
+      if (sign === 'The Museum of Kettles') await page.getByRole('button', { name: 'The whole day' }).click();
+      // it is off the way, so it may be outside of what the map shows
+      await map(page).getByRole('button', { name: sign, exact: true }).evaluate((one) => one.click());
+      const isSeen = (text) => {
+        const one = [...document.querySelectorAll('.plan-points li')].find((each) => each.querySelector('b').textContent === text);
+        const { top, bottom, left, width } = one.getBoundingClientRect();
+        return document.activeElement === one && top >= 0 && bottom <= innerHeight && one.contains(document.elementFromPoint(left + width / 2, (top + bottom) / 2));
+      };
+      await page.waitForFunction(isSeen, item);
+      assert.ok(await page.evaluate(() => document.activeElement.getAnimations().length > 0), 'it is marked');
+    }
+  });
+}
+
+test('the ways by car are on the map and can be hidden, and never make it show more than the hike', async (t) => {
+  const page = await openTrip(t, '/trips/kettle-hill/day/1', { viewport: WIDE });
+  const stops = map(page).locator('.plan-stop');
+  await stops.first().waitFor();
+  await page.waitForTimeout(600);
+  assert.deepEqual(await stops.allTextContents(), ['Home', 'Copperton, behind the church', 'Quince, the old mill']);
+  const box = await map(page).boundingBox();
+  const ends = async () => {
+    const all = await Promise.all(['Parking at the old mill, km 0', 'The Sea of Fog, km 23'].map((name) => map(page).getByRole('button', { name, exact: true }).boundingBox()));
+    return all.flatMap(({ x, y }) => [Math.round(x), Math.round(y)]);
+  };
+  const first = await ends();
+  assert.ok(Math.hypot(first[2] - first[0], first[3] - first[1]) > box.width / 2, 'the hike fills the map');
+  const home = await stops.first().evaluate((one) => one.getBoundingClientRect().bottom);
+  assert.ok(home < box.y || home > box.y + box.height, 'home is far outside');
+  await page.getByRole('button', { name: 'The whole day' }).click();
+  await page.waitForTimeout(1200);
+  assert.deepEqual(await ends(), first);
+  const byCar = page.getByRole('button', { name: 'By car' });
+  await byCar.click();
+  assert.deepEqual([await isPressed(byCar), await stops.count()], ['false', 0]);
+  assert.deepEqual(await ends(), first);
+  await byCar.click();
+  assert.equal(await stops.count(), 3);
+  // the other day has no roads, only stops; the trip has no cars at all
+  await page.getByRole('link', { name: 'The next day' }).click();
+  await heading(page, 'Kettle Hill to Copperton').waitFor();
+  await page.getByRole('link', { name: /^Copperton, behind the church → Quince, the old mill → Home/ }).waitFor();
+  assert.equal(await stops.count(), 3);
+  await page.getByRole('link', { name: 'Over Kettle Hill' }).click();
+  await rows(page).first().waitFor();
+  assert.deepEqual([await stops.count(), await byCar.count()], [0, 0]);
 });
 
 test('an outing that is part of its trail: planned beside done, and its photos and notes are on the page of the trail', async (t) => {
@@ -546,7 +599,7 @@ test('a plan that can not be loaded offers to try again', async (t) => {
 test('a day without its pictures, as they come after it and may fail, is all there and offers them again', async (t) => {
   const page = await openTrip(t, '/trips/lantern-coast/day/4', { fail: ['PlanPictures'] });
   await page.getByText('The pictures are missing: PlanPictures: made-up failure').waitFor();
-  const sights = page.locator('.plan-sights');
+  const sights = page.getByRole('list', { name: 'Sights' });
   assert.deepEqual([await sights.getByRole('listitem').count(), await sights.locator('img').count()], [3, 0]);
   await page.context().clearCookies({ name: 'mock-fail' });
   await page.getByRole('button', { name: 'Retry' }).click();
