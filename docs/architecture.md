@@ -409,13 +409,15 @@ one query brings a whole page. Both pages are outside the shell, so on a phone t
 
 ### The package
 
-What draws a trip and a trail is in `packages/adventure-kit`, because the owner's site shows the same pages. The app takes it from the
+What draws a trip, a trail and the lakes ridden around is in `packages/adventure-kit`, because the owner's site shows the same pages. The app takes it from the
 folder (npm workspaces), the site as a packed file of a release.
 
 - **It draws what it is given.** `TripView` and `TrailView` get the trip or trail, where its pictures are, a bar for the top, and `tools`: what only the
   owner has, null for everyone else. Their types name what is drawn and nothing more, so what only the owner may see can't be
   drawn by mistake; the app's own types have more and are given as they are. What is planned on a trail is such a thing: it is drawn only when
   the page gives it on its own (`planned`), as only the owner's does.
+- **Lakes** (`…/lakes`) are drawn in kilometers, all at one scale and not as a map would: that makes lakes in the north larger. The list has a
+  color and a lake's page another, and the site gives both its own.
 - **The owner's part stays here**: the buttons below a day (`src/trips/dayTools.tsx`) and an outing (`src/trails/outingTools.tsx`), what the hub asks
   (`src/trails/Asked.tsx`), the forms and the picker, with their styles.
 - **Pictures** are addresses to the package. `usePictures` (`src/ui/pictures.ts`) makes them of what the hub gives, a loaded file for a large one. On the owner's pages the viewer shows the photo itself (`whole`, loaded by `src/photos/original.ts`): that file

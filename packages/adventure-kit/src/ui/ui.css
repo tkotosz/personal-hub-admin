@@ -1,9 +1,9 @@
 /* Plain elements below the kit's own, as its styles take them. As weak as a rule for the element alone, so every class wins over it. */
-:where(.trip, .trail, .trip-viewer), :where(.trip, .trail, .trip-viewer) * { box-sizing: border-box; }
-:where(.trip, .trail, .trip-viewer) a { color: inherit; text-decoration: none; }
-:where(.trip, .trail, .trip-viewer) button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
-:where(.trip, .trail, .trip-viewer) button:disabled { opacity: .5; cursor: default; }
-:where(.trip, .trail) .muted { color: var(--muted); }
+:where(.trip, .trail, .lakes, .lake, .trip-viewer), :where(.trip, .trail, .lakes, .lake, .trip-viewer) * { box-sizing: border-box; }
+:where(.trip, .trail, .lakes, .lake, .trip-viewer) a { color: inherit; text-decoration: none; }
+:where(.trip, .trail, .lakes, .lake, .trip-viewer) button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
+:where(.trip, .trail, .lakes, .lake, .trip-viewer) button:disabled { opacity: .5; cursor: default; }
+:where(.trip, .trail, .lakes, .lake) .muted { color: var(--muted); }
 
 .up-down > span { white-space: nowrap; }
 /* the arrow may come from another font, which would move the line */

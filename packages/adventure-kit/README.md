@@ -1,6 +1,6 @@
 # adventure-kit
 
-The page of a trip, the page of a trail and the map, as personal-hub's admin app and the owner's site draw them. It gets data and
+The page of a trip, the page of a trail, the pages of lakes ridden around and the map, as personal-hub's admin app and the owner's site draw them. It gets data and
 knows nothing of where it comes from. React components and styles, no dependency but its peers: `react`, `react-dom` and
 `maplibre-gl`.
 
@@ -8,6 +8,7 @@ knows nothing of where it comes from. React components and styles, no dependency
 |---|---|
 | `@tkotosz/adventure-kit/trip` | `TripView`, and the types of what it draws (`TripShown`) and of what only the owner has (`TripTools`) |
 | `…/trail` | `TrailView`, `TrailShown`, `TrailTools` |
+| `…/lakes` | `LakesView` (the list), `LakeView` (one with its laps), `LakeDrawing`, and the types `LakesShown`, `LakeShown`, `LakesTools`, `LakeTools` |
 | `…/map` | What the map is given (`OnMap` and its types), where someone was (`beenAreas`, `areasByZoom`), shapes, polylines with 5 or 4 decimals (`decoded`, `decoded4`), `setMapWorker` |
 | `…/engine` | The map itself: `showHubMap`, and `mapOf` for other maps. It brings MapLibre along (1 MB), so import it only with `import()` |
 | `…/words` | Days, numbers, sports and weather in words, and what a list of adventures says: pure functions |
@@ -55,6 +56,10 @@ const pictures = { small: (photo) => photo.picture.small, large: (photo) => phot
   part that tells about it. The owner's only: a page for others leaves it out, and nothing of it is drawn then, whatever the trail it is given holds.
 - **`color`** of a `TrailView`: its color where the app shows the trail elsewhere, too, as on a map of all. Without it, trails on foot
   have one and trails by bike another.
+- **Lakes:** `LakesView` gets the list, `LakeView` one lake and its `title`, as an app may call the page other than the lake. Both take a `color`, and `tools` as above.
+  `hrefOf(lake)` of the list is the address of a lake's page, or null; `onGo(href)` is called for a plain click on it. `LakeDrawing` draws the water and the way in kilometers:
+  lakes seen together get the same `perKilometer`, in pixels or as a length of CSS, so a page can go by its width without a script. While `sums.count` is 0 the way is
+  dashed. Outlines come from OpenStreetMap: the two views name its contributors, and a page with a drawing of its own has to.
 - The photos over the page add a step to the browser's history, so Back closes them (`useOver`).
 - **Full screen:** the last button of a map lets it fill the window; it, Escape and Back lead back. Once a map was moved by hand, a button fits it to the whole again. It is done with a `<dialog>` and CSS, because iPhones have the
   browser's own full screen for videos only. In a page that asks for it (`viewport-fit=cover`) the buttons stay clear of the phone's edges. Another
@@ -85,4 +90,4 @@ empty Vite app and builds that. `src/imports.test.ts` checks that it imports not
 
 A release: raise `version` in `package.json`, and once that is on `main` push the tag `kit-v<version>`. The workflow `kit.yml` runs the checks and
 makes a GitHub release with the packed file, which another app installs by its address:
-`https://github.com/tkotosz/personal-hub-admin/releases/download/kit-v0.6.0/tkotosz-adventure-kit-0.6.0.tgz`.
+`https://github.com/tkotosz/personal-hub-admin/releases/download/kit-v0.7.0/tkotosz-adventure-kit-0.7.0.tgz`.

@@ -1,7 +1,7 @@
 {
   "name": "@tkotosz/adventure-kit",
-  "version": "0.6.0",
-  "description": "The views of a trip and of a trail, and the map: what personal-hub-admin and the owner's site draw alike",
+  "version": "0.7.0",
+  "description": "The views of a trip, of a trail and of lakes, and the map: what personal-hub-admin and the owner's site draw alike",
   "type": "module",
   "sideEffects": ["**/*.css"],
   "exports": {
@@ -11,6 +11,7 @@
     "./engine": "./src/map/engine.ts",
     "./trip": "./src/trip/index.ts",
     "./trail": "./src/trail/index.ts",
+    "./lakes": "./src/lakes/index.ts",
     "./tokens.css": "./src/tokens.css",
     "./styles.css": "./src/styles.css"
   },

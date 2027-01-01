@@ -70,7 +70,7 @@ takes the package from the folder. A change of what the package exports needs a 
   (`layoutStore.ts`); `widgets/<service>.tsx`, one file of widget definitions per service;
   `catalog.ts`, every widget.
 - `src/<service>/`: a service's pages and its API calls (`api.ts`).
-- `packages/adventure-kit/`: the pages of a trip and a trail, the engine of the one map, and how days, numbers and weather are written: what the owner's
+- `packages/adventure-kit/`: the pages of a trip, a trail and lakes, the engine of the one map, and how days, numbers and weather are written: what the owner's
   site shows, too. Its `README.md` says how it is used.
 - `src/adventures/`: the page Adventures; the year on it is in `src/plans/year/`, and the ideas for trips, the places to visit, in `src/ideas/`.
 - `src/mapPage/`: the page around the one map (`/map`), with its views, layers and addresses.

@@ -1,0 +1,19 @@
+/* The pages of lakes, and the drawing of one, which may stand anywhere. `--lake` is the color, `--km` how long a kilometer is. */
+.lake-drawing { display: block; overflow: visible; }
+.lake-drawing .water { fill: #245069; }
+.lake-drawing .way { fill: none; stroke: var(--lake); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.lake-drawing.ahead .way { stroke-width: 2; stroke-dasharray: 4 5; }
+
+:is(.lakes, .lake) main { max-width: 860px; margin: 0 auto; padding: 16px; font-size: 15px; line-height: 1.5; }
+:is(.lakes, .lake) h1 { margin: 0; font-size: 35px; line-height: 1.05; letter-spacing: -.028em; text-wrap: balance; overflow-wrap: anywhere; }
+:is(.lakes, .lake) p { margin: 6px 0; overflow-wrap: anywhere; }
+:is(.lakes, .lake) em { color: var(--lake); font-style: normal; }
+.lakes .lakes-done { color: var(--lake); font-size: 40px; line-height: 1.2; font-weight: 720; }
+.lakes-list, .lake-laps { margin: 0; padding: 0; list-style: none; }
+/* the widest lake takes half of the row */
+.lakes-list { container-type: inline-size; }
+.lakes-list li { --km: calc(50cqw / var(--widest)); padding: 14px 0; border-bottom: 1px solid var(--line); }
+.lakes-list .lake-drawing { margin-bottom: 10px; }
+.lakes-list li > :is(b, span) { display: block; }
+.lake .lake-drawing { max-width: 100%; margin: 24px 0; }
+.lake-laps li { padding: 14px 0; border-bottom: 1px solid var(--line); }

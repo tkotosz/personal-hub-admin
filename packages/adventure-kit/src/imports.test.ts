@@ -24,6 +24,6 @@ it('brings MapLibre only with the engine', () => {
       if (name.startsWith('.')) follow(normalize(join(dirname(file), name)));
     }
   };
-  for (const entry of ['words', 'ui', 'map', 'trip', 'trail']) follow(`${entry}/index.ts`);
+  for (const entry of ['words', 'ui', 'map', 'trip', 'trail', 'lakes']) follow(`${entry}/index.ts`);
   expect(seen).toContain('map/polyline.ts');
 });
