@@ -2,7 +2,7 @@ import { encoded } from '@tkotosz/adventure-kit/map';
 import { describe, expect, it } from 'vitest';
 import type { PlanTodo, TripPlanHead, YearTrip } from '../api.ts';
 import { holidaysOf } from './holidays.ts';
-import { askedText, asksOf, christmasText, tripColor, datesText, daysOffIn, daysOfMonth, drawingOf, dueText, leftText, marksOf, nextOf, roughKilometers, spanText, tasksOf, tripDays, weekdayOf, whenOf, withTick } from './year.ts';
+import { askedText, asksOf, christmasText, tripColor, datesText, daysOffIn, daysOfMonth, drawingOf, dueText, leftText, marksOf, nextOf, otherDatesOf, roughKilometers, spanText, tasksOf, tripDays, weekdayOf, whenOf, withTick } from './year.ts';
 
 const todo = (id: string, due: string | null, more: Partial<PlanTodo> = {}): PlanTodo => ({ id, what: id, note: null, due, dueText: null, isHard: false, phone: null, isDone: false, ...more });
 const head = (more: Partial<TripPlanHead> = {}): TripPlanHead => ({
@@ -64,7 +64,7 @@ describe('the next trip', () => {
 });
 
 describe('the calendar', () => {
-  const marks = (day: string, trips = [MILL, FOG], today = TODAY) => marksOf(day, tripDays(trips), holidaysOf(Number(day.slice(0, 4))), today);
+  const marks = (day: string, trips = [MILL, FOG], today = TODAY) => marksOf(day, tripDays(trips, today), holidaysOf(Number(day.slice(0, 4))), today);
   it('begins on Monday and has every day', () => {
     expect([weekdayOf('2027-05-03'), weekdayOf('2027-05-09'), daysOfMonth(2028, 1).length, daysOfMonth(2027, 11).at(-1)]).toEqual([0, 6, 29, '2027-12-31']);
   });
@@ -86,7 +86,16 @@ describe('the calendar', () => {
     expect(marks('2027-10-08', [loose])).toEqual(['on', 'first', 'perhaps', 'off']);
     expect(marks('2027-10-09', [loose])).toEqual(['weekend', 'on', 'last', 'perhaps']);
     expect(marks('2027-10-11', [loose])).toEqual(['on', 'first', 'last', 'perhaps']);
-    expect(tripDays([loose, FOG]).get('2027-12-30'), 'a trip goes before a possibility').toMatchObject({ trip: { id: 'fog' }, number: 2 });
+    expect(tripDays([loose, FOG], TODAY).get('2027-12-30'), 'a trip goes before a possibility').toMatchObject({ trip: { id: 'fog' }, number: 2 });
+  });
+  it('shows other dates only of a trip that is to come, and none that have begun', () => {
+    const past = { from: '2027-10-08', to: '2027-10-11', note: null };
+    const next = { from: '2027-10-30', to: '2027-10-31', note: null };
+    const hills = trip('hills', '2027-10-16', '2027-10-17', { otherDates: [past, next] });
+    expect([otherDatesOf(hills, '2027-10-08'), otherDatesOf(hills, '2027-10-09'), otherDatesOf(hills, '2027-10-16')]).toEqual([[past, next], [next], []]);
+    expect(otherDatesOf(trip('bare', '2027-10-16', '2027-10-17', null), TODAY)).toEqual([]);
+    expect(marks('2027-10-30', [hills], '2027-10-13')).toEqual(['weekend', 'free', 'on', 'first', 'perhaps']);
+    expect(marks('2027-10-30', [hills], '2027-10-18'), 'the trip is over').toEqual(['weekend', 'free']);
   });
 });
 

@@ -92,6 +92,27 @@ test('ideas: a tap on a pin opens its place, and without the map the list still 
   assert.equal((await names(without)).length, 12);
 });
 
+test('ideas: the map is there also when the ideas come after its engine, and after a failure', async (t) => {
+  const page = await openApp(t, { path: '/adventures/ideas', fail: ['Spots'] });
+  await page.context().clearCookies({ name: 'mock-fail' });
+  await page.getByRole('alert').getByRole('button', { name: 'Retry' }).click();
+  await openMap(page);
+
+  const late = await openApp(t);
+  let answer;
+  const isAsked = new Promise((resolve) => (answer = resolve));
+  await late.route('**/graphql', async (route) => {
+    if (/query Spots\b/.test(route.request().postDataJSON()?.query ?? '')) await isAsked;
+    await route.fallback();
+  });
+  const engine = late.waitForResponse(/engine/);
+  await late.goto(`${APP}/adventures/ideas`);
+  await engine;
+  await late.waitForTimeout(1500);
+  answer();
+  await openMap(late);
+});
+
 /** Points at a part of the map, under a card as well, until the name of what is there shows. */
 async function pointAt(page, [across, down], name) {
   await page.addStyleTag({ content: '.sheet { visibility: hidden; }' });
@@ -411,6 +432,24 @@ test('ideas: any of them is planned from its card', async (t) => {
   await page.waitForURL(/\/trips\/[\w-]{36}$/);
   const { from, to, ideaIds, areDatesSettled } = sent[0].variables.input;
   assert.deepEqual([from, to, ideaIds, areDatesSettled], ['2031-06-07', '2031-06-07', ['mills'], true]);
+});
+
+test('ideas: Back, Escape and Close leave the form of a trip, and not its card', async (t) => {
+  const page = await openApp(t, { path: '/adventures/ideas' });
+  await list(page).getByRole('link', { name: /^Seven Mills Ride/ }).click();
+  const [mills, form] = [card(page, 'Seven Mills Ride'), card(page, 'Plan Seven Mills Ride')];
+  for (const leave of [() => page.goBack(), () => page.keyboard.press('Escape'), () => form.getByRole('button', { name: 'Close' }).click()]) {
+    await mills.getByRole('button', { name: 'Plan it' }).click();
+    await form.waitFor();
+    assert.equal(await page.getByRole('dialog').count(), 1);
+    await leave();
+    await form.waitFor({ state: 'detached' });
+    await mills.waitFor();
+    assert.match(page.url(), /\/adventures\/ideas\?place=mills$/);
+  }
+  await page.goBack();
+  await page.waitForURL(/\/adventures\/ideas$/);
+  assert.equal(await page.getByRole('dialog').count(), 0);
 });
 
 test('ideas: the page of the year leads to one, and back', async (t) => {

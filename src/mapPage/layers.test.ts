@@ -28,3 +28,9 @@ it('reads back what it kept, and nothing from what is broken', () => {
   expect(keptChoices(storage)).toEqual({ 'all.routes': false });
   for (const broken of ['{', 'null', '{"all.routes":"no"}']) expect(keptChoices({ getItem: () => broken })).toEqual({});
 });
+
+it('still knows what was chosen while the ideas were the places to visit, until that is chosen anew', () => {
+  const choicesIn = (kept: object) => keptChoices({ getItem: () => JSON.stringify(kept) });
+  expect(choicesIn({ 'all.visit': false, 'all.routes': false, 'routes.visit': true })).toEqual({ 'all.ideas': false, 'all.routes': false, 'routes.ideas': true });
+  expect(choicesIn({ 'all.ideas': true, 'all.visit': false })).toEqual({ 'all.ideas': true });
+});

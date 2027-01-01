@@ -127,6 +127,42 @@ test('a trip is moved to its other dates, and could be moved back', async (t) =>
   await hills.getByText('Or 22 to 25 October').waitFor();
 });
 
+test('other dates that have begun are not offered any more, in the year or on the trip', async (t) => {
+  const page = await open(t, { viewport: WIDE });
+  await part(page, 'Planned').locator('.year-trip', { hasText: 'Marmalade Hills' }).getByRole('button', { name: 'Move it there' }).click();
+  await page.getByText('Or 8 to 11 October').waitFor();
+  await page.clock.setFixedTime(new Date('2027-10-13T08:10:00'));
+  await page.reload();
+  await part(page, 'Planned').getByText('the first one in 9 days').waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Move it there' }).count(), 0);
+  assert.deepEqual(await marked(page, 'October', 'perhaps'), ['22', '23', '24', '25']);
+  await page.goto(`${APP}/trips/marmalade`);
+  await page.getByText('22 to 25 October 2027').waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Move it there' }).count(), 0);
+});
+
+test('days off that were approved are asked for again once the trip has other dates', async (t) => {
+  const page = await open(t, { viewport: WIDE });
+  await daysOff(page, /^8 and 11 October\s*Marmalade Hills/).check();
+  await page.getByText('Ask for your days off: 6 of 12 approved').waitFor();
+  const sent = recordMutations(page);
+  await part(page, 'Planned').locator('.year-trip', { hasText: 'Marmalade Hills' }).getByRole('button', { name: 'Move it there' }).click();
+  await page.getByText('Ask for your days off: 4 of 12 approved').waitFor();
+  assert.equal(await daysOff(page, /^22 and 25 October\s*Marmalade Hills/).isChecked(), false);
+
+  // the same when the dates are changed in the form of the trip
+  await page.goto(`${APP}/trips/lantern-coast`);
+  const approved = (days) => page.getByRole('checkbox', { name: `Days off approved: ${days}`, includeHidden: true });
+  assert.ok(await approved('4 to 7 May').isChecked());
+  await page.getByRole('button', { name: 'Edit' }).click();
+  await page.getByLabel('First day').fill('2027-05-05');
+  await page.getByLabel('Last day').fill('2027-05-10');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('dialog').waitFor({ state: 'detached' });
+  assert.equal(await approved('5 to 8 May').isChecked(), false);
+  assert.ok(!JSON.stringify(sent).includes('areDaysOffApproved'), 'the service does it');
+});
+
 test('a trip that is part of its trail has no card of its own; when the trails can not tell, it has', async (t) => {
   const cards = (page) => part(page, 'Under way and finished');
   const page = await open(t);
@@ -163,6 +199,12 @@ test('the year without trips, without ideas, and without its service', async (t)
   const without = await open(t, { missing: ['spots'] });
   await part(without, 'Planned').waitFor();
   assert.equal(await part(without, 'Someday').count(), 0);
+  const noIdeas = await open(t, { fail: ['Spots'] });
+  await part(noIdeas, 'Planned').waitFor();
+  await noIdeas.context().clearCookies({ name: 'mock-fail' });
+  await noIdeas.getByRole('alert').filter({ hasText: 'The ideas are missing' }).getByRole('button', { name: 'Retry' }).click();
+  await part(noIdeas, 'Someday').getByRole('link', { name: 'The other 10 ideas you saved' }).waitFor();
+  assert.equal(await noIdeas.getByRole('alert').count(), 0);
   const failing = await open(t, { fail: ['TripYear'] });
   await failing.getByRole('alert').getByRole('button', { name: 'Retry' }).waitFor();
   await part(failing, 'Under way and finished').getByRole('link', { name: /^The Duck Round/ }).waitFor();

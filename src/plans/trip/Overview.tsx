@@ -8,7 +8,7 @@ import type { DoneOuting } from '../../trails/api.ts';
 import { Link } from '../../ui/Link.tsx';
 import type { PlanFile, PlanPeriod, PlanTodo, TripPlan } from '../api.ts';
 import { Rich } from '../text.tsx';
-import { spanText } from '../year/year.ts';
+import { otherDatesOf, spanText } from '../year/year.ts';
 import { gpxFilesOf } from './files.ts';
 import { OnTrail } from './OnTrail.tsx';
 import { Call, Fold } from './parts.tsx';
@@ -56,16 +56,15 @@ export function Overview({ plan, trip, outings, spots, today, busy, stage, takeA
       <h1>{about.name}</h1>
       {head.summary !== null && <p className="plan-lead">{head.summary}</p>}
       <Numbers plan={plan} trip={trip} />
-      {about.state === 'PLANNED' &&
-        head.otherDates.map((other) => (
-          <p key={other.from} className="plan-other">
-            Or {spanText(other.from, other.to)}
-            {other.note !== null && `: ${other.note}`}{' '}
-            <button type="button" className="btn small" disabled={busy} onClick={() => onMove(other)}>
-              Move it there
-            </button>
-          </p>
-        ))}
+      {otherDatesOf(about, today).map((other) => (
+        <p key={other.from} className="plan-other">
+          Or {spanText(other.from, other.to)}
+          {other.note !== null && `: ${other.note}`}{' '}
+          <button type="button" className="btn small" disabled={busy} onClick={() => onMove(other)}>
+            Move it there
+          </button>
+        </p>
+      ))}
       {head.trail !== null && <OnTrail trail={head.trail} stages={head.stages} outings={outings} navigate={navigate} />}
       {head.people !== null && <p className="plan-hint">{head.people}</p>}
       <div className="plan-acts">

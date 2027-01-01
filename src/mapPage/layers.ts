@@ -28,7 +28,11 @@ const KEY = 'map.layers';
 export function keptChoices(storage: Pick<Storage, 'getItem'>): Choices {
   try {
     const kept: unknown = JSON.parse(storage.getItem(KEY) ?? '{}');
-    return typeof kept === 'object' && kept !== null ? Object.fromEntries(Object.entries(kept).filter(([, isOn]) => typeof isOn === 'boolean')) : {};
+    if (typeof kept !== 'object' || kept === null) return {};
+    const choices = Object.entries(kept).filter(([, isOn]) => typeof isOn === 'boolean');
+    // the ideas were the layer `visit` once: what was chosen since goes before that
+    const before = choices.filter(([name]) => name.endsWith('.visit')).map(([name, isOn]) => [name.replace('.visit', '.ideas'), isOn]);
+    return Object.fromEntries([...before, ...choices.filter(([name]) => !name.endsWith('.visit'))]);
   } catch {
     return {};
   }

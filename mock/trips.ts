@@ -239,6 +239,7 @@ export const tripMutations = {
     kept.set(context.session, [trip, ...tripsOf(context.session)]);
     return { trip: shown(trip, context), userErrors: [] };
   },
+  /** What it does to the plan is in `plans.ts`. */
   changeTrip: (_: unknown, { input: { id, text, ...changes } }: Input<Changes>, context: Context) =>
     change(context, id, (trip) => wrongDates({ ...trip, ...changes }) ?? { ...trip, ...changes, text: textOr(text, trip.text) }),
   changeTripDay: (_: unknown, { input }: Input<{ tripId: string; day: string; title?: string; note?: string }>, context: Context) =>

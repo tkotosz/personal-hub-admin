@@ -78,7 +78,8 @@ test('a trip that moves takes its plan along, one that gets shorter keeps what w
   expect(moved.days).toEqual(before.days.slice(0, 3).map((day, i) => ({ ...day, day: `2027-06-0${i + 1}` })));
   expect((await choosePlanVersion('move', 'lantern-coast', 5, 0)).userErrors).toMatchObject([{ path: ['number'], code: 'NOT_FOUND' }]);
   await changeTripHead('move', 'lantern-coast', { from: before.trip.from, to: before.trip.to });
-  expect(await planOf('move')).toEqual(before);
+  const isAsked = { areDaysOffApproved: false };
+  expect(await planOf('move'), 'as before, but for the approval of its days off').toEqual({ ...before, head: { ...before.head, ...isAsked }, trip: { ...before.trip, plan: { ...before.trip.plan, ...isAsked } } });
 });
 
 test('a version brings the other day along, and a todo is ticked', async () => {
@@ -144,6 +145,16 @@ test('a trip moves to one of its other dates, and its own become the other ones'
   const moved = await outing();
   expect([moved.from, moved.to, moved.plan!.otherDates]).toEqual(['2027-09-04', '2027-09-05', [{ from: '2027-08-21', to: '2027-08-22', note: null }]]);
   expect((await moveTrip('move', { ...moved, id: 'gone' }, moved.plan!.otherDates[0])).userErrors[0].code).toBe('NOT_FOUND');
+});
+
+test('days off that were approved are to be asked for again once the trip has other dates', async () => {
+  const hills = async () => (await loadTripYear('approved', 2027)).trips.find((t) => t.id === 'marmalade')!;
+  await changeTripPlan('approved', 'marmalade', { areDaysOffApproved: true });
+  await changeTripHead('approved', 'marmalade', { name: 'Marmalade Mountains' });
+  const before = await hills();
+  expect(before.plan!.areDaysOffApproved).toBe(true);
+  await moveTrip('approved', before, before.plan!.otherDates[0]);
+  expect((await hills()).plan).toMatchObject({ areDaysOffApproved: false, daysOff: [1, 4] });
 });
 
 test('a day is saved whole, keeps the lines and pictures that were left out, and is refused when it was changed', async () => {

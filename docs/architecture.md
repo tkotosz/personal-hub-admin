@@ -262,7 +262,8 @@ and in a sheet over its lower part on a phone. The ideas for trips are a layer, 
 - **The map stays while the pages change.** `MapPage.tsx` keeps it; a page puts its things on it with `useOnMap` (`onMap.ts`): what
   to show, where the map goes for it (`focus`, moved to only when its `key` is another one, so the owner can look around), and what a
   tap on them does. While a page loads, what was there before stays.
-- **The Layers menu** (`layers.ts`) adds what else the hub knows, each view with its own choice, kept on the device. A layer is
+- **The Layers menu** (`layers.ts`) adds what else the hub knows, each view with its own choice, kept on the device (one made while the
+  ideas were the layer `visit` still counts). A layer is
   loaded only while it is on (`useAround.ts`), and is drawn fainter than what the view is about. A tap on it opens its page.
 - **Back** finds a page as it was left (`entries.ts`): how far the list was scrolled, how high the sheet was, where the map was. It is
   kept by the place in the browser's history, so opening the same address anew starts anew.
@@ -382,6 +383,7 @@ corrections and making a trip of one. The pages of where the owner has been know
 - **Someday** are those with a star (`isStarred`), set and taken away on the card. They stand above the others, which are grouped by country, and on
   the page of the year. One that was visited is not among them.
 - **Plan it** makes a trip of one (`src/plans/year/NewTripSheet.tsx`): the trip keeps its id, and so its note, links and line.
+  Its form takes the place of the card, and Back leads from it to the card.
 
 - **Every spot is loaded at once** and filtered on the device (`spots.ts`): still to visit, been or all, a country, a kind. The
   filters are in the address, and so is an opened spot (`&place=<id>`), so Back closes its card. `/adventures/ideas?place=<id>` is its
@@ -500,9 +502,10 @@ one. A day of the plan is `/trips/<id>/day/<number>`. What was done is always to
   has is asked for in place, once a year. Only what Christmas would take is counted from the calendar.
 - **Public holidays** are Hungary's (`holidays.ts`), worked out for any year from the date of Easter.
 - **The calendar** is small months: trips in their color, days off, days of work on the way, free weekends from today on, and paler where the dates are
-  only a possibility or are other dates of a trip (`otherDates`). Moving a trip to those keeps the old ones as its other dates.
+  only a possibility or are other dates of a trip (`otherDates`). Moving a trip to those keeps the old ones as its other dates. Only a trip that has not begun
+  is offered other dates, and only those that have not begun either (`otherDatesOf`, also on the page of the trip).
 - **Next to do** has the to-dos of all trips that are not over, by date. A tick shows at once and is taken back when the hub did not keep it. The days off of all trips are one thing
-  to ask for, ticked trip by trip.
+  to ask for, ticked trip by trip. When a trip gets other dates the service takes the approval back, so they are asked for again.
 - **Under way and finished** leaves out what is only planned, and the finished outings that became part of a trail, of any year: they are on the trail's page. The list of
   adventures does not say which those are, so the trails are asked (`loadTrailOutings`), and only when there is a finished trip with a plan. Until they answer such a trip is not shown;
   when they can't, it is.

@@ -39,7 +39,7 @@ export function AdventuresPage({ token, search, navigate, onSessionExpired }: Pa
   const hasIdeas = useAvailable().queries.has('spots');
   const { value, error: yearError, reload: reloadYear, keep } = useKept(`trip year ${shown}`, () => loadTripYear(token, shown), onSessionExpired);
   const { value: adventures, error, reload } = useKept('adventures', () => loadAdventures(token), onSessionExpired);
-  const { value: ideas } = useKept('spots', () => loadSpots(token), onSessionExpired, hasIdeas);
+  const { value: ideas, error: ideasError, reload: reloadIdeas } = useKept('spots', () => loadSpots(token), onSessionExpired, hasIdeas);
   // a finished outing stands on the page of its trail: which ones do, the trails tell
   const mayBeOnTrail = (a: Adventure) => a.trail === null && a.isPlanned && a.state === 'FINISHED';
   const begun = (adventures ?? []).filter((a) => a.trail !== null && a.trail.doneMeters > 0).map((a) => a.id).sort();
@@ -120,6 +120,7 @@ export function AdventuresPage({ token, search, navigate, onSessionExpired }: Pa
         </div>
         <div>
           <NextToDo key={shown} trips={trips} today={now} onTick={(task, isDone) => void tick(task, isDone)} onApprove={(trip, is) => void approve(trip, is)} navigate={navigate} />
+          {ideasError !== null && <ErrorNote message={`The ideas are missing: ${ideasError}`} onRetry={() => void reloadIdeas()} />}
           {ideas !== undefined && <Someday ideas={ideas} onPlan={start} navigate={navigate} />}
         </div>
       </div>

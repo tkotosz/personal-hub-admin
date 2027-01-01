@@ -2,7 +2,7 @@ import { count, counted, kilometers, stagesText } from '@tkotosz/adventure-kit/w
 import type { CSSProperties } from 'react';
 import { Link } from '../../ui/Link.tsx';
 import type { PlanPeriod, YearTrip } from '../api.ts';
-import { tripColor, daysOffOf, drawingOf, dueText, nextOf, spanText, tasksOf, timeTo, whenOf } from './year.ts';
+import { tripColor, daysOffOf, drawingOf, dueText, nextOf, otherDatesOf, spanText, tasksOf, timeTo, whenOf } from './year.ts';
 
 const inColor = (trip: YearTrip) => ({ '--trip': tripColor(trip) }) as CSSProperties;
 const pathOf = (trip: YearTrip) => `/trips/${encodeURIComponent(trip.id)}`;
@@ -50,7 +50,7 @@ export function PlannedTrips({ trips, today, lit, onLight, busy, onMove, navigat
           <Link className="year-trip-link" to={pathOf(trip)} navigate={navigate}>
             <Trip trip={trip} today={today} />
           </Link>
-          {trip.plan?.otherDates.map((period) => (
+          {otherDatesOf(trip, today).map((period) => (
             <p key={period.from} className="year-other">
               Or {spanText(period.from, period.to)}
               {period.note !== null && `: ${period.note}`}{' '}

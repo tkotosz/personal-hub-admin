@@ -430,6 +430,15 @@ export const planMutations = {
     if (answer.trip !== null && (input.ideaIds.length > 0 || !input.areDatesSettled)) keep(context.session, answer.trip.id, { head: { ...NO_HEAD, areDatesSettled: input.areDatesSettled, ideaIds: input.ideaIds }, days: {} });
     return answer;
   },
+  /** Days off were approved for the dates it had. */
+  changeTrip: (_: unknown, { input }: Parameters<typeof tripMutations.changeTrip>[1], context: Context) => {
+    const before = tripsOf(context.session).find(({ id }) => id === input.id);
+    const answer = tripMutations.changeTrip(_, { input }, context);
+    const plan = plansOf(context.session)[input.id];
+    const hasOtherDates = answer.trip !== null && (answer.trip.from !== before?.from || answer.trip.to !== before.to);
+    if (hasOtherDates && plan !== undefined && plan.head.daysOff.length > 0) keep(context.session, input.id, { ...plan, head: { ...plan.head, areDaysOffApproved: false } });
+    return answer;
+  },
   /** What is left out stays, and null is as if it was never said. */
   changeTripPlan: (_: unknown, { input: { tripId, todos, files, trailId, stages, ...changes } }: Input<TripPlanChanges & { tripId: string }>, context: Context) =>
     change(context, INPUT, tripId, ({ head, days }) => {

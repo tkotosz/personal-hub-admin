@@ -1,4 +1,5 @@
 import type { Focus, Tap, View } from '@tkotosz/adventure-kit/map';
+import { useOver } from '@tkotosz/adventure-kit/ui';
 import { count } from '@tkotosz/adventure-kit/words';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useKept } from '../explore/useKept.ts';
@@ -33,7 +34,7 @@ const NO_NEIGHBORS: Neighbor[] = [];
 export function IdeasPage({ token, search, navigate, onSessionExpired }: PageProps) {
   const { value: spots, error, reload } = useKept('spots', () => loadSpots(token), onSessionExpired);
   const [notice, setNotice] = useState<string | null>(null);
-  const [planned, setPlanned] = useState<Spot | null>(null);
+  const [planned, plan, closePlan] = useOver<Spot>();
   const filters = filtersOf(search);
   // Opening a place changes the address, but not the filters.
   const list = addressOf(filters);
@@ -59,7 +60,7 @@ export function IdeasPage({ token, search, navigate, onSessionExpired }: PagePro
     if (openedSpot !== undefined) return focusOn(`spot ${openedSpot.id}`, [openedSpot]);
     return isWaiting ? null : focusOn(center === undefined ? list : `${list} ${around.within}`, shown);
   }, [openedSpot, isWaiting, center === undefined, list, around.within, shown]);
-  const box = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState<HTMLDivElement | null>(null);
   /** Where the map was before a card was opened: it goes back there, and not to all of them again. */
   const left = useRef<{ focus: string; view: View } | null>(null);
   const viewFor = (to: Focus) => (left.current?.focus === to.key ? left.current.view : undefined);
@@ -104,7 +105,7 @@ export function IdeasPage({ token, search, navigate, onSessionExpired }: PagePro
           )}
           {filters.near !== null && <ErrorNote message={around.error} onRetry={() => void around.reload()} />}
           <div className="ideas">
-            {hasFailed ? <p className="ideas-map muted">The map can't be shown now.</p> : <div className="ideas-map"><div ref={box} className="map-live" role="region" aria-label="Map" /></div>}
+            {hasFailed ? <p className="ideas-map muted">The map can't be shown now.</p> : <div className="ideas-map"><div ref={setBox} className="map-live" role="region" aria-label="Map" /></div>}
             <div role="region" aria-label="Ideas">
               {shown.length === 0 && <p className="muted empty">No ideas with these filters.</p>}
               {groups.map((group) => (
@@ -147,7 +148,7 @@ export function IdeasPage({ token, search, navigate, onSessionExpired }: PagePro
           </p>
         </>
       )}
-      {opened !== null && spots !== undefined && (
+      {opened !== null && spots !== undefined && planned === null && (
         <SpotSheet
           key={opened}
           spot={openedSpot}
@@ -165,11 +166,11 @@ export function IdeasPage({ token, search, navigate, onSessionExpired }: PagePro
           }}
           addressOf={(id) => addressOf(filters, id)}
           onOpen={openFromCard}
-          onPlan={setPlanned}
+          onPlan={plan}
           onShowNear={() => (opened === filters.near ? close() : navigate(addressOf({ ...filters, near: opened })))}
         />
       )}
-      {planned !== null && <NewTripSheet token={token} idea={planned} onClose={() => setPlanned(null)} navigate={navigate} onSessionExpired={onSessionExpired} />}
+      {planned !== null && <NewTripSheet token={token} idea={planned} onClose={closePlan} navigate={navigate} onSessionExpired={onSessionExpired} />}
     </>
   );
 }

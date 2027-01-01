@@ -1,6 +1,6 @@
 import { decoded, type Coordinate } from '@tkotosz/adventure-kit/map';
 import { addDays, count, countdown, counted, daysBetween, listed, mondayOf } from '@tkotosz/adventure-kit/words';
-import type { PlanTodo, TripPlanHead, TripYear, YearTrip } from '../api.ts';
+import type { PlanPeriod, PlanTodo, TripPlanHead, TripYear, YearTrip } from '../api.ts';
 import { colorOf } from '../color.ts';
 import { holidaysOf } from './holidays.ts';
 
@@ -62,6 +62,9 @@ export const daysOffOf = (trip: YearTrip): string[] => daysOf(trip, trip.plan?.d
 /** Only those in the year: a trip may go into the next one. */
 export const daysOffIn = ({ year, trips }: TripYear): string[] => trips.flatMap(daysOffOf).filter((day) => day.startsWith(`${year}-`));
 
+/** The other dates a trip can be moved to: none once it has begun, and none that have begun themselves. */
+export const otherDatesOf = ({ from, plan }: Pick<YearTrip, 'from' | 'plan'>, today: string): PlanPeriod[] => (from > today ? (plan?.otherDates ?? []).filter((other) => other.from >= today) : []);
+
 /** Rounded as one says it: to hundreds from 1000 on, to tens below. Null while no trip has a way. */
 export function roughKilometers(trips: YearTrip[]): string | null {
   const km = trips.reduce((sum, trip) => sum + trip.distanceMeters, 0) / 1000;
@@ -118,13 +121,13 @@ export const daysOfMonth = (year: number, month: number): string[] => {
 /** A day of a trip. `number` is null on a day it could be moved to. */
 export type TripDay = { trip: YearTrip; number: number | null };
 /** What the days belong to: to the first trip when two share one, and to other dates only where nothing is. */
-export function tripDays(trips: YearTrip[]): Map<string, TripDay> {
+export function tripDays(trips: YearTrip[], today: string): Map<string, TripDay> {
   const days = new Map<string, TripDay>();
   const put = (trip: YearTrip, from: string, to: string, isItself: boolean) => {
     for (let day = from, number = 1; day <= to; day = addDays(day, 1), number++) if (!days.has(day)) days.set(day, { trip, number: isItself ? number : null });
   };
   for (const trip of trips) put(trip, trip.from, trip.to, true);
-  for (const trip of trips) for (const { from, to } of trip.plan?.otherDates ?? []) put(trip, from, to, false);
+  for (const trip of trips) for (const { from, to } of otherDatesOf(trip, today)) put(trip, from, to, false);
   return days;
 }
 

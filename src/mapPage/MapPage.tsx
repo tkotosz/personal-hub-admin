@@ -41,7 +41,7 @@ export function MapPage(props: PageProps) {
   const page = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
-  const box = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState<HTMLDivElement | null>(null);
   const sheet = useSheet(page, panel);
 
   // ---- the layers beside the view's own things
@@ -127,7 +127,7 @@ export function MapPage(props: PageProps) {
   return (
     <div ref={page} className="map-page">
       <div className="map-side" style={{ '--map-covered': `${sheet.covered}px` } as CSSProperties}>
-        {live.hasFailed ? <p className="map-failed muted">The map can't be shown now.</p> : <div ref={box} className="map-live" role="region" aria-label="Map" />}
+        {live.hasFailed ? <p className="map-failed muted">The map can't be shown now.</p> : <div ref={setBox} className="map-live" role="region" aria-label="Map" />}
         <div className="map-tools">
           <LayersMenu layers={offered} problems={around.problems} onSwitch={(layer, isOnNow) => {
             const changed = switched(choices, view ?? 'all', layer, isOnNow);

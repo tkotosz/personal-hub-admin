@@ -1,7 +1,7 @@
 import { useRef, useState, type CSSProperties } from 'react';
 import type { YearTrip } from '../api.ts';
 import { holidaysOf } from './holidays.ts';
-import { tripColor, daysOfMonth, isOver, marksOf, MONTHS, tripDays, weekdayOf, type TripDay } from './year.ts';
+import { tripColor, daysOfMonth, isOver, marksOf, MONTHS, otherDatesOf, tripDays, weekdayOf, type TripDay } from './year.ts';
 
 /** On a phone this many months are shown at a time. */
 const AT_A_TIME = 4;
@@ -24,7 +24,7 @@ const pathOf = ({ trip, number }: TripDay, today: string): string =>
 export function Calendar({ year, trips, today, lit, onLight, navigate }: Props) {
   const strip = useRef<HTMLDivElement>(null);
   const [page, setPage] = useState(0);
-  const [days, holidays] = [tripDays(trips), holidaysOf(year)];
+  const [days, holidays] = [tripDays(trips, today), holidaysOf(year)];
   // what is over is not shown on a phone
   const begin = today.startsWith(`${year}-`) ? Number(today.slice(5, 7)) - 1 : 0;
   const pages = Array.from({ length: Math.ceil((12 - begin) / AT_A_TIME) }, (_, i) => Array.from({ length: Math.min(AT_A_TIME, 12 - begin - i * AT_A_TIME) }, (_, k) => begin + i * AT_A_TIME + k));
@@ -96,7 +96,7 @@ export function Calendar({ year, trips, today, lit, onLight, navigate }: Props) 
         <span><i className="free" />free weekend</span>
         <span><i className="off" />day off work</span>
         <span><i className="work" />working from there</span>
-        {trips.some(({ plan }) => plan !== null && (!plan.areDatesSettled || plan.otherDates.length > 0)) && <span><i className="perhaps" />perhaps</span>}
+        {trips.some((trip) => trip.plan?.areDatesSettled === false || otherDatesOf(trip, today).length > 0) && <span><i className="perhaps" />perhaps</span>}
         <span><i className="holiday">31</i>public holiday</span>
       </p>
     </section>
