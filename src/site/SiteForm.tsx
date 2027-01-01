@@ -3,13 +3,15 @@ import { AddressField, Says, SiteLink } from './Address.tsx';
 import type { OnSite, SiteChoice } from './api.ts';
 import { globe } from './sign.tsx';
 import './site.css';
-import { NOTES, notesText, whatIsShown } from './words.ts';
+import { NOTES, notesText, STILL_TO_COME, whatIsShown } from './words.ts';
 
 type What = 'trip' | 'trail';
 type Props = {
   what: What;
   of: OnSite;
   busy: boolean;
+  /** Not all of the last change is on the site yet. */
+  isPending: boolean;
   /** Gives whether it worked. */
   onShow: (choice: SiteChoice) => Promise<boolean>;
   onTakeOff: () => void;
@@ -25,7 +27,7 @@ export function SiteButton({ isOn, onClick }: { isOn: boolean; onClick: () => vo
 }
 
 /** A trip or a trail on the owner's site: what visitors see, its address, and the end of it. */
-export function SiteForm({ what, of, busy, onShow, onTakeOff }: Props) {
+export function SiteForm({ what, of, busy, isPending, onShow, onTakeOff }: Props) {
   const [isChanging, setIsChanging] = useState(false);
   const { site } = of;
   if (site === null) {
@@ -60,6 +62,11 @@ export function SiteForm({ what, of, busy, onShow, onTakeOff }: Props) {
         {notesText(what, site.withNotes)}
         {site.source !== null && ` Made by ${site.source.name}, ${site.source.url}.`} What you change on this page goes out by itself.
       </p>
+      {isPending && (
+        <p className="warn" role="status">
+          {STILL_TO_COME}
+        </p>
+      )}
       <div className="opts">
         <button type="button" className="btn" disabled={busy} onClick={() => setIsChanging(true)}>
           Change

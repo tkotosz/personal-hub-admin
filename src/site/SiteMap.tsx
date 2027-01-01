@@ -68,6 +68,7 @@ export function SiteMap({ token, onSessionExpired }: { token: string; onSessionE
             <li>Every route, whole, from where it starts to where it ends. It says nothing of what it was or when.</li>
             <li>The countries, regions and towns you were in, and the summits you reached.</li>
             <li>Never anything of the last 24 hours, virtual rides, or activities you keep off it, each on its own page.</li>
+            <li>An activity deleted or cut in Garmin or Strava stays as the hub has it: only “Not on my site’s map”, on its own page, takes it off.</li>
             <li>It is made anew each night.</li>
           </ul>
           <Facts facts={numbersOf(map)} />

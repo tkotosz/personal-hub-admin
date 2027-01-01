@@ -27,10 +27,13 @@ const ERRORS = 'userErrors { path code message }';
 
 type PageAnswer = { site: SitePage | null; userErrors: UserError[] };
 
-/** Puts a trip or a trail on the site, or changes how it is there. The photos its page shows are chosen by that. */
-export async function showOnSite(token: string, id: string, choice: SiteChoice): Promise<PageAnswer> {
-  const query = `mutation ShowOnSite($input: ShowOnSiteInput!) { showOnSite(input: $input) { site { ${PAGE} } ${ERRORS} } }`;
-  const { showOnSite: answer } = await graphql<{ showOnSite: PageAnswer }>(token, query, { input: { id, ...choice } });
+/**
+ * Puts a trip or a trail on the site, or changes how it is there. `photos`: those its page shows now. Where the hub only suggested them, they
+ * are chosen by that; the service can't know which the owner saw. `isPending`: what was changed is there, the rest follows.
+ */
+export async function showOnSite(token: string, id: string, choice: SiteChoice, photos: string[]): Promise<PageAnswer & { isPending: boolean }> {
+  const query = `mutation ShowOnSite($input: ShowOnSiteInput!) { showOnSite(input: $input) { site { ${PAGE} } isPending ${ERRORS} } }`;
+  const { showOnSite: answer } = await graphql<{ showOnSite: PageAnswer & { isPending: boolean } }>(token, query, { input: { id, ...choice, photos } });
   return { ...answer, userErrors: answer.userErrors.map(inWords) };
 }
 

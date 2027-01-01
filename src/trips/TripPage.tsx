@@ -19,7 +19,7 @@ import { Removal } from './Removal.tsx';
 import { ShareForm } from './ShareForm.tsx';
 import './trip.css';
 import { TripForm, type TripWords } from './TripForm.tsx';
-import { withCaption, withDayWords } from './words.ts';
+import { photosShown, withCaption, withDayWords } from './words.ts';
 
 type Over = { what: 'trip' | 'share' | 'site' } | { what: 'day' | 'photos'; day: TripDay };
 
@@ -159,7 +159,7 @@ export default function TripPage({ token, id, navigate, onSessionExpired }: Page
       )}
       {over?.what === 'site' && (
         <Sheet title={trip.site === null ? 'Show on my site' : 'On my site'} onClose={close}>
-          <SiteForm what="trip" of={trip} busy={busy} onShow={site.show} onTakeOff={() => void site.takeOff()} />
+          <SiteForm what="trip" of={trip} busy={busy} isPending={site.isPending} onShow={(choice) => site.show(choice, photosShown(trip))} onTakeOff={() => void site.takeOff()} />
           <ErrorNote message={problem} />
           <ErrorNote message={site.problem} onRetry={site.retry} />
         </Sheet>

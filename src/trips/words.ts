@@ -22,3 +22,6 @@ export function withCaption(trip: Trip, photoId: string, caption: string): Trip 
     days: trip.days.map((d) => (d.photos.some((p) => p.id === photoId) ? { ...d, photos: d.photos.map((p) => (p.id === photoId ? { ...p, caption: text } : p)) } : d)),
   };
 }
+
+/** The photos the page shows now, by id. */
+export const photosShown = ({ days }: Pick<Trip, 'days'>): string[] => days.flatMap((day) => day.photos.map((photo) => photo.id));

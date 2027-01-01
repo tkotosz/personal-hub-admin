@@ -20,7 +20,7 @@ import { forgetNote, OutingForm } from './OutingForm.tsx';
 import { outingTools } from './outingTools.tsx';
 import './trail.css';
 import { putLine, TrailForm } from './TrailForm.tsx';
-import { withDone } from './words.ts';
+import { photosShown, withDone } from './words.ts';
 
 type Over = { what: 'trail' | 'site' } | { what: 'outing' | 'photos'; outing: TrailOuting };
 
@@ -164,7 +164,7 @@ export default function TrailPage({ token, id, navigate, onSessionExpired }: Pag
       )}
       {over?.what === 'site' && (
         <Sheet title={trail.site === null ? 'Show on my site' : 'On my site'} onClose={close}>
-          <SiteForm what="trail" of={trail} busy={busy} onShow={site.show} onTakeOff={() => void site.takeOff()} />
+          <SiteForm what="trail" of={trail} busy={busy} isPending={site.isPending} onShow={(choice) => site.show(choice, photosShown(trail))} onTakeOff={() => void site.takeOff()} />
           <ErrorNote message={problem} />
           <ErrorNote message={site.problem} onRetry={site.retry} />
         </Sheet>
