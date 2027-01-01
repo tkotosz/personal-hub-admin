@@ -710,9 +710,10 @@ type Query {
   sitePlaces: SitePlaces!
   """
   The places the owner wants to visit, the one saved last first. `been`: false for those still to visit, true for the
-  others; without it, all. `text` is looked for in the names, the notes and the titles of the references.
+  others; without it, all. `starred`: true for those with a star, false for the others. `text` is looked for in the names,
+  the notes and the titles of the references.
   """
-  spots(been: Boolean, countryCode: ID, kind: SpotKind, text: String): [Spot!]!
+  spots(been: Boolean, countryCode: ID, kind: SpotKind, text: String, starred: Boolean): [Spot!]!
   """
   One spot; null when there is none with this id.
   """
@@ -1454,7 +1455,7 @@ type Mutation {
   saveSpot(input: SaveSpotInput!): SaveSpotPayload!
   changeSpot(input: ChangeSpotInput!): SpotPayload!
   """
-  Two spots that are one place: `keep` gets the references of `merge`, and what it lacks itself; `merge` is removed.
+  Two spots that are one place: `keep` gets the references of `merge`, its star, and what it lacks itself; `merge` is removed.
   """
   mergeSpots(keep: ID!, merge: ID!): SpotPayload!
   """
@@ -1807,6 +1808,10 @@ type Mutation {
   Which photos of a day are on the page.
   """
   chooseTripPhotos(input: ChooseTripPhotosInput!): TripPayload!
+  """
+  The large photo of a day; the cover of the trip is a choice of its own. Photos the hub suggested stay a suggestion. Codes: NOT_FOUND, NOT_IN_TRIP, NOT_OF_DAY.
+  """
+  chooseMainPhoto(input: ChooseMainPhotoInput!): TripPayload!
   captionTripPhoto(input: CaptionTripPhotoInput!): TripPayload!
   """
   Takes an activity of the trip's days out of the trip, or puts it back. The activity itself does not change.
@@ -1842,6 +1847,10 @@ type Mutation {
   Which photos of an outing are on the page.
   """
   chooseTrailPhotos(input: ChooseTrailPhotosInput!): TrailPayload!
+  """
+  The large photo of an outing; the cover of the trail is a choice of its own. Photos the hub suggested stay a suggestion. Codes: NOT_FOUND, NOT_PART, NOT_OF_OUTING.
+  """
+  chooseOutingMainPhoto(input: ChooseOutingMainPhotoInput!): TrailPayload!
   """
   Removes a trail with all that was said about it. Activities, photos and the file stay where they are.
   """
@@ -3901,7 +3910,7 @@ type ExploreMarkPayload {
 }
 
 """
-A place the owner wants to visit, with what made them want to: videos, posts, articles.
+A place the owner wants to visit, with what made them want to: videos, posts, articles. Other services refer to one by its id.
 """
 type Spot {
   """
@@ -3929,6 +3938,10 @@ type Spot {
   True once the owner was there: no longer a place to visit, but kept.
   """
   been: Boolean!
+  """
+  True for one the owner really dreams of.
+  """
+  isStarred: Boolean!
   """
   The latest first.
   """
@@ -7437,6 +7450,10 @@ type TripDay {
   Whether the owner chose the photos. Until then the hub suggests some, again whenever new ones came.
   """
   arePhotosChosen: Boolean!
+  """
+  The large one of the day, chosen by the owner. Null while none is, or while it is not among its photos.
+  """
+  mainPhotoId: ID
 }
 
 type TripActivity {
@@ -7790,6 +7807,10 @@ type TrailOuting {
   Whether the owner chose the photos. Until then the hub suggests some, again whenever new ones came.
   """
   arePhotosChosen: Boolean!
+  """
+  The large one of the outing, chosen by the owner. Null while none is, or while it is not among its photos.
+  """
+  mainPhotoId: ID
 }
 
 type TrailPhoto {
@@ -10316,6 +10337,10 @@ input SaveSpotInput {
   True: it is none of the similar ones, which would be asked about otherwise.
   """
   isAnother: Boolean! = false
+  """
+  True stars it, also one that is there already. False changes nothing on that one.
+  """
+  isStarred: Boolean! = false
 }
 
 """
@@ -10335,6 +10360,7 @@ input ChangeSpotInput {
   """
   note: String
   been: Boolean
+  isStarred: Boolean
   """
   The ids of references to take away.
   """
@@ -11408,6 +11434,18 @@ input ChooseTrailPhotosInput {
   photoIds: [ID!]!
 }
 
+input ChooseOutingMainPhotoInput {
+  trailId: ID!
+  """
+  One of its outings.
+  """
+  activityId: ID!
+  """
+  One of the photos shown of it. Null, or left out, takes the choice back.
+  """
+  photoId: ID
+}
+
 input CreateTripInput {
   """
   1 to 120 characters.
@@ -11472,6 +11510,18 @@ input ChooseTripPhotosInput {
   All that are shown on it, taken on that day; at most 200. None: it shows no photos.
   """
   photoIds: [ID!]!
+}
+
+input ChooseMainPhotoInput {
+  tripId: ID!
+  """
+  Such as 2026-05-01.
+  """
+  day: String!
+  """
+  One of the photos shown of that day. Null, or left out, takes the choice back.
+  """
+  photoId: ID
 }
 
 input CaptionTripPhotoInput {

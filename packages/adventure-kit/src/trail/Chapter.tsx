@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
 import { mosaicOf } from '../ui/mosaic.ts';
-import { Picture } from '../ui/pictures.tsx';
+import { Picture, type PhotoShown } from '../ui/pictures.tsx';
 import { WithLinks } from '../ui/WithLinks.tsx';
 import { listed, stagesText } from '../words/adventures.ts';
 import { shortDay } from '../words/days.ts';
 import { km } from '../words/format.ts';
-import type { OutingShown, StampShown, TrailPhotoShown } from './types.ts';
+import type { OutingShown, StampShown } from './types.ts';
 import type { Chapter } from './way.ts';
 import { aboutChapter, newTowns, rowsOf, summitsText, titleOf, type StampWords } from './words.ts';
 
@@ -17,7 +17,6 @@ type Props = {
   at: number;
   stamps: StampShown[];
   stampWords: StampWords;
-  coverId: string | null;
   keyOf: (outing: OutingShown) => string;
   /** What the owner has below an outing; null for everyone else. */
   underOuting: ((outing: OutingShown) => ReactNode) | null;
@@ -25,15 +24,16 @@ type Props = {
 };
 
 /** A stage of several outings, or several stages of one: its photos, each outing, and the stamps got on them. */
-export function ChapterView({ chapter, at, stamps, stampWords, coverId, keyOf, underOuting, onPhoto }: Props) {
+export function ChapterView({ chapter, at, stamps, stampWords, keyOf, underOuting, onPhoto }: Props) {
   const { stages, outings } = chapter;
-  const photos = outings.flatMap((o) => o.photos);
+  const photos = outings.flatMap((o) => o.photos.map((p) => p.photo));
+  const mainId = outings.find((o) => o.photos.some((p) => p.photo.id === o.mainPhotoId))?.mainPhotoId;
   return (
     <section className="trail-chapter" data-chapter={at} tabIndex={-1} aria-label={stagesText(stages.map((s) => s.number))}>
       <p className="trail-which">{stagesText(stages.map((s) => s.number))}</p>
       <h2>{titleOf(chapter)}</h2>
       <p className="trail-about">{aboutChapter(chapter)}</p>
-      {photos.length > 0 && <Shots photos={photos} coverId={coverId} onPhoto={onPhoto} />}
+      {photos.length > 0 && <Shots photos={photos} mainId={mainId} onPhoto={onPhoto} />}
       {outings.map((o) => (
         <Outing key={keyOf(o)} outing={o}>
           {underOuting?.(o)}
@@ -53,13 +53,12 @@ export function ChapterView({ chapter, at, stamps, stampWords, coverId, keyOf, u
 }
 
 /** One large, the others in full rows below it. */
-function Shots({ photos, coverId, onPhoto }: { photos: TrailPhotoShown[]; coverId: string | null; onPhoto: (id: string) => void }) {
-  const all = photos.map((p) => p.photo);
-  const { large } = mosaicOf(all, coverId)!;
-  const inRow = rowsOf(all.length - 1).flatMap((length) => Array.from({ length }, () => length));
+function Shots({ photos, mainId, onPhoto }: { photos: PhotoShown[]; mainId: string | null | undefined; onPhoto: (id: string) => void }) {
+  const { large } = mosaicOf(photos, mainId)!;
+  const inRow = rowsOf(photos.length - 1).flatMap((length) => Array.from({ length }, () => length));
   return (
     <div className="trail-shots">
-      {[large, ...all.filter((p) => p !== large)].map((p, i) => (
+      {[large, ...photos.filter((p) => p !== large)].map((p, i) => (
         <button key={p.id} type="button" className={`trip-shot in-${i === 0 ? 1 : inRow[i - 1]}`} aria-label={p.isVideo ? 'Video' : 'Photo'} onClick={() => onPhoto(p.id)}>
           <Picture photo={p} isLarge={p === large} alt="" />
           {p.isVideo && <span className="trip-video" aria-hidden="true">▶</span>}

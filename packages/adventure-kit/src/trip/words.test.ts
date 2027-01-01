@@ -31,6 +31,11 @@ test('without a time zone, or the moments, only days are told', () => {
   expect(about(photo('q'))).toEqual([]);
 });
 
+test('a photo says of which day it can be the main one, and whether it is', () => {
+  const days = [day({ photos: [photo('p'), photo('q')], mainPhotoId: 'q' }), day({ number: 2, photos: [photo('r')] })];
+  expect(slidesOf(trip(days), ['p', 'q', 'r']).map((s) => [s.among, s.isMain])).toEqual([['day 1', false], ['day 1', true], ['day 2', false]]);
+});
+
 const summit = (name: string, elevationMeters: number | null, latitude = 45) => ({ name, elevationMeters, latitude, longitude: 5 });
 
 test('the numbers leave out what there is none of', () => {

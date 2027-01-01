@@ -23,6 +23,8 @@ export type TrailOuting = {
   photoCount: number;
   /** False: the hub suggests the ones that are shown. */
   arePhotosChosen: boolean;
+  /** The large one of the outing, chosen by the owner. */
+  mainPhotoId: string | null;
 };
 
 /** An activity that may be part of the trail. */
@@ -70,7 +72,7 @@ export type TrailAnswer<T> = { trail: T | null; userErrors: UserError[] };
 
 const PHOTO = 'photo { id takenAt isVideo caption position { latitude longitude } width height thumbnail large { id } } stage alongMeters';
 const OUTINGS = `outings {
-    activity { id sport name startedAt durationSeconds distanceMeters elevationGainMeters } day note stages onTrailMeters photoCount arePhotosChosen
+    activity { id sport name startedAt durationSeconds distanceMeters elevationGainMeters } day note stages onTrailMeters photoCount arePhotosChosen mainPhotoId
     towns { name isFirst } summits { name elevationMeters } photos { ${PHOTO} }
   }`;
 const ANSWERS = `state doneMeters cover { id } ${OUTINGS}
@@ -113,6 +115,11 @@ const WITH_COVER = `cover { id } ${OUTINGS}`;
 export const noteTrailOuting = (token: string, trailId: string, activityId: string, note: string) => change<Outings>(token, 'noteTrailOuting', 'NoteTrailOutingInput', { trailId, activityId, note }, WITH_COVER);
 export const chooseTrailPhotos = (token: string, trailId: string, activityId: string, photoIds: string[]) =>
   change<Outings>(token, 'chooseTrailPhotos', 'ChooseTrailPhotosInput', { trailId, activityId, photoIds }, WITH_COVER);
+
+export type MainPhotos = { outings: { activity: { id: string }; mainPhotoId: string | null }[] };
+/** Null takes the choice back. */
+export const chooseOutingMainPhoto = (token: string, trailId: string, activityId: string, photoId: string | null) =>
+  change<MainPhotos>(token, 'chooseOutingMainPhoto', 'ChooseOutingMainPhotoInput', { trailId, activityId, photoId }, 'outings { activity { id } mainPhotoId }');
 
 export async function removeTrail(token: string, id: string): Promise<{ userErrors: UserError[] }> {
   return (await graphql<{ removeTrail: { userErrors: UserError[] } }>(token, `mutation RemoveTrail($id: ID!) { removeTrail(id: $id) { ${ERRORS} } }`, { id })).removeTrail;

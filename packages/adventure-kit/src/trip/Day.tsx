@@ -42,7 +42,7 @@ export function Day({ trip, day, isWide, isRead, tools, onDay, onPhoto }: Props)
         ) : (
           tools?.noNote(day)
         )}
-        {day.photos.length > 0 && (isWide ? <Mosaic photos={day.photos} coverId={trip.cover?.id ?? null} onPhoto={onPhoto} /> : <Strip photos={day.photos} onPhoto={onPhoto} />)}
+        {day.photos.length > 0 && (isWide ? <Mosaic photos={day.photos} mainId={day.mainPhotoId} onPhoto={onPhoto} /> : <Strip photos={day.photos} mainId={day.mainPhotoId} onPhoto={onPhoto} />)}
         {numbers.length > 0 && <Facts facts={numbers} className="trip-numbers" />}
         {day.activities.length > 1 && <Activities day={day} tools={tools} />}
         {(day.towns.length > 0 || day.summits.length > 0) && (
@@ -106,9 +106,11 @@ function Shot({ photo, isLarge = false, more = 0, onPhoto }: { photo: PhotoShown
   );
 }
 
+type Photos = { photos: PhotoShown[]; mainId: string | null | undefined; onPhoto: (photo: PhotoShown) => void };
+
 /** One large photo and up to four beside it; the last one says how many more there are. */
-function Mosaic({ photos, coverId, onPhoto }: { photos: PhotoShown[]; coverId: string | null; onPhoto: (photo: PhotoShown) => void }) {
-  const { large, beside, more } = mosaicOf(photos, coverId)!;
+function Mosaic({ photos, mainId, onPhoto }: Photos) {
+  const { large, beside, more } = mosaicOf(photos, mainId)!;
   return (
     <div className={`trip-mosaic beside-${beside.length}`}>
       <Shot photo={large} isLarge onPhoto={onPhoto} />
@@ -120,10 +122,12 @@ function Mosaic({ photos, coverId, onPhoto }: { photos: PhotoShown[]; coverId: s
   );
 }
 
-function Strip({ photos, onPhoto }: { photos: PhotoShown[]; onPhoto: (photo: PhotoShown) => void }) {
+/** All in one row, in the order they were taken; only a main photo comes before the others. */
+function Strip({ photos, mainId, onPhoto }: Photos) {
   return (
-    <div className="trip-strip">
-      {photos.map((p) => (
+    // another main photo: the row starts at its beginning again, or it would stand out of sight
+    <div key={mainId} className="trip-strip">
+      {[...photos.filter((p) => p.id === mainId), ...photos.filter((p) => p.id !== mainId)].map((p) => (
         <Shot key={p.id} photo={p} onPhoto={onPhoto} />
       ))}
     </div>

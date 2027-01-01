@@ -1,7 +1,7 @@
 // Trails: a trail on a phone and on a wide screen, the way around it by its heights, what the hub asks about, and what the owner writes and chooses.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { APP, noScreenError, openApp, PHONE, recordMutations, WIDE } from './app.mjs';
+import { APP, ask, noScreenError, openApp, PHONE, recordMutations, showOthersMeanwhile, WIDE } from './app.mjs';
 
 const strip = (page) => page.getByRole('group', { name: 'Stages' });
 const stageMark = (page, number) => strip(page).getByRole('button', { name: new RegExp(`^Stage ${number}, `) });
@@ -209,7 +209,7 @@ test('the photos of an outing: looked at with their place on the trail, one as t
   assert.equal(await shots.count(), 6);
   const rightEdge = async (shot) => { const box = await shot.boundingBox(); return Math.round(box.x + box.width); };
   assert.equal(await rightEdge(shots.last()), await rightEdge(shots.first())); // no empty place at the end of the last row
-  await shots.nth(1).click();
+  await shots.nth(0).click();
   await viewer.getByText('1 of 6').waitFor();
   await viewer.getByText(/^Stage 2, km \d+, Sun 8 Mar 2026 at 07:\d\d$/).waitFor();
   assert.equal(await viewer.getByRole('button', { name: /caption/ }).count(), 0);
@@ -229,6 +229,62 @@ test('the photos of an outing: looked at with their place on the trail, one as t
   assert.equal(await shots.count(), 7);
   assert.deepEqual(sent[0], { name: 'ChangeTrail', variables: { input: { id: 'lantern', coverPhotoId: 'w3-4' } } });
   assert.deepEqual([sent[1].name, sent[1].variables.input.photoIds.length], ['ChooseTrailPhotos', 7]);
+});
+
+test('an outing has a main photo: the large one of its stage, whatever the cover is', async (t) => {
+  const page = await openApp(t, { path: '/trails/lantern', viewport: WIDE });
+  const sent = recordMutations(page);
+  const viewer = page.getByRole('dialog', { name: 'Photos of the trail' });
+  const shots = chapter(page, 'Stages 2 and 3').locator('.trail-shots button');
+  const large = async () => {
+    await shots.first().click();
+    const nth = await viewer.locator('.trip-nth').textContent();
+    await page.keyboard.press('Escape');
+    await viewer.waitFor({ state: 'detached' });
+    return nth;
+  };
+  assert.equal(await large(), '1 of 6', 'the cover is the second');
+  await shots.nth(3).click();
+  await viewer.getByText('4 of 6').waitFor();
+  await viewer.getByRole('button', { name: 'Main photo of the outing' }).click();
+  await viewer.getByText('The main photo of the outing').waitFor();
+  await viewer.getByRole('button', { name: 'Make it the cover' }).waitFor();
+  await page.keyboard.press('Escape');
+  await viewer.waitFor({ state: 'detached' });
+  assert.equal(await large(), '4 of 6');
+  await shots.first().click();
+  await viewer.getByRole('button', { name: 'Undo' }).click();
+  await viewer.getByRole('button', { name: 'Main photo of the outing' }).waitFor();
+  await page.keyboard.press('Escape');
+  await viewer.waitFor({ state: 'detached' });
+  assert.equal(await large(), '1 of 6');
+  const main = (photoId) => ({ name: 'ChooseOutingMainPhoto', variables: { input: { trailId: 'lantern', activityId: 'w3', photoId } } });
+  assert.deepEqual(sent, [main('w3-55'), main(null)]);
+});
+
+test('a main photo of an outing that is not among those shown by now: the page says so and shows those of now', async (t) => {
+  const page = await openApp(t, { path: '/trails/lantern', viewport: WIDE });
+  const viewer = page.getByRole('dialog', { name: 'Photos of the trail' });
+  const show = (...ids) => `mutation { chooseTrailPhotos(input: { trailId: "lantern", activityId: "w3", photoIds: ${JSON.stringify(ids)} }) { userErrors { code } } }`;
+  const said = 'That photo is not among those shown of this outing any more. To make it the main one, choose it for the page first.';
+  const choose = async () => {
+    await chapter(page, 'Stages 2 and 3').locator('.trail-shots button').first().click();
+    await viewer.getByRole('button', { name: 'Main photo of the outing' }).click();
+  };
+  // the hub suggests others while it answers
+  await showOthersMeanwhile(page, 'ChooseOutingMainPhoto', show('w3-5', 'w3-12'));
+  await choose();
+  await viewer.getByText(said).waitFor();
+  await page.keyboard.press('Escape');
+  await viewer.waitFor({ state: 'detached' });
+  await outing(page, 'Two stages in a day').getByRole('button', { name: '2 of 120 photos shown' }).waitFor();
+  // others were chosen on another device: none of those looked at is left
+  await page.unrouteAll();
+  await ask(page, show('w3-90'));
+  await choose();
+  await viewer.waitFor({ state: 'detached' });
+  await page.getByText(said).waitFor();
+  await outing(page, 'Two stages in a day').getByRole('button', { name: '1 of 120 photos shown' }).waitFor();
 });
 
 test('a trail gets another name, text and length, a file without a way is refused, and it is removed', async (t) => {

@@ -12,17 +12,18 @@ import { ErrorNote, Sheet } from '../ui/parts.tsx';
 import { usePictures } from '../ui/pictures.ts';
 import { useSaver } from '../ui/useSaver.ts';
 import { useApi } from '../useApi.ts';
-import { captionTripPhoto, changeTrip, changeTripDay, changeTripHead, chooseTripPhotos, leaveOutTripActivity, loadTrip, removeTrip, shareTrip, stopSharingTrip, type Shown, type Trip, type TripChanges, type TripDay, type TripShared } from './api.ts';
+import { captionTripPhoto, changeTrip, changeTripDay, changeTripHead, chooseMainPhoto, chooseTripPhotos, leaveOutTripActivity, loadTrip, removeTrip, shareTrip, stopSharingTrip, type Shown, type Trip, type TripChanges, type TripDay, type TripShared } from './api.ts';
 import { ADVENTURES, BackToAdventures } from '../adventures/Back.tsx';
 import { dayTools } from './dayTools.tsx';
 import { DayForm, forgetDraft, type DayChange } from './DayForm.tsx';
+import { choosingMain } from './mainPhoto.ts';
 import { usePassed } from './passed.ts';
 import { PassedProblem, PhotoPicker } from './PhotoPicker.tsx';
 import { Removal } from './Removal.tsx';
 import { ShareForm } from './ShareForm.tsx';
 import './trip.css';
 import { TripForm, type TripWords } from './TripForm.tsx';
-import { photosShown, withCaption, withDayWords } from './words.ts';
+import { photosShown, withCaption, withDays } from './words.ts';
 
 type Over = { what: 'trip' | 'share' | 'site' } | { what: 'day' | 'photos'; day: TripDay };
 
@@ -106,7 +107,7 @@ export default function TripPage({ token, id, navigate, onSessionExpired }: Page
   };
   const saveDay = async (day: TripDay, { activities, ...words }: DayChange) => {
     const from = over;
-    let isDone = Object.keys(words).length === 0 || (await change(() => changeTripDay(token, id, day.day, words), (now, answer) => withDayWords(now, answer?.days ?? [])));
+    let isDone = Object.keys(words).length === 0 || (await change(() => changeTripDay(token, id, day.day, words), (now, answer) => withDays(now, answer?.days ?? [])));
     if (isDone) forgetDraft(id, day);
     for (const { id: activityId, leftOut } of activities) isDone &&= await change(() => leaveOutTripActivity(token, id, activityId, leftOut), whole);
     if (isDone) closeWhenOpen(from);
@@ -140,21 +141,24 @@ export default function TripPage({ token, id, navigate, onSessionExpired }: Page
           }),
           onCaption: (photoId, caption) => change(() => captionTripPhoto(token, id, photoId, caption), (now) => withCaption(now, photoId, caption)),
           onCover: (photoId) => change(() => changeTripHead(token, id, { coverPhotoId: photoId }), (now, head) => ({ ...now, ...head })),
+          onMain: (photoId, isMain) => {
+            const { day } = trip.days.find((d) => d.photos.some((p) => p.id === photoId))!;
+            const chosen = isMain ? photoId : null;
+            return change(
+              () => choosingMain('day', chosen, () => chooseMainPhoto(token, id, day, chosen), (answer) => answer.trip?.days.find((d) => d.day === day)?.mainPhotoId, reload),
+              (now) => withDays(now, [{ day, mainPhotoId: chosen }]),
+            );
+          },
         }}
       />
-      {(photos.failed.size > 0 || passed.failed.size > 0) && (
-        <div className="trip-problem">
-          {over === null && <PassedProblem passed={passed} />}
-          {[...photos.failed].map(([key, { value, problem: why }]) => (
-            <ErrorNote key={key} message={`The photos of day ${value.day.number} are not saved: ${why}`} onRetry={() => photos.keep(key, value)} />
-          ))}
-        </div>
-      )}
-      {site.problem !== null && over?.what !== 'site' && (
-        <div className="trip-problem">
-          <ErrorNote message={site.problem} onRetry={site.retry} />
-        </div>
-      )}
+      <div className="trip-problem">
+        <ErrorNote message={over === null ? problem : null} />
+        {over === null && <PassedProblem passed={passed} />}
+        {[...photos.failed].map(([key, { value, problem: why }]) => (
+          <ErrorNote key={key} message={`The photos of day ${value.day.number} are not saved: ${why}`} onRetry={() => photos.keep(key, value)} />
+        ))}
+        <ErrorNote message={over?.what === 'site' ? null : site.problem} onRetry={site.retry} />
+      </div>
       {over?.what === 'trip' && (
         <Sheet title="Edit the trip" onClose={close}>
           <TripForm first={{ ...trip, text: trip.text ?? '' }} hasText busy={busy} action="Save" onSave={(words) => void saveTrip(words)}>

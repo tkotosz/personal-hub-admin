@@ -91,12 +91,12 @@ export function shapeOf(heights: number[], points = 120): string {
 }
 
 /** `Stage 2, km 34, Fri 1 May 2026 at 09:12`; where no times are told, with the day of its outing. */
-export function slidesOf(photos: (TrailPhotoShown & { day: string })[], way: Way, timeZone: string | undefined): Slide[] {
-  return photos.map(({ photo, stage, alongMeters, day }) => {
+export function slidesOf(photos: (TrailPhotoShown & { day: string; isMain: boolean })[], way: Way, timeZone: string | undefined): Slide[] {
+  return photos.map(({ photo, stage, alongMeters, day, isMain }) => {
     const on = way.stages.find((s) => s.number === stage);
     const where = on === undefined || alongMeters === null ? '' : `${way.stages[0].number === 1 ? `Stage ${stage}, ` : ''}${whereText(way, { stage: on, meters: alongMeters })}, `;
     const isTimed = photo.takenAt !== undefined && timeZone !== undefined;
     const taken = isTimed ? dayAt(new Date(photo.takenAt!), timeZone) : day;
-    return { photo, about: `${where}${shortDay(taken)} ${taken.slice(0, 4)}${isTimed ? ` at ${clock(photo.takenAt!, timeZone)}` : ''}` };
+    return { photo, about: `${where}${shortDay(taken)} ${taken.slice(0, 4)}${isTimed ? ` at ${clock(photo.takenAt!, timeZone)}` : ''}`, among: 'the outing', isMain };
   });
 }
