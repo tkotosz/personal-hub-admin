@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { PlanNight, PlanNote, PlanTime } from '../api.ts';
-import { Rich, telAddress } from '../text.tsx';
+import { callable, Rich } from '../text.tsx';
 import { Sign } from './signs.tsx';
 import { latestFor } from './times.ts';
 import { clock, sourceText } from './words.ts';
@@ -14,17 +14,18 @@ export const Section = ({ title, children }: { title: ReactNode; children: React
   </section>
 );
 
-/** One that can't be called is there to read. */
+/** One that can't be called is there to read. Of two each has its number. */
 export function Call({ phone, label, className = 'call' }: { phone: string | null; label?: string; className?: string }) {
   if (phone === null) return null;
-  const address = telAddress(phone);
-  if (address === null) return <span className="num">{phone}</span>;
-  return (
-    <a className={className} href={address}>
+  const numbers = callable(phone);
+  if (numbers.length === 0) return <span className="num">{phone}</span>;
+  const links = numbers.map((number) => (
+    <a key={number.address} className={className} href={number.address}>
       <Sign of="phone" />
-      {label ?? <span className="num">{phone}</span>}
+      {(numbers.length === 1 ? label : undefined) ?? <span className="num">{number.phone}</span>}
     </a>
-  );
+  ));
+  return links.length === 1 ? links[0] : <span className="calls">{links}</span>;
 }
 
 type Row = PlanTime & { isPast?: boolean; isLost?: boolean };

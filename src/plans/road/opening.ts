@@ -6,9 +6,9 @@ const RULE = /^((?:(?:Mo|Tu|We|Th|Fr|Sa|Su|PH)[-,\s]*)*)(.*)$/;
 /** From, to in minutes of a day (an end after midnight is more than 1440); null when a part can't be read for sure. */
 function spansOn(opening: string, weekday: number, isHoliday: boolean): [number, number][] | null {
   let spans: [number, number][] = [];
-  const rules = opening.split(';').map((part) => part.trim()).filter((part) => part !== '');
-  // what is said of public holidays counts more than the weekday, wherever it stands
-  for (const rule of rules.sort((a, b) => Number(a.includes('PH')) - Number(b.includes('PH')))) {
+  /** What is said of public holidays counts more than the weekday, wherever it stands. */
+  let onHolidays: [number, number][] | null = null;
+  for (const rule of opening.split(';').map((part) => part.trim()).filter((part) => part !== '')) {
     const [, days, hours] = RULE.exec(rule)!;
     const ranges = days.split(/[,\s]+/).filter((range) => range !== '');
     const times = [...hours.matchAll(/(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})/g)].map(([, a, b, c, d]): [number, number] => [Number(a) * 60 + Number(b), Number(c) * 60 + Number(d)]);
@@ -18,15 +18,16 @@ function spansOn(opening: string, weekday: number, isHoliday: boolean): [number,
     const isOn =
       ranges.length === 0 ||
       ranges.some((range) => {
-        if (range === 'PH') return isHoliday;
         const [from, to = from] = range.split('-').map((name) => DAYS.indexOf(name));
         if (from < 0 || to < 0) return false;
         return from <= to ? from <= weekday && weekday <= to : weekday >= from || weekday <= to;
       });
+    const open: [number, number][] = isOff ? [] : times.map(([from, to]) => [from, to <= from ? to + 1440 : to]);
     // a later rule is about its days alone
-    if (isOn) spans = isOff ? [] : times.map(([from, to]) => [from, to <= from ? to + 1440 : to]);
+    if (isOn) spans = open;
+    if (ranges.includes('PH')) onHolidays = open;
   }
-  return spans;
+  return isHoliday ? (onHolidays ?? spans) : spans;
 }
 
 /** `isOpen` is null when it depends on whether it is a public holiday. */

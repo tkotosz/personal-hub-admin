@@ -39,3 +39,17 @@ it('names a number of a note by what stands before it on its line', () => {
   // no name there
   expect(names('It has few places for bikes, so ask some days before you go: +33 1 99 00 11 22', 'Call +33 1 99 00 33 44')).toEqual([['Phone numbers', '+33 1 99 00 11 22'], ['Phone numbers', '+33 1 99 00 33 44']]);
 });
+
+it('takes of a note the number and nothing that stands behind it', () => {
+  const found = (note: string) => numbersOf(withTimes([], { notes: [{ what: 'Inn', note }] })).slice(0, -1).map(({ phone, address }) => [phone, address]);
+  const number = [['+36 30 123 4567', 'tel:+36301234567']];
+  for (const behind of ['(8:00-16:00)', '(2027)', '(9-17)', '- 24/7', '24/7', '8:00-16:00', '8.00-16.00', '9-17', '9–17', '9 - 17', '8h-16h', '2027', '2027-05-06', '8 places', ', 12 places', '/ ask for Goose', '. 12 places']) expect(found(`Inn: +36 30 123 4567 ${behind}`), behind).toEqual(number);
+  expect(found('+33 1 99 00 12 34 - 24/7')).toEqual([['+33 1 99 00 12 34', 'tel:+33199001234']]);
+  expect(found('+33-3-88-12-34-56 (9-17)')).toEqual([['+33-3-88-12-34-56', 'tel:+33388123456']]);
+  for (const between of [' / ', '/', ' or ', ', ']) expect(found(`+36 30 123 4567${between}06 30 765 4321, 9-17`), between).toEqual([...number, ['06 30 765 4321', 'tel:06307654321']]);
+  expect(found('+33 1 99 00 12 34/35')).toEqual([['+33 1 99 00 12 34/35', null]]);
+});
+
+it('offers both numbers of one field', () => {
+  expect(numbersOf(withTimes([time(at(9), 'Taxi', { phone: '1818 / 1819' })])).map(({ name, address }) => [name, address])).toEqual([['Taxi', 'tel:1818'], ['Taxi', 'tel:1819'], ['Emergency', 'tel:112']]);
+});

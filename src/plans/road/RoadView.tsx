@@ -65,7 +65,14 @@ function Today({ plan, days, index, minute, zone, choices, choose, now, links }:
   // said when it is not the one of the trip, or not the one of this phone
   const isOtherZone = (day.timeZone !== null && day.timeZone !== plan.timeZone) || clocksIn(zone, now).minute !== ownClock;
   const late = choice.late ?? 0;
-  const start = position.isGuess ? ` and a start at ${clock(position.anchors[0].at)}` : '';
+  const isLate = late > 0 && (position.isLate || state.times.some((time) => !time.isPast && (time.isLate || time.unsure !== null || time.isLost)));
+  const start = position.isGuess ? ` and a start at ${clock(position.known.at)}` : '';
+  /** What the kilometer is from. */
+  const from = !position.isSet
+    ? `, by the plan${start}. Slide to where you are`
+    : position.km === position.known.km
+      ? `, as you set it at ${clock(position.known.at)}`
+      : `, reckoned from km ${position.known.km}, where you were at ${clock(position.known.at)}. Slide to where you are`;
 
   const act = (action: Exclude<CardAction, { kind: 'call' }>) => {
     if (action.kind === 'ways') setSheet('ways');
@@ -91,12 +98,12 @@ function Today({ plan, days, index, minute, zone, choices, choose, now, links }:
         </p>
         <h1>{titleOf(day)}</h1>
         <p>
-          {[late > 0 && state.times.length === 0 && `${late} min late`, length > 0 && (position.isUnknown ? `${count(length)} km today` : `${count(Math.max(0, length - position.km))} km to go`), sunsetAt !== null && `sunset ${clock(sunsetAt)}`].filter(Boolean).join(' · ')}
+          {[isLate && state.times.length === 0 && `${late} min late`, length > 0 && (position.isUnknown ? `${count(length)} km today` : `${count(Math.max(0, length - position.km))} km to go`), sunsetAt !== null && `sunset ${clock(sunsetAt)}`].filter(Boolean).join(' · ')}
         </p>
         <NotSettled open={day.open} />
         <Card card={card} act={act} />
         {state.times.length > 0 && (
-          <Section title={<>Times{late > 0 && <span className="late">, {late} min late</span>}</>}>
+          <Section title={<>Times{isLate && <span className="late">, {late} min late</span>}</>}>
             <Times times={state.times} year={day.day.slice(0, 4)} />
             {isOtherZone && <p className="hint">All times are {zoneText(zone)} ({zone}).</p>}
           </Section>
@@ -107,17 +114,17 @@ function Today({ plan, days, index, minute, zone, choices, choose, now, links }:
             <label>
               <small>
                 {position.isUnknown && sliding === null ? (
-                  `By the plan${start} you could be there by now. Slide to where you are`
+                  `${position.isSet ? `From km ${position.known.km} at ${clock(position.known.at)}` : `By the plan${start}`} you could be there by now. Slide to where you are`
                 ) : (
                   <>
                     At km <b className="num">{sliding ?? position.km}</b>
-                    {position.isSet ? choice.kmAt !== undefined && `, as you set it at ${clock(choice.kmAt)}` : `, by the plan${start}. Slide to where you are`}
+                    {from}
                   </>
                 )}
               </small>
               <Slider max={Math.floor(length)} value={sliding ?? position.km} onSlide={setSliding} onSet={(km) => (setSliding(null), change({ [day.day]: { km, kmAt: minute } }, false))} />
             </label>
-            <Ahead day={day} position={position} choiceAt={choice.kmAt} minute={minute} zone={zone} />
+            <Ahead day={day} position={position} minute={minute} zone={zone} />
           </Section>
         )}
         {day.night !== null && (
@@ -243,11 +250,9 @@ function Slider({ max, value, onSlide, onSet }: { max: number; value: number; on
 }
 
 /** The next water, food, swim and campsite, and on foot the next shelter, with whether it is open when one gets there. */
-function Ahead({ day, position, choiceAt, minute, zone }: { day: RoadDay; position: Position; choiceAt: number | undefined; minute: number; zone: string }) {
+function Ahead({ day, position, minute, zone }: { day: RoadDay; position: Position; minute: number; zone: string }) {
   const points = day.route?.points ?? [];
   const here = position.km * 1000;
-  // ahead of the plan, or behind it, since the kilometer was set
-  const shift = position.isSet && choiceAt !== undefined ? choiceAt - timeAt(position.anchors, here) : 0;
   const week = (new Date(`${day.day}T00:00Z`).getUTCDay() + 6) % 7;
   const next = (day.kind === 'HIKE' ? AHEAD_ON_FOOT : AHEAD).flatMap((kind) => points.find((point) => point.kind === kind && point.alongMeters > here + TOO_NEAR && (point.offMeters ?? 0) < TOO_FAR_OFF) ?? []).sort((a, b) => a.alongMeters - b.alongMeters);
   const has = (kinds: string[]) => points.some((point) => kinds.includes(point.kind));
@@ -259,7 +264,7 @@ function Ahead({ day, position, choiceAt, minute, zone }: { day: RoadDay; positi
       {next.length > 0 && (
         <ul className="ahead" aria-label="Ahead of you">
           {next.map((point) => {
-            const hours = openAt(point.opening, week, Math.max(minute, Math.round(timeAt(position.anchors, point.alongMeters) + shift)), isPerhapsHoliday);
+            const hours = openAt(point.opening, week, Math.max(minute, Math.round(timeAt(position.anchors, point.alongMeters))), isPerhapsHoliday);
             return (
               <li key={`${point.kind} ${point.alongMeters}`}>
                 <Sign of={POINTS[point.kind].sign} />

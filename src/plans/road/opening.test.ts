@@ -37,6 +37,14 @@ test('a public holiday is not known, so what depends on it is said and never sur
   expect([open('Mo-Su,PH 07:00-20:00', WEDNESDAY, at(9), true)!.isOpen, open('24/7', WEDNESDAY, at(9), true)!.isOpen, open('Mo-Sa 07:00-20:00', WEDNESDAY, at(21), true)!.isOpen]).toEqual([true, true, false]);
 });
 
+test('only the part of a rule about public holidays is about them, its weekdays keep their place', () => {
+  const open = (opening: string) => openAt(opening, SUNDAY, at(15));
+  for (const opening of ['PH,Mo-Su 07:00-20:00; Su 07:00-13:00', 'Mo-Su,PH 07:00-20:00; Su 07:00-13:00']) expect(open(opening), opening).toEqual({ isOpen: null, text: 'closed since 13:00, on public holidays open until 20:00' });
+  expect(open('Mo-Su,PH 07:00-20:00; Su off')!.isOpen).not.toBe(true);
+  expect(open('PH,Su off; Mo-Su 07:00-20:00')).toEqual({ isOpen: null, text: 'open until 20:00, not on public holidays' });
+  expect(openAt('PH,Mo-Su 07:00-20:00; Su 07:00-13:00', SATURDAY, at(15))).toEqual({ isOpen: true, text: 'open until 20:00' });
+});
+
 test('hours after midnight', () => {
   const bar = 'Fr,Sa 18:00-02:00';
   expect([text(bar, SATURDAY, at(23)), text(bar, SUNDAY, at(1)), text(bar, SUNDAY, at(3)), text(bar, MONDAY, at(1))]).toEqual(['open until 2:00', 'open until 2:00', 'closed that day', 'closed that day']);

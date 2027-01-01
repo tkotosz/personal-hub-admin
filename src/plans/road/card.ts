@@ -1,6 +1,7 @@
 import { count } from '@tkotosz/adventure-kit/words';
 import type { PlanTime } from '../api.ts';
 import type { DayChoice, RoadDay } from './choices.ts';
+import { LEAVES } from './places.ts';
 import { latestFor, type Moved, type Position, type RoadTime } from './times.ts';
 import { restOfWay } from './way.ts';
 import { capital, clock, duration, soon, sourceText } from './words.ts';
@@ -87,6 +88,15 @@ export function cardOf({ day, tomorrow, minute, choice, position, moved, sunset 
     };
   };
 
+  /** What is left of the ride before one that is at its end. */
+  const toTheEnd = ({ latest }: RoadTime): string => {
+    if (latest === null || position.isThere) return '';
+    // the latest time is rounded, and where one is, too
+    if (minute > latest + 10) return `${toGo} from the kilometer below, and the latest time to leave there was ${bold(latest)}. Slide to where you are.`;
+    if (minute > latest) return `${toGo}, if you are at the kilometer below.`;
+    return `${toGo}: leave here by ${bold(latest)} at the latest${position.isFresh ? '' : ', if you are at the kilometer below'}.`;
+  };
+
   if (shut !== null) {
     const open = day.versions.findIndex((version, i) => i !== day.picked && version.times.some((time) => time.kind === 'OPENS' && time.at > minute));
     return card(
@@ -109,9 +119,7 @@ export function cardOf({ day, tomorrow, minute, choice, position, moved, sunset 
     return card('You aim for', clock(next.plannedAt), next.what, [late > 0 ? `**At ${clock(next.at)} by now, ${late} minutes later.** ${note}` : `${note} ${capital(soon(next.at - minute))}.`.trim()]);
   }
   if (next?.kind === 'FIXED') {
-    const { lines, actions } = next.isRestOfRide
-      ? { lines: [`Be there by ${bold(by(next))}${because(next)}.`, next.latest === null ? '' : minute > next.latest ? `${toGo} from the kilometer below, and the latest time to leave there was ${bold(next.latest)}. Slide to where you are.` : `${toGo}: leave here by ${bold(next.latest)} at the latest${position.isFresh ? '' : ', if you are at the kilometer below'}.`], actions: [] }
-      : leaving(next);
+    const { lines, actions } = next.isRestOfRide ? { lines: [`Be there by ${bold(by(next))}${because(next)}.`, toTheEnd(next)], actions: [] } : leaving(next);
     return card('Next fixed time', clock(next.at), next.what, [...lines, source(next)], [...actions, ...call(next.phone)]);
   }
   if (next !== null) return card('Next', clock(next.at), next.what, [`${capital(soon(next.at - minute))}.`, [next.stay, next.note].filter(Boolean).join(' · '), source(next)], call(next.phone));
@@ -121,14 +129,20 @@ export function cardOf({ day, tomorrow, minute, choice, position, moved, sunset 
   }
 
   const then = tomorrow === undefined || (tomorrow.brief ?? tomorrow.title) === null ? null : `Tomorrow: ${tomorrow.brief ?? tomorrow.title}`;
-  // on a day of travel only while something of its way is surely left
-  const isOnTheMove = day.route !== null && day.route.distanceMeters > 0 && (day.kind === 'RIDE' || day.kind === 'HIKE' || (day.kind === 'TRAVEL' && moved.times.length > 0 && !position.isUnknown && left >= 1));
-  if (!isOnTheMove) return card(null, null, moved.times.length > 0 ? 'You are there.' : 'Nothing fixed today.', [then]);
+  const isMoving = day.kind === 'RIDE' || day.kind === 'HIKE' || day.kind === 'TRAVEL';
+  const hasTimes = moved.times.length > 0;
+  // a day of travel without times says nothing of its way
+  if (!isMoving || (day.kind === 'TRAVEL' && !hasTimes) || day.route === null || day.route.distanceMeters === 0) {
+    const last = moved.times.at(-1);
+    const isThere = day.kind === 'TRAVEL' && last !== undefined && !LEAVES.test(last.what);
+    return card(null, null, !hasTimes ? 'Nothing fixed today.' : isThere ? 'You are there.' : 'Nothing else today.', [then]);
+  }
+  if (position.isThere) return card(null, null, day.kind === 'TRAVEL' ? 'You are there.' : 'You are there. Nothing else today.', [then]);
   const moving = day.kind === 'HIKE' ? 'walking' : 'riding';
   if (position.isUnknown) {
-    return card('By the plan', null, 'By now you could be there', [`Are you? Slide to where you are, below. The whole way is ${count(left)} km, about ${duration(rest)} of ${moving}.`, day.night === null ? null : `Tonight: ${day.night.name}`], call(day.night?.phone ?? null));
+    const from = position.km === 0 ? `The whole way is ${count(left)} km` : `From km ${position.km}, ${position.isSet ? `where you were at ${clock(position.known.at)}` : 'the last one known'}, it is ${count(left)} km`;
+    return card('By the plan', null, 'By now you could be there', [`Are you? Slide to where you are, below. ${from}, about ${duration(rest)} of ${moving}.`, day.night === null ? null : `Tonight: ${day.night.name}`], call(day.night?.phone ?? null));
   }
-  if (left < 1) return card(null, null, 'You are there. Nothing else today.', [then]);
   return card(
     position.isSet ? 'To go' : 'By the plan', `${count(left)} km`, day.night === null ? 'No fixed time today' : `Tonight: ${day.night.name}`,
     [`About ${duration(rest)} of ${moving} left, without long stops: there at ${clock(minute + rest)} at the earliest.${sunset === null ? '' : ` Sunset ${clock(sunset)}.`}`],

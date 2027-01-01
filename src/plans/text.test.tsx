@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test } from 'vitest';
-import { Rich, telAddress } from './text.tsx';
+import { callable, Rich, telAddress } from './text.tsx';
 
 const html = (text: string) => renderToStaticMarkup(<Rich text={text} />);
 const link = (href: string, words: string) => `<a href="${href}" target="_blank" rel="noopener noreferrer">${words}</a>`;
@@ -28,6 +28,28 @@ test('a phone number is called when nothing but digits is left of it', () => {
   for (const phone of ['+33 (0)1 99 00 12 34', '+33 (1) 99/001-234', '+33 1 99 00 1-234']) expect(telAddress(phone), phone).toBe('tel:+33199001234');
   expect(['112', '1818', '01 99 00 12 34', '(01) 99-001234'].map(telAddress)).toEqual(['tel:112', 'tel:1818', 'tel:0199001234', 'tel:0199001234']);
   for (const phone of ['', '+', '12', '+112', '+33199001234;wait=1', '+33 1 99 00 12 34/35', '01 99 00 12 34-36', '*21#', '+33 1 99 00 12 34 or 35']) expect(telAddress(phone), phone).toBeNull();
+});
+
+test('pairs with hyphens are one number, an area before a slash too', () => {
+  const called = (phone: string) => callable(phone).map(({ address }) => address.slice(4));
+  expect(['06-30-123-45-67', '+33-3-88-12-34-56', '01-99-00-12-34', '06 30/123-4567', '76/521-012', '06 (30) 123 4567', '+385 98 11 22 333', '+39 0471 112233'].map(called)).toEqual([
+    ['06301234567'], ['+33388123456'], ['0199001234'], ['06301234567'], ['76521012'], ['06301234567'], ['+385981122333'], ['+390471112233'],
+  ]);
+});
+
+test('two numbers in one are both there when each is a whole one, else none is', () => {
+  const called = (phone: string) => callable(phone).map((one) => [one.phone, one.address]);
+  expect(called('1818 / 1819')).toEqual([['1818', 'tel:1818'], ['1819', 'tel:1819']]);
+  expect(called('112/911')).toEqual([['112', 'tel:112'], ['911', 'tel:911']]);
+  expect(called('+36 30 123 4567 / 06 30 765 4321')).toEqual([['+36 30 123 4567', 'tel:+36301234567'], ['06 30 765 4321', 'tel:06307654321']]);
+  expect(called('01 99 00 12 34, 01 99 00 12 35 or 01 99 00 12 36')).toHaveLength(3);
+  for (const phone of ['+36 1 234 567/568', '+36 30 123 4567 / 765 4321', '06 1 234 5678/79', '01-99-00-12-34-36', '+33-1-99-00-12-34-35', '+36 1 234 5678-680', '+36 1 234 5678-5680']) expect(called(phone), phone).toEqual([]);
+  // one address calls one number
+  expect(telAddress('112/911')).toBeNull();
+});
+
+test('nothing behind a number is part of it', () => {
+  for (const phone of ['+36 30 123 4567 (8:00-16:00)', '+36 1 234 567 (8-16)', '+36 30 123 4567 (2027)', '+36 30 123 4567 9-17', '+36 30 123 4567 - 24/7', '+36 30 123 4567 2027']) expect(callable(phone), phone).toEqual([]);
 });
 
 test('a long text with half of a mark is read at once', () => {

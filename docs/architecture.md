@@ -513,16 +513,22 @@ one. A day of the plan is `/trips/<id>/day/<number>`. What was done is always to
 It is black on white with large text in any theme, for a phone in the sun, and has styles of its own (`usePageStyles`).
 
 - **The sums are pure functions** of the day, the minute and what was chosen: `moment.ts` (which day and minute it is, sunset), `times.ts` (the times moved by the
-  delay, what was missed), `way.ts` (the rest of the way, where one is by the plan, the way around), `opening.ts` and `card.ts` (what the card says). They know no clock of their own.
+  delay, what was missed, where one is), `places.ts` (the known places of a day), `way.ts` (the rest of the way, the way around), `opening.ts` and `card.ts` (what the card says). They know no clock of their own.
 - **A time that does not wait never moves.** The latest time to leave for it is when one has to be there minus the way. Until then it takes up the delay, after that
   it is missed, with everything behind it. Without a known way the page claims nothing and asks. A road that closes is not missed: one waits, or takes another version of the day.
 - **The clocks are those of the day's time zone**, whatever the phone shows; the page names the zone when it is not the trip's or not the phone's. A day goes on after
   midnight while it has times then, until 5:00 at most.
-- **Where one is** the page does not know: by the plan, until the kilometer is set by hand. The way begins when the last train before it arrives, or at the leaving after that; on a day without times
-  at 8:30, which a delay moves. Where no time says when one arrives the page never says that one is there: past the end it worked out, it asks for the kilometer and counts the whole way as ahead.
-  A train at the end of the ride counts as missed only with a kilometer of the last half hour.
-- **Opening hours** are green only when it is surely open. The country of a day is not known (its time zone does not tell: trips to Hungary's neighbors keep Budapest's), so a rule for public holidays is
+- **Where one is** comes from known places (`places.ts`): the start of the way, the times at a kilometer, the kilometer the owner set at the moment they set it, and the end of the way at a time of arrival
+  and at anything behind the way, such as the train home or dinner. Between two of them one is where the time is, after the last one on at the pace of the day, never back behind it. A set kilometer
+  takes the place of all that was before it, and of a planned place nobody can reach from there in time. When the pace reaches the end and nothing says so, the page does not say that one is there: it
+  asks for the kilometer, and what is ahead starts at the last known one.
+- **The way begins** after the last train before it. Which trains those are is what the plan says (kilometers, the rest of the ride, home, the names of the towns at both ends, leaving) and only then the clock: the
+  way is on the side of the train where there is time for it. Without any of it a day starts at 8:30.
+- **A delay** moves everything but trains and ferries, the start of the way too. It is said as long as it moves something. A train at the end of the ride counts as missed only with a kilometer of the last
+  half hour, or one from which nobody could reach it.
+- **Opening hours** are green only when it is surely open. The country of a day is not known (its time zone does not tell: trips to Hungary's neighbors keep Budapest's), so what a rule says of public holidays is
   written out, and on a holiday of Hungary the page says so on days by the clocks of Budapest, and no shop is green unless its hours say it is open on holidays.
+- **Phone numbers** (`callable` in `src/plans/text.tsx`) are called only when it is sure where they end: two in one field are two calls, hours or a year behind one are never part of it, and the rest is text.
 - **The plan** is loaded again each time the page is seen again, and for the file to take along; without a network the one that is there stays. Points come sorted by kilometer and departures by time
   (`src/plans/api.ts`): the hub keeps them as they were given.
 - **What is chosen** (version, delay, kilometer) stays in the browser, one document a trip (`keeping.ts`), by the day. A version is kept by its name, and only until the plan itself chooses another one.

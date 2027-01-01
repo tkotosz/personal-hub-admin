@@ -1,5 +1,5 @@
 import type { RoadDay } from './choices.ts';
-import { telAddress } from '../text.tsx';
+import { callable, telAddress } from '../text.tsx';
 
 /** How the page for the road writes times, lengths and days. */
 
@@ -38,8 +38,16 @@ export function sourceText({ source, doubt }: { source: string | null; doubt: st
 /** `address` is null for one that can't be called, only read. */
 export type PhoneNumber = { name: string; phone: string; address: string | null };
 
-/** In a note: a link that calls, or a number with its country. */
-const IN_NOTE = /\[([^[\]]+)\]\(tel:([^)\s]*)\)|\+\d[\d ()/-]{7,}\d/g;
+/** More digits of a number, but not those of a time: 8:00, 8h, 9–17. */
+const MORE = String.raw`(?:[ /-]?\d+(?![\d\p{L}]|[:.–]\d))+`;
+/** In a note: a link that calls, a number with its country, or one without it that follows another number. */
+const IN_NOTE = new RegExp(String.raw`\[([^[\]]+)\]\(tel:([^)\s]*)\)|\+\d{1,4}(?:[ -]?\(\d{1,4}\))?${MORE}|(?<=\d ?(?:/|,|or|and) )0\d${MORE}`, 'gu');
+/** Hours, a year, a date or a count behind a number that is a whole one without it. */
+const BEHIND = / (\d|24\/7|(?:1?\d|2[0-4])-(?:1?\d|2[0-4])|(?:19|20)\d\d(?:-\d\d-\d\d)?)$/;
+function alone(number: string): string {
+  const before = number.replace(BEHIND, '');
+  return before.replace(/\D/g, '').length >= 9 ? before : number;
+}
 
 /** Whose number it is, by what stands before it on its line: all of it, or up to the first colon. Null when that is no name. */
 function nameBefore(text: string): string | null {
@@ -53,8 +61,11 @@ export function numbersOf(day: RoadDay): PhoneNumber[] {
   const found = new Map<string, PhoneNumber>();
   const add = (phone: string | null, name: string) => {
     if (phone === null) return;
-    const address = telAddress(phone);
-    if (!found.has(address ?? phone)) found.set(address ?? phone, { name, phone, address });
+    const numbers: Omit<PhoneNumber, 'name'>[] = callable(phone);
+    for (const number of numbers.length > 0 ? numbers : [{ phone, address: null }]) {
+      const key = number.address ?? phone;
+      if (!found.has(key)) found.set(key, { name, ...number });
+    }
   };
   for (const time of [...day.times, ...day.versions.flatMap((version) => version.times)]) add(time.phone, time.what);
   if (day.night !== null) add(day.night.phone, day.night.name);
@@ -64,7 +75,7 @@ export function numbersOf(day: RoadDay): PhoneNumber[] {
         const isNamed = words !== undefined && /\p{L}/u.test(words);
         // as it is written, when that is the number it calls
         const isNumber = called !== undefined && telAddress(words) === telAddress(called);
-        add(isNumber ? words : (called ?? number), isNamed ? words : (nameBefore(line.slice(0, index)) ?? what));
+        add(isNumber ? words : (called ?? alone(number)), isNamed ? words : (nameBefore(line.slice(0, index)) ?? what));
       }
     }
   }
