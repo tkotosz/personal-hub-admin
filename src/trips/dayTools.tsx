@@ -1,6 +1,6 @@
 import type { TripTools } from '@tkotosz/adventure-kit/trip';
 import { Link } from '../ui/Link.tsx';
-import type { Trip, TripActivity, TripDay } from './api.ts';
+import type { Trip, TripDay } from './api.ts';
 import { photosText } from './words.ts';
 
 type What = {
@@ -17,18 +17,17 @@ type What = {
 
 /** What only the owner has in a day of the trip: what can be changed, and the way to its activities. */
 export function dayTools({ saving, onEdit, onPick, navigate, planned, trail }: What): Pick<TripTools<Trip>, 'noNote' | 'activity' | 'underDay'> {
-  const link = ({ id }: TripActivity, text: string) => (
-    <Link className="" to={`/activities?activity=${encodeURIComponent(id)}`} navigate={navigate}>
-      {text}
-    </Link>
-  );
   return {
     noNote: (day) => (
       <button type="button" className="trip-add-note" onClick={() => onEdit(day)}>
         Write something about this day
       </button>
     ),
-    activity: link,
+    activity: ({ id }, name) => (
+      <Link className="" to={`/activities?activity=${encodeURIComponent(id)}`} navigate={navigate}>
+        {name}
+      </Link>
+    ),
     underDay: (day) => (
       <div className="trip-tools">
         <Beside link={planned(day)} says={({ text }) => `Planned: ${text}`} navigate={navigate} />
@@ -41,7 +40,6 @@ export function dayTools({ saving, onEdit, onPick, navigate, planned, trail }: W
           <span>{photosText(day)}</span>
         )}
         <button type="button" onClick={() => onEdit(day)}>Edit the day</button>
-        {day.activities.length === 1 && link(day.activities[0], 'Open the activity')}
       </div>
     ),
   };

@@ -401,7 +401,8 @@ test('a day gets a title and a note, and an activity is taken out or put back', 
     { tripId: 'kettle', activityId: 'k4c', leftOut: true },
     { tripId: 'kettle', activityId: 'k4b', leftOut: false },
   ]);
-  await day(page, 5).getByRole('link', { name: 'Open the activity' }).click();
+  // one alone has its link at the same place
+  await page.getByRole('list', { name: 'Activities of day 5' }).getByRole('link', { name: 'The last one' }).click();
   await page.waitForURL(/\/activities\?activity=k5$/);
   await page.goBack();
   await page.waitForURL(/\/trips\/kettle$/);
@@ -475,7 +476,8 @@ for (const [name, viewport] of [['a phone', PHONE], ['a wide screen', WIDE]]) {
     await map(page).locator('canvas.maplibregl-canvas').waitFor();
     await day(page, 1).getByText('Flat all morning.').waitFor();
     assert.equal(await page.getByRole('button', { name: /^(Edit|Share|Write|\d+ of)/ }).count(), 0);
-    assert.equal(await page.getByRole('link', { name: /^(Adventures|Open the activity|Down to the harbor)$/ }).count(), 0);
+    assert.equal(await page.getByRole('link', { name: /^(Adventures|The last one|Down to the harbor)/ }).count(), 0);
+    assert.equal(await page.getByRole('list', { name: 'Activities of day 5' }).count(), 0, 'one alone is the day itself');
     await day(page, 1).getByRole('button', { name: 'The kettle at the crossroads' }).click();
     await page.waitForFunction(() => [...document.querySelectorAll('.trip-slide img')].some((i) => i.naturalWidth === 1600));
     assert.equal(await viewer(page).getByRole('button', { name: /caption|cover|main photo|undo/i }).count(), 0);
