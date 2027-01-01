@@ -230,10 +230,10 @@ test('the photos of an outing: looked at with their place on the trail, one as t
   const page = await openApp(t, { path: '/trails/lantern' });
   const sent = recordMutations(page);
   const viewer = page.getByRole('dialog', { name: 'Photos of the trail' });
-  const shots = chapter(page, 'Stages 2 and 3').locator('.trail-shots button');
+  const shots = chapter(page, 'Stages 2 and 3').locator('.trip-shot');
   assert.equal(await shots.count(), 6);
-  const rightEdge = async (shot) => { const box = await shot.boundingBox(); return Math.round(box.x + box.width); };
-  assert.equal(await rightEdge(shots.last()), await rightEdge(shots.first())); // no empty place at the end of the last row
+  const top = async (shot) => Math.round((await shot.boundingBox()).y);
+  assert.equal(await top(shots.last()), await top(shots.first()), 'all in one row on a phone');
   await shots.nth(0).click();
   await viewer.getByText('1 of 6').waitFor();
   await viewer.getByText(/^Stage 2, km \d+, Sun 8 Mar 2026 at 07:\d\d$/).waitFor();
@@ -260,7 +260,7 @@ test('an outing has a main photo: the large one of its stage, whatever the cover
   const page = await openApp(t, { path: '/trails/lantern', viewport: WIDE });
   const sent = recordMutations(page);
   const viewer = page.getByRole('dialog', { name: 'Photos of the trail' });
-  const shots = chapter(page, 'Stages 2 and 3').locator('.trail-shots button');
+  const shots = chapter(page, 'Stages 2 and 3').locator('.trip-shot');
   const large = async () => {
     await shots.first().click();
     const nth = await viewer.locator('.trip-nth').textContent();
@@ -268,6 +268,8 @@ test('an outing has a main photo: the large one of its stage, whatever the cover
     await viewer.waitFor({ state: 'detached' });
     return nth;
   };
+  assert.equal(await shots.count(), 5);
+  assert.equal(await shots.last().textContent(), '+2', 'the others are behind the last one');
   assert.equal(await large(), '1 of 6', 'the cover is the second');
   await shots.nth(3).click();
   await viewer.getByText('4 of 6').waitFor();
@@ -293,7 +295,7 @@ test('a main photo of an outing that is not among those shown by now: the page s
   const show = (...ids) => `mutation { chooseTrailPhotos(input: { trailId: "lantern", activityId: "w3", photoIds: ${JSON.stringify(ids)} }) { userErrors { code } } }`;
   const said = 'That photo is not among those shown of this outing any more. To make it the main one, choose it for the page first.';
   const choose = async () => {
-    await chapter(page, 'Stages 2 and 3').locator('.trail-shots button').first().click();
+    await chapter(page, 'Stages 2 and 3').locator('.trip-shot').first().click();
     await viewer.getByRole('button', { name: 'Main photo of the outing' }).click();
   };
   // the hub suggests others while it answers

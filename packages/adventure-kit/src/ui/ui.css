@@ -8,3 +8,18 @@
 .sport-sign { width: 15px; height: 15px; flex: none; color: var(--activities); }
 /* the box of a map */
 .track-map { border-radius: 10px; overflow: hidden; margin: 6px 0 8px; background: #0f1115; }
+
+/* the photos of a day or a stage */
+.trip-shot { position: relative; display: block; overflow: hidden; border-radius: 8px; background: var(--card2); }
+.trip-shot img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.trip-shot em { position: absolute; inset: 0; display: grid; place-items: center; background: #0008; font-size: 18px; font-style: normal; font-weight: 650; }
+.trip-video { position: absolute; left: 6px; bottom: 6px; padding: 1px 7px; border-radius: 999px; background: #0009; font-size: 11px; }
+.trip-strip { display: flex; gap: 6px; overflow-x: auto; margin-right: -16px; padding-right: 16px; scrollbar-width: none; scroll-snap-type: x proximity; }
+.trip-strip .trip-shot { flex: none; height: 148px; aspect-ratio: 4 / 3; scroll-snap-align: start; }
+.trip-mosaic { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.trip-mosaic .trip-shot { aspect-ratio: 1; }
+.trip-mosaic .trip-shot:first-child { grid-column: 1 / -1; aspect-ratio: 3 / 2; }
+.trip-mosaic.beside-3 { grid-template-columns: repeat(3, 1fr); }
+.trip-mosaic.beside-2 { grid-template-columns: repeat(2, 1fr); }
+.trip-mosaic.beside-1 { grid-template-columns: 1fr; }
+.trip-mosaic:is(.beside-1, .beside-2) .trip-shot { aspect-ratio: 3 / 2; }

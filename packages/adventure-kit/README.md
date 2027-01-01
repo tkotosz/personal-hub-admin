@@ -78,4 +78,4 @@ empty Vite app and builds that. `src/imports.test.ts` checks that it imports not
 
 A release: raise `version` in `package.json`, and once that is on `main` push the tag `kit-v<version>`. The workflow `kit.yml` runs the checks and
 makes a GitHub release with the packed file, which another app installs by its address:
-`https://github.com/tkotosz/personal-hub-admin/releases/download/kit-v0.5.1/tkotosz-adventure-kit-0.5.1.tgz`.
+`https://github.com/tkotosz/personal-hub-admin/releases/download/kit-v0.5.2/tkotosz-adventure-kit-0.5.2.tgz`.

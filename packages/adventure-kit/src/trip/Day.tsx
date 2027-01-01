@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import { Facts } from '../ui/Facts.tsx';
+import { Gallery } from '../ui/Gallery.tsx';
 import { ICONS } from '../ui/icons.tsx';
-import { mosaicOf } from '../ui/mosaic.ts';
-import { Picture, type PhotoShown } from '../ui/pictures.tsx';
+import type { PhotoShown } from '../ui/pictures.tsx';
 import { SportSign } from '../ui/SportSign.tsx';
 import { WithLinks } from '../ui/WithLinks.tsx';
 import { km, sportName } from '../words/format.ts';
@@ -42,7 +42,7 @@ export function Day({ trip, day, isWide, isRead, tools, onDay, onPhoto }: Props)
         ) : (
           tools?.noNote(day)
         )}
-        {day.photos.length > 0 && (isWide ? <Mosaic photos={day.photos} mainId={day.mainPhotoId} onPhoto={onPhoto} /> : <Strip photos={day.photos} mainId={day.mainPhotoId} onPhoto={onPhoto} />)}
+        <Gallery photos={day.photos} mainId={day.mainPhotoId} isWide={isWide} onPhoto={onPhoto} />
         {numbers.length > 0 && <Facts facts={numbers} className="trip-numbers" />}
         {day.activities.length > 1 && <Activities day={day} tools={tools} />}
         {(day.towns.length > 0 || day.summits.length > 0) && (
@@ -92,44 +92,6 @@ function Places({ what, sign, names }: { what: 'Towns' | 'Summits'; sign: ReactN
           </li>
         )}
       </ul>
-    </div>
-  );
-}
-
-function Shot({ photo, isLarge = false, more = 0, onPhoto }: { photo: PhotoShown; isLarge?: boolean; more?: number; onPhoto: (photo: PhotoShown) => void }) {
-  return (
-    <button type="button" className="trip-shot" aria-label={photo.caption ?? (photo.isVideo ? 'Video' : 'Photo')} onClick={() => onPhoto(photo)}>
-      <Picture photo={photo} isLarge={isLarge} alt="" />
-      {photo.isVideo && more === 0 && <span className="trip-video" aria-hidden="true">▶</span>}
-      {more > 0 && <em>+{more}</em>}
-    </button>
-  );
-}
-
-type Photos = { photos: PhotoShown[]; mainId: string | null | undefined; onPhoto: (photo: PhotoShown) => void };
-
-/** One large photo and up to four beside it; the last one says how many more there are. */
-function Mosaic({ photos, mainId, onPhoto }: Photos) {
-  const { large, beside, more } = mosaicOf(photos, mainId)!;
-  return (
-    <div className={`trip-mosaic beside-${beside.length}`}>
-      <Shot photo={large} isLarge onPhoto={onPhoto} />
-      {beside.map((p, i) => (
-        // it stands for itself, too
-        <Shot key={p.id} photo={p} isLarge={beside.length < 4} more={more > 0 && i === beside.length - 1 ? more + 1 : 0} onPhoto={onPhoto} />
-      ))}
-    </div>
-  );
-}
-
-/** All in one row, in the order they were taken; only a main photo comes before the others. */
-function Strip({ photos, mainId, onPhoto }: Photos) {
-  return (
-    // another main photo: the row starts at its beginning again, or it would stand out of sight
-    <div key={mainId} className="trip-strip">
-      {[...photos.filter((p) => p.id === mainId), ...photos.filter((p) => p.id !== mainId)].map((p) => (
-        <Shot key={p.id} photo={p} onPhoto={onPhoto} />
-      ))}
     </div>
   );
 }
