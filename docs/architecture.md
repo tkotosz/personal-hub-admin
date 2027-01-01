@@ -455,6 +455,25 @@ are done comes from the service.
   Reading changes it; between the chapters the map stays with what was chosen there.
 - **The pace** (`paceOf`) draws on what was done so far, once the first outing is half a year ago.
 
+## The owner's site
+
+The owner has a public site of their own, a repository of its own. What is on it is decided here (`src/site/`); the services make the copies
+visitors get, and this app never reads those.
+
+- **A trip or a trail** (`SiteForm.tsx`, beside sharing, which is another thing: each can be on alone). Before it is turned on the form says what
+  visitors will see. `showOnSite` makes the photos the page shows the chosen ones, also when only something else is changed, so the
+  page is loaded again after it (`useSite.ts`) and then shows what visitors see. A trail needs the name and the website of who made it. Every
+  error code of the service has a sentence of this app (`words.ts`; a test reads the codes from the schema).
+- **Its address** comes from the service once it is there. Before that the service only knows its end: the rest is the setting `SITE_HOST`, which
+  reaches the app in `/config.json`.
+- **The map** (`SiteMap.tsx`, at the end of Everything on `/map`) is one switch, though the routes are of the service activities and the places of
+  explore. Each half is asked and switched on its own (`map.ts`). When only one could be switched the page says which, asks that one
+  again, as it may have been done without an answer, and offers to do the rest or to take all of it off. A half that could not be asked counts as
+  not known, never as off.
+- **An activity** is kept off that map on its own page (`OffSite.tsx`). An adventure on the site still draws it.
+- **Nothing of it is in the guests' page**: neither code nor styles, which is why `site.css` is not in `styles.css` (`src/guest/imports.test.ts`
+  lists what guests load).
+
 ## Wornways: the video editor
 
 `/wornways` (`src/wornways/`) is the web app of [Wornways](https://github.com/tkotosz/wornways), full screen, with the hub's
