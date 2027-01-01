@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
-import { APP, openApp, PHONE, recordMutations, WIDE } from './app.mjs';
+import { APP, fingers, openApp, PHONE, pressLeaving, recordMutations, WIDE } from './app.mjs';
 
 /** The card on top of the deck, by its title. */
 const topCard = (page, name) => page.locator('.deck-top').and(page.getByRole('article', { name }));
@@ -61,6 +61,36 @@ for (const viewport of [PHONE, WIDE]) {
     assert.deepEqual(sent, [{ name: 'RemoveBrainGuidance', variables: { input: { memoryId: 'owner/g3' } } }]);
   });
 }
+
+test('to decide: a card touched on its way out still counts, and two fingers decide nothing', async (t) => {
+  const page = await openDeck(t, 'guidance:owner/g3');
+  const packing = topCard(page, 'New skill: packing');
+  await packing.getByLabel('The text to approve').waitFor();
+  const box = await page.locator('.deck-top').boundingBox();
+  const [x, y] = [box.x + box.width / 2, box.y + 12];
+  const touch = await fingers(page);
+  await touch('touchStart', [x, y]);
+  await touch('touchMove', [x + 60, y]);
+  await touch('touchMove', [x + 120, y]);
+  await page.locator('.deck-intent').waitFor();
+  await touch('touchStart', [x + 120, y], [x - 60, y]);
+  await touch('touchMove', [x + 160, y], [x - 100, y]);
+  await touch('touchEnd');
+  await page.waitForTimeout(500);
+  assert.equal(await page.locator('.deck-intent').count(), 0);
+  assert.equal(await page.getByRole('button', { name: 'Undo' }).count(), 0, 'nothing was answered');
+  assert.ok(Math.abs((await page.locator('.deck-top').boundingBox()).x - box.x) < 1, 'the card came back');
+
+  // the next tap is a tap
+  await packing.getByRole('heading', { name: 'New skill: packing' }).evaluate((e) => e.addEventListener('click', () => (e.dataset.clicked = 'yes')));
+  await page.touchscreen.tap(x, box.y + 30);
+  await page.locator('.deck-top [data-clicked]').waitFor({ timeout: 3000 });
+
+  await page.keyboard.press('ArrowRight');
+  await pressLeaving(page, '.deck-top', [x, y]);
+  await page.getByRole('status').getByText('Approve').waitFor();
+  await packing.waitFor({ state: 'detached' });
+});
 
 test('to decide: a changed skill shows what changes; keeping the old one leaves it in force', async (t) => {
   const page = await openDeck(t, 'guidance:owner/g2');

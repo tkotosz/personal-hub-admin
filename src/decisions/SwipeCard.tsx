@@ -1,5 +1,5 @@
-import { forwardRef, useImperativeHandle, useRef, useState, type ReactNode } from 'react';
-import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 'motion/react';
+import { forwardRef, useEffect, useEffectEvent, useImperativeHandle, useRef, useState, type ReactNode } from 'react';
+import { animate, motion, useDragControls, useMotionValue, useReducedMotion, useTransform } from 'motion/react';
 
 export type Side = 'left' | 'right';
 
@@ -28,7 +28,9 @@ export const SwipeCard = forwardRef<SwipeCardHandle, { label: string; sides: Rec
   const rotate = useTransform(x, [-450, 0, 450], [-8, 0, 8]);
   const opacity = useMotionValue(1);
   const card = useRef<HTMLElement>(null);
+  const drag = useDragControls();
   const gone = useRef(false);
+  const [isLeaving, setIsLeaving] = useState(false);
   /** A drag that ends on a link or a button is no tap. */
   const dragged = useRef(false);
   const [intent, setIntent] = useState<Side | 'up' | null>(null);
@@ -36,9 +38,14 @@ export const SwipeCard = forwardRef<SwipeCardHandle, { label: string; sides: Rec
 
   const leave = async (side: Side) => {
     gone.current = true;
+    drag.cancel();
+    setIsLeaving(true);
     const duration = still ? 0.015 : 0.22;
     const width = Math.max(500, (card.current?.clientWidth ?? 440) + 140);
-    await Promise.all([animate(x, side === 'left' ? -width : width, { duration, ease: 'easeIn' }), animate(opacity, 0, { duration, ease: 'easeIn' })]);
+    animate(x, side === 'left' ? -width : width, { duration, ease: 'easeIn' });
+    animate(opacity, 0, { duration, ease: 'easeIn' });
+    // not the animations' own promises: one that a touch stops never resolves, and the answer would be lost
+    await new Promise((resolve) => setTimeout(resolve, duration * 1000));
   };
   const swipe = async (side: string | null) => {
     if (gone.current) return false;
@@ -56,6 +63,21 @@ export const SwipeCard = forwardRef<SwipeCardHandle, { label: string; sides: Rec
   };
   useImperativeHandle(ref, () => ({ swipe, leave }));
 
+  /** A second finger, on the card or beside it, is no swipe: the card comes back. */
+  const onPointerDown = useEffectEvent((e: PointerEvent) => {
+    // a drag that was cancelled never told of its end
+    dragged.current = false;
+    if (e.isPrimary || gone.current) return;
+    drag.cancel();
+    void swipe(null);
+  });
+  useEffect(() => {
+    const listener = (e: PointerEvent) => onPointerDown(e);
+    // captured, to come before Motion, which ends the drag as a swipe when the second finger is on the card
+    addEventListener('pointerdown', listener, true);
+    return () => removeEventListener('pointerdown', listener, true);
+  }, []);
+
   const intentOf = (offset: { x: number; y: number }, distance: number) => {
     if (Math.abs(offset.x) >= distance) return sideOf(offset.x);
     return up !== undefined && offset.y <= -distance ? 'up' : null;
@@ -66,7 +88,8 @@ export const SwipeCard = forwardRef<SwipeCardHandle, { label: string; sides: Rec
       ref={card}
       aria-label={label}
       className="card decision deck-top"
-      style={{ x, y, rotate: still ? 0 : rotate, opacity }}
+      style={{ x, y, rotate: still ? 0 : rotate, opacity, pointerEvents: isLeaving ? 'none' : undefined }}
+      dragControls={drag}
       drag={sides === null ? false : up === undefined ? 'x' : true}
       // down is no answer: the card gives way a little and comes back
       dragConstraints={up === undefined ? undefined : { bottom: 0 }}
