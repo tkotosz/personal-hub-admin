@@ -4,8 +4,22 @@ export type TripWords = { name: string; from: string; to: string; timeZone: stri
 
 export const ownTimeZone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
+type Props = {
+  first: TripWords;
+  hasText: boolean;
+  /** What its text is. */
+  textLabel?: string;
+  busy: boolean;
+  action: string;
+  onSave: (words: TripWords) => void;
+  /** More to fill in, above the buttons. */
+  more?: ReactNode;
+  /** Beside the button that saves. */
+  children?: ReactNode;
+};
+
 /** The name, the days and their time zone, and for a trip that is there its text. */
-export function TripForm({ first, hasText, busy, action, onSave, children }: { first: TripWords; hasText: boolean; busy: boolean; action: string; onSave: (words: TripWords) => void; children?: ReactNode }) {
+export function TripForm({ first, hasText, textLabel = 'About the trip', busy, action, onSave, more, children }: Props) {
   const [words, setWords] = useState(first);
   const set = (more: Partial<TripWords>) => setWords((now) => ({ ...now, ...more }));
   const save = (e: FormEvent) => {
@@ -32,10 +46,11 @@ export function TripForm({ first, hasText, busy, action, onSave, children }: { f
       <TimeZoneField label="Time zone of the trip" value={words.timeZone} onChange={(timeZone) => set({ timeZone })} />
       {hasText && (
         <label>
-          About the trip
-          <textarea rows={5} maxLength={5000} value={words.text} onChange={(e) => set({ text: e.target.value })} />
+          {textLabel}
+          <textarea rows={more === undefined ? 5 : 2} maxLength={5000} value={words.text} onChange={(e) => set({ text: e.target.value })} />
         </label>
       )}
+      {more}
       <div className="opts">
         <button className="btn primary" disabled={busy}>
           {action}

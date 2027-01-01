@@ -26,7 +26,7 @@ test('trips: in the list, and a new trip from a name and two dates', async (t) =
   await form.getByRole('button', { name: 'Make the trip' }).click();
   await page.waitForURL(/\/trips\/[\w-]{36}$/);
   await page.getByRole('heading', { name: 'Two days in the fog' }).waitFor();
-  await day(page, 2).getByText('No photos of this day').waitFor();
+  await page.getByText('Nothing is planned yet. Tell Claude').waitFor();
   assert.deepEqual(sent, [{ name: 'CreateTrip', variables: { input: { name: 'Two days in the fog', from: '2032-03-28', to: '2032-03-29', timeZone: 'Atlantic/Reykjavik' } } }]);
   await page.getByRole('link', { name: 'Adventures' }).click();
   await page.waitForURL(/\/adventures$/);

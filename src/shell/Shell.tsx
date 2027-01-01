@@ -49,7 +49,7 @@ const SeasonPage = lazy(() => import('../anime/SeasonPage.tsx'));
 const LunchPage = lazy(() => import('../lunch/LunchPage.tsx'));
 const BasePage = lazy(() => import('../base/BasePage.tsx'));
 // they bring the pages' own styles
-const TripPage = lazy(() => import('../trips/TripPage.tsx'));
+const TripPages = lazy(() => import('../plans/trip/TripPages.tsx'));
 const TrailPage = lazy(() => import('../trails/TrailPage.tsx'));
 const WornwaysPage = lazy(() => import('../wornways/WornwaysPage.tsx'));
 // on its own: it brings the barcode library
@@ -212,11 +212,11 @@ export function Shell({ token, profile, onSignOut, onSessionExpired }: Props) {
       </AvailableContext.Provider>
     );
   }
-  const trip = /^\/trips\/([^/]+)$/.exec(path)?.[1];
+  const [, trip, planDay] = /^\/trips\/([^/]+)(?:\/day\/(\d+))?$/.exec(path) ?? [];
   if (trip !== undefined) {
     return (
       <AvailableContext.Provider value={available}>
-        <Suspense fallback={<main className="centered muted">Loading the trip…</main>}><TripPage key={trip} {...page} id={decodeURIComponent(trip)} /></Suspense>
+        <Suspense fallback={<main className="centered muted">Loading the trip…</main>}><TripPages key={trip} {...page} id={decodeURIComponent(trip)} number={planDay === undefined ? null : Number(planDay)} /></Suspense>
       </AvailableContext.Provider>
     );
   }

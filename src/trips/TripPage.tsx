@@ -1,13 +1,16 @@
 import { TripView } from '@tkotosz/adventure-kit/trip';
 import { ICONS, useOver } from '@tkotosz/adventure-kit/ui';
-import { useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import type { UserError } from '../api.ts';
 import { useKept } from '../explore/useKept.ts';
 import { downloadFile } from '../files/api.ts';
 import { loadOriginal } from '../photos/original.ts';
+import type { TripPlan } from '../plans/api.ts';
+import { asChosen, routeText } from '../plans/trip/words.ts';
 import type { PageProps } from '../shell/Shell.tsx';
 import { SiteButton, SiteForm } from '../site/SiteForm.tsx';
 import { useSite } from '../site/useSite.ts';
+import { Link } from '../ui/Link.tsx';
 import { ErrorNote, Sheet } from '../ui/parts.tsx';
 import { usePictures } from '../ui/pictures.ts';
 import { useSaver } from '../ui/useSaver.ts';
@@ -26,8 +29,11 @@ import { photosShown, withCaption, withDayWords } from './words.ts';
 
 type Over = { what: 'trip' | 'share' | 'site' } | { what: 'day' | 'photos'; day: TripDay };
 
-/** A trip for its owner (`/trips/<id>`): the page a guest would see, with what the owner writes and chooses. */
-export default function TripPage({ token, id, navigate, onSessionExpired }: PageProps & { id: string }) {
+/**
+ * A trip that is over for its owner (`/trips/<id>`): the page a guest would see, with what the owner writes and chooses. `plan` is what was
+ * planned for it, null when nothing was: it stands beside what was done.
+ */
+export default function TripPage({ token, id, plan, navigate, onSessionExpired }: PageProps & { id: string; plan: TripPlan | null }) {
   const { value: trip, error, reload, keep } = useKept<Trip | null>(`trip ${id}`, () => loadTrip(token, id), onSessionExpired);
   const own = useApi(onSessionExpired);
   const { error: problem, setError, run, succeeded } = own;
@@ -49,6 +55,15 @@ export default function TripPage({ token, id, navigate, onSessionExpired }: Page
     if (closed.what === 'photos') keepPicked(closed.day);
   });
   const closeWhenOpen = (from: Over | null) => from !== null && isOpen(from) && close();
+  const plannedLines = useMemo(() => (plan?.days ?? []).map((day) => asChosen(day).route?.line ?? '').filter((line) => line !== ''), [plan]);
+  const address = `/trips/${encodeURIComponent(id)}`;
+  /** What was planned for a day: how far and how high, else its title. */
+  const plannedFor = ({ number }: TripDay) => {
+    const day = plan?.days.find((one) => one.number === number);
+    if (day === undefined || day.version === 0) return null;
+    const { route, title } = asChosen(day);
+    return { text: (route && routeText(route)) || (title ?? 'see the plan'), to: `${address}/day/${number}` };
+  };
   const pictures = usePictures((fileId) => downloadFile(token, fileId), (photoId, signal) => loadOriginal(token, photoId, signal));
   const site = useSite({ token, id, api: own, keep, reload, error });
 
@@ -71,6 +86,11 @@ export default function TripPage({ token, id, navigate, onSessionExpired }: Page
       <span className="spacer" />
       {trip && (
         <>
+          {plan !== null && (
+            <Link className="btn" to={`${address}?view=plan`} navigate={navigate}>
+              The plan
+            </Link>
+          )}
           <button type="button" className="btn" onClick={() => turnTo({ what: 'share' })}>
             {ICONS.share} {trip.share === null ? 'Share' : 'Shared'}
           </button>
@@ -129,12 +149,14 @@ export default function TripPage({ token, id, navigate, onSessionExpired }: Page
         trip={trip}
         pictures={pictures}
         bar={bar}
+        planned={plannedLines}
         tools={{
           busy,
           problem: over === null ? problem : null,
           ...dayTools({
             saving: photos.saving,
             navigate,
+            planned: plannedFor,
             onEdit: (day) => turnTo({ what: 'day', day }),
             onPick: (day) => turnTo({ what: 'photos', day }),
           }),

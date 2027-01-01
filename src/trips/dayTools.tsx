@@ -9,10 +9,12 @@ type What = {
   onEdit: (day: TripDay) => void;
   onPick: (day: TripDay) => void;
   navigate: (to: string) => void;
+  /** What was planned for the day, and where that stands; null when nothing was. */
+  planned: (day: TripDay) => { text: string; to: string } | null;
 };
 
 /** What only the owner has in a day of the trip: what can be changed, and the way to its activities. */
-export function dayTools({ saving, onEdit, onPick, navigate }: What): Pick<TripTools<Trip>, 'noNote' | 'activity' | 'underDay'> {
+export function dayTools({ saving, onEdit, onPick, navigate, planned }: What): Pick<TripTools<Trip>, 'noNote' | 'activity' | 'underDay'> {
   const link = ({ id }: TripActivity, text: string) => (
     <Link className="" to={`/activities?activity=${encodeURIComponent(id)}`} navigate={navigate}>
       {text}
@@ -27,6 +29,7 @@ export function dayTools({ saving, onEdit, onPick, navigate }: What): Pick<TripT
     activity: link,
     underDay: (day) => (
       <div className="trip-tools">
+        <Planned plan={planned(day)} navigate={navigate} />
         {day.photoCount > 0 ? (
           <button type="button" disabled={saving === day.day} onClick={() => onPick(day)}>
             {saving === day.day ? 'Saving the photos…' : photosText(day)}
@@ -39,4 +42,13 @@ export function dayTools({ saving, onEdit, onPick, navigate }: What): Pick<TripT
       </div>
     ),
   };
+}
+
+function Planned({ plan, navigate }: { plan: ReturnType<What['planned']>; navigate: What['navigate'] }) {
+  if (plan === null) return null;
+  return (
+    <Link className="trip-planned" to={plan.to} navigate={navigate}>
+      Planned: {plan.text}
+    </Link>
+  );
 }

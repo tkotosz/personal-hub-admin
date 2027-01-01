@@ -1,0 +1,51 @@
+import { expect, test } from 'vitest';
+import type { PlanDay, PlanNight, PlanTime, PlanVersion } from '../api.ts';
+import { asChosen, changesToo, climbText, clock, colorOf, datesText, doubtText, isRoof, lasting, latestLeave, lighterOf, neededText, newsOf, markOf, nightText, routeText } from './words.ts';
+
+const time = (more: Partial<PlanTime>) => ({ at: 690, beThereBy: null, wayMinutes: null, leaveFrom: null, source: null, doubt: null, ...more }) as PlanTime;
+const night = (more: Partial<PlanNight>): PlanNight => ({ name: 'Camping in the Dunes', text: null, url: null, phone: null, season: null, isBooked: false, ...more });
+
+test('a day is told as its chosen version says, and as the day itself where that says nothing', () => {
+  const way = (more: Partial<PlanVersion>) => ({ title: null, route: null, night: null, timesNote: null, goesWith: [], ...more }) as PlanVersion;
+  const day = { number: 2, title: 'To the mill', route: null, night: night({}), timesNote: 'With breaks.', chosen: 1, versions: [way({}), way({ title: 'Beyond the mill', goesWith: [{ day: 2, version: 1 }, { day: 3, version: 1 }] })] } as unknown as PlanDay;
+  expect(asChosen(day)).toMatchObject({ title: 'Beyond the mill', night: { name: 'Camping in the Dunes' }, timesNote: 'With breaks.' });
+  expect(asChosen({ ...day, chosen: 0 }).title).toBe('To the mill');
+  expect(asChosen({ ...day, versions: [] }).way).toBeNull();
+  expect(changesToo(day, '2027-05-31')).toBe('2 June');
+  expect(changesToo({ ...day, versions: [way({})] }, '2027-05-31')).toBeNull();
+});
+
+test('times and lengths', () => {
+  expect([530, 600, 1470].map(clock)).toEqual(['8:50', '10:00', '0:30']);
+  expect([0, 45, 120, 190].map(lasting)).toEqual(['0 min', '45 min', '2 h', '3 h 10 min']);
+  expect([climbText(1234), routeText({ distanceMeters: 42_400, climbMeters: 561 }), routeText({ distanceMeters: 14_500, climbMeters: 0 }), routeText({ distanceMeters: 0, climbMeters: 0 })]).toEqual(['1 230 m', '42 km and 560 m up', '15 km', '']);
+});
+
+test('dates by their numbers: three in a row as a span, across months, in any order', () => {
+  expect(datesText('2027-05-04', [1, 2, 3, 4])).toBe('4 to 7 May');
+  expect(datesText('2027-05-04', [4, 1, 2])).toBe('4, 5 and 7 May');
+  expect(datesText('2027-07-31', [1, 3, 4, 5])).toBe('31 July and 2 to 4 August');
+  expect(datesText('2027-07-30', [1, 2, 3])).toBe('30 July to 1 August');
+  expect(datesText('2027-12-31', [1, 2])).toBe('31 December and 1 January');
+});
+
+test('when to leave for what does not wait, and what is not sure about it', () => {
+  expect([latestLeave(time({})), latestLeave(time({ beThereBy: 670, wayMinutes: 162 })), latestLeave(time({ beThereBy: 670, wayMinutes: 6 }))]).toEqual([null, 505, 664]);
+  expect(neededText(time({ beThereBy: 670, wayMinutes: 160, leaveFrom: 0 }))).toBe('be there by 11:10, leave at 8:30 at the latest');
+  // from a place that is not in the times, or ten minutes before
+  expect([neededText(time({ beThereBy: 670, wayMinutes: 6 })), neededText(time({ beThereBy: 680 })), neededText(time({}))]).toEqual(['be there by 11:10', null, null]);
+  expect(doubtText(time({ source: 'A poster' }), '2027')).toBe('For 2027 not confirmed: A poster');
+  expect(doubtText(time({ source: 'A poster', doubt: 'It is old.' }), '2027')).toBe('Not confirmed: A poster. It is old.');
+  expect([doubtText(time({ doubt: 'It is old.' }), '2027'), doubtText(time({}), '2027')]).toEqual(['Not sure: It is old.', null]);
+});
+
+test('what is new since the owner looked, and all of it when that is not known', () => {
+  const log = [{ day: '2027-04-18', text: 'The third.' }, { day: '2027-03-16', text: 'The second.' }, { day: '2027-01-20', text: 'The first.' }];
+  expect([newsOf(log, markOf(log[1])), newsOf(log, markOf(log[0])), newsOf(log, null).length, newsOf(log, 'gone').length]).toEqual([[log[0]], [], 3, 3]);
+});
+
+test('a night, and the colors of a trip', () => {
+  expect([nightText(night({})), nightText(night({ season: 'April to October' })), nightText(night({ season: 'all year', isBooked: true }))]).toEqual(['', 'Open April to October', 'Booked · open all year']);
+  expect(['Camping in the Dunes', 'The Quince Hut', 'Room above the hall', 'Camping at the Bedrock'].map((name) => isRoof(night({ name })))).toEqual([false, true, true, false]);
+  expect([colorOf('#123456', 'any'), colorOf(null, 'quince') === colorOf(null, 'quince'), lighterOf('#000080')]).toEqual(['#123456', true, 'rgb(140, 140, 198)']);
+});

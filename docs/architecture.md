@@ -457,6 +457,19 @@ whole with the `version` that was read; the code `CHANGED` says that somebody el
 it can go, and `chosen` is the place of the one that is the plan. Texts called rich are shown by `Rich` (`src/plans/text.tsx`), which lets only pages of the web
 and calls to +digits become links.
 
+`/trips/<id>` shows the plan until the trip is over, and what was done from then on (`src/plans/trip/TripPages.tsx`); `?view=done` and `?view=plan` show the other
+one. A day of the plan is `/trips/<id>/day/<number>`. What was ridden is always told beside what was planned.
+
+- **One map** (`Stage.tsx`, `planMap.ts`) stays while the days change: beside the page from 900 px, between its parts on a phone. Its heights (`HeightsStrip.tsx`)
+  are drawn here and not by the package, for the towns, the unpaved stretches and the marks along the way.
+- **A day is told as its chosen version says** (`asChosen` in `words.ts`), and as the day itself where the version says nothing. Choosing one brings back the whole
+  plan, because other days can go with it.
+- **The owner changes little by hand**: the name, the dates and the sentence, whether the dates are settled, ticks, the version of a day, days off that are approved, and
+  whether the trip is on the site. Everything else is told to Claude, and an empty plan says so.
+- **GPX files** are those of the hub, as they were made for the bike computer; a way without one gets a file made of its line. All of them come in one
+  ZIP (`zip.ts`, files stored as they are), named by their day so they stand in order.
+- **What changed since the owner looked** is known by the device only (`plan.seen.<trip>` in the local storage).
+
 ### Trails
 
 `/trails/<id>` (`src/trails/`, and the package's `src/trail/`) is a long way done in many outings, in stages: how much of it is done, what comes next, and what was

@@ -4,6 +4,9 @@
 .trip-closed h1, .trip-closed p { margin: 0; }
 .trip-add-note { width: 100%; padding: 12px 14px; border: 1px dashed #3a3d45; border-radius: 12px; color: var(--muted); text-align: left; }
 
+/* what was planned, beside what was done */
+.trip-tools .trip-planned { flex: 1 0 100%; }
+
 /* choosing a day's photos */
 .trip-how { margin: 0 0 10px; font-size: 13px; }
 .trip-sort { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
