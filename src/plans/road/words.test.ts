@@ -66,6 +66,6 @@ it('offers both numbers of one field', () => {
 });
 
 it('how far up a way goes, and down where its heights are known', () => {
-  const words = (climbMeters: number, ...heights: number[]) => climbWords({ climbMeters, heights }).join(', ');
+  const words = (climbMeters: number, ...heights: number[]) => climbWords({ climbMeters, heights, alongMeters: heights.map((_, i) => i * 1000) }).join(', ');
   expect([words(1260, 300, 180), words(260), words(260, 100, 360), words(0, 400, 100), words(0)]).toEqual(['1 260 m up, 1 380 m down', '260 m of climbing', '260 m of climbing', '300 m down', '']);
 });

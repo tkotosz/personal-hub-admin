@@ -84,7 +84,7 @@ export function newsOf(log: PlanLogEntry[], seen: string | null): PlanLogEntry[]
 export const markOf = ({ day, text }: PlanLogEntry): string => `${day} ${text}`;
 
 /** The way in a few words: `42 km, 560 m up and 480 m down`. */
-export function routeText(route: Pick<PlanRoute, 'distanceMeters' | 'climbMeters' | 'heights'>): string {
+export function routeText(route: Pick<PlanRoute, 'distanceMeters' | 'climbMeters' | 'alongMeters' | 'heights'>): string {
   const { distanceMeters, climbMeters } = route;
   const down = downText(lossOf(route));
   return listed([...(distanceMeters > 0 ? [`${count(distanceMeters / 1000)} km`] : []), ...(climbMeters > 0 ? [`${climbText(climbMeters)} up`] : []), ...(down === null ? [] : [`${down} down`])]);

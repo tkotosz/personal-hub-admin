@@ -19,7 +19,7 @@ test('a day is told as its chosen version says, and as the day itself where that
 test('times and lengths', () => {
   expect([530, 600, 1470].map(clock)).toEqual(['8:50', '10:00', '0:30']);
   expect([0, 45, 120, 190].map(lasting)).toEqual(['0 min', '45 min', '2 h', '3 h 10 min']);
-  const way = (distanceMeters: number, climbMeters: number, ...heights: number[]) => routeText({ distanceMeters, climbMeters, heights });
+  const way = (distanceMeters: number, climbMeters: number, ...heights: number[]) => routeText({ distanceMeters, climbMeters, heights, alongMeters: heights.map((_, i) => i * 1000) });
   expect([climbText(1234), way(42_400, 561), way(42_400, 561, 300, 220), way(14_500, 0), way(14_500, 0, 300, 100), way(0, 0)]).toEqual(['1 230 m', '42 km and 560 m up', '42 km, 560 m up and 640 m down', '15 km', '15 km and 200 m down', '']);
   expect([downText(1234), downText(4), downText(null)]).toEqual(['1 230 m', null, null]);
 });
