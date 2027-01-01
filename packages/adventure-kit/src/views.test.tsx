@@ -1,0 +1,61 @@
+import type { ReactNode } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { expect, it } from 'vitest';
+import { encoded } from './map/polyline.ts';
+import { TrailView, type TrailShown, type TrailTools } from './trail/index.ts';
+import { TripView, type TripShown, type TripTools } from './trip/index.ts';
+import type { Pictures } from './ui/index.ts';
+import type { PhotoShown } from './ui/pictures.tsx';
+
+const pictures: Pictures<PhotoShown> = { small: ({ id }) => `/pictures/${id}-small.webp`, large: ({ id }) => `/pictures/${id}-large.webp` };
+const photo: PhotoShown = { id: 'p1', isVideo: false, caption: null, position: null, width: 1600, height: 1067 };
+const route = encoded([[5, 45], [5.1, 45], [5.2, 45]]);
+
+const trip: TripShown = {
+  name: 'The Lantern Way', from: '2026-05-01', to: null, text: 'To Owl Rock.', cover: photo, distanceMeters: 42_000, elevationGainMeters: 900, newTownCount: 1, newSummitCount: 0,
+  days: [{
+    number: 1, day: '2026-05-01', title: 'Mill – Harbor', note: null, sport: 'cycling', distanceMeters: 42_000, durationSeconds: 7200, elevationGainMeters: 900, weather: null, towns: [{ name: 'Mill', isFirst: true }], summits: [], photos: [photo],
+    activities: [{ sport: 'cycling', name: 'Morning ride', durationSeconds: 7200, distanceMeters: 42_000, route: [route], heights: [100, 200, 100] }, { sport: 'walking', name: 'To the harbor', durationSeconds: 600, distanceMeters: 800, route: [], heights: [] }],
+  }],
+};
+const trail: TrailShown = {
+  name: 'The Lantern Way', kind: 'ON_FOOT', state: 'ONGOING', text: null, distanceMeters: 20_000, officialMeters: null, doneMeters: 10_000, cover: { id: 'p1' },
+  stages: [1, 2].map((number) => ({ number, name: `Place ${number} – Place ${number + 1}`, distanceMeters: 10_000, climbMeters: 100, isDone: number === 1, doneParts: [], route, heights: [100, 200, 100] })),
+  stamps: [{ name: 'Owl Rock', latitude: 45, longitude: 5, stage: 1, alongMeters: 4_000, stampedOn: '2026-05-01' }],
+  outings: [{ activity: { name: 'First steps', distanceMeters: 11_000, elevationGainMeters: 100 }, day: '2026-05-01', note: null, stages: [1], onTrailMeters: 10_000, towns: [], summits: [], photos: [{ photo, stage: 1, alongMeters: 3_000 }] }],
+};
+const photoTools = { busy: false, problem: null, onCaption: null, onCover: () => Promise.resolve(true) };
+const tripTools: TripTools = { ...photoTools, noNote: () => <button>Write about the day</button>, activity: (_, name) => <a href="/activity">{name}</a>, underDay: () => <button>Edit the day</button> };
+const trailTools: TrailTools = {
+  ...photoTools,
+  outingKey: ({ activity }) => activity.name,
+  underOuting: () => <button>Edit the outing</button>,
+  asked: { routes: [], likely: () => <h2>Is this part of it?</h2>, others: () => <p>Not part of it</p> },
+};
+
+const shown = (page: ReactNode) => renderToStaticMarkup(page);
+const OWNERS = /Write about|Edit the|href="\/activity|part of it|<form|<input|\bstamps?\b/i;
+
+it('has nothing of the owner on a trip without tools', () => {
+  const page = shown(<TripView trip={trip} pictures={pictures} bar={<nav>Back</nav>} tools={null} foot={<p>The end</p>} />);
+  expect(page).toContain('Since 1 May 2026');
+  expect(page).toContain('Morning ride');
+  expect(page).toContain('src="/pictures/p1-small.webp"');
+  expect(page).toContain('The end');
+  expect(page).not.toMatch(OWNERS);
+  expect(shown(<TripView trip={trip} pictures={pictures} bar={null} tools={tripTools} />)).toMatch(/Write about the day.*Edit the day/);
+});
+
+it('has nothing of the owner on a trail without tools', () => {
+  const page = shown(<TrailView trail={trail} pictures={pictures} bar={<nav>Back</nav>} tools={null} foot={<p>The end</p>} />);
+  expect(page).toContain('of 1 stamping point passed');
+  expect(page).toContain('aria-label="Stamping points passed"');
+  expect(page).toContain('First steps');
+  expect(page).toContain('The end');
+  expect(page).toContain('--trail:#4aa8ff');
+  expect(shown(<TrailView trail={trail} pictures={pictures} bar={null} tools={null} color="#a48bff" />)).toContain('--trail:#a48bff');
+  expect(page.replaceAll(/class="[^"]*"/g, '')).not.toMatch(OWNERS);
+  const owners = shown(<TrailView trail={trail} pictures={pictures} bar={null} tools={trailTools} />);
+  expect(owners).toMatch(/Is this part of it\?.*Edit the outing.*Not part of it/);
+  expect(owners).toContain('of 1 stamp<');
+});

@@ -266,8 +266,9 @@ a list beside the map from 900 px, and in a sheet over its lower part on a phone
   loaded only while it is on (`useAround.ts`), and is drawn fainter than what the view is about. A tap on it opens its page.
 - **Back** finds a page as it was left (`entries.ts`): how far the list was scrolled, how high the sheet was, where the map was. It is
   kept by the place in the browser's history, so opening the same address anew starts anew.
-- **The engine is apart** (`src/map/`): it gets plain data and tells what was tapped, and imports nothing from the app. MapLibre comes with it
-  on first use. `hubMap.ts` finds what is under the finger, the smallest thing first: a pin, a summit, a line, an area.
+- **The engine is apart** (`packages/adventure-kit/src/map/`): it gets plain data and tells what was tapped, and imports nothing from the app.
+  MapLibre comes with it on first use (`…/engine`). `hubMap.ts` finds what is under the finger, the smallest thing first: a pin, a summit, a line, an area.
+  Every other map of the app (an activity's, a trip's, the still ones) starts from the same `base.ts`: the tiles, the worker, the colors.
 - **Where the owner was** is countries far away, then regions, then towns (`been.ts`).
 - **The sheet** (`useSheet.ts`) has three heights. Nothing around the list is fixed or has a z-index: a sheet a page opens lies over the
   tab bar.
@@ -280,7 +281,7 @@ a list beside the map from 900 px, and in a sheet over its lower part on a phone
 town does. One only photos reached is "by photo": with "I was not there" its photos do not count, and it moves to a closed list at
 the end of the page, where that can be taken back. `?country=<code>` shows every peak of a country, the reached ones as green
 triangles and the others gray, `&height=<meters>` those of at least that height. A country can have tens of thousands: it is
-loaded when it is chosen, and the map draws the highest of those that would overlap (`src/map/summits.ts`). From far away it is given
+loaded when it is chosen, and the map draws the highest of those that would overlap (the engine's `summits.ts`). From far away it is given
 only the highest of each part of the country: MapLibre can't draw more than 32,767 in one tile.
 
 ## Activities: the cards, the list and the map of the routes
@@ -362,6 +363,12 @@ made of, with what they weigh. `/inventory/kits/<id>` is one kit; search results
   keeps them. Claude changes kits too, so each form saves over the version it was opened from, never over a newer one that the
   page has read meanwhile. Refused, one line's form is saved once more over the kit as it is now, when that still has the line as
   it was; the frame's draft stays on the page until the owner starts again from the newer kit, and is kept when the page is left.
+- **Photos** (`KitPhotos.tsx`): one or two of it all packed, uploaded as they are into `inventory/kits/<kit id>/` of the hub's files, with the
+  size they are shown in. The outlines of the bags are measured in that size and traced by Claude, there is no drawing tool: the
+  page says so where a photo has none. They come from elsewhere while the page is open, so a change of the photos that is refused
+  (`KIT_CHANGED`) is made once more on the kit as it is now. One to take off that is off already is done, as its
+  answer may have been lost. `draft.ts` gives the outline of a bag its new name, and lets it go with the bag. Numbers stand on the bags and their names below the photo, as names of bags side by side would cover each other. A photo that is
+  taken off stays in the hub's files.
 - **On the scale** (`?weigh`, `Weigh.tsx`) goes through what was never weighed at home. A weight belongs to the item, so it counts in
   every kit; only a part of an item and a thing in words have their own.
 - **By kind or by bag** and the variant shown are in the address (`?by=bag&for=Winter`), so coming back from a thing finds them.
@@ -395,16 +402,28 @@ corrections. The pages of where the owner has been know nothing of them.
 leads there. The service `trips` keeps what the owner wrote and chose and puts the rest together from the activities and the photos:
 one query brings a whole page. Both pages are outside the shell, so on a phone the map has the room.
 
+### The package
+
+What draws a trip and a trail is in `packages/adventure-kit`, because the owner's site shows the same pages. The app takes it from the
+folder (npm workspaces), the site as a packed file of a release.
+
+- **It draws what it is given.** `TripView` and `TrailView` get the trip or trail, where its pictures are, a bar for the top, and `tools`: what only the
+  owner has, null for everyone else. Their types name what is drawn and nothing more, so what only the owner may see can't be
+  drawn by mistake; the app's own types have more and are given as they are.
+- **The owner's part stays here**: the buttons below a day (`src/trips/dayTools.tsx`) and an outing (`src/trails/outingTools.tsx`), what the hub asks
+  (`src/trails/Asked.tsx`), the forms and the picker, with their styles.
+- **Pictures** are addresses to the package. `usePictures` (`src/ui/pictures.ts`) makes them of what the hub gives: Base64 for a small one,
+  a loaded file for a large one.
+
 ### Trips
 
-`/trips/<id>` (`src/trips/`) is a trip: its days with notes, photos, numbers, weather, new towns and new summits, beside one map.
+`/trips/<id>` (`src/trips/`, and the package's `src/trip/`) is a trip: its days with notes, photos, numbers, weather, new towns and new summits, beside one map.
 
-- **For a guest, too.** `TripView` draws a trip from its data and a way to load large pictures, and nothing else: whatever only the
-  owner has comes in as `tools`, null for everyone else. `TripPage` is the owner's: it loads the trip and saves changes.
+- **For a guest, too:** they get the same view without tools. `TripPage` is the owner's: it loads the trip and saves changes.
 - **Sharing** (`ShareForm.tsx`) makes a link everyone can open, with or without the photos and the texts, and ends it. The guest's
   page (`trip.html`, `src/guest/`) is a build of its own (`vite.guest.config.ts`), served on a port of its own: on the public address
   there is nothing of this app but the trip's view. It takes no login and knows no GraphQL; `trips` gives it the copy for guests
-  (`/trip/<address>/data`), and `copy.ts` fills in what only the owner's trip has. What `src/guest/` imports ends up in public: it
+  (`/trip/<address>/data`), which the view draws as it is. What `src/guest/` imports ends up in public: it
   must not bring other pages or the list of services along.
 - **Two layouts.** On a phone the map stays on top and the days go by under it; from 900 px the days are on the left and the
   map on the right. The strip with the heights has a part for each day and is the way to it.
@@ -416,16 +435,16 @@ one query brings a whole page. Both pages are outside the shell, so on a phone t
   map: numbers that would cover
   each other stand side by side, and photos close together are one with their number.
 - **Pictures.** The small ones (400 pixels) come with the trip. A large one is a file of its own, loaded when it comes near the
-  screen and kept while the page is open (`pictures.tsx`). Until the hub has it the small one stays.
+  screen and kept while the page is open. Until the hub has it the small one stays.
 - **Changes** bring back only what they change: words without the days, other photos or dates with the whole trip. `keep` of `useKept`
   puts them into the answer the page has.
-- **What lies over the page** (`src/ui/useOver.ts`: the photos, the forms) adds a step to the browser's history, so the phone's Back closes
+- **What lies over the page** (the package's `useOver`: the photos, the forms) adds a step to the browser's history, so the phone's Back closes
   it. The picker's choice is saved however it is closed (`onClosed`), and a day's words that were not saved are there when its form opens again.
 
 ### Trails
 
-`/trails/<id>` (`src/trails/`) is a long way done in many outings, in stages: how much of it is done, what comes next, and what was
-done so far. It uses the trip page's photos, picker, map pins and reading (`src/trips/`), and measures nothing by itself: which parts
+`/trails/<id>` (`src/trails/`, and the package's `src/trail/`) is a long way done in many outings, in stages: how much of it is done, what comes next, and what was
+done so far. It uses the trip page's photos, picker, map pins and reading, and measures nothing by itself: which parts
 are done comes from the service.
 
 - **The line** is drawn from a GPX file: the page puts it into the hub at `trips/trails/` and gives its id to the service. Each stage
@@ -441,6 +460,37 @@ are done comes from the service.
 - **What the page is about** (`Look` in `trailMap.ts`) is one state: a chapter, a stage without one, an activity that is asked about, or the whole trail.
   Reading changes it; between the chapters the map stays with what was chosen there.
 - **The pace** (`paceOf`) draws on what was done so far, once the first outing is half a year ago.
+
+## The owner's site
+
+The owner has a public site of their own, a repository of its own. What is on it is decided here (`src/site/`); the services make the copies
+visitors get, and this app never reads those.
+
+- **A trip or a trail** (`SiteForm.tsx`, beside sharing, which is another thing: each can be on alone). Before it is turned on the form says what
+  visitors will see. Only photos the owner sees become the chosen ones: `showOnSite` is told which the page shows at that moment (`photosShown`), also
+  when only something else is changed, and the page is loaded again after it (`useSite.ts`) and then shows what visitors see. When the service could not
+  ask the others (`isPending`), what was changed is there, and the form says that the rest follows. A trail needs the name and the website of who made it. Every
+  error code of the service has a sentence of this app (`words.ts`; a test reads the codes from the schema). A call without a usable
+  answer may have been done all the same, so the page is loaded again after that, too; when it can't be, it says that nobody knows.
+- **An address** comes from the service once the page is there. Before that the service only knows its end: the rest is the setting `SITE_HOST`, which
+  reaches the app in `/config.json`.
+- **A kit** (`KitSiteForm.tsx`, on its page) is shown below `/gear/`. The form says what visitors will see and what they never do; the service
+  inventory leaves that out and makes its copy anew with every change, so the kit is loaded again only when putting it there or taking it off had no
+  answer, as for a trip (`useKitSite`). While there is nothing in it that visitors may see (`isShown`), its page says so and why. "Only for me" is
+  said of a line, so a thing can be private in one kit and seen in another: the form and, once the kit is there, its page warn of those
+  (`privateElsewhere`).
+- **The photo of a thing** is chosen on its page (`ItemPhoto.tsx`), for every kit at once; none is by itself. The form of a kit lists the things
+  visitors see without one, each leading to its page. A choice without an answer may have been kept all the same, so the thing is loaded again after
+  it; when it can't be, its page shows none as chosen and says that it is not known. A thing may be in no kit on the site, so its page says what is
+  chosen, never that it is on the site.
+- **The map** (`SiteMap.tsx`, at the end of Everything on `/map`) is one switch, though the routes are of the service activities and the places of
+  explore. Each half is asked and switched on its own (`map.ts`). When only one could be switched the page says which, asks that one
+  again, as it may have been done without an answer, and offers to do the rest or to take all of it off. A half that could not be asked counts as
+  not known, never as off.
+- **An activity** is kept off that map on its own page (`OffSite.tsx`). An adventure on the site still draws it. One that is deleted or cut at Garmin or Strava
+  stays as the hub has it, so this switch is the only way to take it alone off the map; the map's sheet says so.
+- **Nothing of it is in the guests' page**: neither code nor styles, which is why `site.css` is not in `styles.css` (`src/guest/imports.test.ts`
+  lists what guests load).
 
 ## Wornways: the video editor
 

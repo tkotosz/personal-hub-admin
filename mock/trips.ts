@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { encoded, type Place } from './polyline.ts';
+import { isOnSite, siteFields, type ForSite } from './site.ts';
 import { thumbnails } from './thumbnails.ts';
 
 /**
@@ -14,7 +15,7 @@ type Photo = { id: string; takenAt: string; isVideo: boolean; caption: string | 
 type Activity = { id: string; sport: string; name: string; startedAt: string; durationSeconds: number; distanceMeters: number; elevationGainMeters: number; route: string[]; heights: number[]; places: Place[] };
 type Town = { name: string; country: string; isFirst: boolean };
 type Summit = { name: string; isPass: boolean; elevationMeters: number | null; latitude: number; longitude: number; isFirst: boolean };
-type Day = { ownTitle: string | null; note: string | null; activities: Activity[]; leftOut: string[]; towns: Town[]; summits: Summit[]; photoCount: number; photos: string[]; degrees: number; sky: string };
+type Day = { ownTitle: string | null; note: string | null; activities: Activity[]; leftOut: string[]; towns: Town[]; summits: Summit[]; photoCount: number; photos: string[]; arePhotosChosen?: boolean; degrees: number; sky: string };
 type Trip = { id: string; name: string; from: string; to: string; timeZone: string; text: string | null; coverPhotoId: string | null; captions: Record<string, string>; days: Record<string, Day>; share: (Shown & { address: string }) | null };
 type Problem = { path: string[]; code: string; message: string };
 
@@ -110,13 +111,13 @@ function shownDay(trip: Trip, on: string, number: number) {
     activities, leftOut: kept.activities.filter((a) => kept.leftOut.includes(a.id)), sport: longest?.sport ?? null,
     distanceMeters: sum((a) => a.distanceMeters), durationSeconds: sum((a) => a.durationSeconds), elevationGainMeters: sum((a) => a.elevationGainMeters),
     weather: longest === undefined ? null : { temperatureCelsius: kept.degrees, lowestCelsius: kept.degrees - 3, highestCelsius: kept.degrees + 3, feelsLikeCelsius: kept.degrees, sky: kept.sky, daylight: true, wind: { metersPerSecond: 3, gustsMetersPerSecond: 6, directionDegrees: 270 } },
-    towns: kept.towns, summits: kept.summits, photos: kept.photos.map((id) => photo(trip, id, kept.activities.flatMap((a) => a.places))), photoCount: kept.photoCount, arePhotosChosen: false,
+    towns: kept.towns, summits: kept.summits, photos: kept.photos.map((id) => photo(trip, id, kept.activities.flatMap((a) => a.places))), photoCount: kept.photoCount, arePhotosChosen: kept.arePhotosChosen ?? false,
   };
 }
 
 const SHARED_AT = '2026-06-01T08:00:00.000Z';
 
-function shown(trip: Trip, origin: string) {
+function shown(trip: Trip, { session, origin }: Context) {
   const days: ReturnType<typeof shownDay>[] = [];
   for (let on = trip.from; on <= trip.to; on = next(on)) days.push(shownDay(trip, on, days.length + 1));
   const photos = days.flatMap((d) => d.photos);
@@ -125,7 +126,7 @@ function shown(trip: Trip, origin: string) {
     id: trip.id, name: trip.name, from: trip.from, to: trip.to, timeZone: trip.timeZone, text: trip.text, days,
     cover: photos.find((p) => p.id === trip.coverPhotoId) ?? photos[Math.floor(photos.length / 2)] ?? null,
     distanceMeters: sum((d) => d.distanceMeters), durationSeconds: sum((d) => d.durationSeconds), elevationGainMeters: sum((d) => d.elevationGainMeters),
-    isShared: trip.share !== null, share: trip.share && { ...trip.share, url: `${origin}/trip/${trip.share.address}`, sharedAt: SHARED_AT },
+    isShared: trip.share !== null, ...siteFields(session, { ...trip, firstDay: trip.from }), share: trip.share && { ...trip.share, url: `${origin}/trip/${trip.share.address}`, sharedAt: SHARED_AT },
     newTownCount: sum((d) => d.towns.length), newSummitCount: sum((d) => d.summits.filter((s) => s.isFirst).length),
   };
 }
@@ -138,18 +139,35 @@ function tripsOf(session: string): Trip[] {
 }
 /** The trips as the list of adventures has them. */
 export const tripAdventures = (session: string) => tripsOf(session).map((trip) => {
-  const { id, name, from, to, cover, isShared } = shown(trip, '');
+  const { id, name, from, to, cover, isShared } = shown(trip, { session, origin: '' });
   const today = new Date().toISOString().slice(0, 10);
-  return { id, name, trail: null, from: from as string | null, to: to as string | null, state: from > today ? 'PLANNED' : to < today ? 'FINISHED' : 'ONGOING', cover, isShared };
+  return { id, name, trail: null, from: from as string | null, to: to as string | null, state: from > today ? 'PLANNED' : to < today ? 'FINISHED' : 'ONGOING', cover, isShared, isOnSite: isOnSite(session, id) };
 });
+/** For the owner's site: the trip with this id, null when there is none. Only a day that has been over for 24 hours can be there. */
+export function tripForSite(session: string, id: string): (ForSite & { suggested: string }) | null {
+  const trip = tripsOf(session).find((t) => t.id === id);
+  if (trip === undefined) return null;
+  return {
+    id, isTrail: false, hasSomething: Date.parse(midnight(next(trip.from))) + DAY <= Date.now(), suggested: siteFields(session, { ...trip, firstDay: trip.from }).siteSlug,
+    settle: (seen) => {
+      const settled = (d: Day): Day => {
+        const photos = d.arePhotosChosen ? [] : d.photos.filter((photo) => seen.includes(photo));
+        return photos.length === 0 ? d : { ...d, photos, arePhotosChosen: true };
+      };
+      const days = Object.fromEntries(Object.entries(trip.days).map(([on, d]) => [on, settled(d)]));
+      kept.set(session, tripsOf(session).map((t) => (t.id === id ? { ...t, days } : t)));
+    },
+  };
+}
 /** Puts what `to` makes of the trip in its place, unless there is a problem. */
-function change({ session, origin }: Context, id: string, to: (trip: Trip) => Trip | Problem) {
+function change(context: Context, id: string, to: (trip: Trip) => Trip | Problem) {
+  const { session } = context;
   const trips = tripsOf(session);
   const trip = trips.find((t) => t.id === id);
   const changed = trip === undefined ? { path: ['id'], code: 'NOT_FOUND', message: 'There is no such trip.' } : to(trip);
   if (!('id' in changed)) return { trip: null, userErrors: [changed] };
   kept.set(session, trips.map((t) => (t.id === id ? changed : t)));
-  return { trip: shown(changed, origin), userErrors: [] };
+  return { trip: shown(changed, context), userErrors: [] };
 }
 const changeDay = (trip: Trip, on: string, to: (day: Day) => Day): Trip => ({ ...trip, days: { ...trip.days, [on]: to(trip.days[on] ?? quiet) } });
 const textOr = (text: string | undefined, before: string | null) => (text === undefined ? before : text.trim() || null);
@@ -159,27 +177,27 @@ type Input<T> = { input: T };
 type Changes = { id: string; name?: string; from?: string; to?: string; timeZone?: string; text?: string; coverPhotoId?: string };
 
 export const tripQueries = {
-  trips: (_: unknown, _arguments: unknown, { session, origin }: Context) => tripsOf(session).map((t) => shown(t, origin)).sort((a, b) => b.from.localeCompare(a.from)),
-  trip: (_: unknown, { id }: { id: string }, { session, origin }: Context) => {
-    const trip = tripsOf(session).find((t) => t.id === id);
-    return trip === undefined ? null : shown(trip, origin);
+  trips: (_: unknown, _arguments: unknown, context: Context) => tripsOf(context.session).map((t) => shown(t, context)).sort((a, b) => b.from.localeCompare(a.from)),
+  trip: (_: unknown, { id }: { id: string }, context: Context) => {
+    const trip = tripsOf(context.session).find((t) => t.id === id);
+    return trip === undefined ? null : shown(trip, context);
   },
 };
 
 export const tripMutations = {
-  createTrip: (_: unknown, { input }: Input<{ name: string; from: string; to: string; timeZone: string }>, { session, origin }: Context) => {
+  createTrip: (_: unknown, { input }: Input<{ name: string; from: string; to: string; timeZone: string }>, context: Context) => {
     const wrong = wrongDates(input);
     if (wrong !== null) return { trip: null, userErrors: [wrong] };
     const trip: Trip = { ...input, id: crypto.randomUUID(), text: null, coverPhotoId: null, captions: {}, days: {}, share: null };
-    kept.set(session, [trip, ...tripsOf(session)]);
-    return { trip: shown(trip, origin), userErrors: [] };
+    kept.set(context.session, [trip, ...tripsOf(context.session)]);
+    return { trip: shown(trip, context), userErrors: [] };
   },
   changeTrip: (_: unknown, { input: { id, text, ...changes } }: Input<Changes>, context: Context) =>
     change(context, id, (trip) => wrongDates({ ...trip, ...changes }) ?? { ...trip, ...changes, text: textOr(text, trip.text) }),
   changeTripDay: (_: unknown, { input }: Input<{ tripId: string; day: string; title?: string; note?: string }>, context: Context) =>
     change(context, input.tripId, (trip) => changeDay(trip, input.day, (d) => ({ ...d, ownTitle: textOr(input.title, d.ownTitle), note: textOr(input.note, d.note) }))),
   chooseTripPhotos: (_: unknown, { input }: Input<{ tripId: string; day: string; photoIds: string[] }>, context: Context) =>
-    change(context, input.tripId, (trip) => changeDay(trip, input.day, (d) => ({ ...d, photos: allPhotos(input.day, d).filter((id) => input.photoIds.includes(id)) }))),
+    change(context, input.tripId, (trip) => changeDay(trip, input.day, (d) => ({ ...d, photos: allPhotos(input.day, d).filter((id) => input.photoIds.includes(id)), arePhotosChosen: true }))),
   captionTripPhoto: (_: unknown, { input }: Input<{ tripId: string; photoId: string; caption: string }>, context: Context) =>
     change(context, input.tripId, (trip) => {
       const { [input.photoId]: _before, ...others } = trip.captions;
@@ -212,7 +230,7 @@ export function guestAnswer(path: string): { page: true } | { json: unknown } | 
   const trip = [...kept.values()].flat().find((t) => t.share?.address === address);
   if (!trip?.share) return 'none';
   const { withPhotos, withNotes } = trip.share;
-  const { days, cover, id: _id, isShared: _isShared, share: _share, durationSeconds: _seconds, ...head } = shown(trip, '');
+  const { days, cover, id: _id, isShared: _isShared, share: _share, site: _site, siteSlug: _slug, durationSeconds: _seconds, ...head } = shown(trip, { session: '', origin: '' });
   const forGuest = ({ id, thumbnail, large, ...photo }: Photo) => ({ ...photo, id: nameFor(address, id), thumbnail, large: large && { id: nameFor(address, id) } });
   if (name !== undefined) {
     const asked = days.flatMap((d) => d.photos).find((p) => withPhotos && p.large !== null && nameFor(address, p.id) === name);

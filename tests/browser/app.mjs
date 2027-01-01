@@ -49,7 +49,7 @@ async function theBrowser(t) {
 
 /**
  * A page in a new browser context with the given cookies. Fails the test on any error in the browser console, except the
- * made-up failures a test asks for and the pictures the frame of an email refuses.
+ * made-up failures a test asks for, the answers it loses (`connectionaborted`) and the pictures the frame of an email refuses.
  */
 async function newPage(t, viewport, cookies) {
   const context = await (await theBrowser(t)).newContext({ viewport, hasTouch: viewport === PHONE });
@@ -58,7 +58,7 @@ async function newPage(t, viewport, cookies) {
   const page = await context.newPage();
   const problems = [];
   page.on('console', (message) => {
-    if (message.type() === 'error' && !/made-up failure|status of [45]\d\d|"img-src data:"/.test(message.text())) problems.push(message.text());
+    if (message.type() === 'error' && !/made-up failure|status of [45]\d\d|net::ERR_CONNECTION_ABORTED|"img-src data:"/.test(message.text())) problems.push(message.text());
   });
   page.on('pageerror', (error) => problems.push(error.message));
   t.after(async () => {

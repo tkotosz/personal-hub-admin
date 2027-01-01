@@ -1,5 +1,5 @@
+import { MapBox, type LoadMap } from '@tkotosz/adventure-kit/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { MapBox, type LoadMap } from '../ui/MapBox.tsx';
 import { frequentPlaces, radiusText, type Near } from './filters.ts';
 import type { Overview, Point } from './overview.ts';
 import type { PlaceMap } from './trackMap.ts';

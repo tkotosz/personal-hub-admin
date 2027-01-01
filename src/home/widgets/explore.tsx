@@ -1,8 +1,8 @@
+import { count, when } from '@tkotosz/adventure-kit/words';
 import { MAP_PATHS } from '../../mapPage/addresses.ts';
 import type { Spot } from '../../spots/api.ts';
 import { aboutSpot, spotPath } from '../../spots/spots.ts';
 import { SpotSign } from '../../spots/SpotSign.tsx';
-import { count, when } from '../../ui/format.ts';
 import { Rows } from '../../ui/parts.tsx';
 import { defineWidget } from '../widget.ts';
 

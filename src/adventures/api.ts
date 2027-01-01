@@ -1,5 +1,6 @@
+import type { TrailKind } from '@tkotosz/adventure-kit/words';
 import { graphql } from '../api.ts';
-import type { AdventureState, TrailKind } from '../trails/api.ts';
+import type { AdventureState } from '../trails/api.ts';
 import { PICTURES, type Pictures } from '../trips/api.ts';
 
 /** A trip or a trail in the list. */
@@ -14,10 +15,11 @@ export type Adventure = {
   state: AdventureState;
   cover: Pictures | null;
   isShared: boolean;
+  isOnSite: boolean;
 };
 
 /** The latest first. */
 export async function loadAdventures(token: string): Promise<Adventure[]> {
-  const query = `query Adventures { adventures { id name from to state isShared cover { ${PICTURES} } trail { kind distanceMeters doneMeters stageCount doneStageCount } } }`;
+  const query = `query Adventures { adventures { id name from to state isShared isOnSite cover { ${PICTURES} } trail { kind distanceMeters doneMeters stageCount doneStageCount } } }`;
   return (await graphql<{ adventures: Adventure[] }>(token, query)).adventures;
 }

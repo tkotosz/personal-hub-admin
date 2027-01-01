@@ -1,25 +1,31 @@
+import { useOver, WithLinks } from '@tkotosz/adventure-kit/ui';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useKept } from '../explore/useKept.ts';
 import type { PageProps } from '../shell/Shell.tsx';
+import { KitSiteForm, PrivateElsewhere } from '../site/KitSiteForm.tsx';
+import { SiteButton } from '../site/SiteForm.tsx';
+import { useKitSite } from '../site/useSite.ts';
+import { whyNotShown } from '../site/words.ts';
 import { Link } from '../ui/Link.tsx';
-import { Back, Chips, ErrorNote, Facts, PageHead, Pill } from '../ui/parts.tsx';
-import { useOver } from '../ui/useOver.ts';
-import { WithLinks } from '../ui/WithLinks.tsx';
+import { Back, Chips, ErrorNote, Facts, PageHead, Pill, Sheet } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
-import { addToKit, deleteKit, getKit, saveKit, type Kit, type KitInput, type KitLineInput, type KitPayload } from './api.ts';
+import { addToKit, deleteKit, getKit, saveKit, type Kit, type KitInput, type KitLineInput, type KitPayload, type WholeKit } from './api.ts';
 import { AddThing, ChangeLine } from './LineSheets.tsx';
 import { KitEdit } from './KitEdit.tsx';
+import { KitPhotos } from './KitPhotos.tsx';
 import { aboutSum, inputOf, isSameName, kitPath, lineAbout, lineName, NO_BAG, partsOf, placeNow, sectionsOf, sumOf, sumText, sumWords, toWeigh, withLine, withoutLine, type Part, type Place, type Placed, type Section } from './kits.ts';
 import { gramsText } from '../inventory/weights.ts';
 
 type By = 'kind' | 'bag';
 /** The form over the page. A line's keeps the kit it was opened from: the kit on the page may be read again meanwhile. */
-type Over = { sheet: 'add' } | { sheet: 'line'; kit: Kit; place: Place };
+type Over = { sheet: 'add' | 'site' } | { sheet: 'line'; kit: Kit; place: Place };
 
-/** A kit (`/inventory/kits/<id>`): what it weighs, its things by kind or by bag (`?by=bag`), for one of its variants (`?for=`). `?edit` changes its frame. */
+/** A kit (`/inventory/kits/<id>`): what it weighs, its photos, its things by kind or by bag (`?by=bag`), for one of its variants (`?for=`). `?edit` changes its frame. */
 export function KitView({ token, id, search, navigate, onSessionExpired }: PageProps & { id: string }) {
-  const { value: kit, error, reload, keep } = useKept<Kit | null>(`kit:${id}`, () => getKit(token, id), onSessionExpired);
-  const { busy, error: problem, setError, run, succeeded } = useApi(onSessionExpired);
+  const { value: kit, error, reload, keep } = useKept<WholeKit | null>(`kit:${id}`, () => getKit(token, id), onSessionExpired);
+  const own = useApi(onSessionExpired);
+  const { busy, error: problem, setError, run, succeeded } = own;
+  const site = useKitSite({ token, id, api: own, keep, reload, error });
   const [chosen, setChosen] = useState<{ by: By; variant: string | null }>({ by: search.get('by') === 'bag' ? 'bag' : 'kind', variant: search.get('for') });
   const [over, open, close, isOpen] = useOver<Over>();
   const [isDeleting, setIsDeleting] = useState(false);
@@ -94,6 +100,7 @@ export function KitView({ token, id, search, navigate, onSessionExpired }: PageP
     <>
       {back}
       <PageHead title={kit.name}>
+        <SiteButton isOn={kit.site !== null} onClick={() => open({ sheet: 'site' })} />
         <button className="btn" onClick={() => navigate(`${kitPath(id)}?edit`)}>
           Edit
         </button>
@@ -101,12 +108,15 @@ export function KitView({ token, id, search, navigate, onSessionExpired }: PageP
           Add a thing
         </button>
       </PageHead>
-      {over === null && <ErrorNote message={problem ?? error} />}
+      {over === null && <ErrorNote message={problem ?? (site.problem === null ? error : null)} />}
+      {over?.sheet !== 'site' && <ErrorNote message={site.problem} onRetry={site.retry} />}
       {kit.text !== null && (
         <p className="prose">
           <WithLinks text={kit.text} />
         </p>
       )}
+      {kit.site?.isShown === false && <p className="page-note">It is on your site. {whyNotShown(kit)}</p>}
+      {kit.site !== null && <PrivateElsewhere kit={kit} />}
       {kit.variants.length > 1 && <Chips label="For" value={variant} choices={kit.variants.map((name) => ({ value: name, label: name }))} onChange={(next) => look({ variant: next })} />}
 
       {kit.groups.length === 0 && kit.describes === null && <p className="page-note">Nothing is in it yet.</p>}
@@ -119,6 +129,8 @@ export function KitView({ token, id, search, navigate, onSessionExpired }: PageP
         )}
         <Facts facts={kit.facts.map(({ name, value }) => [name, value])} />
       </section>
+
+      <KitPhotos kit={kit} token={token} onKit={(now) => keep(() => now)} onSessionExpired={onSessionExpired} />
 
       {kit.bags.length > 0 && kit.groups.length > 0 && (
         <Chips<By>
@@ -148,7 +160,7 @@ export function KitView({ token, id, search, navigate, onSessionExpired }: PageP
       </div>
       {isDeleting && (
         <div className="confirm">
-          Delete {kit.name} for good? The things in it stay in the inventory.
+          Delete {kit.name} for good? The things in it stay in the inventory.{kit.site !== null && ' It goes from your site, too.'}
           <button
             className="btn danger"
             disabled={busy}
@@ -173,6 +185,13 @@ export function KitView({ token, id, search, navigate, onSessionExpired }: PageP
           onClose={close}
           onAdd={async (group: string, line: KitLineInput) => (await save(() => addToKit(token, { kitId: id, group, line }))) === 'saved'}
         />
+      )}
+      {over?.sheet === 'site' && (
+        <Sheet title={kit.site === null ? 'Show on my site' : 'On my site'} onClose={close}>
+          <KitSiteForm kit={kit} busy={busy} onShow={site.show} onTakeOff={() => void site.takeOff()} navigate={navigate} />
+          <ErrorNote message={problem} />
+          <ErrorNote message={site.problem} onRetry={site.retry} />
+        </Sheet>
       )}
       {over?.sheet === 'line' && (
         <ChangeLine

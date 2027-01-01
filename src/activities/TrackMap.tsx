@@ -1,7 +1,8 @@
+import type { Coordinate } from '@tkotosz/adventure-kit/map';
+import { MapBox, type LoadMap } from '@tkotosz/adventure-kit/ui';
 import { useCallback } from 'react';
-import { MapBox, type LoadMap } from '../ui/MapBox.tsx';
 import { TrackLine } from '../ui/parts.tsx';
-import type { Coordinate, Place } from './trackMap.ts';
+import type { Place } from './trackMap.ts';
 
 type Point = { latitude: number | null; longitude: number | null };
 

@@ -1,4 +1,4 @@
-import { count } from '../ui/format.ts';
+import { count } from '@tkotosz/adventure-kit/words';
 import type { Health, RoomKey } from './data.ts';
 import { escaped } from './svg.ts';
 

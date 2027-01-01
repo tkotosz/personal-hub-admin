@@ -1,5 +1,5 @@
+import { day } from '@tkotosz/adventure-kit/words';
 import { graphql, type UserError } from '../api.ts';
-import { day } from '../ui/format.ts';
 
 /**
  * A store's coupon: a memory of the brain service, valid over its days (both included), with its

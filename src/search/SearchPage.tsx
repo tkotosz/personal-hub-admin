@@ -1,6 +1,6 @@
+import { count, when } from '@tkotosz/adventure-kit/words';
 import { useCallback, useEffect, useState, type FormEvent, type MouseEvent } from 'react';
 import type { PageProps } from '../shell/Shell.tsx';
-import { count, when } from '../ui/format.ts';
 import { ErrorNote, PageHead } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
 import { adminRoute, byMeaningOnly, kindOf, reindexSearch, search as find, searchStatus, type HitPage, type SearchHit, type SearchStatus, type TextPart } from './api.ts';

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { Kit, KitItem, KitLine, KitSum } from './api.ts';
+import type { Kit, KitItem, KitLine, KitPhoto, KitSum, WholeKit } from './api.ts';
 import { draftOf, inputOfDraft, isGroup, moveGroup, type DraftRow } from './draft.ts';
 import { aboutSum, formOf, inputOf, lineAbout, lineName, lineOf, newLine, partsOf, placeNow, sectionsOf, sumText, sumWords, toWeigh, weighsText, withItemWeight, withLine, withoutLine } from './kits.ts';
 
 const line = (name: string, more: Partial<KitLine> = {}): KitLine => ({
-  item: { id: name.toLowerCase() }, name, brand: null, model: null, weight: null, quantity: 1, bag: null, part: null, variant: null, isWorn: false, isPrivate: false, isTaken: true, note: null, ...more,
+  item: { id: name.toLowerCase(), picture: null, sitePhoto: null }, name, brand: null, model: null, weight: null, quantity: 1, bag: null, part: null, variant: null, isWorn: false, isPrivate: false, isTaken: true, note: null, ...more,
 });
 const sum = (more: Partial<KitSum> = {}): KitSum => ({ variant: null, things: 1, carriedGrams: 0, wornGrams: 0, carriedNotWeighed: 0, wornNotWeighed: 0, ...more });
 const SCALE = { grams: 500, from: 'SCALE' } as const;
@@ -114,7 +114,7 @@ describe('what goes on the scale', () => {
     expect(toWeigh([kit, other], 'maker').map(({ name, kits }) => [name, kits])).toEqual([['Blanket', ['Camping', 'Hiking']]]);
   });
   it('is what a kit describes too, after its parts, unless it is gone', () => {
-    const bike: KitItem = { id: 'bike', name: 'Bike', brand: 'Example Bikes', model: 'Pebble', status: 'IN_USE', weight: null };
+    const bike: KitItem = { id: 'bike', name: 'Bike', brand: 'Example Bikes', model: 'Pebble', status: 'IN_USE', weight: null, picture: null, sitePhoto: null };
     const parts: Kit = { ...other, id: 'b', name: 'The bike', describes: bike, groups: [{ name: 'All', sums: [], lines: [line('Mug')] }] };
     expect(toWeigh([parts], 'none').map(({ name, about, itemId }) => [name, about, itemId])).toEqual([['Mug', '', 'mug'], ['Bike', 'Example Bikes Pebble', 'bike']]);
     expect(toWeigh([{ ...parts, describes: { ...bike, status: 'SOLD' } }], 'none')).toHaveLength(1);
@@ -128,24 +128,35 @@ describe('what goes on the scale', () => {
 });
 
 describe('a kit while it is edited', () => {
+  const photo = (fileId: string, ...bags: string[]): KitPhoto => ({ fileId, path: `inventory/kits/k/${fileId}.jpg`, name: `${fileId}.jpg`, mediaType: 'image/jpeg', size: 900, title: null, width: 300, height: 200, outlines: bags.map((bag) => ({ bag, path: 'M1 1L9 9Z' })) });
+  const whole: WholeKit = { ...kit, site: null, siteSlug: 'camping', privateElsewhere: [], photos: [] };
   const outline = (rows: DraftRow[]) => rows.map((row) => (isGroup(row) ? row.group.toUpperCase() : row.label)).join(' ');
   it('is saved as it was when nothing is changed', () => {
-    expect(inputOfDraft(draftOf(kit))).toEqual(inputOf(kit));
+    expect(inputOfDraft(draftOf(whole))).toEqual(inputOf(kit));
+    const photos = [photo('left', 'Roll', 'Side'), photo('front')];
+    expect(inputOfDraft(draftOf({ ...whole, photos }))).toEqual({ ...inputOf(kit), photos });
+  });
+  it('gives the outline of a bag its new name, and lets go of it with the bag', () => {
+    const draft = draftOf({ ...whole, photos: [photo('left', 'Roll', 'Side'), photo('right', 'Side')] });
+    // another bag may take the name of the one that goes
+    const bags = draft.bags.filter(({ name }) => name !== 'Roll').map((bag) => ({ ...bag, name: 'Roll' }));
+    expect(inputOfDraft({ ...draft, bags }).photos).toEqual([photo('left', 'Roll'), photo('right', 'Roll')]);
+    expect(inputOfDraft({ ...draft, bags: [] }).photos).toEqual([photo('left'), photo('right')]);
   });
   it('keeps the things of a bag and a variant that get another name, and lets go of those that are removed', () => {
-    const draft = draftOf(kit);
+    const draft = draftOf(whole);
     const { bags, variants, groups } = inputOfDraft({ ...draft, bags: draft.bags.map((bag) => (bag.name === 'Roll' ? { ...bag, name: 'Front', liters: '9,5' } : bag)), variants: draft.variants.filter(({ name }) => name !== 'Winter') });
     expect(bags[0]).toEqual({ name: 'Front', liters: 9.5, itemId: null });
     expect(variants).toEqual(['Summer']);
     expect(groups[0].lines.map((l) => [l.bag, l.variant])).toEqual([['Front', null], ['Side', null]]);
   });
   it('moves a group with its things', () => {
-    const { rows } = draftOf(kit);
+    const { rows } = draftOf(whole);
     expect(outline(moveGroup(rows, 'group-1', -1))).toBe('KITCHEN Coffee Lamp SLEEPING Tent Blanket');
     expect(outline(moveGroup(rows, 'group-0', -1))).toBe(outline(rows));
   });
   it('has every thing in a group: the one above it, the first, or a new one', () => {
-    const draft = draftOf(kit);
+    const draft = draftOf(whole);
     const [sleeping, tent, blanket, kitchen, ...rest] = draft.rows;
     const groupsOf = (rows: DraftRow[]) => inputOfDraft({ ...draft, rows }).groups.map(({ name, lines }) => [name, lines.length]);
     expect(groupsOf([tent, sleeping, blanket, kitchen, ...rest])).toEqual([['Sleeping', 2], ['Kitchen', 2]]);

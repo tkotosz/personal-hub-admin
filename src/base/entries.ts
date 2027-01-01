@@ -1,5 +1,5 @@
+import { when } from '@tkotosz/adventure-kit/words';
 import { actorName } from '../journal/events.ts';
-import { when } from '../ui/format.ts';
 import type { Entry } from './data.ts';
 import { escaped } from './svg.ts';
 

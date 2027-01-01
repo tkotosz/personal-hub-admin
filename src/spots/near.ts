@@ -1,4 +1,4 @@
-import { count } from '../ui/format.ts';
+import { count } from '@tkotosz/adventure-kit/words';
 import type { Near, Spot, SpotRoute } from './api.ts';
 
 /** What is near a spot, in words: without React, so unit-tested. */

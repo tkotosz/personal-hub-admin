@@ -1,14 +1,14 @@
+import { linesOnce, townAreas } from '@tkotosz/adventure-kit/map';
+import { count } from '@tkotosz/adventure-kit/words';
 import { useCallback, useMemo, useState } from 'react';
 import { isFiltered } from '../activities/filters.ts';
 import { useMapContext } from '../mapPage/onMap.ts';
-import { count } from '../ui/format.ts';
 import { Chips } from '../ui/parts.tsx';
 import { loadRegion, loadRegionShapes, loadTown, loadTowns, loadTownShape, loadTownsShapes, type PlacedTown } from './api.ts';
 import { amount, Head, LevelPage, MarkButton, PlaceRow, StillReading, type LevelProps } from './LevelPage.tsx';
 import { MapFoot, TownsLegend } from './MapFoot.tsx';
 import { PlaceDays } from './PlaceDays.tsx';
-import { inOrder, newPerYear, perCountry, regionPath, townAreas, townChoiceOf, townPath, townsAddress, whereText, WORLD_PATH, yearOf, type TownChoice, type TownOrder } from './places.ts';
-import { linesOnce } from './shapes.ts';
+import { inOrder, newPerYear, perCountry, regionPath, townChoiceOf, townPath, townsAddress, whereText, WORLD_PATH, yearOf, type TownChoice, type TownOrder } from './places.ts';
 import { PassedTowns } from './TownLists.tsx';
 import { useAreas } from './useAreas.ts';
 import { useBorders, useKept } from './useKept.ts';

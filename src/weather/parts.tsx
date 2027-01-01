@@ -1,5 +1,5 @@
-import type { DailyWeather, HourlyWeather, Sky } from './api.ts';
-import { clock, dayName, degrees, kmh, skySign, skyWords } from './words.ts';
+import { clock, dayName, degrees, kmh, skySign, skyWords, type Sky } from '@tkotosz/adventure-kit/words';
+import type { DailyWeather, HourlyWeather } from './api.ts';
 
 export function SkySign({ sky, daylight = true }: { sky: Sky; daylight?: boolean }) {
   return (

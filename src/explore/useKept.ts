@@ -1,8 +1,7 @@
+import { drawable, type Borders } from '@tkotosz/adventure-kit/map';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useApi } from '../useApi.ts';
 import type { Shapes } from './api.ts';
-import { drawable } from './places.ts';
-import type { Ring } from './shapes.ts';
 
 /** The last answers, for as long as the app is open: going up a level or coming back shows them at once. */
 const kept = new Map<string, unknown>();
@@ -10,7 +9,8 @@ const kept = new Map<string, unknown>();
 /**
  * An answer of the service, asked for each time the page opens or its `key` changes; what was there before is shown
  * meanwhile, and so is the answer of the key before (`isOld`): a changed filter does not empty the page. `keep` puts what a
- * change made of the answer in its place, without asking again. Nothing is asked while it is not `isWanted`.
+ * change made of the answer in its place, without asking again. `reload` gives the new answer, undefined when there was none.
+ * Nothing is asked while it is not `isWanted`.
  */
 export function useKept<T>(key: string, ask: () => Promise<T>, onSessionExpired: () => void, isWanted = true) {
   const { error, run } = useApi(onSessionExpired);
@@ -27,6 +27,7 @@ export function useKept<T>(key: string, ask: () => Promise<T>, onSessionExpired:
         const answer = await asking.current();
         if (changed === changes.current) kept.set(key, answer);
         redraw((n) => n + 1);
+        return answer;
       }),
     [run, key],
   );
@@ -51,8 +52,6 @@ export function useKept<T>(key: string, ask: () => Promise<T>, onSessionExpired:
   return { value: own ?? (error === null ? before.current : undefined), isOld, error, reload, keep };
 }
 
-/** Borders by a country's code or the id of a region or a town, ready to draw. */
-export type Borders = Map<string, Ring[][]>;
 const keptBorders = new Map<string, Borders>();
 
 /**

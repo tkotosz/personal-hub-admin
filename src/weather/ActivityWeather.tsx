@@ -1,6 +1,5 @@
-import type { Sky, Wind } from './api.ts';
+import { compass, degrees, kmh, skyWords, temperatures, type Sky, type Wind } from '@tkotosz/adventure-kit/words';
 import { SkySign } from './parts.tsx';
-import { compass, degrees, kmh, skyWords, temperatures } from './words.ts';
 
 /** The weather an activity had, from the activities service: averages along its track. */
 export type ActivityWeather = {

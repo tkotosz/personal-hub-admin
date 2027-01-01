@@ -1,5 +1,5 @@
+import { monthName } from '@tkotosz/adventure-kit/words';
 import { amount, monthOf } from '../../bills/api.ts';
-import { monthName } from '../../ui/format.ts';
 import { Bars, Rows, Tile } from '../../ui/parts.tsx';
 import { defineWidget } from '../widget.ts';
 

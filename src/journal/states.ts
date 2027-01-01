@@ -1,4 +1,4 @@
-import { when } from '../ui/format.ts';
+import { when } from '@tkotosz/adventure-kit/words';
 import type { ServiceHealth, ServiceStates } from './api.ts';
 
 /** Where the line on top comes from; `null`: the journal itself did not answer. */

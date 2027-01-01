@@ -1,7 +1,7 @@
+import { today } from '@tkotosz/adventure-kit/words';
 import { useCallback, useEffect, useState } from 'react';
 import type { Connection } from '../inventory/api.ts';
 import type { PageProps } from '../shell/Shell.tsx';
-import { today } from '../ui/days.ts';
 import { Chips, ErrorNote, PageHead, Pill, Sheet } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
 import { addOrder, closedOrders, pendingOrders, type OrderSummary, type Pending } from './api.ts';

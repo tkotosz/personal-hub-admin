@@ -1,6 +1,6 @@
+import { count } from '@tkotosz/adventure-kit/words';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { PageProps } from '../shell/Shell.tsx';
-import { count } from '../ui/format.ts';
 import { ErrorNote, Sheet } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
 import { getTable, removeFood, removeUsualMeal, saveFood, saveUsualMeal, type Food, type FoodInput, type FoodTable, type FoodUnit, type UsualMeal, type UsualMealInput } from './api.ts';

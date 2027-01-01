@@ -1,15 +1,19 @@
+import { webAddress } from '@tkotosz/adventure-kit/ui';
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { SessionExpired } from '../api.ts';
 import { directoryOf } from '../files/api.ts';
 import { kitPath } from '../kits/kits.ts';
 import type { PageProps } from '../shell/Shell.tsx';
+import { PhotoChoice, SmallPhoto, usePhotos } from '../site/ItemPhoto.tsx';
+import { PHOTO_UNKNOWN, photoChosen, withoutAnswer } from '../site/words.ts';
 import { Link } from '../ui/Link.tsx';
-import { webAddress } from '../ui/links.ts';
 import { Chips, ErrorNote, Facts, PageHead, Pill, Sheet } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
 import {
   addLink,
   addNote,
   changesOf,
+  chooseSitePhoto,
   createItem,
   deleteItem,
   formOf,
@@ -315,23 +319,50 @@ function FileLink({ file, navigate }: { file: InventoryFile; navigate: (to: stri
   );
 }
 
+type ItemEntry = Item['entries'][number];
+const isPhoto = (entry: ItemEntry): entry is ItemEntry & { file: InventoryFile } => entry.kind === 'FILE' && entry.file?.role === 'PHOTO';
+
 function ItemView({ token, id, navigate, onSessionExpired }: PageProps & { id: string }) {
   const { busy, error, run, succeeded } = useApi(onSessionExpired);
   const [item, setItem] = useState<Item | null | undefined>(undefined);
   const [sheet, setSheet] = useState<'change' | 'gone' | 'note' | 'link' | 'delete' | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  /** A choice of the photo had no answer, and the item could not be loaded again either: what it says of the chosen one may be wrong. */
+  const [isPhotoUnknown, setIsPhotoUnknown] = useState(false);
 
-  const reload = useCallback(() => run(async () => setItem(await getItem(token, id))), [run, token, id]);
+  const show = useCallback((now: Item | null) => {
+    setItem(now);
+    setIsPhotoUnknown(false);
+  }, []);
+  const reload = useCallback(() => run(async () => show(await getItem(token, id))), [run, show, token, id]);
   useEffect(() => void reload(), [reload]);
 
   const apply = async (call: () => Promise<{ item: Item | null; userErrors: { message: string }[] }>, message: string) => {
+    // what was said of the change before may not be true after this one
+    setNotice(null);
     const result = await run(call);
     if (succeeded(result as Parameters<typeof succeeded>[0]) && result !== undefined) {
-      if (result.item !== null) setItem(result.item);
+      if (result.item !== null) show(result.item);
       setSheet(null);
       setNotice(message);
     }
   };
+
+  const photos = usePhotos(token, onSessionExpired);
+  /** Without an answer it may have been done all the same: the page must not say that visitors see another photo than they do. */
+  const choose = (entryId: string | null) =>
+    apply(
+      async () => {
+        try {
+          return await chooseSitePhoto(token, id, entryId);
+        } catch (e) {
+          if (e instanceof SessionExpired) throw e;
+          await getItem(token, id).then(show, () => setIsPhotoUnknown(true));
+          throw new Error(withoutAnswer(e instanceof Error ? e.message : String(e), 'show', undefined));
+        }
+      },
+      photoChosen(entryId !== null),
+    );
 
   const back = (
     <a
@@ -361,6 +392,7 @@ function ItemView({ token, id, navigate, onSessionExpired }: PageProps & { id: s
         )}
       </PageHead>
       <ErrorNote message={error} />
+      <ErrorNote message={isPhotoUnknown ? PHOTO_UNKNOWN : null} onRetry={() => void reload()} />
       {notice !== null && (
         <p className="ok" role="status">
           {notice}
@@ -439,8 +471,10 @@ function ItemView({ token, id, navigate, onSessionExpired }: PageProps & { id: s
 
       <Section title="Notes, links and files">
         {item.entries.length === 0 && <p className="muted empty">Nothing yet.</p>}
+        {item.entries.some(isPhoto) && <p className="muted site-photo-about">Visitors of your site see only the photo you choose, where this is in a kit you show there.</p>}
         {item.entries.map((entry) => (
           <div key={entry.id} className="r">
+            {isPhoto(entry) && <SmallPhoto fileId={entry.file.fileId} pictures={photos} />}
             <div className="t">
               {entry.kind === 'NOTE' && <span className="prose" style={{ whiteSpace: 'pre-wrap', color: 'var(--text)', fontSize: 14 }}>{entry.text}</span>}
               {entry.kind === 'LINK' && (
@@ -456,6 +490,7 @@ function ItemView({ token, id, navigate, onSessionExpired }: PageProps & { id: s
                 </b>
               )}
               <span>{new Date(entry.createdAt).toLocaleDateString('en-GB')}</span>
+              {isPhoto(entry) && item.deletedAt === null && <PhotoChoice name={entry.file.name} isChosen={!isPhotoUnknown && item.sitePhoto?.id === entry.id} busy={busy} onChoose={(isChosen) => void choose(isChosen ? entry.id : null)} />}
             </div>
             <button className="btn quiet small" aria-label="Remove" disabled={busy} onClick={() => void apply(() => removeEntry(token, entry.id), 'Removed.')}>
               ✕

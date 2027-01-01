@@ -1,11 +1,13 @@
+import type { Focus } from '@tkotosz/adventure-kit/map';
+import { count } from '@tkotosz/adventure-kit/words';
 import { useMemo, useState, type ReactNode } from 'react';
 import { isVirtual, NO_FILTERS } from '../activities/filters.ts';
 import { hasRoute } from '../activities/overview.ts';
 import { cornersOf, countryPath, dayText, inOrder, townPath, townsAddress, whereText, WORLD_PATH } from '../explore/places.ts';
-import type { Focus } from '../map/types.ts';
+import type { PageProps } from '../shell/Shell.tsx';
+import { SiteMap } from '../site/SiteMap.tsx';
 import { spotPath } from '../spots/spots.ts';
 import { summitPath } from '../summits/api.ts';
-import { count } from '../ui/format.ts';
 import { Link } from '../ui/Link.tsx';
 import { MAP_PATHS } from './addresses.ts';
 import { find, type Found } from './find.ts';
@@ -15,7 +17,7 @@ const OWN = {};
 const NEWEST = 5;
 
 /** Everything (`/map`): how much there is of each, what is new, and all of it by name. The map starts at the country with the most days. */
-export function Everything({ navigate }: { navigate: (to: string) => void }) {
+export function Everything({ token, navigate, onSessionExpired }: PageProps) {
   const { around } = useMapContext();
   const { countries, towns, activities, summits, spots, layers } = around;
   const [words, setWords] = useState('');
@@ -72,6 +74,7 @@ export function Everything({ navigate }: { navigate: (to: string) => void }) {
               <Line key={s.id} name={s.name} about={s.elevationMeters === null ? undefined : `${count(s.elevationMeters)} m`} end={dayText(s.firstDay)} to={summitPath(s.id)} navigate={navigate} />
             ))}
           </List>
+          <SiteMap token={token} onSessionExpired={onSessionExpired} />
         </>
       )}
     </div>

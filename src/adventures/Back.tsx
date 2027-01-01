@@ -1,4 +1,4 @@
-import { ICONS } from '../trips/icons.tsx';
+import { ICONS } from '@tkotosz/adventure-kit/ui';
 
 export const ADVENTURES = '/adventures';
 

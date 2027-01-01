@@ -1,7 +1,7 @@
+import { addDays, mondayOf, shortDay, today } from '@tkotosz/adventure-kit/words';
 import { useCallback, useEffect, useState } from 'react';
 import { useAvailable } from '../available.ts';
 import type { PageProps } from '../shell/Shell.tsx';
-import { addDays, mondayOf, shortDay, today } from '../ui/days.ts';
 import { Bars, Chips, ErrorNote } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
 import { getBurned, getDays } from './api.ts';

@@ -43,7 +43,7 @@ for (const viewport of [PHONE, WIDE]) {
     await button('Open').click();
     await page.waitForURL(/discovery=tt123/);
     await button('Alert me on nCore').click();
-    await page.getByText('Paper.Kites.2026.UHD', { exact: true }).waitFor();
+    await page.getByText(`Paper.Kites.${new Date().getFullYear()}.UHD`, { exact: true }).waitFor();
     const alert = mutation('CreateAutomationRule');
     await button('Create alert').click();
     const release = (await alert).postDataJSON().variables.input.document;

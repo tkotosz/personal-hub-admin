@@ -1,6 +1,6 @@
+import { lighten, STYLE } from '@tkotosz/adventure-kit/engine';
+import { decoded, type Coordinate } from '@tkotosz/adventure-kit/map';
 import { LngLatBounds, Map as LiveMap, type FilterSpecification, type GeoJSONSource } from 'maplibre-gl';
-import { decoded } from './polyline.ts';
-import { lighten, STYLE, type Coordinate } from './trackMap.ts';
 
 /**
  * Still pictures of routes on a map, for the cards: a page can only have a few live maps, so one that nobody sees draws

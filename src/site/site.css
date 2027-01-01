@@ -1,0 +1,23 @@
+/* The owner's switches for their site. Not in styles.css: guests of a shared trip get that one. */
+.site-says { margin: 8px 0; padding-left: 18px; font-size: 14px; line-height: 1.45; }
+.site-says li { margin: 6px 0; }
+.site-address { margin: 8px 0; color: var(--text); font-size: 14px; overflow-wrap: anywhere; }
+.site-address a { color: var(--accent); }
+.site-off { display: flex; gap: 11px; cursor: pointer; }
+.site-off input { flex: none; width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--accent); }
+.site-off b, .site-off small { display: block; }
+.site-off small { margin-top: 3px; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.site-says + .facts { margin: 12px 0; }
+.site-photos { margin: 12px 0; }
+.site-photos summary { color: var(--text); font-size: 14px; }
+.site-photo { flex: none; align-self: flex-start; width: 64px; height: 64px; border-radius: 8px; overflow: hidden; background: var(--card2); }
+.site-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.site-photo-about { margin: 6px 0; font-size: 13px; }
+.site-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 6px; }
+.trip-bar .btn { white-space: nowrap; }
+.site-button svg { width: 16px; height: 16px; }
+/* a phone's bar has room for "Shared", "On my site" and "Edit" only without their icons */
+@media (max-width: 480px) {
+  .trip-bar .btn { padding: 7px 10px; }
+  .trip-bar .btn svg { display: none; }
+}

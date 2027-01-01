@@ -1,7 +1,7 @@
+import { longDate } from '@tkotosz/adventure-kit/words';
 import { useEffect, useRef, useState, type TouchEvent } from 'react';
 import { SessionExpired } from '../api.ts';
 import { useAvailable } from '../available.ts';
-import { longDate } from '../ui/format.ts';
 import { widgetById } from './catalog.ts';
 import { EditHome } from './EditHome.tsx';
 import { defaultLayout, deviceKind, type Layout } from './layout.ts';

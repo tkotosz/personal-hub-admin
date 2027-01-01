@@ -1,19 +1,17 @@
-import { useCallback, useState } from 'react';
+import { Picture, PicturesFrom } from '@tkotosz/adventure-kit/ui';
+import { count, counted, daysText, kilometers, percent, spanOf, today, TRAIL_COLORS } from '@tkotosz/adventure-kit/words';
+import { useState } from 'react';
 import { useKept } from '../explore/useKept.ts';
 import { downloadFile } from '../files/api.ts';
 import type { PageProps } from '../shell/Shell.tsx';
 import { createTrail } from '../trails/api.ts';
 import { NewTrailForm, putLine, type TrailWords } from '../trails/TrailForm.tsx';
-import { COLORS, kilometers, percent } from '../trails/words.ts';
 import { createTrip } from '../trips/api.ts';
-import { Picture, Pictures } from '../trips/pictures.tsx';
 import { tent } from '../trips/sign.tsx';
 import { ownTimeZone, TripForm, type TripWords } from '../trips/TripForm.tsx';
-import { counted, daysText, spanOf } from '../trips/words.ts';
-import { today } from '../ui/days.ts';
-import { count } from '../ui/format.ts';
 import { Link } from '../ui/Link.tsx';
 import { ErrorNote, PageHead, Sheet } from '../ui/parts.tsx';
+import { usePictures } from '../ui/pictures.ts';
 import { useApi } from '../useApi.ts';
 import { loadAdventures, type Adventure } from './api.ts';
 
@@ -21,7 +19,7 @@ import { loadAdventures, type Adventure } from './api.ts';
 export function AdventuresPage({ token, navigate, onSessionExpired }: PageProps) {
   const { value: adventures, error, reload } = useKept('adventures', () => loadAdventures(token), onSessionExpired);
   const { busy, error: problem, setError, run, succeeded } = useApi(onSessionExpired);
-  const load = useCallback((fileId: string) => downloadFile(token, fileId), [token]);
+  const pictures = usePictures((fileId) => downloadFile(token, fileId));
   const [making, setMaking] = useState<'trip' | 'trail' | null>(null);
   const start = (what: 'trip' | 'trail') => {
     setError(null);
@@ -51,17 +49,17 @@ export function AdventuresPage({ token, navigate, onSessionExpired }: PageProps)
       {adventures?.length === 0 && (
         <p className="page-note">No adventures yet. Give a trip its name and dates: its activities, photos, weather, new towns and new summits come by themselves. A trail is a long way done in many outings: it starts with a GPX file of its stages.</p>
       )}
-      <Pictures load={load}>
+      <PicturesFrom pictures={pictures}>
         <div className="trips">
           {adventures?.map((a) => (
             <Link key={a.id} className="trip-card" to={`${a.trail === null ? '/trips' : '/trails'}/${a.id}`} navigate={navigate}>
               <span className="trip-card-cover">{a.cover === null ? tent : <Picture photo={a.cover} isLarge alt="" />}</span>
               <b>{a.name}</b>
-              {a.trail === null ? <TripLine trip={a} /> : <TrailLine trail={a.trail} />}
+              {a.trail === null ? <TripLine trip={a} /> : <TrailLine trail={a.trail} isOnSite={a.isOnSite} />}
             </Link>
           ))}
         </div>
-      </Pictures>
+      </PicturesFrom>
       {making === 'trip' && (
         <Sheet title="New trip" onClose={() => setMaking(null)}>
           <TripForm first={{ name: '', from: today(), to: today(), timeZone: ownTimeZone(), text: '' }} hasText={false} busy={busy} action="Make the trip" onSave={(words) => void makeTrip(words)} />
@@ -78,25 +76,27 @@ export function AdventuresPage({ token, navigate, onSessionExpired }: PageProps)
   );
 }
 
-function TripLine({ trip: { from, to, state, isShared } }: { trip: Adventure }) {
+function TripLine({ trip: { from, to, state, isShared, isOnSite } }: { trip: Adventure }) {
   if (from === null || to === null) return null;
   return (
     <span className="muted">
       {spanOf(from, to)} · {daysText(from, to)}
       {state === 'PLANNED' && ' · to come'}
       {isShared && ' · shared'}
+      {isOnSite && ' · on my site'}
     </span>
   );
 }
 
-function TrailLine({ trail: { kind, distanceMeters, doneMeters, stageCount, doneStageCount } }: { trail: NonNullable<Adventure['trail']> }) {
+function TrailLine({ trail: { kind, distanceMeters, doneMeters, stageCount, doneStageCount }, isOnSite }: { trail: NonNullable<Adventure['trail']>; isOnSite: boolean }) {
   return (
     <>
-      <span className="trail-bar" style={{ color: COLORS[kind] }} aria-hidden="true">
+      <span className="trail-bar" style={{ color: TRAIL_COLORS[kind] }} aria-hidden="true">
         <i style={{ width: percent(doneMeters, distanceMeters) }} />
       </span>
       <span className="muted">
         {percent(doneMeters, distanceMeters)} of {kilometers(distanceMeters)} · {count(doneStageCount)} of {counted(stageCount, 'stage', 'stages')}
+        {isOnSite && ' · on my site'}
       </span>
     </>
   );

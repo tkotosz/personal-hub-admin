@@ -1,6 +1,7 @@
 import { encoded, type Place } from './polyline.ts';
+import { isOnSite, siteFields, siteSource, type ForSite } from './site.ts';
 import { thumbnails } from './thumbnails.ts';
-import { tripAdventures } from './trips.ts';
+import { tripAdventures, tripForSite } from './trips.ts';
 
 /**
  * Made-up trails in the invented world of Explore. On the Lantern Way are a stage walked in two outings, two stages walked in one,
@@ -119,7 +120,7 @@ function photo(trail: Trail, a: Activity, i: number) {
   };
 }
 
-function shown(trail: Trail) {
+function shown(trail: Trail, session: string) {
   const stages = trail.stages.map(({ places, ...s }) => {
     const parts = doneParts(trail, { places, ...s });
     return { ...s, route: encoded(places), doneParts: parts, isDone: parts.reduce((sum, p) => sum + p.to - p.from, 0) >= 0.8 * (places.length - 1) };
@@ -136,6 +137,7 @@ function shown(trail: Trail) {
     id: trail.id, name: trail.name, kind: trail.kind, timeZone: trail.timeZone, text: trail.text, officialMeters: trail.officialMeters, distanceMeters, doneMeters,
     state: outings.length === 0 ? 'PLANNED' : stages.every((s) => s.isDone) ? 'FINISHED' : 'ONGOING',
     cover: photos.find((p) => p.id === trail.coverPhotoId) ?? photos[0] ?? null, stages, outings,
+    ...siteFields(session, { ...trail, firstDay: outings[0]?.day ?? null }), siteSource: siteSource(session, trail.id),
     stamps: trail.stamps.map(({ name, stage: n, at }) => {
       const s = stageOf(trail, n);
       const point = pointOf(s, at);
@@ -161,14 +163,28 @@ function change({ session }: Context, id: string, to: (trail: Trail) => Trail) {
   if (trail === undefined) return { trail: null, userErrors: [{ path: ['id'], code: 'NOT_FOUND', message: 'There is no such trail.' }] };
   const changed = to(trail);
   kept.set(session, trailsOf(session).map((t) => (t.id === id ? changed : t)));
-  return { trail: shown(changed), userErrors: [] };
+  return { trail: shown(changed, session), userErrors: [] };
 }
 
-function adventure(trail: Trail) {
-  const { id, name, kind, distanceMeters, doneMeters, stages, outings, state, cover } = shown(trail);
+/** For the owner's site: the trip or trail with this id, null when there is none. A trail nothing was done of can be there, too. */
+export function findForSite(session: string, id: string): (ForSite & { suggested: string }) | null {
+  const trail = trailsOf(session).find((t) => t.id === id);
+  if (trail === undefined) return tripForSite(session, id);
+  return {
+    id, isTrail: true, hasSomething: true, suggested: shown(trail, session).siteSlug,
+    settle: (seen) => {
+      const suggested = trail.activities.filter((a) => trail.parts.includes(a.id)).map((a) => [a.id, a.chosen.filter((i) => seen.includes(`${a.id}-${i}`))] as const);
+      const photos = { ...Object.fromEntries(suggested.filter(([, those]) => those.length > 0)), ...trail.photos };
+      kept.set(session, trailsOf(session).map((t) => (t.id === id ? { ...t, photos } : t)));
+    },
+  };
+}
+
+function adventure(trail: Trail, session: string) {
+  const { id, name, kind, distanceMeters, doneMeters, stages, outings, state, cover } = shown(trail, session);
   return {
     id, name, trail: { kind, distanceMeters, doneMeters, stageCount: stages.length, doneStageCount: stages.filter((s) => s.isDone).length },
-    from: outings[0]?.day ?? null, to: outings.at(-1)?.day ?? null, state, cover, isShared: false,
+    from: outings[0]?.day ?? null, to: outings.at(-1)?.day ?? null, state, cover, isShared: false, isOnSite: isOnSite(session, id),
   };
 }
 
@@ -177,10 +193,10 @@ type Changes = { id: string; name?: string; text?: string; officialMeters?: numb
 
 export const trailQueries = {
   /** What nothing was done of yet comes first. */
-  adventures: (_: unknown, _arguments: unknown, { session }: Context) => [...tripAdventures(session), ...trailsOf(session).map(adventure)].sort((a, b) => (b.to ?? '9').localeCompare(a.to ?? '9')),
+  adventures: (_: unknown, _arguments: unknown, { session }: Context) => [...tripAdventures(session), ...trailsOf(session).map((t) => adventure(t, session))].sort((a, b) => (b.to ?? '9').localeCompare(a.to ?? '9')),
   trail: (_: unknown, { id }: { id: string }, { session }: Context) => {
     const trail = trailsOf(session).find((t) => t.id === id);
-    return trail === undefined ? null : shown(trail);
+    return trail === undefined ? null : shown(trail, session);
   },
 };
 
@@ -189,7 +205,7 @@ export const trailMutations = {
   createTrail: (_: unknown, { input: { fileId: _file, ...words } }: Input<{ name: string; kind: Trail['kind']; timeZone: string; fileId: string }>, { session }: Context) => {
     const trail: Trail = { ...GOOSE, ...words, id: crypto.randomUUID() };
     kept.set(session, [...trailsOf(session), trail]);
-    return { trail: shown(trail), userErrors: [] };
+    return { trail: shown(trail, session), userErrors: [] };
   },
   changeTrail: (_: unknown, { input: { id, text, officialMeters, ...changes } }: Input<Changes>, context: Context) =>
     change(context, id, (trail) => ({ ...trail, ...changes, text: text === undefined ? trail.text : text.trim() || null, officialMeters: officialMeters === undefined ? trail.officialMeters : officialMeters || null })),

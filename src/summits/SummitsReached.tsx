@@ -1,5 +1,5 @@
+import { count } from '@tkotosz/adventure-kit/words';
 import { Pill } from '../ui/parts.tsx';
-import { count } from '../ui/format.ts';
 import { summitPath, type ReachedSummit, type Summit } from './api.ts';
 
 /** `437 m`, `437 m · pass`; nothing for a peak of unknown height. */

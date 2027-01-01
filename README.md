@@ -7,10 +7,15 @@ provider.
 
 ```sh
 make mock     # the app on http://localhost:5180 against the mock API (no platform needed)
-make check    # TypeScript, unit tests, browser tests against the mock API
+make check    # TypeScript, unit tests, the package, browser tests against the mock API
 ```
 
 See `AGENTS.md` and `docs/architecture.md`.
+
+## The package
+
+`packages/adventure-kit` has the pages of a trip and a trail and the map, for this app and for the owner's site. It is released on its own, as a
+file of the GitHub release `kit-vX.Y.Z`; its `README.md` says what is in it.
 
 ## The image
 
@@ -22,5 +27,14 @@ HTTP on port 8081: the page guests of a shared trip get, for a public address (`
 | Setting | What it is |
 |---|---|
 | `AUTH_HOST` | The identity provider's host name; the login client is `admin` |
+| `SITE_HOST` | The host name of the owner's public site, such as `example.org`: only to show the address a trip, a trail or a kit will have there. Optional; without it that address begins with `/adventures/` or `/gear/` |
 
 The app calls the hub's API on its own address (`docs/architecture.md`).
+
+**The services it needs.** A page whose service is not there, or is older, can't load its data. For the owner's site it needs `activities` 1.23.0,
+`explore` 0.12.0, and these two, which are deployed before this app:
+
+| Service | From | For |
+|---|---|---|
+| `inventory` | 1.7.0 | the photo of a thing chosen for visitors (`chooseSitePhoto`, `Item.sitePhoto`) and `InventoryKit.privateElsewhere`: without them no thing and no kit can be opened |
+| `trips` | 0.8.0 | `photos` of `showOnSite` and `isPending` of its answer: without them no trip or trail can be put on the site or changed there |

@@ -1,7 +1,7 @@
+import { when } from '@tkotosz/adventure-kit/words';
 import { MailLeft, countLeft, leftQuery, type LeftAnswer } from '../../mail/sort/MailLeft.tsx';
 import { headersQuery, mailState, person, type MailHeader } from '../../mail/api.ts';
 import { Rows, Tile } from '../../ui/parts.tsx';
-import { when } from '../../ui/format.ts';
 import { defineWidget, type Ask } from '../widget.ts';
 
 type Announced = { messageId: string; receivedAt: string; message?: MailHeader };

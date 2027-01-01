@@ -1,6 +1,6 @@
+import { count } from '@tkotosz/adventure-kit/words';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { PageProps } from '../shell/Shell.tsx';
-import { count } from '../ui/format.ts';
 import { Chips, ErrorNote, Rows } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
 import type { HealthStatus, Page, Period } from './api.ts';

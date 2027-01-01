@@ -1,15 +1,14 @@
+import { decoded } from '@tkotosz/adventure-kit/map';
+import { SportSign } from '@tkotosz/adventure-kit/ui';
+import { degrees, sportName } from '@tkotosz/adventure-kit/words';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SessionExpired } from '../api.ts';
 import { useAvailable } from '../available.ts';
-import { sportName } from '../ui/format.ts';
 import { ErrorNote } from '../ui/parts.tsx';
 import { SkySign } from '../weather/parts.tsx';
-import { degrees } from '../weather/words.ts';
 import { inGroups, isRecent, loadDetails, loadPhotosOf, type CardDetails, type CardPhotos } from './cardDetails.ts';
 import { dayAndTime, firsts, numbers } from './cardWords.ts';
 import type { Overview } from './overview.ts';
-import { decoded } from './polyline.ts';
-import { SportSign } from './SportSign.tsx';
 import type { StillMap } from './stillMap.ts';
 
 /** What the cards were told, for as long as the app is open: coming back to them shows them as they were, at the same height. */

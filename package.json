@@ -3,12 +3,15 @@
   "private": true,
   "type": "module",
   "description": "personal-hub's admin app: a widget Home and every service's pages, a client of the private GraphQL API",
+  "workspaces": ["packages/*"],
   "scripts": {
     "dev": "vite",
     "mock": "vite --mode mock",
     "build": "tsc --noEmit && vite build && vite build --config vite.guest.config.ts",
     "lint": "tsc --noEmit",
     "test": "vitest run",
+    "pack:kit": "node packages/adventure-kit/scripts/pack.mjs",
+    "test:kit": "npm run -s pack:kit && node packages/adventure-kit/scripts/try.mjs",
     "test:browser": "node --test --test-concurrency=${JOBS:-1} --test-shard=${SHARD:-1/1} 'tests/browser/*.test.mjs'"
   },
   "dependencies": {

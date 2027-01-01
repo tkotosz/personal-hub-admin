@@ -1,5 +1,6 @@
+import type { Sky, Wind } from '@tkotosz/adventure-kit/words';
 import { graphql, type UserError } from '../api.ts';
-import type { Sky, Wind } from '../weather/api.ts';
+import { SITE, type OnSite } from '../site/api.ts';
 
 /** WebP in Base64, at most 400 pixels, and the file of the large one (1600), null until it is made. */
 export type Pictures = { thumbnail: string | null; large: { id: string } | null };
@@ -61,7 +62,7 @@ export type Shown = { withPhotos: boolean; withNotes: boolean };
 /** Everyone with the address sees the trip, without a login. */
 export type TripShare = Shown & { url: string };
 
-export type Trip = {
+export type Trip = OnSite & {
   id: string;
   name: string;
   from: string;
@@ -94,7 +95,7 @@ const DAY = `number day startsAt endsAt title ownTitle note sport distanceMeters
   towns { name isFirst }
   summits { name isPass elevationMeters latitude longitude isFirst }
   photos { ${PHOTO} }`;
-const TRIP = `id name from to timeZone text distanceMeters elevationGainMeters newTownCount newSummitCount share { ${SHARE} } cover { ${PHOTO} } days { ${DAY} }`;
+const TRIP = `id name from to timeZone text distanceMeters elevationGainMeters newTownCount newSummitCount share { ${SHARE} } ${SITE} cover { ${PHOTO} } days { ${DAY} }`;
 const ERRORS = 'userErrors { path code message }';
 
 /** Null when there is none with this id. */
@@ -111,9 +112,9 @@ async function change<T>(token: string, field: string, input: object, asks: stri
 
 export const createTrip = (token: string, trip: NewTrip) => change<{ id: string }>(token, 'createTrip', trip, 'id');
 
-/** Its words and its cover: the days stay as they are, so they are not asked for. */
-export type TripHead = Pick<Trip, 'name' | 'text' | 'cover'>;
-export const changeTripHead = (token: string, id: string, changes: TripChanges) => change<TripHead>(token, 'changeTrip', { id, ...changes }, `name text cover { ${PHOTO} }`);
+/** Its words and its cover, and the address its name would give it: the days stay as they are, so they are not asked for. */
+export type TripHead = Pick<Trip, 'name' | 'text' | 'cover' | 'siteSlug'>;
+export const changeTripHead = (token: string, id: string, changes: TripChanges) => change<TripHead>(token, 'changeTrip', { id, ...changes }, `name text siteSlug cover { ${PHOTO} }`);
 /** With other dates or another time zone the days are others. */
 export const changeTrip = (token: string, id: string, changes: TripChanges) => change<Trip>(token, 'changeTrip', { id, ...changes }, TRIP);
 

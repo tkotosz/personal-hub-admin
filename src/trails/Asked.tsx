@@ -1,9 +1,8 @@
-import { SportSign } from '../activities/SportSign.tsx';
-import { counted } from '../trips/words.ts';
-import { shortDay } from '../ui/days.ts';
-import { km } from '../ui/format.ts';
+import type { Showing } from '@tkotosz/adventure-kit/trail';
+import { SportSign } from '@tkotosz/adventure-kit/ui';
+import { counted, dayAt, km, shortDay } from '@tkotosz/adventure-kit/words';
 import type { Candidate, Declined } from './api.ts';
-import { aboutCandidate, dayIn } from './words.ts';
+import { aboutCandidate } from './words.ts';
 
 export type AskedTools = {
   busy: boolean;
@@ -11,7 +10,7 @@ export type AskedTools = {
   answering: string | null;
   onAnswer: (activityId: string, isPart: boolean) => void;
 };
-type Props = { tools: AskedTools; shown: string | null; onShow: (id: string | null) => void };
+type Props = Showing & { tools: AskedTools };
 
 /** What most likely was about the trail: only the owner knows. */
 export function Asked({ asked, ...rest }: Props & { asked: Candidate[] }) {
@@ -45,7 +44,7 @@ export function Others({ asked, declined, timeZone, tools, ...rest }: Props & { 
                 <span>
                   <b>{a.name}</b>
                   <small>
-                    {dayText(dayIn(timeZone, a.startedAt))}, {km(a.distanceMeters)}
+                    {dayText(dayAt(new Date(a.startedAt), timeZone))}, {km(a.distanceMeters)}
                   </small>
                 </span>
                 <span className="trail-answers">

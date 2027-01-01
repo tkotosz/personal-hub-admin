@@ -1,4 +1,4 @@
-import { when } from '../ui/format.ts';
+import { when } from '@tkotosz/adventure-kit/words';
 import { queueDetails } from './broker.ts';
 import { type Entry, examples, type ExampleKind, type HubEvent, type MindKey, type RoomKey, STATES } from './data.ts';
 import { $ } from './dom.ts';

@@ -314,7 +314,7 @@ for (const [name, viewport] of [['a phone', PHONE], ['a wide screen', WIDE]]) {
     await waitForDay(page, 4);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), viewport.width);
     const own = new URL(url).pathname;
-    assert.deepEqual(asked.filter((path) => !path.startsWith(own) && !/^\/(src|node_modules|@)/.test(path)), [], 'only what belongs to the address is asked for');
+    assert.deepEqual(asked.filter((path) => !path.startsWith(own) && !/^\/(src|packages|node_modules|@)/.test(path)), [], 'only what belongs to the address is asked for');
   });
 }
 

@@ -1,13 +1,9 @@
+import { shaded, type Ring } from '@tkotosz/adventure-kit/map';
+import { count } from '@tkotosz/adventure-kit/words';
 import { describe, expect, it } from 'vitest';
-import { encoded } from '../../mock/polyline.ts';
 import { NO_FILTERS } from '../activities/filters.ts';
-import { count } from '../ui/format.ts';
 import { filterInput, type Town } from './api.ts';
-import {
-  areaPath, cornersOf, dayText, drawable, inOrder, levelOf, mainPart, markText, movedTown, newPerYear, perCountry, regionPath, regionsText, shaded, toAdd, townAreas, townChoiceOf, townPath,
-  townsAddress, townsText, whereText,
-} from './places.ts';
-import type { Ring } from './shapes.ts';
+import { areaPath, cornersOf, dayText, inOrder, levelOf, mainPart, markText, movedTown, newPerYear, perCountry, regionPath, regionsText, toAdd, townChoiceOf, townPath, townsAddress, townsText, whereText } from './places.ts';
 
 const square = (west: number, south: number, size: number): Ring => [[west, south], [west + size, south], [west + size, south + size], [west, south + size], [west, south]];
 const place = (id: string, dayCount: number, visited = dayCount > 0) => ({ id, name: id, visited, dayCount, townCount: null, visitedTownCount: 0 });
@@ -119,38 +115,9 @@ describe('the towns', () => {
     expect(perCountry(['Japan', 'France', 'France'].map((countryName) => ({ countryName })))).toBe('2 in France, 1 in Japan');
     expect(perCountry([{ countryName: 'France' }])).toBeNull();
   });
-
-  it('are filled when visited, pale when passed, and have only their border otherwise', () => {
-    const shapes = new Map(['been', 'passed', 'never'].map((id, i) => [id, [[square(i, 0, 1)]]]));
-    const areas = townAreas([town('been', 1, '2026-01-01'), town('passed', 1, '2026-01-01', { visited: false, passed: true }), town('never', 0, null, { visited: false }), town('no shape', 1, '2026-01-01')], shapes);
-    expect(areas.map((a) => a.strength)).toEqual([expect.any(Number), 'pale', null]);
-  });
 });
 
 describe('the map', () => {
-  it('decodes borders, a ring in another as a hole', () => {
-    const rings = [square(4, 44, 1), square(3, 43, 5)];
-    const lines = rings.map((ring) => encoded(ring.map(([longitude, latitude]) => ({ latitude, longitude }))));
-    expect(drawable(new Map([['relation/1', lines]])).get('relation/1')).toEqual([[rings[1], rings[0]]]);
-  });
-
-  it('colors stronger with more days, a mark alone the lightest, and leaves the others without', () => {
-    const shapes = new Map(['a', 'b', 'c', 'd'].map((id, i) => [id, [[square(i, 0, 1)]]]));
-    const areas = shaded([place('a', 100), place('b', 9), place('c', 0, true), place('d', 0), place('no shape', 5)], shapes);
-    expect(areas.map((a) => a.id)).toEqual(['a', 'b', 'c', 'd']);
-    expect(areas[0].strength).toBe(1);
-    expect(areas[1].strength).toBeCloseTo(0.5);
-    expect(areas[2].strength).toBe(0);
-    expect(areas[3].strength).toBeNull();
-  });
-
-  it('colors by the share of the towns visited, a region without any the lightest', () => {
-    const shapes = new Map(['a', 'b', 'c', 'd', 'e'].map((id, i) => [id, [[square(i, 0, 1)]]]));
-    const region = (id: string, visitedTownCount: number, townCount: number, dayCount: number) => ({ ...place(id, dayCount), visitedTownCount, townCount });
-    const areas = shaded([region('a', 10, 20, 1), region('b', 25, 100, 90), region('c', 0, 50, 4), region('d', 0, 50, 0), region('e', 0, 0, 2)], shapes, 'towns');
-    expect(areas.map((a) => a.strength)).toEqual([1, 0.5, 0, null, 0]);
-  });
-
   it('shows the land that belongs together, and a far island only where the owner was', () => {
     const [mainland, near, far] = [[square(0, 40, 8)], [square(10, 42, 1)], [square(55, -21, 1)]];
     expect(mainPart([far, mainland, near])).toEqual({ west: 0, south: 40, east: 11, north: 48 });

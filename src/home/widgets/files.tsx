@@ -1,5 +1,5 @@
+import { count, size, when } from '@tkotosz/adventure-kit/words';
 import { Rows, Tile } from '../../ui/parts.tsx';
-import { count, size, when } from '../../ui/format.ts';
 import { defineWidget } from '../widget.ts';
 
 /** Where uploads from an agent and Quick add land, waiting to be put where they belong. */

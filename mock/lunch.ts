@@ -3,10 +3,10 @@
  * two weeks, with invented dishes, prices and allergens (lunch-dishes.ts). Teletál gives no details of the main course F2
  * the first time a session asks for it.
  */
+import { addDays as daysAfter, daysBetween } from '@tkotosz/adventure-kit/words';
 import type { Day, Dish, WeekKey } from '../src/lunch/core/types.ts';
 import { addDays, isoWeek, todayInBudapest } from '../src/lunch/core/weeks.ts';
 import { matches } from '../src/food/draft.ts';
-import { addDays as daysAfter, daysBetween } from '../src/ui/days.ts';
 import { inventedDishes } from './lunch-dishes.ts';
 
 /**

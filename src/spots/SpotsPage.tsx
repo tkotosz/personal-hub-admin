@@ -1,8 +1,8 @@
+import { count } from '@tkotosz/adventure-kit/words';
 import { useCallback, useMemo, useState } from 'react';
 import { useKept } from '../explore/useKept.ts';
 import { useOnMap } from '../mapPage/onMap.ts';
 import type { PageProps } from '../shell/Shell.tsx';
-import { count } from '../ui/format.ts';
 import { Link } from '../ui/Link.tsx';
 import { Chips, ErrorNote, PageHead, Pill } from '../ui/parts.tsx';
 import { loadSpots, type Spot } from './api.ts';

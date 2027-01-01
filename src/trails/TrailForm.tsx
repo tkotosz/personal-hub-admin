@@ -1,8 +1,9 @@
+import type { TrailKind } from '@tkotosz/adventure-kit/words';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { uploadFile } from '../files/api.ts';
 import { ownTimeZone, TimeZoneField } from '../trips/TripForm.tsx';
 import { Chips } from '../ui/parts.tsx';
-import type { Trail, TrailChanges, TrailKind } from './api.ts';
+import type { Trail, TrailChanges } from './api.ts';
 
 export type TrailWords = { name: string; kind: TrailKind; timeZone: string; file: File };
 

@@ -1,7 +1,7 @@
+import { when } from '@tkotosz/adventure-kit/words';
 import { useEffect, useState } from 'react';
 import { graphql } from '../api.ts';
 import type { PageProps } from '../shell/Shell.tsx';
-import { when } from '../ui/format.ts';
 import { Back, ErrorNote, PageHead } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
 import { field, type SyncItem, type SyncSource } from './api.ts';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bookmarked, contextMemory, filePath, happenedText, listLine, memoryId, memoryPath, numbered, propertyFacts, referenceView, relation, reminderContext, siteOf } from './memories.ts';
+import { bookmarked, contextMemory, filePath, happenedText, listLine, memoryId, memoryPath, propertyFacts, referenceView, relation, reminderContext, siteOf } from './memories.ts';
 
 it("keeps the slash of a memory's id in its address, as search writes it", () => {
   expect(memoryPath('owner/m1')).toBe('/brain/memories/owner/m1');
@@ -17,13 +17,6 @@ it("keeps a file in the memory's own folder, whatever its name", () => {
   expect(filePath(memory, 'policy.pdf')).toBe('brain/contract/m1/policy.pdf');
   expect(filePath(memory, '../a/b\\c')).toBe('brain/contract/m1/-a-b-c');
   expect(filePath(memory, '..')).toBe('brain/contract/m1/file');
-});
-
-it('numbers a name already taken, before its ending', () => {
-  expect(numbered('brain/note/m1/scan.pdf', 1)).toBe('brain/note/m1/scan.pdf');
-  expect(numbered('brain/note/m1/scan.pdf', 2)).toBe('brain/note/m1/scan (2).pdf');
-  expect(numbered('brain/v1.2/m1/scan', 3)).toBe('brain/v1.2/m1/scan (3)');
-  expect(numbered('brain/note/m1/.scan', 2)).toBe('brain/note/m1/.scan (2)');
 });
 
 describe('a reference', () => {

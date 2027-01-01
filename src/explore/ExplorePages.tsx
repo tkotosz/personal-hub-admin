@@ -1,10 +1,10 @@
+import { beenAreas, shaded, townAreas } from '@tkotosz/adventure-kit/map';
+import { count } from '@tkotosz/adventure-kit/words';
 import { useCallback, useMemo, useState } from 'react';
 import { addressWith, isFiltered } from '../activities/filters.ts';
 import { useFilters } from '../activities/useFilters.ts';
-import { beenAreas } from '../mapPage/been.ts';
 import { NotFound } from '../shell/NotFound.tsx';
 import type { PageProps } from '../shell/Shell.tsx';
-import { count } from '../ui/format.ts';
 import { Link } from '../ui/Link.tsx';
 import {
   EXPLORE_FILTERS,
@@ -28,7 +28,7 @@ import { amount, Head, LevelPage, MarkButton, partOf, PlaceRow, StillReading, ty
 import { MapFoot, ShadesLegend, TownsLegend } from './MapFoot.tsx';
 import { AddCountrySheet } from './MarkSheet.tsx';
 import { PlaceDays } from './PlaceDays.tsx';
-import { areaPath, countryPath, inOrder, levelOf, regionPath, regionsText, shaded, townAreas, townPath, townsAddress, townsText, WORLD_PATH } from './places.ts';
+import { areaPath, countryPath, inOrder, levelOf, regionPath, regionsText, townPath, townsAddress, townsText, WORLD_PATH } from './places.ts';
 import { OtherTowns, PassedTowns } from './TownLists.tsx';
 import { AllTowns, OneTown } from './TownPages.tsx';
 import { useAreas } from './useAreas.ts';

@@ -1,0 +1,22 @@
+{
+  "name": "@tkotosz/adventure-kit",
+  "version": "0.1.0",
+  "description": "The views of a trip and of a trail, and the map: what personal-hub-admin and the owner's site draw alike",
+  "type": "module",
+  "sideEffects": ["**/*.css"],
+  "exports": {
+    "./words": "./src/words/index.ts",
+    "./ui": "./src/ui/index.ts",
+    "./map": "./src/map/index.ts",
+    "./engine": "./src/map/engine.ts",
+    "./trip": "./src/trip/index.ts",
+    "./trail": "./src/trail/index.ts",
+    "./tokens.css": "./src/tokens.css",
+    "./styles.css": "./src/styles.css"
+  },
+  "peerDependencies": {
+    "maplibre-gl": "^6.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  }
+}

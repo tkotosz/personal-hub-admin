@@ -1,5 +1,5 @@
+import { today } from '@tkotosz/adventure-kit/words';
 import { useCallback, useEffect, useState } from 'react';
-import { today } from '../ui/days.ts';
 import { memoryPath, reminderContext } from '../brain/memories.ts';
 import type { PageProps } from '../shell/Shell.tsx';
 import { ErrorNote, PageHead, Pill } from '../ui/parts.tsx';

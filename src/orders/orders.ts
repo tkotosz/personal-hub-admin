@@ -1,5 +1,5 @@
+import { daysBetween, shortDay } from '@tkotosz/adventure-kit/words';
 import { money } from '../inventory/api.ts';
-import { daysBetween, shortDay } from '../ui/days.ts';
 import type { MailKind, Order, OrderInput, OrderStatus, OrderSummary, Parcel, ParcelStatus, Pickup, PutAwayItem } from './api.ts';
 
 /** What the order pages and the widget say, and what their forms send. Everything here is pure. */

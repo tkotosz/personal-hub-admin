@@ -1,4 +1,4 @@
-import { decoded } from '../src/activities/polyline.ts';
+import { decoded } from '@tkotosz/adventure-kit/map';
 import { encoded, type Place } from './polyline.ts';
 
 /**

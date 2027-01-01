@@ -1,4 +1,4 @@
-import { when } from '../ui/format.ts';
+import { when } from '@tkotosz/adventure-kit/words';
 import type { HubEvent, MindKey, TowerData } from './data.ts';
 import { byId, find, set } from './dom.ts';
 import { deskAt, lampFix, person } from './figures.ts';

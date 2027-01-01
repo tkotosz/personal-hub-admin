@@ -1,7 +1,7 @@
+import { addDays, shortDay, today } from '@tkotosz/adventure-kit/words';
 import { useCallback, useEffect, useState } from 'react';
 import { useAvailable } from '../available.ts';
 import type { PageProps } from '../shell/Shell.tsx';
-import { addDays, shortDay, today } from '../ui/days.ts';
 import { ErrorNote, Rows } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
 import { getBurned, getDay, getTable, removeMeal, saveMeal, type Burned, type DayDish, type FoodDay, type FoodTable, type LineInput, type MealKind } from './api.ts';

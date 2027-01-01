@@ -16,7 +16,7 @@
 //   error (a failing service); `mock-missing=<field>,…` leaves those root fields out of the
 //   composition (a service that is not running).
 // - /files/… and /ids/… answer the file route's uploads and downloads with a made-up file; an activity's
-//   (mock/wornways.ts) with a made-up track.
+//   (mock/wornways.ts) with a made-up track, and a picture that was uploaded with itself.
 import { readFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { addMocksToSchema } from '@graphql-tools/mock';
@@ -35,11 +35,12 @@ import { weatherMutations, weatherQueries } from './weather.ts';
 import { journalActivity, journalEvents, pastServiceProblems, serviceStates } from './journal.ts';
 import { activityOverview } from './activities.ts';
 import { activityTowns, exploreMutations, exploreQueries, exploreTypes } from './explore.ts';
-import { kitMutations, kitQueries } from './kits.ts';
+import { kitMutations, kitPicture, kitQueries } from './kits.ts';
 import { orderMutations, orderQueries } from './orders.ts';
 import { spotMutations, spotQueries } from './spots.ts';
 import { thumbnails } from './thumbnails.ts';
-import { photosOfOuting, trailMutations, trailQueries } from './trails.ts';
+import { endedAt, isOffSite, SITE_HOST, siteMapMutations, siteMapQueries, siteMutations } from './site.ts';
+import { findForSite, photosOfOuting, trailMutations, trailQueries } from './trails.ts';
 import { guestAnswer, photosOfTripDay, tripMutations, tripPicture, tripQueries } from './trips.ts';
 import { editorActivities, trackFile } from './wornways.ts';
 import editor from '@tkotosz/wornways-embed/package.json' with { type: 'json' };
@@ -391,7 +392,7 @@ function mockSchema(): GraphQLSchema {
           ? { nodes: discoveries(), pageInfo: { hasNextPage: false, endCursor: null } }
           : source === 'hucinema' ? { nodes: cinemaChanges(), totalCount: 2, pageInfo: { hasNextPage: false, endCursor: null } }
           : source === 'tmdb' ? { nodes: [], totalCount: 0, pageInfo: { hasNextPage: false, endCursor: null } }
-          : ({ nodes: [{ id: 'release1', source: 'ncore', title: 'Paper.Kites.2026.UHD',
+          : ({ nodes: [{ id: 'release1', source: 'ncore', title: `Paper.Kites.${new Date().getFullYear()}.UHD`,
           firstSeenAt: NOW(), fields: [{ name: 'category', values: ['Film (HUN HD)'] }] }] }),
         automationReminder: (_: unknown, { id }: { id: string }, { session }: Context) =>
           id === 'missing' ? null : remindersOf(session).get(id) ?? reminder(id, 3),
@@ -468,6 +469,7 @@ function mockSchema(): GraphQLSchema {
         ...spotQueries,
         ...tripQueries,
         ...trailQueries,
+        ...siteMapQueries,
         ...orderQueries,
         ...kitQueries,
         exploreSummits,
@@ -482,11 +484,13 @@ function mockSchema(): GraphQLSchema {
         pendingTitlePushes: ({ pendingTitlePushes }: { pendingTitlePushes?: object[] }) => pendingTitlePushes ?? [],
         summits: activitySummits,
         towns: activityTowns,
+        isOffSite,
         weather: () => ({
           temperatureCelsius: 7.4, lowestCelsius: 3.8, highestCelsius: 10.9, feelsLikeCelsius: 4.1, sky: 'SHOWERS', daylight: true,
           wind: { metersPerSecond: 3.6, gustsMetersPerSecond: 8.4, directionDegrees: 325 },
         }),
       },
+      ActivityOverview: { isOffSite, endedAt },
       ...exploreTypes,
       // as the video editor in the frame, so the hub can make its videos
       Library: { wornwaysVersion: () => editor.version },
@@ -622,6 +626,8 @@ function mockSchema(): GraphQLSchema {
         ...spotMutations,
         ...tripMutations,
         ...trailMutations,
+        ...siteMutations(findForSite),
+        ...siteMapMutations,
         ...orderMutations,
         ...kitMutations,
         ...food.mutations,
@@ -894,11 +900,15 @@ function idToken(issuer: string): string {
   return `${base64url({ alg: 'none', typ: 'JWT' })}.${base64url(claims)}.`;
 }
 
-async function body(request: IncomingMessage): Promise<string> {
-  let text = '';
-  for await (const chunk of request) text += chunk;
-  return text;
+async function bytesOf(request: IncomingMessage): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of request) chunks.push(chunk as Buffer);
+  return Buffer.concat(chunks);
 }
+const body = async (request: IncomingMessage): Promise<string> => (await bytesOf(request)).toString();
+
+/** The pictures uploaded since the mock started, by their address: a page shows what it was given. Any other file's content is forgotten. */
+const uploadedPictures = new Map<string, { bytes: Buffer; mediaType: string }>();
 
 function json(response: ServerResponse, value: unknown, status = 200): void {
   response.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(value));
@@ -945,7 +955,7 @@ export function mockApi(): Plugin {
         const url = new URL(request.url ?? '/', origin);
         switch (url.pathname) {
           case '/config.json':
-            return json(response, { authority: issuer, clientId: 'admin' });
+            return json(response, { authority: issuer, clientId: 'admin', siteHost: SITE_HOST });
           case '/mock-oidc/.well-known/openid-configuration':
             return json(response, {
               issuer,
@@ -991,10 +1001,21 @@ export function mockApi(): Plugin {
           }
         }
         if (url.pathname.startsWith('/files/') && request.method === 'PUT') {
-          await body(request);
-          // As the service: `If-None-Match: *` refuses to replace a file. One named taken.txt is always there.
-          if (request.headers['if-none-match'] === '*' && url.pathname.endsWith('/taken.txt')) return json(response, { error: 'precondition_failed', message: 'There is a file.' }, 412);
-          return json(response, madeUpFile(decodeURIComponent(url.pathname.slice('/files/'.length))), 201);
+          const bytes = await bytesOf(request);
+          // As the service: `If-None-Match: *` refuses to replace a file. One named taken.txt or taken.png is always there.
+          if (request.headers['if-none-match'] === '*' && /\/taken\.(txt|png)$/.test(url.pathname)) return json(response, { error: 'precondition_failed', message: 'There is a file.' }, 412);
+          const file = madeUpFile(decodeURIComponent(url.pathname.slice('/files/'.length)));
+          const mediaType = request.headers['content-type'] ?? '';
+          if (mediaType.startsWith('image/')) {
+            uploadedPictures.set(`/ids/${file.id}`, { bytes, mediaType });
+            return json(response, { ...file, size: bytes.length, mediaType }, 201);
+          }
+          return json(response, file, 201);
+        }
+        const uploaded = uploadedPictures.get(url.pathname);
+        if (uploaded !== undefined) {
+          response.writeHead(200, { 'content-type': uploaded.mediaType }).end(uploaded.bytes);
+          return;
         }
         const guest = guestAnswer(url.pathname);
         if (guest !== null) {
@@ -1008,7 +1029,7 @@ export function mockApi(): Plugin {
           request.url = '/trip.html';
           return next();
         }
-        const picture = tripPicture(url.pathname);
+        const picture = tripPicture(url.pathname) ?? kitPicture(url.pathname);
         if (picture !== null) {
           response.writeHead(200, { 'content-type': 'image/svg+xml' }).end(picture);
           return;

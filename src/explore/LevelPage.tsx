@@ -1,7 +1,7 @@
+import { count } from '@tkotosz/adventure-kit/words';
 import { useMemo, useState, type ReactNode } from 'react';
 import { FilterBar } from '../activities/FilterBar.tsx';
 import type { Filters } from '../activities/filters.ts';
-import { count } from '../ui/format.ts';
 import { Link } from '../ui/Link.tsx';
 import { ErrorNote, PageHead } from '../ui/parts.tsx';
 import { EXPLORE_FILTERS, type Explored, type FilterInput, type Status } from './api.ts';

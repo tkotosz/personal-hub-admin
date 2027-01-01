@@ -1,7 +1,7 @@
+import { when } from '@tkotosz/adventure-kit/words';
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { UserError } from '../api.ts';
 import type { PageProps } from '../shell/Shell.tsx';
-import { when } from '../ui/format.ts';
 import { Back, ErrorNote, Facts, PageHead, Pill, Sheet } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
 import {

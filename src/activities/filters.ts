@@ -1,4 +1,4 @@
-import { day, sportName } from '../ui/format.ts';
+import { day, sportName } from '@tkotosz/adventure-kit/words';
 import type { Overview, Point } from './overview.ts';
 
 /**

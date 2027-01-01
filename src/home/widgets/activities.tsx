@@ -1,8 +1,8 @@
+import { count, day, hoursMinutes, isoWeek, km, monthName, sportName, startOf, when } from '@tkotosz/adventure-kit/words';
 import { NO_FILTERS } from '../../activities/filters.ts';
 import { townsAddress } from '../../explore/places.ts';
 import { MAP_PATHS } from '../../mapPage/addresses.ts';
 import { Bars, Pill, Rows, Tile, TrackLine } from '../../ui/parts.tsx';
-import { count, day, hoursMinutes, isoWeek, km, monthName, sportName, startOf, when } from '../../ui/format.ts';
 import { defineWidget } from '../widget.ts';
 
 type Latest = {

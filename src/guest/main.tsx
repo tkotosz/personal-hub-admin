@@ -1,10 +1,15 @@
+import { setMapWorker } from '@tkotosz/adventure-kit/map';
+import { TripView } from '@tkotosz/adventure-kit/trip';
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { StrictMode, useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../styles.css';
-import type { Trip } from '../trips/api.ts';
+import '@tkotosz/adventure-kit/styles.css';
 import '../trips/trip.css';
-import { TripView } from '../trips/TripView.tsx';
-import { loadPicture, loadShared } from './copy.ts';
+import { usePictures } from '../ui/pictures.ts';
+import { loadPicture, loadShared, type GuestTrip } from './copy.ts';
+
+setMapWorker(workerUrl);
 
 const address = location.pathname.replace(/\/$/, '');
 const load = (name: string) => loadPicture(address, name);
@@ -12,8 +17,9 @@ const load = (name: string) => loadPicture(address, name);
 /** A shared trip for everyone with its address: the owner's page without anything to change. */
 function GuestPage() {
   /** Null when it is not shared. */
-  const [trip, setTrip] = useState<Trip | null | undefined>(undefined);
+  const [trip, setTrip] = useState<GuestTrip | null | undefined>(undefined);
   const [hasFailed, setHasFailed] = useState(false);
+  const pictures = usePictures(load);
   const open = useCallback(() => {
     setHasFailed(false);
     loadShared(address).then(
@@ -26,7 +32,7 @@ function GuestPage() {
   }, []);
   useEffect(() => open(), [open]);
 
-  if (trip) return <TripView trip={trip} load={load} bar={null} tools={null} />;
+  if (trip) return <TripView trip={trip} pictures={pictures} bar={null} tools={null} />;
   return (
     <main className="trip-none trip-closed">
       {hasFailed ? (

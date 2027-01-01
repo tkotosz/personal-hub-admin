@@ -1,5 +1,5 @@
+import { shortDay, today } from '@tkotosz/adventure-kit/words';
 import { graphql } from '../api.ts';
-import { shortDay, today } from '../ui/days.ts';
 import { forintsText, plain } from './words.ts';
 
 /** Every dish ordered from Teletál, and one of them with everything known of it. */

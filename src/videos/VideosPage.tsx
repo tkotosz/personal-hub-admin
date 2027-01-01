@@ -1,8 +1,8 @@
+import { size, when } from '@tkotosz/adventure-kit/words';
 import { useCallback, useEffect, useState } from 'react';
 import { downloadFile } from '../files/api.ts';
 import { PublicLink } from '../shares/PublicLink.tsx';
 import type { PageProps } from '../shell/Shell.tsx';
-import { size, when } from '../ui/format.ts';
 import { Back, Chips, ErrorNote, Facts, PageHead, Pill } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
 import {

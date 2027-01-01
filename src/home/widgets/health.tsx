@@ -1,7 +1,7 @@
+import { shortDay, today } from '@tkotosz/adventure-kit/words';
 import { HEART_DAY, TREND_POINT, type HeartDay, type TrendPoint } from '../../health/api.ts';
 import { isRange, kilograms, minutes, monthChange, RANGES, rangeStart, signed, type Range } from '../../health/chart.ts';
 import { WeightLine } from '../../health/WeightLine.tsx';
-import { shortDay, today } from '../../ui/days.ts';
 import { Tile } from '../../ui/parts.tsx';
 import { defineWidget } from '../widget.ts';
 

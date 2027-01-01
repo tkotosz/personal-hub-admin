@@ -27,7 +27,7 @@ type Activity {
   sport: String!
   startedAt: DateTime!
   """
-  Elapsed time, seconds.
+  Seconds. For most activities the time the recording ran, without its pauses.
   """
   durationSeconds: Int!
   """
@@ -83,6 +83,10 @@ type Activity {
   The activity on Garmin Connect, Strava and Ride with GPS, where the hub knows its id there.
   """
   links: ActivityLinks!
+  """
+  Whether the owner keeps it off the map of their site.
+  """
+  isOffSite: Boolean!
 }
 
 """
@@ -169,7 +173,11 @@ type ActivityOverview {
   sport: String!
   startedAt: DateTime!
   """
-  Elapsed time, seconds.
+  When it was over, with the pauses in the recording, which durationSeconds leaves out. Null until the original file was read, soon after it came in: when it ended is not known then.
+  """
+  endedAt: DateTime
+  """
+  Seconds. For most activities the time the recording ran, without its pauses.
   """
   durationSeconds: Int!
   """
@@ -188,6 +196,10 @@ type ActivityOverview {
   Its route, to draw it: lines in Google's encoded polyline format (5 decimals, latitude first), simplified to 10 meters and cut at the pauses in the recording. Virtual rides have one too, in their game's world. Null until the original file was read, soon after it came in; empty without positions or without a file.
   """
   route: [String!]
+  """
+  Whether the owner keeps it off the map of their site.
+  """
+  isOffSite: Boolean!
 }
 
 """
@@ -470,6 +482,21 @@ type GarminStatus {
   lastSyncError: String
 }
 
+"""
+The owner's map on their site: what this service gives of it, the routes.
+"""
+type SiteRoutes {
+  isShown: Boolean!
+  """
+  How many routes are on it. 0 while it is not shown.
+  """
+  routeCount: Int!
+  """
+  When they last changed: made anew every night, and at once when the owner changes what is on it. Null while it is not shown.
+  """
+  renewedAt: DateTime
+}
+
 type Query {
   """
   Newest first. from is inclusive, to exclusive.
@@ -496,6 +523,7 @@ type Query {
   summitsStatus: SummitsStatus!
   townsStatus: TownsStatus!
   titleTargets: [TitleTarget!]!
+  siteRoutes: SiteRoutes!
   """
   The anime that start in a season, without music videos and advertisements, asked at MyAnimeList each time.
   """
@@ -679,6 +707,7 @@ type Query {
   """
   placesReached(ids: [ID!]): PlacesReached!
   exploreStatus: ExploreStatus!
+  sitePlaces: SitePlaces!
   """
   The places the owner wants to visit, the one saved last first. `been`: false for those still to visit, true for the
   others; without it, all. `text` is looked for in the names, the notes and the titles of the references.
@@ -1106,6 +1135,14 @@ type Mutation {
   """
   resendActivityName(id: ID!): ActivityPayload!
   """
+  Shows the routes on the owner's site, or takes them off at once.
+  """
+  showSiteRoutes(isShown: Boolean!): SiteRoutesPayload!
+  """
+  Keeps an activity off the map of the owner's site, or puts it back. The map is made anew at once.
+  """
+  keepActivityOffSite(id: ID!, isOff: Boolean! = true): ActivityPayload!
+  """
   Starts a sync with Garmin now (it also runs every hour); the result shows in garminStatus.
   """
   syncActivities: JobPayload!
@@ -1410,6 +1447,10 @@ type Mutation {
   Says that the owner was not on a summit their photos put them on: its photos do not count. With `ignore` false they count again.
   """
   ignoreSummitPhotos(id: ID!, ignore: Boolean! = true): ExploreSummitPayload!
+  """
+  Shows the places on the owner's site, or takes them off at once.
+  """
+  showSitePlaces(isShown: Boolean!): SitePlacesPayload!
   saveSpot(input: SaveSpotInput!): SaveSpotPayload!
   changeSpot(input: ChangeSpotInput!): SpotPayload!
   """
@@ -1548,6 +1589,10 @@ type Mutation {
   addItemFile(input: AddItemFileInput!): ItemEntryPayload!
   removeItemEntry(id: ID!): RemoveItemEntryPayload!
   """
+  Chooses the photo visitors see of it; null: none. Codes: NOT_FOUND, NOT_A_PHOTO.
+  """
+  chooseSitePhoto(itemId: ID!, entryId: ID): ItemPayload!
+  """
   Writes a kit whole: a new one without an id; else with the version it was read with (KIT_CHANGED: it was changed since).
   """
   saveKit(id: ID, version: Int, input: InventoryKitInput!): InventoryKitPayload!
@@ -1556,7 +1601,19 @@ type Mutation {
   """
   addToKit(input: AddToKitInput!): InventoryKitPayload!
   """
-  Deletes a kit for good; its items stay.
+  Puts these photos in place of those the kit has, with the version it was read with (KIT_CHANGED). The rest of it stays.
+  """
+  setKitPhotos(id: ID!, version: Int!, photos: [InventoryKitPhotoInput!]!): InventoryKitPayload!
+  """
+  Puts a kit on the owner's site, or gives it another address there. Codes: NOT_FOUND, NO_SITE, NOTHING_TO_SHOW, INVALID_SLUG, SLUG_TAKEN.
+  """
+  showKitOnSite(input: ShowKitOnSiteInput!): InventoryKitPayload!
+  """
+  Takes a kit off the owner's site at once, with its pictures. Its address stays kept for it.
+  """
+  takeKitOffSite(id: ID!): InventoryKitPayload!
+  """
+  Deletes a kit for good; its items stay. It is gone from the owner's site too.
   """
   deleteKit(id: ID!): DeleteInventoryKitPayload!
   createItemCategory(input: CreateItemCategoryInput!): ItemCategoryPayload!
@@ -1790,6 +1847,14 @@ type Mutation {
   """
   removeTrail(id: ID!): RemoveTrailPayload!
   """
+  Puts a trip or a trail on the owner's site, or changes how it is shown there. The suggested photos in `photos` are from then on the chosen ones. Codes: NOT_FOUND, INVALID_SLUG, SLUG_TAKEN, NOTHING_TO_SHOW, NO_SITE, SOURCE_NEEDED, INVALID_SOURCE.
+  """
+  showOnSite(input: ShowOnSiteInput!): SitePagePayload!
+  """
+  Takes it off the site at once, with its pictures. Its address stays kept for it.
+  """
+  takeOffSite(id: ID!): SitePagePayload!
+  """
   Follows the weather of one more place, after the others; at most 10.
   """
   addWeatherPlace(input: AddWeatherPlaceInput!): WeatherPlacePayload!
@@ -1822,6 +1887,11 @@ type Mutation {
 
 type ActivityPayload {
   activity: Activity
+  userErrors: [UserError!]!
+}
+
+type SiteRoutesPayload {
+  siteRoutes: SiteRoutes!
   userErrors: [UserError!]!
 }
 
@@ -4026,6 +4096,29 @@ type RemoveSpotPayload {
   userErrors: [UserError!]!
 }
 
+"""
+The owner's map on their site: what this service gives of it, the places. Nothing of the last 24 hours is on it, no
+activity that is kept off the site, and no photo taken during one, so the numbers can be lower than the hub's.
+"""
+type SitePlaces {
+  isShown: Boolean!
+  """
+  How many are on it, as the next two. 0 while they are not shown, and until they were made, some minutes later at most.
+  """
+  countryCount: Int!
+  townCount: Int!
+  summitCount: Int!
+  """
+  When they were last made, also when nothing was new; null before the first time.
+  """
+  renewedAt: DateTime
+}
+
+type SitePlacesPayload {
+  sitePlaces: SitePlaces!
+  userErrors: [UserError!]!
+}
+
 type FileConnection {
   nodes: [File!]!
   pageInfo: PageInfo!
@@ -4897,6 +4990,10 @@ type Item {
   The one of its links that is its official page.
   """
   officialLink: ItemEntry
+  """
+  The one of its photos visitors see where it is on the owner's site. Null until one is chosen.
+  """
+  sitePhoto: ItemEntry
   status: ItemStatus!
   """
   The day it went (for a status other than IN_USE).
@@ -5117,6 +5214,22 @@ type InventoryKit {
   What the things are packed in.
   """
   bags: [InventoryKitBag!]!
+  """
+  One or two photos of it all packed.
+  """
+  photos: [InventoryKitPhoto!]!
+  """
+  Where it is on the owner's site. Null while it is not on it.
+  """
+  site: InventoryKitSite
+  """
+  What its address on the site would be called: the one it has or had, else one made from its name.
+  """
+  siteSlug: String!
+  """
+  Things visitors can see in it, though another line or kit says they are only for the owner.
+  """
+  privateElsewhere: [Item!]!
   createdAt: DateTime!
   updatedAt: DateTime!
 }
@@ -5149,6 +5262,57 @@ type InventoryKitBag {
   What is in it weighs, without the bag.
   """
   sums: [InventoryKitSum!]!
+}
+
+"""
+A file kept by the files service (open it at /ids/<fileId>): a photo of a kit, with the outlines of its bags.
+"""
+type InventoryKitPhoto {
+  fileId: ID!
+  path: String!
+  name: String!
+  mediaType: String
+  size: Int
+  """
+  From the left.
+  """
+  title: String
+  """
+  The photo as it is shown, in pixels: what the outlines are measured in.
+  """
+  width: Int!
+  height: Int!
+  outlines: [InventoryKitOutline!]!
+}
+
+"""
+Where a bag is on a photo.
+"""
+type InventoryKitOutline {
+  """
+  One of the kit's bags, by name.
+  """
+  bag: String!
+  """
+  A closed path as SVG writes one, of absolute points: M376 342C369 342 359 349 354 354Z.
+  """
+  path: String!
+}
+
+"""
+A kit on the owner's site. Visitors get a copy without prices, places, notes and private things, made anew with every change of the kit and its items.
+"""
+type InventoryKitSite {
+  """
+  Such as https://example.org/gear/weekend-by-bike.
+  """
+  url: String!
+  slug: String!
+  publishedAt: DateTime!
+  """
+  False while visitors do not see it: there are only private things in it, or the item it describes is gone.
+  """
+  isShown: Boolean!
 }
 
 """
@@ -7137,6 +7301,14 @@ type Trip {
   Null while only the owner sees it.
   """
   share: TripShare
+  """
+  Null while it is not on the owner's site.
+  """
+  site: SitePage
+  """
+  What its address on the site would be called: the one it has or had, else made from its name and year.
+  """
+  siteSlug: String!
 }
 
 """
@@ -7153,6 +7325,37 @@ type TripShare {
   """
   withNotes: Boolean!
   sharedAt: DateTime!
+}
+
+"""
+Where an adventure is on the owner's site.
+"""
+type SitePage {
+  """
+  Such as https://example.org/adventures/lantern-way-2026.
+  """
+  url: String!
+  slug: String!
+  """
+  With the text about it and the notes of its days or outings.
+  """
+  withNotes: Boolean!
+  publishedAt: DateTime!
+  """
+  Who made the trail. Null on a trip.
+  """
+  source: TrailSource
+}
+
+"""
+Who made a trail. Its page on the site names them and sends visitors there for files and rules.
+"""
+type TrailSource {
+  name: String!
+  """
+  Their website, such as https://lanterns.example.org/.
+  """
+  url: String!
 }
 
 type TripDay {
@@ -7408,6 +7611,7 @@ type Adventure {
   Whether everyone with its address can see it. A trail can't be shared yet.
   """
   isShared: Boolean!
+  isOnSite: Boolean!
 }
 
 type AdventureTrail {
@@ -7471,6 +7675,18 @@ type Trail {
   Activities the owner said are not part of it.
   """
   declined: [TripLeftOut!]!
+  """
+  Null while it is not on the owner's site.
+  """
+  site: SitePage
+  """
+  What its address on the site would be called: the one it has or had, else made from its name and year.
+  """
+  siteSlug: String!
+  """
+  Who made it, as last named for the site. Null when never named.
+  """
+  siteSource: TrailSource
 }
 
 type TrailStage {
@@ -7623,6 +7839,18 @@ type TrailPayload {
   As it is now. Null when there is a user error: then nothing changed.
   """
   trail: Trail
+  userErrors: [UserError!]!
+}
+
+type SitePagePayload {
+  """
+  Null when it is not on the site, or there is a user error: then nothing changed.
+  """
+  site: SitePage
+  """
+  True when activities, explore or photos did not answer: the address, the notes and the source are changed on the site already, what those services say now and photos chosen with this follow by themselves once they answer. Only for one that was on the site; else nothing is put on it, no photos are chosen, and the answer is an error.
+  """
+  isPending: Boolean!
   userErrors: [UserError!]!
 }
 
@@ -10546,6 +10774,50 @@ input InventoryKitInput {
   At most 30, each name once, with at most 300 lines in all.
   """
   groups: [InventoryKitGroupInput!]
+  """
+  One or two. Left out: they stay as they are (BAG_ON_PHOTO: one has the outline of a bag that is not in the kit any more).
+  """
+  photos: [InventoryKitPhotoInput!]
+}
+
+"""
+A photo in the files service, in the folder inventory (`inventory/kits/<kit id>/<name>`).
+"""
+input InventoryKitPhotoInput {
+  fileId: ID!
+  path: String!
+  name: String!
+  mediaType: String
+  size: Int
+  """
+  From the left. At most 100 characters.
+  """
+  title: String
+  """
+  The photo as it is shown, in pixels; or any measure of the same shape that the outlines are drawn in.
+  """
+  width: Int!
+  height: Int!
+  outlines: [InventoryKitOutlineInput!]
+}
+
+input InventoryKitOutlineInput {
+  """
+  One of the kit's bags, by name; each once on a photo.
+  """
+  bag: String!
+  """
+  A closed path of absolute points, with M, C, L and Z only, at most 10000 characters.
+  """
+  path: String!
+}
+
+input ShowKitOnSiteInput {
+  kitId: ID!
+  """
+  Small letters, digits and single hyphens between them, at most 80. Left out: the one it has or had, else one made from its name.
+  """
+  slug: String
 }
 
 input InventoryKitFactInput {
@@ -11219,6 +11491,37 @@ input ShareTripInput {
   The text about the trip and the notes of its days.
   """
   withNotes: Boolean! = true
+}
+
+input ShowOnSiteInput {
+  """
+  Of a trip or a trail.
+  """
+  id: ID!
+  """
+  Small letters, digits and single hyphens between them, at most 80. Left out: the one it has or had, else one made from its name.
+  """
+  slug: String
+  withNotes: Boolean! = true
+  """
+  Who made the trail. Left out: the one it has or had on the site. A trail without one can't be put on; a trip has none, and it is ignored there.
+  """
+  source: TrailSourceInput
+  """
+  The photos the page shows now. Where the photos of a day (an outing) are still the hub's suggestion, these become the chosen ones, as far as they are of that day: as far as the hub still suggests them. Left out: suggestions stay suggestions, and are not on the site.
+  """
+  photos: [ID!]
+}
+
+input TrailSourceInput {
+  """
+  At most 120 characters.
+  """
+  name: String!
+  """
+  An https address, at most 300 characters.
+  """
+  url: String!
 }
 
 input LeaveOutTripActivityInput {

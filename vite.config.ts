@@ -73,5 +73,5 @@ export default defineConfig(({ mode }) => ({
         },
   // Loaded only when a map or the video editor is shown: found then, Vite's server would reload the page in the middle of its use.
   optimizeDeps: { include: ['maplibre-gl', '@tkotosz/wornways-embed'] },
-  test: { include: ['src/**/*.test.{ts,tsx}'], server: { deps: { inline: [/@graphql-tools/] } } },
+  test: { include: ['src/**/*.test.{ts,tsx}', 'packages/*/src/**/*.test.{ts,tsx}'], server: { deps: { inline: [/@graphql-tools/] } } },
 }));

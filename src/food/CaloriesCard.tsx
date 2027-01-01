@@ -1,4 +1,4 @@
-import { shortDay, today } from '../ui/days.ts';
+import { shortDay, today } from '@tkotosz/adventure-kit/words';
 import type { Burned, FoodDay, WaitingDish } from './api.ts';
 import { leftOf, leftText, targetOf } from './balance.ts';
 import { kcalText, missingText } from './words.ts';

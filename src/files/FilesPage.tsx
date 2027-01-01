@@ -1,7 +1,7 @@
+import { count, size, when } from '@tkotosz/adventure-kit/words';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import type { PageProps } from '../shell/Shell.tsx';
 import { PublicLink } from '../shares/PublicLink.tsx';
-import { count, size, when } from '../ui/format.ts';
 import { ErrorNote, PageHead, Sheet } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
 import {

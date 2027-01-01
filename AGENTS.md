@@ -8,14 +8,15 @@ architecture and contract are the source of truth for the API, the login and the
 
 Everything runs in containers (Node from the pinned image; the browser tests in Playwright's).
 
-- `make lint` — TypeScript (strict, no emit), including the mock and the Vite configuration.
-- `make test` — unit tests (Vitest, `src/**/*.test.{ts,tsx}`); among them every widget's query
+- `make lint` — TypeScript (strict, no emit), including the package, the mock and the Vite configuration.
+- `make test` — unit tests (Vitest, `*.test.{ts,tsx}` in `src/` and `packages/*/src/`); among them every widget's query
   run against the schema snapshot (`src/home/catalog.test.tsx`).
+- `make test-kit` — the package `packages/adventure-kit` packed, installed in an empty Vite app, type-checked and built.
 - `make test-browser` — Chromium against the mock API (`tests/browser/`): Home, Edit Home, the
   widgets' links, failing and missing services, Quick add, every page. No platform needed. One file per topic, what they
-  share in `app.mjs`; a new `*.test.mjs` is picked up by itself. `shard=2/5` runs one part, as CI does; `jobs=4` runs four
+  share in `app.mjs`; a new `*.test.mjs` is picked up by itself. What only other apps use of the package has a page here (`kit/`). `shard=2/5` runs one part, as CI does; `jobs=4` runs four
   files at a time, on a computer with idle cores.
-- `make check` — all three.
+- `make check` — all of them.
 - `make mock` — the app on http://localhost:5180 against the mock API, for working on pages.
   Without Docker: `npm ci && npm run mock`.
 - `make schema` — refreshes `schema/admin.graphql`, the snapshot of the composed admin API: `make schema
@@ -30,6 +31,10 @@ checkout on the local hub (there: `make dev service=admin`).
 **A release** is a GitHub release `vX.Y.Z` on `main` (`gh release create v1.2.3 --generate-notes`): it runs the
 checks and publishes `tkotosz/personal-hub-admin:X.Y.Z`, once; the tag is the only version. Its notes say
 when a release needs a new setting, container or event label, which then changes in personal-hub with the version.
+
+**The package has releases of its own**, for the owner's site: a tag `kit-vX.Y.Z`, the version in `packages/adventure-kit/package.json`, runs
+`.github/workflows/kit.yml`, which attaches the packed file to a GitHub release that is not the latest. The app does not use it: it
+takes the package from the folder. A change of what the package exports needs a new version there.
 
 ## The mock API
 
@@ -48,9 +53,10 @@ when a release needs a new setting, container or event label, which then changes
 - `mock/spots.ts`: invented places to visit, some of them routes (long, crossing, rough, one without its line); what is near is measured as the service does. Changes are kept per session, and the session `spots-none` has none.
 - `mock/trips.ts`: an invented trip with a day of every kind (new towns, a new summit, no activity, two activities and one left out, no photos) and an empty one; its days have 120 photos for the picker. Changes are kept per session, and the session `trips-none` has none. A shared one is at `/trip/<address>` for every session, as guests get it (`mock-fail=guest`: it can't be loaded).
 - `mock/trails.ts`: an invented trail with a chapter of every kind, an activity the hub asks about, one that only came by and one that was not part of it, a trail nothing was done of, and a finished one by bike. What is done is measured from the outings, so an answer changes it. Changes are kept per session, and the session `trips-none` has none.
+- `mock/site.ts`: what is on the owner's site but the kits, per session: nothing at first. It refuses as the service trips does; the session `site-none` is a hub without a site, and in `site-waiting` a change of a page waits for other services.
 - `mock/orders.ts`: invented orders, one of every kind, changed per session; the session `orders-none` has none.
-- `mock/kits.ts`: the invented things of the inventory and kits of them (one with bags, variants and a thing that is gone, one that describes a bike, an empty one), changed per session; the session `kits-none` has no kits.
-- `/files/…`, `/ids/…`: uploads accepted, downloads answer a made-up file; an activity's (`mock/wornways.ts`) a made-up track.
+- `mock/kits.ts`: the invented things of the inventory and kits of them (one with bags, variants, a drawn photo with outlines and a thing that is gone, one that describes a bike, an empty one), two things with photos, and what of them is on the owner's site, changed per session; the session `kits-none` has no kits, `site-none` no site.
+- `/files/…`, `/ids/…`: uploads accepted, downloads answer a made-up file, a picture that was uploaded itself; an activity's (`mock/wornways.ts`) a made-up track.
 
 ## Layout
 
@@ -61,9 +67,12 @@ when a release needs a new setting, container or event label, which then changes
   (`layoutStore.ts`); `widgets/<service>.tsx`, one file of widget definitions per service;
   `catalog.ts`, every widget.
 - `src/<service>/`: a service's pages and its API calls (`api.ts`).
-- `src/map/`: the engine of the one map; `src/mapPage/`: the page around it (`/map`), with its views, layers and addresses.
+- `packages/adventure-kit/`: the pages of a trip and a trail, the engine of the one map, and how days, numbers and weather are written: what the owner's
+  site shows, too. Its `README.md` says how it is used.
+- `src/mapPage/`: the page around the one map (`/map`), with its views, layers and addresses.
 - `src/guest/`, `trip.html`: the page guests of a shared trip get, a build of its own for a public address.
-- `src/ui/`: shared parts (rows, tiles, sheets, the track line, the box a map is drawn in) and formatting.
+- `src/site/`: what the owner has on their public site: the switches on a trip, a trail, a kit, an activity and the map, and the photo of a thing.
+- `src/ui/`: shared parts (rows, tiles, sheets, the track line).
 - `public/`, `nginx/`: the manifest, the service worker (Web Push, the share target), security headers.
 
 ## Rules that are easy to break
@@ -78,7 +87,9 @@ when a release needs a new setting, container or event label, which then changes
 - Page addresses are stable (`/reminders`, `/map/visit?place=<id>`, `/activities?activity=<id>`, `/activities?from=YYYY-MM-DD`,
   `/browse?path=…`): notification and search links point at them. One that has to change leads to its new address for good
   (`src/mapPage/moved.ts`).
-- `src/map/` imports nothing from the rest of the app (a test checks it): another site is to use the same map.
+- `packages/adventure-kit/` imports nothing from the app (a test checks it) and has nothing in it that only the owner may see: that comes
+  in as `tools`. It is public: guests of a shared trip and the visitors of the owner's site get it.
+- What `src/guest/` imports is public, styles too: nothing of the owner's may come along (`src/guest/imports.test.ts` lists its files).
 - A page or widget never fails the whole screen: a widget shows "could not load" with Retry,
   a page its own error with Retry.
 - `useEffect` callbacks never return a value: `() => { scrollTo(0, 0); }`, not

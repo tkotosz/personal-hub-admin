@@ -1,4 +1,4 @@
-import { weekday } from '../ui/days.ts';
+import { weekday } from '@tkotosz/adventure-kit/words';
 import { Rows } from '../ui/parts.tsx';
 import type { Meal, MealKind, WaitingDish } from './api.ts';
 import { ateOf } from './draft.ts';

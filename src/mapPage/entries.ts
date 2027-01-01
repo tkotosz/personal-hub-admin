@@ -1,4 +1,4 @@
-import type { View } from '../map/types.ts';
+import type { View } from '@tkotosz/adventure-kit/map';
 import type { Size } from './useSheet.ts';
 
 /** How a page was left: how far its list was scrolled, how high it was, and where the map was for its focus. */

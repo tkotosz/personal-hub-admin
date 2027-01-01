@@ -1,28 +1,10 @@
+import type { StageShown, StampShown } from '@tkotosz/adventure-kit/trail';
+import type { TrailKind } from '@tkotosz/adventure-kit/words';
 import { graphql, type UserError } from '../api.ts';
+import { SITE, type OnSite, type TrailSource } from '../site/api.ts';
 import type { LeftOut, TripPhoto } from '../trips/api.ts';
 
-export type TrailKind = 'ON_FOOT' | 'BY_BIKE';
 export type AdventureState = 'PLANNED' | 'ONGOING' | 'FINISHED';
-
-/** From one point of a stage to another, both in it. */
-export type StagePart = { from: number; to: number };
-
-export type TrailStage = {
-  /** The first one need not be 1. */
-  number: number;
-  name: string;
-  distanceMeters: number;
-  climbMeters: number;
-  isDone: boolean;
-  doneParts: StagePart[];
-  /** Encoded: points the same distance apart, about 100 meters. */
-  route: string;
-  /** At each of these points. */
-  heights: number[];
-};
-
-/** `alongMeters`: from the trail's start. */
-export type TrailStamp = { name: string; latitude: number; longitude: number; stage: number; alongMeters: number; stampedOn: string | null };
 
 /** `stage` is null when it was not taken by the trail, or nobody knows where. */
 export type TrailPhoto = { photo: TripPhoto; stage: number | null; alongMeters: number | null };
@@ -57,7 +39,7 @@ export type Candidate = {
 
 export type Declined = LeftOut & { startedAt: string };
 
-export type Trail = {
+export type Trail = OnSite & {
   id: string;
   name: string;
   kind: TrailKind;
@@ -68,19 +50,20 @@ export type Trail = {
   officialMeters: number | null;
   doneMeters: number;
   cover: { id: string } | null;
-  stages: TrailStage[];
-  stamps: TrailStamp[];
+  stages: StageShown[];
+  stamps: StampShown[];
   outings: TrailOuting[];
   asked: Candidate[];
   declined: Declined[];
+  siteSource: TrailSource | null;
 };
 
-/** What an answer changes: all but the line, which is most of a trail. */
-export type Done = Pick<Trail, 'state' | 'doneMeters' | 'cover' | 'outings' | 'asked' | 'declined'> & {
-  stages: Pick<TrailStage, 'number' | 'isDone' | 'doneParts'>[];
-  stamps: Pick<TrailStamp, 'stampedOn'>[];
+/** What an answer changes: all but the line, which is most of a trail. The year it began is in its address. */
+export type Done = Pick<Trail, 'siteSlug' | 'state' | 'doneMeters' | 'cover' | 'outings' | 'asked' | 'declined'> & {
+  stages: Pick<StageShown, 'number' | 'isDone' | 'doneParts'>[];
+  stamps: Pick<StampShown, 'stampedOn'>[];
 };
-export type TrailHead = Pick<Trail, 'name' | 'text' | 'officialMeters' | 'cover'>;
+export type TrailHead = Pick<Trail, 'siteSlug' | 'name' | 'text' | 'officialMeters' | 'cover'>;
 export type TrailAnswer<T> = { trail: T | null; userErrors: UserError[] };
 
 const PHOTO = 'photo { id takenAt isVideo caption position { latitude longitude } width height thumbnail large { id } } stage alongMeters';
@@ -91,9 +74,9 @@ const OUTINGS = `outings {
 const ANSWERS = `state doneMeters cover { id } ${OUTINGS}
   asked { id sport name day distanceMeters route share stages isLikely }
   declined { id sport name startedAt distanceMeters }`;
-const DONE = `${ANSWERS} stages { number isDone doneParts { from to } } stamps { stampedOn }`;
-const HEAD = 'name text officialMeters cover { id }';
-const TRAIL = `id kind timeZone distanceMeters ${HEAD} ${ANSWERS}
+const DONE = `siteSlug ${ANSWERS} stages { number isDone doneParts { from to } } stamps { stampedOn }`;
+const HEAD = 'siteSlug name text officialMeters cover { id }';
+const TRAIL = `id kind timeZone distanceMeters ${SITE} siteSource { name url } ${HEAD} ${ANSWERS}
   stages { number name distanceMeters climbMeters isDone doneParts { from to } route heights }
   stamps { name latitude longitude stage alongMeters stampedOn }`;
 const ERRORS = 'userErrors { path code message }';
