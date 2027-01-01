@@ -117,7 +117,7 @@ const COAST: Plan = {
     weather: [{ place: 'Copperton', heightMeters: 380, dayAndNight: '18 / 7 °C', coldestNight: '1 °C', dryDays: '19 of 31' }, { place: 'Lantern Island', heightMeters: 5, dayAndNight: '17 / 11 °C', coldestNight: null, dryDays: '22 of 31' }],
     log: [{ day: '2027-04-18', text: 'Day 5 goes over the causeway instead of the second ferry.' }, { day: '2027-03-16', text: 'The room in Marmalade is booked.' }, { day: '2027-01-20', text: 'The first plan.' }],
     ideaIds: ['copper', 'canal'], leftBehind: ['A list of campsites that are closed in May', 'The number of the bike shop in Dovetail'],
-    files: [{ name: 'lantern-coast.gpx', note: 'The whole trip in one line.', file: { id: 'gpx-lantern-coast.gpx' } }, { name: 'Train to Umbrella Row.pdf', note: 'Both [tickets](https://trains.example.com/tickets).', file: { id: 'ticket' } }],
+    files: [{ name: 'The coast, all six days', note: 'The whole trip in one line.', file: { id: 'gpx-lantern-coast.gpx' } }, { name: 'Train to Umbrella Row.pdf', note: 'Both [tickets](https://trains.example.com/tickets).', file: { id: 'ticket' } }],
   },
   days: {
     1: {

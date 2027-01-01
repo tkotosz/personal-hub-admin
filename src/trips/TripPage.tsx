@@ -7,10 +7,12 @@ import { downloadFile } from '../files/api.ts';
 import { loadOriginal } from '../photos/original.ts';
 import { loadVideo } from '../photos/video.ts';
 import type { TripPlan } from '../plans/api.ts';
+import { trailAddress } from '../plans/trip/OnTrail.tsx';
 import { asChosen, routeText } from '../plans/trip/words.ts';
 import type { PageProps } from '../shell/Shell.tsx';
 import { SiteButton, SiteForm } from '../site/SiteForm.tsx';
 import { useSite } from '../site/useSite.ts';
+import type { DoneOuting } from '../trails/api.ts';
 import { Link } from '../ui/Link.tsx';
 import { ErrorNote, Sheet } from '../ui/parts.tsx';
 import { usePictures } from '../ui/pictures.ts';
@@ -27,15 +29,16 @@ import { Removal } from './Removal.tsx';
 import { ShareForm } from './ShareForm.tsx';
 import './trip.css';
 import { TripForm, type TripWords } from './TripForm.tsx';
-import { photosShown, withCaption, withDays } from './words.ts';
+import { isOnTrail, photosShown, withCaption, withDays } from './words.ts';
 
 type Over = { what: 'trip' | 'share' | 'site' } | { what: 'day' | 'photos'; day: TripDay };
 
 /**
  * A trip that is over for its owner (`/trips/<id>`): the page a guest would see, with what the owner writes and chooses. `plan` is what was
- * planned for it, null when nothing was: it stands beside what was done.
+ * planned for it, null when nothing was: it stands beside what was done. `outings`: what of it is part of the plan's trail, which has
+ * the photos and notes of that. `onChanged`: its name or its days are others, which the plan has, too.
  */
-export default function TripPage({ token, id, plan, navigate, onSessionExpired }: PageProps & { id: string; plan: TripPlan | null }) {
+export default function TripPage({ token, id, plan, outings, onChanged, navigate, onSessionExpired }: PageProps & { id: string; plan: TripPlan | null; outings: DoneOuting[]; onChanged: () => void }) {
   const { value: trip, error, reload, keep } = useKept<Trip | null>(`trip ${id}`, () => loadTrip(token, id), onSessionExpired);
   const own = useApi(onSessionExpired);
   const { error: problem, setError, run, succeeded } = own;
@@ -66,6 +69,8 @@ export default function TripPage({ token, id, plan, navigate, onSessionExpired }
     const { route, title } = asChosen(day);
     return { text: (route && routeText(route)) || (title ?? 'see the plan'), to: `${address}/day/${number}` };
   };
+  const trail = plan?.head.trail ?? null;
+  const trailOf = (day: TripDay) => (trail !== null && isOnTrail(day, outings) ? { name: trail.name, to: trailAddress(trail) } : null);
   const pictures = usePictures((fileId) => downloadFile(token, fileId), (photoId, signal) => loadOriginal(token, photoId, signal), (photoId, ...how) => loadVideo(token, photoId, ...how));
   const site = useSite({ token, id, api: own, keep, reload, error });
 
@@ -124,7 +129,9 @@ export default function TripPage({ token, id, plan, navigate, onSessionExpired }
     const isDone =
       Object.keys(changes).length === 0 ||
       (areDaysOthers ? await change(() => changeTrip(token, id, changes), whole) : await change(() => changeTripHead(token, id, changes), (now, head) => ({ ...now, ...head })));
-    if (isDone) closeWhenOpen(from);
+    if (!isDone) return;
+    if (areDaysOthers || changes.name !== undefined) onChanged();
+    closeWhenOpen(from);
   };
   const saveDay = async (day: TripDay, { activities, ...words }: DayChange) => {
     const from = over;
@@ -159,6 +166,7 @@ export default function TripPage({ token, id, plan, navigate, onSessionExpired }
             saving: photos.saving,
             navigate,
             planned: plannedFor,
+            trail: trailOf,
             onEdit: (day) => turnTo({ what: 'day', day }),
             onPick: (day) => turnTo({ what: 'photos', day }),
           }),
@@ -192,7 +200,7 @@ export default function TripPage({ token, id, plan, navigate, onSessionExpired }
       )}
       {over?.what === 'share' && (
         <Sheet title="Share the trip" onClose={close}>
-          <ShareForm name={trip.name} share={trip.share} busy={busy} onShare={(shown) => void share(shown)} onStop={() => void stopSharing()} />
+          <ShareForm name={trip.name} share={trip.share} hasPlan={plan !== null} busy={busy} onShare={(shown) => void share(shown)} onStop={() => void stopSharing()} />
           <ErrorNote message={problem} />
         </Sheet>
       )}

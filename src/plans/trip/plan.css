@@ -12,6 +12,7 @@
 :where(.plan) :is(p, small, h3, li) a:hover, .plan-link:hover { text-decoration-color: currentColor; }
 .plan section { margin-top: 34px; }
 .plan-lead { color: var(--soft); font-size: 16.5px; line-height: 1.48; text-wrap: pretty; }
+.plan .trip-text { margin-top: 10px; }
 .plan-date { margin-top: 8px; color: var(--bright); font-weight: 600; }
 .plan-date + h1 { margin-top: 4px; font-size: 27px; }
 .plan-hint { margin-top: 8px; color: var(--quiet); font-size: 14px; }

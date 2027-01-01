@@ -133,7 +133,7 @@ test('a trail knows what is planned on it, and on which trip an outing was done'
   expect(trail.outings.map(({ day, tripId }) => [day, tripId])).toContainEqual(['2026-03-08', 'owl-rock']);
   expect(trail.outings.filter(({ tripId }) => tripId !== null)).toHaveLength(1);
   expect((await loadTrail('trail', 'goose'))!.planned).toEqual([]);
-  expect((await loadTrailOutings('trail', ['goose', 'gone', 'lantern'])).filter(({ tripId }) => tripId !== null)).toEqual([{ stages: [2, 3], onTrailMeters: expect.any(Number), tripId: 'owl-rock' }]);
+  expect((await loadTrailOutings('trail', ['goose', 'gone', 'lantern'])).filter(({ tripId }) => tripId !== null)).toEqual([{ activity: { id: 'w3' }, stages: [2, 3], onTrailMeters: expect.any(Number), tripId: 'owl-rock' }]);
   expect(await loadTrailOutings('trail', ['gone'])).toEqual([]);
 });
 

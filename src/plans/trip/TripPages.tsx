@@ -9,7 +9,8 @@ import { PlanPage } from './PlanPage.tsx';
 
 /**
  * The address of a trip: its plan before and while it is on, and what was done once it is over. `?view=plan` and `?view=done`
- * show the other one. When what was done is part of a trail, its photos and notes are on the trail's page, and here the plan stays.
+ * show the other one. When something of it is part of a trail, its photos and notes are on the trail's page, and here the plan stays;
+ * what was done is then only what `?view=done` shows.
  * `number`: the day of the plan that is open.
  */
 export default function TripPages({ id, number, ...page }: PageProps & { id: string; number: number | null }) {
@@ -19,9 +20,9 @@ export default function TripPages({ id, number, ...page }: PageProps & { id: str
   const trailId = (plan != null && plan.trip.state !== 'PLANNED' && plan.head.trail?.id) || null;
   const onTrail = useKept<DoneOuting[]>(`outings ${trailId}`, () => loadTrailOutings(token, [trailId!]), onSessionExpired, trailId !== null);
   const outings = trailId === null ? [] : onTrail.value?.filter(({ tripId }) => tripId === id);
-  const view = plan == null ? null : (search.get('view') ?? (plan.trip.state === 'FINISHED' || (plan.trip.state === 'ONGOING' && plan.trip.plan === null) ? 'done' : 'plan'));
-  const isStory = number === null && view === 'done';
-  if (plan == null || (isStory && outings === undefined)) {
+  const view = number === null ? search.get('view') : 'plan';
+  const isDone = plan != null && (plan.trip.state === 'FINISHED' || (plan.trip.state === 'ONGOING' && plan.trip.plan === null));
+  if (plan == null || (view === null && isDone && outings === undefined)) {
     return (
       <main className="trip-none">
         <nav className="trip-bar" aria-label="Trip">
@@ -32,6 +33,8 @@ export default function TripPages({ id, number, ...page }: PageProps & { id: str
       </main>
     );
   }
-  if (isStory && outings?.length === 0) return <TripPage {...page} id={id} plan={plan.trip.plan === null ? null : plan} />;
+  if (view === 'done' || (view === null && isDone && outings?.length === 0)) {
+    return <TripPage {...page} id={id} plan={plan.trip.plan === null ? null : plan} outings={outings ?? []} onChanged={() => void reload()} />;
+  }
   return <PlanPage {...page} plan={plan} number={number} outings={outings ?? []} keep={(change) => keep((now) => now && change(now))} reload={reload} />;
 }
