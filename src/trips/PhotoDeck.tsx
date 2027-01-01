@@ -260,9 +260,11 @@ const TAP = 10;
 /** The small picture, mostly there before its turn, and the photo itself as soon as it is there. Of a video it is a picture, too, with a sign that plays it. */
 function Shot({ photo, small, address, timeZone, onPlay }: { photo: Photo; small: string | null | undefined; address: string | null | undefined; timeZone: string; onPlay: () => void }) {
   const from = useRef({ x: 0, y: 0 });
+  const shown = address ?? small ?? undefined;
   return (
     <figure className="photo-deck-shot">
-      <img src={address ?? small ?? undefined} alt={nameOf(photo, timeZone)} draggable={false} />
+      {/* with a text but no address, browsers draw the sign of a broken picture */}
+      <img src={shown} alt={shown === undefined ? '' : nameOf(photo, timeZone)} draggable={false} />
       {photo.kind === 'VIDEO' && (
         // no button: a swipe may start on it, and the one below does the same
         <span

@@ -6,8 +6,9 @@ import { loadThumbnail } from './api.ts';
 import { loadOriginal } from './original.ts';
 import { loadVideo } from './video.ts';
 
-/** How long a login that ended while the phone slept takes to be renewed, in milliseconds. */
-const RENEWED = 3000;
+/** How long a login that ended while the phone slept may take to be renewed, and how often to look, in milliseconds. */
+const RENEWED = 15_000;
+const LOOK = 250;
 
 /** The pictures of the owner's photos, for everything that draws them on the owner's pages. */
 export function useOwnPictures(token: string) {
@@ -19,7 +20,7 @@ export function useOwnPictures(token: string) {
     } catch (e) {
       if (!(e instanceof SessionExpired)) throw e;
       // else what is scrolled to right after the phone wakes up would stay empty
-      await new Promise((resolve) => setTimeout(resolve, RENEWED));
+      for (let waited = 0; current.current === token && waited < RENEWED; waited += LOOK) await new Promise((resolve) => setTimeout(resolve, LOOK));
       if (current.current === token) throw e;
       return loadThumbnail(current.current, path);
     }

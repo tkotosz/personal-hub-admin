@@ -12,3 +12,24 @@ export function whenNear(element: Element, then: () => void): () => void {
   observer.observe(element);
   return () => observer.disconnect();
 }
+
+/** Calls `then` once, the next time the element comes onto the screen, or as soon as the connection is back. Gives the way to stop waiting. */
+export function whenAgain(element: Element, then: () => void): () => void {
+  let isFirst = true;
+  const observer = new IntersectionObserver((entries) => {
+    // the first answer only tells where it is now
+    if (!isFirst && entries.some((e) => e.isIntersecting)) again();
+    isFirst = false;
+  });
+  const stop = () => {
+    observer.disconnect();
+    removeEventListener('online', again);
+  };
+  const again = () => {
+    stop();
+    then();
+  };
+  observer.observe(element);
+  addEventListener('online', again);
+  return stop;
+}

@@ -34,8 +34,8 @@ test('sorting the photos of a day: swiped and with the keys, taken back, and rem
   // 120 without the chosen one
   await picker(page, 3).getByRole('button', { name: 'Sort the rest (119)' }).click();
   await says(page, '1 of 119 · 1 chosen');
-  assert.equal(await top(page).getAttribute('alt'), 'Photo at 08:00');
   await isLoaded(page);
+  assert.equal(await top(page).getAttribute('alt'), 'Photo at 08:00');
   await swipe(page, [160, 10]);
   await says(page, '2 of 119 · 2 chosen');
   await says(page, 'Added');
@@ -148,8 +148,8 @@ test('the photos themselves: in the deck and the viewer, a large picture of one 
     await page.keyboard.press('ArrowLeft');
     await says(page, `${i} of 119`);
   }
-  assert.equal(await top(page).getAttribute('alt'), 'Photo at 09:00');
   await isLoaded(page);
+  assert.equal(await top(page).getAttribute('alt'), 'Photo at 09:00');
   // asked for before its turn, and the next ones did not wait for it
   assert.deepEqual(sent.filter((s) => s.name === 'MakeLargePicture').map((s) => s.variables.id), ['2026-05-03-10']);
   await page.keyboard.press('ArrowLeft');

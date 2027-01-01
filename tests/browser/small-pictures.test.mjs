@@ -119,3 +119,73 @@ test('the deck and the viewer have the small pictures of the next photos ready',
   await day(page, 1).getByRole('button', { name: 'The kettle at the crossroads' }).click();
   await until(async () => (await drawn(page.locator('.trip-slide img'))) === 6, 'all of the day, as they are so near');
 });
+
+test('small pictures missed without a connection come once it is back', async (t) => {
+  const page = await openApp(t, { path: '/trips/kettle' });
+  const picks = await openPicker(page, 3, '1 of 120 photos shown');
+  const images = picks.locator('img');
+  await until(async () => (await drawn(images)) > 8, 'those on the screen are drawn');
+  await page.route(SMALL, (route) => route.abort('connectionaborted'));
+  for (const pick of await picks.locator('button').all()) await pick.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(500);
+  assert.ok((await drawn(images)) < 119, 'some are missing');
+  await page.unroute(SMALL);
+  await page.evaluate(() => dispatchEvent(new Event('online')));
+  await until(async () => (await drawn(images)) === 119, 'all are drawn but the one without a picture');
+});
+
+test('small pictures the service could not give come when they are scrolled to again', async (t) => {
+  const page = await openApp(t);
+  await page.route(SMALL, (route) => route.fulfill({ status: 502 }));
+  await page.goto(page.url().replace(/\/$/, '/photos'));
+  const photos = page.locator('.photos a');
+  await photos.first().getByText('IMG_1000.jpg').waitFor();
+  const place = await photos.first().boundingBox();
+  await page.unroute(SMALL);
+  await photos.last().scrollIntoViewIfNeeded();
+  await until(async () => (await drawn(photos.last().locator('img'))) === 1, 'the last is drawn');
+  await photos.first().scrollIntoViewIfNeeded();
+  await until(async () => (await drawn(photos.first().locator('img'))) === 1, 'the first is drawn');
+  assert.equal(await photos.first().textContent(), '', 'without its name');
+  const { width, height } = await photos.first().boundingBox();
+  assert.deepEqual([width, height], [place.width, place.height]);
+});
+
+test('small pictures wait for a login that takes a while to be renewed', async (t) => {
+  const page = await openApp(t);
+  await page.route(SMALL, (route) => (route.request().headers().authorization === 'Bearer renewed' ? route.fallback() : route.fulfill({ status: 401 })));
+  await page.goto(page.url().replace(/\/$/, '/trips/kettle'));
+  // not the large one of the day, which comes from elsewhere
+  const shot = day(page, 1).locator('.trip-shot:not(:first-child) img').first();
+  await shot.waitFor({ state: 'attached' });
+  await page.waitForTimeout(4500);
+  // another tab has renewed it
+  const other = await page.context().newPage();
+  await other.goto(new URL('/config.json', page.url()).href);
+  await other.evaluate(() => {
+    const key = Object.keys(localStorage).find((one) => one.startsWith('oidc.user:'));
+    localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)), access_token: 'renewed' }));
+  });
+  await until(async () => (await drawn(shot)) === 1, 'it is drawn');
+});
+
+test('a photo that is not there yet has no text in its place, which would be drawn as a broken picture', async (t) => {
+  const page = await openApp(t);
+  // none comes until the end
+  let come;
+  const held = new Promise((resolve) => (come = resolve));
+  await page.route(SMALL, (route) => held.then(() => route.fallback()));
+  await page.route(/\/ids\/trip-picture-\d+$/, () => {});
+  await page.goto(page.url().replace(/\/$/, '/trips/kettle'));
+  await day(page, 1).getByRole('button', { name: 'The kettle at the crossroads' }).click();
+  const slide = page.locator('.trip-slide[aria-hidden=false] img');
+  assert.deepEqual([await slide.getAttribute('src'), await slide.getAttribute('alt')], [null, '']);
+  await page.getByRole('button', { name: 'Close' }).click();
+  await openPicker(page, 3, '1 of 120 photos shown');
+  await page.getByRole('button', { name: 'Sort the rest (119)' }).click();
+  const card = page.locator('.photo-deck .swipe-card img');
+  assert.deepEqual([await card.getAttribute('src'), await card.getAttribute('alt')], [null, '']);
+  come();
+  await until(async () => (await drawn(card)) === 1, 'it is drawn');
+  assert.equal(await card.getAttribute('alt'), 'Photo at 08:00');
+});

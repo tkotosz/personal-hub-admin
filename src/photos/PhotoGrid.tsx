@@ -6,7 +6,7 @@ import { videoLength } from '../videos/api.ts';
 import { listPhotos, type Photo, type PhotoPage } from './api.ts';
 import { useOwnPictures } from './useOwnPictures.ts';
 
-/** Thumbnails side by side; a tap opens the photo in Google Photos. */
+/** Thumbnails side by side, the name of the file where there is none or it can't be loaded; a tap opens the photo in Google Photos. */
 export function PhotoGrid({ photos, token }: { photos: Photo[]; token: string }) {
   const pictures = useOwnPictures(token);
   return (
@@ -14,9 +14,10 @@ export function PhotoGrid({ photos, token }: { photos: Photo[]; token: string })
       <div className="photos">
         {photos.map((p) => {
           const label = `${p.description ?? p.fileName}, ${new Date(p.takenAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}`;
+          const name = <span className="muted">{p.fileName}</span>;
           return (
             <a key={p.id} href={p.link} target="_blank" rel="noreferrer" title={label} aria-label={label}>
-              <SmallPicture photo={p} />
+              {p.thumbnailPath === null ? name : <Picture photo={p} alt="" instead={name} />}
               {p.kind === 'VIDEO' && <span className="length">▶{p.durationSeconds === null ? '' : ` ${videoLength(p.durationSeconds)}`}</span>}
             </a>
           );
@@ -24,12 +25,6 @@ export function PhotoGrid({ photos, token }: { photos: Photo[]; token: string })
       </div>
     </PicturesFrom>
   );
-}
-
-/** The name of the file where there is no picture, or it can't be loaded. */
-function SmallPicture({ photo }: { photo: Photo }) {
-  const [hasFailed, setHasFailed] = useState(false);
-  return photo.thumbnailPath === null || hasFailed ? <span className="muted">{photo.fileName}</span> : <Picture photo={photo} alt="" onFail={() => setHasFailed(true)} />;
 }
 
 const FIRST = 24;

@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { PhotoOnMap } from '../map/types.ts';
-import { whenNear } from './near.ts';
+import { whenAgain, whenNear } from './near.ts';
 import type { LoadVideo } from './Video.tsx';
 
 /** A photo as the views draw it. */
@@ -57,24 +57,28 @@ const idOf = (photo: object): unknown => ('id' in photo ? photo.id : undefined);
 /**
  * A photo: the small picture at once and, when `isLarge`, the large one in its place as soon as it is there, asked for when it
  * comes near the screen. With `isWhole` the whole photo follows, where the app has it. A small one that has to be loaded is asked for
- * near the screen, too, or at once when `isNext`: it is about to be looked at. `onFail` is told when it can't be had.
+ * near the screen, too, or at once when `isNext`: it is about to be looked at. One that can't be had is
+ * asked for again when it comes onto the screen the next time, or when the connection is back; until then `instead` is beside the empty image.
  */
-export function Picture({ photo, alt, isLarge = false, isWhole = false, isNext = false, onFail }: { photo: object; alt: string; isLarge?: boolean; isWhole?: boolean; isNext?: boolean; onFail?: () => void }) {
+export function Picture({ photo, alt, isLarge = false, isWhole = false, isNext = false, instead }: { photo: object; alt: string; isLarge?: boolean; isWhole?: boolean; isNext?: boolean; instead?: ReactNode }) {
   const pictures = useGiven();
   const box = useRef<HTMLImageElement>(null);
   const small = pictures.small(photo);
-  const [loadedSmall, setLoadedSmall] = useState<{ of: string; address: string } | null>(null);
-  const failed = useRef(onFail);
-  failed.current = onFail;
+  /** Without an address it could not be loaded. */
+  const [loadedSmall, setLoadedSmall] = useState<{ of: string; address: string | undefined } | null>(null);
   useEffect(() => {
     if (small === undefined || pictures.loadSmall === undefined) return;
     let isGone = false;
     const load = () =>
       void pictures.loadSmall!(small).then(
         (address) => !isGone && setLoadedSmall({ of: small, address }),
-        () => !isGone && failed.current?.(),
+        () => {
+          if (isGone) return;
+          setLoadedSmall({ of: small, address: undefined });
+          stop = whenAgain(box.current!, load);
+        },
       );
-    const stop = isNext ? load() : whenNear(box.current!, load);
+    let stop = isNext ? load() : whenNear(box.current!, load);
     return () => {
       isGone = true;
       stop?.();
@@ -119,9 +123,16 @@ export function Picture({ photo, alt, isLarge = false, isWhole = false, isNext =
       setWhole(null);
     };
   }, [id, isWhole, pictures]);
-  const smallThere = pictures.loadSmall === undefined ? small : loadedSmall?.of === small ? loadedSmall?.address : undefined;
+  const ofSmall = loadedSmall?.of === small ? loadedSmall : null;
+  const smallThere = pictures.loadSmall === undefined ? small : ofSmall?.address;
   const address = whole !== null ? whole : isLarge && large !== null && large.id === idOf(photo) && large.small === small ? large.address : smallThere;
-  return <img ref={box} src={address} alt={alt} decoding="async" />;
+  return (
+    <>
+      {/* with a text but no address, browsers draw the sign of a broken picture */}
+      <img ref={box} src={address} alt={address === undefined ? '' : alt} decoding="async" />
+      {address === undefined && ofSmall !== null && instead}
+    </>
+  );
 }
 
 /** The address once its picture is there: put into the page before, it would take the small one's place even if it can't be loaded. */

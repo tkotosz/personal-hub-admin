@@ -425,7 +425,8 @@ folder (npm workspaces), the site as a packed file of a release.
   address it can draw (`Pictures.loadSmall`). An address never gets another picture and the service lets the browser keep it for a year, so
   the app and its service worker keep none beyond the open page. Everything that shows small ones takes them from `useOwnPictures`
   (`src/photos/useOwnPictures.ts`): the trips and trails with their maps, the picker, the photos' page, the cards, Explore. The viewer and the deck load those of
-  the next photos ahead. Where one can't be loaded it is as if there were none. Only guests have theirs in the copy they get, in Base64.
+  the next photos ahead. Where one can't be loaded it is as if there were none. It is asked for again when it comes onto the screen the next time
+  or the connection is back (`whenAgain`), a pin when the map is zoomed. Only guests have theirs in the copy they get, in Base64.
 - **Videos** play in the viewer and in the deck (the package's `Video`) after a tap, never before. What plays is the clip the service photos makes
   of each. The owner's (`src/photos/video.ts`): the clip, else the file itself when this browser plays it (`canPlayType`, then a real try) and it has
   at most 100 MB, else the page waits for the clip while someone looks. One without a clip has it asked for at once in any case, as guests and
