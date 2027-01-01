@@ -20,6 +20,7 @@ test('open, not yet and not any more', () => {
 test('days: lists, ranges over the weekend, days off', () => {
   expect([text('We-Mo 07:00-13:00', MONDAY, at(9)), text('We-Mo 07:00-13:00', 1, at(9))]).toEqual(['open until 13:00', 'closed that day']);
   expect([text('Mo,We 09:00-17:00', WEDNESDAY, at(9)), text('Mo,We 09:00-17:00', 1, at(9))]).toEqual(['open until 17:00', 'closed that day']);
+  expect([text('Mo - Fr 08:00 - 18:00', WEDNESDAY, at(9)), text('Mo-Fr 08:00-18:00; We - Fr off', 3, at(9))]).toEqual(['open until 18:00', 'closed that day']);
   expect(text('07:00-20:00; We off', WEDNESDAY, at(9))).toBe('closed that day');
   expect(text('Mo-Su 07:00-20:00; Su 08:00-12:00', SUNDAY, at(13))).toBe('closed since 12:00');
 });

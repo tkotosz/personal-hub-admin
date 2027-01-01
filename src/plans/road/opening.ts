@@ -8,7 +8,7 @@ function spansOn(opening: string, weekday: number, isHoliday: boolean): [number,
   let spans: [number, number][] = [];
   /** What is said of public holidays counts more than the weekday, wherever it stands. */
   let onHolidays: [number, number][] | null = null;
-  for (const rule of opening.split(';').map((part) => part.trim()).filter((part) => part !== '')) {
+  for (const rule of opening.replace(/\s*-\s*/g, '-').split(';').map((part) => part.trim()).filter((part) => part !== '')) {
     const [, days, hours] = RULE.exec(rule)!;
     const ranges = days.split(/[,\s]+/).filter((range) => range !== '');
     const times = [...hours.matchAll(/(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})/g)].map(([, a, b, c, d]): [number, number] => [Number(a) * 60 + Number(b), Number(c) * 60 + Number(d)]);

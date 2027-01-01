@@ -32,8 +32,8 @@ test('a phone number is called when nothing but digits is left of it', () => {
 
 test('pairs with hyphens are one number, an area before a slash too', () => {
   const called = (phone: string) => callable(phone).map(({ address }) => address.slice(4));
-  expect(['06-30-123-45-67', '+33-3-88-12-34-56', '01-99-00-12-34', '06 30/123-4567', '76/521-012', '06 (30) 123 4567', '+385 98 11 22 333', '+39 0471 112233'].map(called)).toEqual([
-    ['06301234567'], ['+33388123456'], ['0199001234'], ['06301234567'], ['76521012'], ['06301234567'], ['+385981122333'], ['+390471112233'],
+  expect(['06-30-123-45-67', '+33-3-88-12-34-56', '01-99-00-12-34', '06 30/123-4567', '06 (30) 123 4567', '+385 98 11 22 333', '+39 0471 112233'].map(called)).toEqual([
+    ['06301234567'], ['+33388123456'], ['0199001234'], ['06301234567'], ['06301234567'], ['+385981122333'], ['+390471112233'],
   ]);
 });
 
@@ -46,6 +46,21 @@ test('two numbers in one are both there when each is a whole one, else none is',
   for (const phone of ['+36 1 234 567/568', '+36 30 123 4567 / 765 4321', '06 1 234 5678/79', '01-99-00-12-34-36', '+33-1-99-00-12-34-35', '+36 1 234 5678-680', '+36 1 234 5678-5680']) expect(called(phone), phone).toEqual([]);
   // one address calls one number
   expect(telAddress('112/911')).toBeNull();
+});
+
+test('a 0 in brackets is left out only where it is known to be', () => {
+  for (const phone of ['+39 (0)471 123456', '+39(0)471123456', '+39 (0471) 123456']) expect(telAddress(phone), phone).toBe('tel:+390471123456');
+  for (const phone of ['0044 (0)20 7946 0958', '+36 (06) 30 123 4567', '+36 (06) 1 234 5678', '+49 (0151) 2345 2015']) expect(telAddress(phone), phone).toBeNull();
+});
+
+test('a number without its area or country is not called, and no half of one', () => {
+  for (const phone of ['76/521-012', '30/123-4567', '123 4567', '521-012', '971/123-456', '971/12 34 56', '471/123456']) expect(callable(phone), phone).toEqual([]);
+  expect(['112', '1818', '116 117'].map(telAddress)).toEqual(['tel:112', 'tel:1818', 'tel:116117']);
+});
+
+test('the end of a range is not dialed', () => {
+  for (const phone of ['051 123 456-457', '051 123-456-457', '+36-74-12-34-56-58', '+385 51 123 456-457']) expect(callable(phone), phone).toEqual([]);
+  expect(['051 123-456', '051/123-456', '0151 2345-2015'].map(telAddress)).toEqual(['tel:051123456', 'tel:051123456', 'tel:015123452015']);
 });
 
 test('nothing behind a number is part of it', () => {

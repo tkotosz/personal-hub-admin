@@ -35,6 +35,19 @@ const CASES: [name: string, day: PlanDay, cases: Case[]][] = [
   ['the place after the train', ride(40, [train(at(6), at(8)), time(at(10, 25), 'Umbrella Row')]), [[at(10), 'km 0'], [at(11, 25), 'km 21']]],
   ['leaving after the train, with coffee before it', ride(40, [train(at(6), at(8)), time(at(8, 30), 'Coffee'), time(at(9), 'Start at the station'), time(at(12), 'Lunch')]), [[at(9), 'km 0'], [at(10), 'km 21']]],
   ['the car before the walk', ride(40, [time(at(5), 'Leave home by car'), time(at(8), 'Lower Whistle, both cars'), atKm(at(9), 20, 'Mill')]), [[at(7), 'km 0'], [at(8, 30), 'km 10']]],
+  ['a day by train, and the ride to the campsite in the evening', ride(25, [time(at(8), 'Leave home'), train(at(9, 40), at(17, 30)), time(at(19, 15), 'Reach the campsite')], {}, true), [[at(9), 'km 0'], [at(12), 'km 0'], [at(17, 30), 'km 0'], [at(18, 30), 'km 14'], [at(19, 15), 'there']]],
+  ['with little time left after the train', ride(12, [time(at(8), 'Leave home'), train(at(10), at(20, 30)), time(at(21, 30), 'Reach the campsite')], {}, true), [[at(12), 'km 0'], [at(21), 'km 6']]],
+  ['the way to the train is a short one', ride(15, [time(at(8), 'Leave the hotel'), train(at(9, 40), at(19, 10), 'Train', { wayMinutes: 20, leaveFrom: 0 }), time(at(20, 30), 'Campsite at the Lock')], { kind: 'TRAVEL' }, true), [[at(9), 'km 0'], [at(12), 'km 0'], [at(19, 50), 'km 8']]],
+  ['nobody rides all of it after the boat', ride(40, [time(at(8), 'Leave'), train(at(12), at(13), 'Boat'), time(at(13, 30), 'At the campsite')], {}, true), [[at(9), 'km 7'], [at(12, 10), 'km 30'], [at(13, 30), 'there']]],
+  ['a train after the last kilometer is not the end when the plan has an arrival', ride(60, [time(at(8), 'Leave the campsite'), atKm(at(10, 30), 25, 'Mill'), train(at(13), at(13, 40)), time(at(17), 'Reach the campsite')], {}, true), [[at(12), 'km 33'], [at(14), 'km 44'], [at(17), 'there']]],
+  ['nor is a ferry', ride(60, [time(at(8), 'Leave the campsite'), atKm(at(10, 30), 25, 'Mill'), train(at(13), at(13, 40), 'Ferry'), time(at(17), 'At the Goose Inn')], {}, true), [[at(14), 'km 44'], [at(17), 'there']]],
+  ['nor one in the middle of the day', ride(60, [time(at(8), 'Leave the campsite'), train(at(12), at(13)), time(at(16), 'Reach the campsite')], {}, true), [[at(10), 'km 15'], [at(14), 'km 45'], [at(16), 'there']]],
+  ['one that goes from the last town is', ride(60, [time(at(8), 'Leave the campsite'), train(at(12), at(13), 'Train Copperton – Tin Bridge'), time(at(16), 'At the hotel')], { route: route(60, { towns: towns([0, 'Lower Whistle'], [60, 'Copperton']) }) }, true), [[at(10), 'km 30'], [at(12, 1), 'there']]],
+  ['leaving hours before a midday train is the ride', ride(50, [time(at(8), 'Leave the campsite'), train(at(11), at(14))]), [[at(9), 'km 17'], [at(10, 30), 'km 42'], [at(14, 30), 'there']]],
+  ['a shorter one, too', ride(30, [time(at(7, 30), 'Leave the campsite'), train(at(10, 15), at(13, 40))]), [[at(9), 'km 16'], [at(13, 50), 'there']]],
+  ['but not when one leaves the station after it', ride(50, [time(at(8), 'Leave the hotel'), train(at(11), at(14)), time(at(14, 20), 'Leave the station')]), [[at(10), 'km 0'], [at(14, 20), 'km 0'], [at(16), 'km 34']]],
+  ['nor when one leaves the station long after the ride', ride(50, [time(at(8), 'Leave the campsite'), train(at(17), at(18)), time(at(18, 10), 'Leave for the concert')]), [[at(12, 30), 'km 25'], [at(17, 1), 'there']]],
+  ['a short way to an evening train is not the day', ride(40, [time(at(8), 'Leave the campsite'), train(at(17), at(18), 'Train', { wayMinutes: 20 })]), [[at(12, 30), 'km 20'], [at(17, 1), 'there']]],
   ['the towns say which way a train goes', ride(60, [time(at(8), 'Leave the campsite'), train(at(12), at(14), 'Train Copperton – Tin Bridge')], { route: route(60, { towns: towns([0, 'Lower Whistle'], [60, 'Copperton']) }) }), [[at(10), 'km 30'], [at(12, 1), 'there']]],
   ['or that it arrives at the start', ride(20, [time(at(8), 'Leave the hotel'), train(at(14), at(17), 'Train Tin Bridge – Lower Whistle')], { route: route(20, { towns: towns([0, 'Lower Whistle'], [20, 'Copperton']) }) }), [[at(13), 'km 0'], [at(17, 30), 'km 10']]],
   ['only an evening train: at 8:30, or when one leaves', ride(50, [train(at(17), at(20))]), [[at(8, 30), 'km 0'], [at(12, 45), 'km 25'], [at(17, 1), 'there']]],
@@ -44,6 +57,9 @@ const CASES: [name: string, day: PlanDay, cases: Case[]][] = [
   ['a place, and the way to the port in the afternoon', ride(24, [time(at(10, 20), 'The old harbor'), time(at(14), 'Leave for the port'), train(at(18), 1440 + at(8), 'Ferry', { beThereBy: at(17), wayMinutes: 80, leaveFrom: 1 })], { kind: 'TRAVEL' }), [[at(14), 'km 0'], [at(17), 'there']]],
   ['the way of the day is the one to the train', ride(10, [time(at(9), 'Leave the campsite'), train(at(10, 10), at(14), 'Train', { wayMinutes: 40, beThereBy: at(10) })], { kind: 'TRAVEL' }), [[at(9, 30), 'km 5'], [at(10), 'there']]],
   ['no time to leave: back from the first kilometer', ride(40, [atKm(at(12), 20, 'Over the top', { kind: 'AIM' })]), [[at(11), 'km 0'], [at(12), 'km 20'], [at(12, 30), 'km 30'], [at(13), 'perhaps there, from km 20']]],
+  ['or at 8:30 when that one is far', ride(80, [atKm(at(14), 44, 'Mill')]), [[at(8, 30), 'km 0'], [at(11, 15), 'km 22'], [at(14), 'km 44']]],
+  ['or earlier, to be there in time', ride(40, [atKm(at(9), 20, 'Mill')]), [[at(8), 'km 0'], [at(8, 30), 'km 9'], [at(9), 'km 20']]],
+  ['the ride does not begin when a road opens', ride(70, [time(at(11, 20), 'The road to the island opens'), atKm(at(17), 40, 'Leave the mill'), atKm(at(19), 68, 'Across')]), [[at(8, 30), 'km 0'], [at(12), 'km 16'], [at(17), 'km 40']]],
 
   // between two known places, and after the last one
   ['a stop on the way is not the start', ride(60, [time(at(8), 'Leave'), time(at(9, 30), 'Coffee'), atKm(at(11), 45, 'Mill')]), [[at(9, 30), 'km 23'], [at(11), 'km 45']]],
@@ -57,8 +73,11 @@ const CASES: [name: string, day: PlanDay, cases: Case[]][] = [
   ['something fixed in the morning is not behind the way', ride(40, [time(at(8), 'Leave'), fixed(at(10), 'Tour of the tower')]), [[at(9), 'km 21'], [at(11), 'perhaps there, from km 0']]],
   ['from the last kilometer on, the last time of all is the arrival', ride(60, [atKm(at(16), 30, 'Leave the mill'), fixed(at(18), 'Across to the island', { alongMeters: 56_000 })], {}, true), [[at(18), 'km 56'], [at(18, 20), 'there']]],
   ['a boat on the way has the kilometer of its town', ride(50, [time(at(8), 'Leave'), fixed(at(9), 'Ferry Quince – Lower Whistle'), time(at(9, 20), 'Land'), atKm(at(11), 20, 'Mill'), time(at(13), 'Leave the mill'), fixed(at(15), 'Ferry to the island'), time(at(17), 'Reach the campsite')], { route: route(50, { towns: towns([0, 'Quince'], [10, 'Ferry'], [20, 'Mill'], [40, 'Ferry'], [50, 'The Dunes']) }) }, true), [[at(8, 30), 'km 5'], [at(9), 'km 10'], [at(15), 'km 40'], [at(16), 'km 45'], [at(17), 'there']]],
+  ['a boat is not at the town it goes to', ride(50, [time(at(8), 'Leave the campsite'), fixed(at(10), 'Ferry to Copperton'), time(at(10, 30), 'Land on the island'), time(at(15), 'Reach the campsite')], { route: route(50, { towns: towns([0, 'Quince'], [20, 'Tin Bridge'], [50, 'Copperton']) }) }, true), [[at(9), 'km 7'], [at(10, 10), 'km 15'], [at(11), 'km 21'], [at(15), 'there']]],
+  ['not when nothing else says where one is, either', ride(50, [time(at(8), 'Leave the campsite'), fixed(at(10), 'Ferry to Copperton')], { route: route(50, { towns: towns([0, 'Quince'], [50, 'Copperton']) }) }), [[at(10, 5), 'km 43'], [at(12), 'perhaps there, from km 0']]],
   ['landing at the last town is not the arrival when the plan has one', ride(50, [time(at(9), 'Leave'), fixed(at(15), 'Ferry', { alongMeters: 30_000 }), time(at(16, 30), 'Land on Owl Island'), time(at(17), 'Reach the campsite')], { route: route(50, { towns: towns([0, 'Quince'], [49, 'Owl Island']) }) }, true), [[at(16, 30), 'km 45'], [at(17), 'there']]],
   ['in the town one left for', ride(30, [time(at(10), 'Leave for Copperton'), time(at(12), 'Museums of Copperton'), train(at(20), 1440 + at(8), 'Night train')], { kind: 'TRAVEL' }), [[at(11), 'km 15'], [at(12), 'there']]],
+  ['but not when the way goes on from it', ride(60, [time(at(8), 'Leave for Copperton'), time(at(11), 'Museum of Copperton')], { route: route(60, { towns: towns([0, 'Quince'], [25, 'Copperton'], [60, 'Owl Rock']) }) }), [[at(10), 'km 41'], [at(11, 10), 'perhaps there, from km 0']]],
   ['but not for a word that is no town', ride(30, [time(at(10), 'Leave for the port'), time(at(12), 'Past the mill'), train(at(20), 1440 + at(8), 'Night train')], { kind: 'TRAVEL' }), [[at(14), 'km 12']]],
   ['a boat of which only the time is known is not the end', ride(60, [time(at(8), 'Leave'), fixed(at(13), 'Ferry')]), [[at(13, 30), 'perhaps there, from km 0']]],
   ['one waits for a boat, and is on it until it arrives', ride(30, [train(at(6), at(9)), train(at(11), at(12), 'Boat', { alongMeters: 20_000 }), atKm(at(13), 30, 'At the campsite')]), [[at(8), 'km 0'], [at(11, 30), 'km 20'], [at(12, 30), 'km 25'], [at(13), 'there']]],
@@ -135,6 +154,25 @@ describe('what the card says of it', () => {
     expect(card(planned, at(17, 10), { km: 20, kmAt: at(14) }).label).toBe('On the way');
     const unmarked = ride(50, [time(at(8), 'Leave'), train(at(17), at(20))]);
     expect(card(unmarked, at(17, 10), { km: 20, kmAt: at(16, 50) })).toMatchObject({ label: 'To go', big: '23 km' });
+  });
+});
+
+describe('late for a train one still makes', () => {
+  const planned = ride(50, [time(at(8), 'Leave'), atKm(at(16, 50), 50, 'At the station'), train(at(17, 10), at(20), 'Train', { beThereBy: at(17), wayMinutes: 145, leaveFrom: 0 })]);
+  const late = { late: 60, lateAt: at(8, 30) };
+  it('what comes before it is not later than the train', () => {
+    expect(card(planned, at(17, 20), late)).toMatchObject({ label: 'On the way', big: '20:00' });
+    expect(where(planned, at(17, 20), late)).toBe('there');
+    expect(moved(roadDays([planned], {})[0], late, at(9), null).times.map((one) => one.at)).toEqual([at(9), at(17, 10), at(17, 10)]);
+  });
+  it('not in its first minutes either', () => {
+    const plain = ride(50, [time(at(8), 'Leave'), time(at(16, 50), 'At the station'), train(at(17, 10), at(20))]);
+    expect(card(plain, at(17, 12), late)).toMatchObject({ label: 'On the way', big: '20:00' });
+  });
+  it('nor when that is told on the train', () => expect(card(planned, at(17, 20), { late: 60, lateAt: at(17, 15) })).toMatchObject({ label: 'On the way', big: '20:00' }));
+  it('and it is not called late when it stays as planned', () => {
+    const tight = ride(50, [time(at(8), 'Leave'), atKm(at(17, 10), 50, 'At the station'), train(at(17, 10), at(20), 'Train', { beThereBy: at(17), wayMinutes: 145, leaveFrom: 0 })]);
+    expect(moved(roadDays([tight], {})[0], late, at(9), null).times.map((one) => [one.at, one.isLate])).toEqual([[at(9), true], [at(17, 10), false], [at(17, 10), false]]);
   });
 });
 

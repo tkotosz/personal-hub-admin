@@ -38,15 +38,16 @@ export function sourceText({ source, doubt }: { source: string | null; doubt: st
 /** `address` is null for one that can't be called, only read. */
 export type PhoneNumber = { name: string; phone: string; address: string | null };
 
-/** More digits of a number, but not those of a time: 8:00, 8h, 9–17. */
-const MORE = String.raw`(?:[ /-]?\d+(?![\d\p{L}]|[:.–]\d))+`;
+/** All that stands together with the first digits of a number, readable or not: 34–35, 34x5, 1.99.00, and the hours behind it. */
+const MORE = String.raw`(?:[ /.:–-]?\d[\d\p{L}]*)*`;
 /** In a note: a link that calls, a number with its country, or one without it that follows another number. */
-const IN_NOTE = new RegExp(String.raw`\[([^[\]]+)\]\(tel:([^)\s]*)\)|\+\d{1,4}(?:[ -]?\(\d{1,4}\))?${MORE}|(?<=\d ?(?:/|,|or|and) )0\d${MORE}`, 'gu');
-/** Hours, a year, a date or a count behind a number that is a whole one without it. */
-const BEHIND = / (\d|24\/7|(?:1?\d|2[0-4])-(?:1?\d|2[0-4])|(?:19|20)\d\d(?:-\d\d-\d\d)?)$/;
-function alone(number: string): string {
-  const before = number.replace(BEHIND, '');
-  return before.replace(/\D/g, '').length >= 9 ? before : number;
+const IN_NOTE = new RegExp(String.raw`\[([^[\]]+)\]\(tel:([^)\s]*)\)|(?:\(\+[\d ]{2,8}\)|\+\d+(?:[ -]?\(\d{1,4}\))?)${MORE}|(?<=\d ?(?:/|,|or|and) )0\d(?![:.h])${MORE}`, 'gu');
+/** Hours, a date or a count behind a number: a single digit alone is not part of one. */
+const BEHIND = / (?:24\/7|(?:1?\d|2[0-4])[:.h].*|\d(?:[–-](?:1?\d|2[0-4]))?|(?:19|20)\d\d-\d\d-\d\d)$/;
+/** The number in what was found, or all of it when none can be called. Null for what is too short for one. */
+function alone(found: string): string | null {
+  const before = found.replace(BEHIND, '');
+  return callable(before).length > 0 ? before : found.replace(/\D/g, '').length < 8 ? null : found;
 }
 
 /** Whose number it is, by what stands before it on its line: all of it, or up to the first colon. Null when that is no name. */

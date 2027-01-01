@@ -78,7 +78,8 @@ export type Moved = {
 /**
  * The times moved by how late it is. One that does not wait never moves. When to leave for it at the latest is when one has to be
  * there minus the way: until then it takes up the delay, after that it is missed. Without a known way nothing is claimed.
- * Waiting for a road to open takes up the delay too. What passed before the delay was told stays as it was.
+ * Waiting for a road to open takes up the delay too. Nothing before one that is still made is later than it.
+ * What passed before the delay was told stays as it was.
  */
 export function moved(day: RoadDay, choice: DayChoice, minute: number, position: Position | null): Moved {
   const since = choice.lateAt ?? Number.NEGATIVE_INFINITY;
@@ -126,6 +127,18 @@ export function moved(day: RoadDay, choice: DayChoice, minute: number, position:
     const at = time.at + delay;
     return { ...same, at, lateBy: delay, isLate: delay > 0, isPast: at < minute - 4 || (time.kind !== 'MOVING' && isBeyond(time)) };
   });
+
+  // whatever comes before a train one still makes is over by then
+  let train: RoadTime | null = null;
+  for (const time of times.toReversed()) {
+    if (time.kind === 'FIXED' && !time.isLost) train = time;
+    else if (train !== null && time.isLate) {
+      time.at = Math.max(time.plannedAt, Math.min(time.at, train.at));
+      time.lateBy = time.at - time.plannedAt;
+      time.isLate = time.lateBy > 0;
+      time.isPast ||= train.isPast || time.at < minute - 4;
+    }
+  }
 
   const coming = times.filter((time) => !time.isPast);
   // what is aimed for on the way to one that does not wait counts less than that one

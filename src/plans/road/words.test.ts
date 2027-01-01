@@ -43,11 +43,22 @@ it('names a number of a note by what stands before it on its line', () => {
 it('takes of a note the number and nothing that stands behind it', () => {
   const found = (note: string) => numbersOf(withTimes([], { notes: [{ what: 'Inn', note }] })).slice(0, -1).map(({ phone, address }) => [phone, address]);
   const number = [['+36 30 123 4567', 'tel:+36301234567']];
-  for (const behind of ['(8:00-16:00)', '(2027)', '(9-17)', '- 24/7', '24/7', '8:00-16:00', '8.00-16.00', '9-17', '9–17', '9 - 17', '8h-16h', '2027', '2027-05-06', '8 places', ', 12 places', '/ ask for Goose', '. 12 places']) expect(found(`Inn: +36 30 123 4567 ${behind}`), behind).toEqual(number);
+  for (const behind of ['(8:00-16:00)', '(2027)', '(9-17)', '- 24/7', '24/7', '8:00-16:00', '8.00-16.00', '9-17', '9–17', '9 - 17', '8h-16h', '10h', '2027-05-06', '8 places', ', 12 places', '/ ask for Goose', '. 12 places']) expect(found(`Inn: +36 30 123 4567 ${behind}`), behind).toEqual(number);
   expect(found('+33 1 99 00 12 34 - 24/7')).toEqual([['+33 1 99 00 12 34', 'tel:+33199001234']]);
   expect(found('+33-3-88-12-34-56 (9-17)')).toEqual([['+33-3-88-12-34-56', 'tel:+33388123456']]);
   for (const between of [' / ', '/', ' or ', ', ']) expect(found(`+36 30 123 4567${between}06 30 765 4321, 9-17`), between).toEqual([...number, ['06 30 765 4321', 'tel:06307654321']]);
   expect(found('+33 1 99 00 12 34/35')).toEqual([['+33 1 99 00 12 34/35', null]]);
+  // the last digits may be those of the number: nothing is cut off
+  expect(['+49 151 2345 2015', '+49 151 2345 1978 (9-17)', '+43 664 1234 2015'].flatMap(found).map(([, address]) => address)).toEqual(['tel:+4915123452015', 'tel:+4915123451978', 'tel:+4366412342015']);
+});
+
+it('shows all of what it can not read in a note, and no stump of it', () => {
+  const found = (note: string) => numbersOf(withTimes([], { notes: [{ what: 'Inn', note }] })).slice(0, -1).map(({ phone, address }) => [phone, address]);
+  for (const text of [
+    '+33 1 99 00 12 34–35', '+36 30 123 45 67–68', '+385 1 4577 123–124', '+39 0471 12 34 56–57', '+39 0471 123456–57', '+33 1 99 00 12 34x5', '+36 30 123 45 67h', '+33 1 99 00 12 10-12', '+36 30 123 4567 2027', '+36 30 123 4567 12',
+    '+33 1.99.00.12.34', '+39 0471.123456', '(+36) 30 123 4567', '(+36 30) 123 4567',
+  ]) expect(found(`Inn: ${text}, all week`), text).toEqual([[text, null]]);
+  expect(found('Inn (+36 30 123 4567). Climb +300 m, from +5 to +12 degrees')).toEqual([['+36 30 123 4567', 'tel:+36301234567']]);
 });
 
 it('offers both numbers of one field', () => {

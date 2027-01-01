@@ -12,31 +12,37 @@ const NUMBER = /^(\+?\d{1,4}[ -]?)?(\(\d{1,4}\)[ -]?)?\d+([ /-]\d+)*$/;
 /** 01-99-00-12-34. With anything else before them, two digits behind a hyphen are the end of a range: 34-36. */
 const PAIRS = /\d{2,3}-\d{2}-\d{2}$/;
 
-/** The digits to call, and what kind of a number it is: a whole one, one without its area, or a short one such as 112. Null when it is none, or perhaps more than one. */
-function numberOf(text: string): { digits: string; kind: 'whole' | 'local' | 'short' } | null {
-  if (!NUMBER.test(text)) return null;
-  // the (0) after a country is not dialed
-  const digits = text.replace(/^(\+\d+[ -]?)\(0\)/, '$1').replace(/[^+\d]/g, '');
-  const isAbroad = digits.startsWith('+');
-  const length = digits.length - Number(isAbroad);
-  const behind = /[/-](\d+)$/.exec(text)?.[1].length ?? 0;
-  if (behind > 0 && behind < 3 && !(PAIRS.test(text) && length <= (isAbroad ? 12 : 11))) return null;
+/** The digits behind a country: in some it is known how many there are. */
+const ABROAD = /^(?:(?:36|385)\d{8,9}|33\d{9}|44\d{9,10}|(?!36|385|33|44)\d{8,13})$/;
+/** 112, 1818, 116 117. Another one without a 0 or a country in front lacks its area. */
+const SHORT = /^(?:\d{3,4}|116\d{3})$/;
+
+/** The digits to call. Null when it is no number, lacks something, or is perhaps more than one. */
+function digitsOf(text: string): string | null {
+  // the (0) after a country is not dialed, but in Italy it is
+  const bare = text.replace(/^(\+(?!39)\d+[ -]?)\(0\)/, '$1');
+  if (!NUMBER.test(bare) || /^(?:\+|00)(?!39)\d+[ -]?\(0/.test(bare)) return null;
+  const digits = bare.replace(/[^+\d]/g, '');
+  const abroad = /^(?:\+|00)(.*)/.exec(digits)?.[1];
+  const length = (abroad ?? digits).length;
+  const behind = /[/-](\d+)$/.exec(bare)?.[1].length ?? 0;
+  if (behind > 0 && behind < 3 && !(PAIRS.test(bare) && length <= (abroad === undefined ? 11 : 12))) return null;
   // a whole number, and the last digits of another one
-  if (behind >= 3 && length - behind >= 10) return null;
-  if (isAbroad) return length >= 8 && length <= 13 ? { digits, kind: 'whole' } : null;
-  if (digits.startsWith('0')) return length >= 9 && length <= (digits.startsWith('00') ? 15 : 12) ? { digits, kind: 'whole' } : null;
-  return length < 3 || length > 11 ? null : { digits, kind: length <= 6 ? 'short' : 'local' };
+  if (behind >= 3 && length - behind >= (abroad === undefined ? 9 : 10)) return null;
+  const isWhole = abroad !== undefined ? ABROAD.test(abroad) : digits.startsWith('0') ? length >= 9 && length <= 12 : SHORT.test(digits);
+  return isWhole ? digits : null;
 }
 
-/** The numbers to call in the text of one: two when both are of the same kind. None when it is not sure where a number ends: +33 1 99 00 12 34/35. */
+/** The numbers to call in the text of one: two when both are whole, or short ones of the same length. None when it is not sure where a number ends: +33 1 99 00 12 34/35. */
 export function callable(phone: string): Callable[] {
   const text = phone.trim().replace(/\s+/g, ' ');
   const parts = text.split(/ ?[/,;] ?| (?:or|and) /);
-  const numbers = parts.map(numberOf);
-  const call = (part: string, { digits }: { digits: string }): Callable => ({ phone: part, address: `tel:${digits}` });
-  if (numbers[0] !== null) return numbers.every((number) => number?.kind === numbers[0]!.kind) ? numbers.map((number, i) => call(parts[i], number!)) : [];
+  const numbers = parts.map(digitsOf);
+  const call = (part: string, digits: string): Callable => ({ phone: part, address: `tel:${digits}` });
+  const [first] = numbers;
+  if (first !== null) return numbers.every((digits) => digits !== null && (digits.length === first.length || Math.min(digits.length, first.length) > 6)) ? numbers.map((digits, i) => call(parts[i], digits!)) : [];
   // the first part is only an area
-  const whole = numberOf(text.replaceAll(' / ', '/'));
+  const whole = digitsOf(text.replaceAll(' / ', '/'));
   return whole === null ? [] : [call(text, whole)];
 }
 
