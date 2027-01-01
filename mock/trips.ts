@@ -22,9 +22,13 @@ type Problem = { path: string[]; code: string; message: string };
 
 const DAY = 86_400_000;
 export const next = (day: string, days = 1) => new Date(Date.parse(day) + days * DAY).toISOString().slice(0, 10);
-/** The day it is in the mock, the third of the trip that is under way: a page that looks at the clock is tested with the browser's set to it. */
-const TODAY = '2027-05-06';
-export const stateOf = ({ from, to }: { from: string; to: string }) => (from > TODAY ? 'PLANNED' : to < TODAY ? 'FINISHED' : 'ONGOING');
+/** When it is in the mock, on the third day of the trip that is under way: a page that looks at the clock is tested with the browser's set to it. */
+const NOW = new Date('2027-05-06T06:10:00Z');
+/** By the clocks of the trip. */
+export function stateOf({ from, to, timeZone }: { from: string; to: string; timeZone: string }) {
+  const today = NOW.toLocaleDateString('sv-SE', { timeZone });
+  return from > today ? 'PLANNED' : to < today ? 'FINISHED' : 'ONGOING';
+}
 /** In April and May the made-up trip's clocks are two hours ahead. */
 const midnight = (day: string) => new Date(Date.parse(day) - 2 * 3_600_000).toISOString();
 const at = (day: string, hour: number) => new Date(Date.parse(midnight(day)) + hour * 3_600_000).toISOString();

@@ -57,7 +57,7 @@ export default function TodayPage({ token, id, navigate, onSessionExpired }: Pag
               This page is for the days of the trip, {dayMonth(plan.trip.from)} to {dayMonth(plan.trip.to)}. To have it without a network, save the plan on the phone before.
             </p>
             <div className="acts">
-              <TakeAlong plan={plan} />
+              <TakeAlong plan={plan} token={token} onSessionExpired={onSessionExpired} />
             </div>
           </>
         )}

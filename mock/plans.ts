@@ -1,5 +1,5 @@
 import { decoded } from '@tkotosz/adventure-kit/map';
-import type { PlanDay, PlanDayInput, PlanNight, PlanPoint, PlanRoute, PlanRouteInput, PlanSight, PlanTime, PlanTodo, PlanVersion, TripPlanChanges, TripPlanHead } from '../src/plans/api.ts';
+import type { PlanDay, PlanDayInput, PlanFile, PlanNight, PlanPoint, PlanRoute, PlanRouteInput, PlanSight, PlanTime, PlanTodo, PlanVersion, TripPlanChanges, TripPlanHead } from '../src/plans/api.ts';
 import { encoded, type Place } from './polyline.ts';
 import { spotsOf } from './spots.ts';
 import { sightPictures } from './thumbnails.ts';
@@ -25,7 +25,7 @@ const NO_HEAD: Head = {
   weather: [], log: [], ideaIds: [], trail: null, leftBehind: [], files: [], isOnSite: false,
 };
 const NO_DAY: Day = {
-  version: 0, kind: 'RIDE', title: null, brief: null, lead: null, label: null, timeZone: null, route: null, versions: [], chosen: 0, timesNote: null, night: null, notes: [], open: [], otherWays: [], backup: null, sights: [],
+  version: 0, kind: 'REST', title: null, brief: null, lead: null, label: null, timeZone: null, route: null, versions: [], chosen: 0, timesNote: null, night: null, notes: [], open: [], otherWays: [], backup: null, sights: [],
 };
 const NO_ROUTE: PlanRoute = { distanceMeters: 0, climbMeters: 0, line: '', alongMeters: [], heights: [], unpaved: [], facts: [], towns: [], points: [], fileName: null, file: null };
 
@@ -235,8 +235,8 @@ const PLANS: Record<string, Plan> = {
     head: { ...NO_HEAD, summary: 'The first weekend with the tent.', color: '#fb923c', sleep: 'Tent', daysOff: [1], areDaysOffApproved: true, trail: { id: 'goose', name: 'The Goose Round' }, todos: [todo('geese-train', 'Look up the train on Friday', { due: '2027-03-30', isDone: true })], log: [{ day: '2027-02-01', text: 'The first plan.' }] },
     days: {
       1: { ...NO_DAY, version: 1, kind: 'TRAVEL', title: 'Train after work', night: night('Camping at the Mill') },
-      2: { ...NO_DAY, version: 1, title: 'To the Three Geese', label: 'Stage 4', route: way({ from: COPPERTON, legs: [{ to: HARBOR, sway: 0.03 }], ups: [210, 420, 130, 300, 40], towns: [[0, 'Copperton'], [36, 'Harbor of Lanterns']] }), night: night('Harbor Camping', { isBooked: true }) },
-      3: { ...NO_DAY, version: 1, title: 'Home along the coast', label: 'Stage 5', route: way({ from: HARBOR, legs: [{ to: [45.36, 6.32], sway: 0.03 }], ups: [40, 210, 60, 240, 15] }) },
+      2: { ...NO_DAY, version: 1, kind: 'RIDE', title: 'To the Three Geese', label: 'Stage 4', route: way({ from: COPPERTON, legs: [{ to: HARBOR, sway: 0.03 }], ups: [210, 420, 130, 300, 40], towns: [[0, 'Copperton'], [36, 'Harbor of Lanterns']] }), night: night('Harbor Camping', { isBooked: true }) },
+      3: { ...NO_DAY, version: 1, kind: 'RIDE', title: 'Home along the coast', label: 'Stage 5', route: way({ from: HARBOR, legs: [{ to: [45.36, 6.32], sway: 0.03 }], ups: [40, 210, 60, 240, 15] }) },
     },
   },
   quince: {
@@ -271,7 +271,11 @@ const keep = (session: string, id: string, plan: Plan) => void kept.set(session,
 const allowances = new Map<string, number>();
 
 const countOf = ({ from, to }: Trip) => (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1;
-const headFor = (session: string, { ideaIds, ...head }: Head) => ({ ...head, ideas: spotsOf(session).filter((spot) => ideaIds.includes(spot.id)) });
+/** A trip that got shorter keeps what was said of the days it lost, and does not show it. An idea that is gone has only its id. */
+function headFor(session: string, trip: Trip, { ideaIds, ...head }: Head) {
+  const has = (number: number) => number <= countOf(trip);
+  return { ...head, daysOff: head.daysOff.filter(has), workDays: head.workDays.filter(has), ideas: ideaIds.map((id) => ({ ...spotsOf(session).find((spot) => spot.id === id), id })) };
+}
 /** At most 25 points of a line. */
 function outlineOf(line: string): string {
   const points = decoded(line).map(([longitude, latitude]) => ({ latitude, longitude }));
@@ -279,24 +283,23 @@ function outlineOf(line: string): string {
   return encoded(points.filter((_, i) => i % step === 0 || i === points.length - 1));
 }
 
-/** With a plan its numbers are those of the plan, without one those of its activities. */
+/** Its numbers are always those of the plan, also once it is over: what was done is the trip's own to say. */
 function yearTrip(session: string, trip: Trip) {
   const { id, name, from, to } = trip;
   const plan = plansOf(session)[id];
   const planned = Object.entries(plan?.days ?? {}).filter(([number]) => Number(number) <= countOf(trip)).map(([, day]) => ({ kind: day.kind, route: day.versions[day.chosen]?.route ?? day.route }));
   const routes = planned.flatMap(({ route }) => route ?? []);
-  const activities = Object.values(trip.days).flatMap((day) => day.activities.filter((a) => !day.leftOut.includes(a.id)));
   const sum = (numbers: number[]) => numbers.reduce((all, number) => all + number, 0);
-  const head = { id, name, from, to, state: stateOf(trip), plan: plan === undefined ? null : headFor(session, plan.head) };
-  return plan === undefined
-    ? { ...head, rideDayCount: Object.values(trip.days).filter((day) => day.activities.some((a) => a.sport === 'cycling')).length, distanceMeters: sum(activities.map((a) => a.distanceMeters)), climbMeters: sum(activities.map((a) => a.elevationGainMeters)), outline: activities.flatMap((a) => a.route).map(outlineOf) }
-    : { ...head, rideDayCount: planned.filter(({ kind }) => kind === 'RIDE').length, distanceMeters: sum(routes.map((r) => r.distanceMeters)), climbMeters: sum(routes.map((r) => r.climbMeters)), outline: routes.flatMap((r) => (r.line === '' ? [] : outlineOf(r.line))) };
+  return {
+    id, name, from, to, state: stateOf(trip), plan: plan === undefined ? null : headFor(session, trip, plan.head), rideDayCount: planned.filter(({ kind }) => kind === 'RIDE').length,
+    distanceMeters: sum(routes.map((r) => r.distanceMeters)), climbMeters: sum(routes.map((r) => r.climbMeters)), outline: routes.flatMap((r) => (r.line === '' ? [] : outlineOf(r.line))),
+  };
 }
 
 function shown(session: string, trip: Trip) {
   const plan = plansOf(session)[trip.id] ?? { head: NO_HEAD, days: {} };
   const days = Array.from({ length: countOf(trip) }, (_, i) => ({ ...(plan.days[i + 1] ?? NO_DAY), number: i + 1, day: next(trip.from, i) }));
-  return { trip: yearTrip(session, trip), timeZone: trip.timeZone, head: headFor(session, plan.head), days };
+  return { trip: yearTrip(session, trip), timeZone: trip.timeZone, head: headFor(session, trip, plan.head), days };
 }
 
 const yearOf = (session: string, year: number) => ({
@@ -315,35 +318,42 @@ export const planTypes = { Adventure: { isPlanned: ({ id }: { id: string }, _arg
 
 // ---- changes ----
 
-const refused = (code: string, message: string, path = 'input') => ({ path: [path], code, message });
-type Problem = ReturnType<typeof refused>;
+type Problem = { path: string[]; code: string; message: string };
+const refused = (code: string, message: string, ...path: string[]): Problem => ({ path, code, message });
 
-/** Puts what `to` makes of the plan in its place, unless there is a problem. */
-function change({ session }: Context, tripId: string, to: (plan: Plan, trip: Trip) => Plan | Problem) {
+/** Puts what `to` makes of the plan in its place, unless there is a problem. `at`: where what was given stands in the arguments. */
+function change({ session }: Context, at: string[], tripId: string, to: (plan: Plan, trip: Trip) => Plan | Problem) {
+  const refuse = (problem: Problem) => ({ plan: null, userErrors: [{ ...problem, path: [...at, ...problem.path] }] });
   const trip = tripsOf(session).find((t) => t.id === tripId);
-  const changed = trip === undefined ? refused('NOT_FOUND', 'There is no such trip.', 'tripId') : to(plansOf(session)[tripId] ?? { head: NO_HEAD, days: {} }, trip);
-  if (trip === undefined || 'code' in changed) return { plan: null, userErrors: [changed] };
+  if (trip === undefined) return refuse(refused('NOT_FOUND', 'There is no such trip.', 'tripId'));
+  const changed = to(plansOf(session)[tripId] ?? { head: NO_HEAD, days: {} }, trip);
+  if ('code' in changed) return refuse(changed);
   keep(session, tripId, changed);
   return { plan: shown(session, trip), userErrors: [] };
 }
-const noDay = refused('NOT_FOUND', 'The trip has no such day.', 'number');
-const noVersion = refused('INVALID', 'The day has no such version.', 'version');
+const INPUT = ['input'];
+const noDay = (number: number, trip: Trip) => (number >= 1 && number <= countOf(trip) ? null : refused('NOT_FOUND', `The trip has the days 1 to ${countOf(trip)}.`, 'number'));
+const noVersion = refused('NOT_FOUND', 'The day has no such version: they are counted from 0.', 'version');
 
-const withLine = (route: PlanRouteInput, before: PlanRoute | null | undefined): PlanRoute => {
-  const { line, alongMeters, heights } = route.line == null ? (before ?? NO_ROUTE) : route;
-  return { ...NO_ROUTE, ...route, file: before?.file ?? null, line: line ?? '', alongMeters: alongMeters ?? [], heights: heights ?? [] };
+/** What a GPX file in the hub's files stands for here; the file `damaged` is none. */
+const DRAWN = way({ from: WHISTLE, legs: [{ to: [45.24, 5.3], sway: 0.05 }, TO_COPPERTON], ups: [210, 500, 240, 380], fileName: 'drawn.gpx' });
+const routeFrom = ({ fileId, gpx, ...route }: PlanRouteInput, before: PlanRoute | null | undefined): PlanRoute => {
+  const isNew = gpx !== undefined || (fileId !== undefined && fileId !== before?.file?.id);
+  const stays = isNew ? DRAWN : (before ?? NO_ROUTE);
+  const { line, alongMeters, heights } = route.line === undefined ? stays : route;
+  return {
+    ...route, distanceMeters: route.distanceMeters ?? stays.distanceMeters, climbMeters: route.climbMeters ?? stays.climbMeters, line: line!, alongMeters: alongMeters ?? [], heights: heights ?? [],
+    fileName: route.fileName ?? stays.fileName, file: gpx !== undefined ? { id: `gpx-${route.fileName}` } : fileId !== undefined ? { id: fileId } : (before?.file ?? null),
+  };
 };
 const named = <T extends { name: string }>(all: T[], name: string) => all.find((one) => one.name === name);
 /** The day that was sent, with the lines and pictures it left out. */
 const dayFrom = (day: PlanDayInput, before: Day): Day => ({
-  ...NO_DAY, ...day, version: before.version + 1, route: day.route ? withLine(day.route, before.route) : null, night: day.night && night(day.night.name, day.night),
-  versions: day.versions.map((one) => version(one.name, [], { ...one, times: one.times.map((t) => time(t.at, t.what, t)), route: one.route ? withLine(one.route, named(before.versions, one.name)?.route) : null })),
-  otherWays: day.otherWays.map((other) => ({ ...other, route: withLine(other.route, named(before.otherWays, other.name)?.route) })),
+  ...NO_DAY, ...day, version: before.version + 1, route: day.route ? routeFrom(day.route, before.route) : null, night: day.night && night(day.night.name, day.night),
+  versions: day.versions.map((one) => version(one.name, [], { ...one, times: one.times.map((t) => time(t.at, t.what, t)), route: one.route ? routeFrom(one.route, named(before.versions, one.name)?.route) : null })),
+  otherWays: day.otherWays.map((other) => ({ ...other, route: routeFrom(other.route, named(before.otherWays, other.name)?.route) })),
   sights: day.sights.map((one) => sight(one.name, { ...one, picture: one.picture ?? named(before.sights, one.name)?.picture ?? null })),
 });
-/** What a GPX file in the hub's files stands for here; the file `damaged` is none. */
-const DRAWN = way({ from: WHISTLE, legs: [{ to: [45.24, 5.3], sway: 0.05 }, TO_COPPERTON], ups: [210, 500, 240, 380] });
-
 type Input<T> = { input: T };
 export const planMutations = {
   /** With ideas or dates that are only a possibility it is a plan from the start. */
@@ -352,45 +362,55 @@ export const planMutations = {
     if (answer.trip !== null && (input.ideaIds.length > 0 || !input.areDatesSettled)) keep(context.session, answer.trip.id, { head: { ...NO_HEAD, areDatesSettled: input.areDatesSettled, ideaIds: input.ideaIds }, days: {} });
     return answer;
   },
-  changeTripPlan: (_: unknown, { input: { tripId, todos, trailId, ...changes } }: Input<TripPlanChanges & { tripId: string }>, context: Context) =>
-    change(context, tripId, ({ head, days }) => {
+  /** What is left out stays, and null is as if it was never said. */
+  changeTripPlan: (_: unknown, { input: { tripId, todos, files, trailId, ...changes } }: Input<TripPlanChanges & { tripId: string }>, context: Context) =>
+    change(context, INPUT, tripId, ({ head, days }) => {
       const trail = trailId == null ? null : trailsOf(context.session).find((t) => t.id === trailId);
       if (trail === undefined) return refused('NOT_FOUND', 'There is no such trail.', 'trailId');
-      // null empties a text; what can't be empty stays
-      const given = Object.fromEntries(Object.entries(changes).filter(([name, value]) => value !== null || NO_HEAD[name as keyof Head] === null));
-      const named = trailId === undefined ? head.trail : trail && { id: trail.id, name: trail.name };
-      return { days, head: { ...head, ...given, trail: named, todos: todos?.map((one) => todo('', one.what, { ...one, id: one.id ?? crypto.randomUUID() })) ?? head.todos } };
+      const given = Object.fromEntries(Object.entries(changes).map(([name, value]) => [name, value ?? NO_HEAD[name as keyof Head]]));
+      const ofPlan = files?.map(({ name, note, fileId, gpx }): PlanFile => ({ name, note, file: gpx === undefined && fileId === undefined ? named(head.files, name)!.file : { id: fileId ?? `gpx-${name}` } }));
+      return {
+        days,
+        head: {
+          ...head, ...given, trail: trailId === undefined ? head.trail : trail && { id: trail.id, name: trail.name }, files: ofPlan ?? head.files,
+          todos: todos?.map((one) => todo('', one.what, { ...one, id: one.id ?? crypto.randomUUID() })) ?? head.todos,
+        },
+      };
     }),
   saveTripPlanDay: (_: unknown, { input: { tripId, number, version: read, day } }: Input<{ tripId: string; number: number; version: number; day: PlanDayInput }>, context: Context) =>
-    change(context, tripId, ({ head, days }, trip) => {
-      if (number < 1 || number > countOf(trip)) return noDay;
+    change(context, INPUT, tripId, ({ head, days }, trip) => {
       const before = days[number] ?? NO_DAY;
-      if (before.version !== read) return refused('CHANGED', 'The day was changed since it was read: read it again.', 'version');
-      if (day.chosen < 0 || day.chosen >= Math.max(1, day.versions.length)) return noVersion;
+      const isWrong = noDay(number, trip) ?? (before.version === read ? null : refused('CHANGED', `The day was changed since it was read: it is version ${before.version} now.`, 'version'));
+      if (isWrong !== null) return isWrong;
+      const last = Math.max(0, day.versions.length - 1);
+      if (day.chosen < 0 || day.chosen > last) return refused('INVALID', `This is a whole number from 0 to ${last}.`, 'day', 'chosen');
       return { head, days: { ...days, [number]: dayFrom(day, before) } };
     }),
   drawTripPlanDay: (_: unknown, { input: { tripId, number, version: of, fileId } }: Input<{ tripId: string; number: number; version?: number | null; fileId: string }>, context: Context) =>
-    change(context, tripId, ({ head, days }, trip) => {
-      if (number < 1 || number > countOf(trip)) return noDay;
-      if (fileId === 'damaged') return refused('INVALID', 'There is no way in this file.', 'fileId');
+    change(context, INPUT, tripId, ({ head, days }, trip) => {
+      if (fileId === 'damaged') return refused('NO_GPX', 'This is no GPX file.', 'fileId');
       const before = days[number] ?? NO_DAY;
-      if (of != null && before.versions[of] === undefined) return noVersion;
-      const drawn = (route: PlanRoute | null) => ({ ...(route ?? NO_ROUTE), distanceMeters: DRAWN.distanceMeters, climbMeters: DRAWN.climbMeters, line: DRAWN.line, alongMeters: DRAWN.alongMeters, heights: DRAWN.heights });
+      const isWrong = noDay(number, trip) ?? (of == null || before.versions[of] !== undefined ? null : noVersion);
+      if (isWrong !== null) return isWrong;
+      const { distanceMeters, climbMeters, line, alongMeters, heights, fileName } = DRAWN;
+      const drawn = (route: PlanRoute | null) => ({ ...(route ?? NO_ROUTE), distanceMeters, climbMeters, line, alongMeters, heights, fileName, file: { id: fileId } });
       const day = of == null ? { ...before, route: drawn(before.route) } : { ...before, versions: before.versions.map((one, i) => (i === of ? { ...one, route: drawn(one.route) } : one)) };
-      return { head, days: { ...days, [number]: { ...day, version: before.version + 1 } } };
+      return { head, days: { ...days, [number]: { ...day, kind: before.version === 0 ? 'RIDE' : before.kind, version: before.version + 1 } } };
     }),
+  /** Each day it changes counts as changed. One that is not there is passed over. */
   choosePlanVersion: (_: unknown, { tripId, number, version: chosen }: { tripId: string; number: number; version: number }, context: Context) =>
-    change(context, tripId, ({ head, days }) => {
+    change(context, [], tripId, ({ head, days }, trip) => {
       const picked = days[number]?.versions[chosen];
-      if (picked === undefined) return days[number] === undefined ? noDay : noVersion;
+      const isWrong = noDay(number, trip);
+      if (isWrong !== null || picked === undefined) return isWrong ?? noVersion;
       const pairs = [{ day: number, version: chosen }, ...picked.goesWith].filter((pair) => days[pair.day]?.versions[pair.version] !== undefined);
       return { head, days: { ...days, ...Object.fromEntries(pairs.map((pair) => [pair.day, { ...days[pair.day], chosen: pair.version, version: days[pair.day].version + 1 }])) } };
     }),
   tickTripTodo: (_: unknown, { tripId, todoId, isDone }: { tripId: string; todoId: string; isDone: boolean }, context: Context) =>
-    change(context, tripId, ({ head, days }) =>
-      head.todos.some((one) => one.id === todoId) ? { days, head: { ...head, todos: head.todos.map((one) => (one.id === todoId ? { ...one, isDone } : one)) } } : refused('NOT_FOUND', 'There is no such thing to do.', 'todoId')),
+    change(context, [], tripId, ({ head, days }) =>
+      head.todos.some((one) => one.id === todoId) ? { days, head: { ...head, todos: head.todos.map((one) => (one.id === todoId ? { ...one, isDone } : one)) } } : refused('NOT_FOUND', 'The trip has no such to-do.', 'todoId')),
   setDaysOffAllowance: (_: unknown, { year, days }: { year: number; days: number }, { session }: Context) => {
-    if (days < 0 || days > 366) return { year: null, userErrors: [refused('INVALID', 'Give a number of days from 0 to 366.', 'days')] };
+    if (days < 0 || days > 366) return { year: null, userErrors: [refused('INVALID', 'This is a whole number from 0 to 366.', 'days')] };
     allowances.set(`${session} ${year}`, days);
     return { year: yearOf(session, year), userErrors: [] };
   },

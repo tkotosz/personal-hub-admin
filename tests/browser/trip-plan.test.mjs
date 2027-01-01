@@ -129,6 +129,76 @@ test('a trip and a day nothing was planned for say so, and a day that is not in 
   await page.getByText('The trip has no such day.').waitFor();
 });
 
+test('the ideas a trip came from are named once they are there, and nothing else waits for them', async (t) => {
+  const page = await openTrip(t, '/trips/lantern-coast', { fail: ['Spots'] });
+  const ideas = page.locator('details[open] a[href^="/adventures/ideas"]');
+  await rows(page).first().waitFor();
+  await fold(page, 'Where this comes from').click();
+  assert.deepEqual(await ideas.allTextContents(), ['An idea you saved', 'An idea you saved']);
+  assert.equal(await page.getByText(/made-up failure/).count(), 0);
+  await page.goto(`${APP}/adventures`);
+  await page.getByRole('region', { name: 'Planned' }).getByText('To Tin Bridge and back').waitFor();
+
+  // one that was removed since is left out
+  await page.context().clearCookies({ name: 'mock-fail' });
+  await page.route('**/graphql', async (route) => {
+    if (!route.request().postData().includes('query Spots ')) return route.fallback();
+    const answer = await route.fetch();
+    const { data } = await answer.json();
+    return route.fulfill({ response: answer, json: { data: { spots: data.spots.filter(({ id }) => id !== 'canal') } } });
+  });
+  await page.goto(`${APP}/trips/lantern-coast`);
+  await fold(page, 'Where this comes from').click();
+  await page.getByRole('link', { name: 'The Copper Kettle Road' }).waitFor();
+  assert.deepEqual(await ideas.allTextContents(), ['The Copper Kettle Road']);
+});
+
+test('a trip that moves and gets shorter shows the days it has, and the others again when it gets longer', async (t) => {
+  const page = await openTrip(t, '/trips/quince');
+  const form = page.getByRole('dialog', { name: 'Edit the trip' });
+  const titles = page.locator('.plan-days a > span:nth-child(2) > b');
+  const all = await titles.allTextContents();
+  assert.equal(all.length, 9);
+  const move = async (from, to) => {
+    await page.getByRole('button', { name: 'Edit' }).click();
+    await form.getByLabel('First day').fill(from);
+    await form.getByLabel('Last day').fill(to);
+    await form.getByRole('button', { name: 'Save' }).click();
+    await form.waitFor({ state: 'detached' });
+  };
+  await move('2027-08-31', '2027-09-02');
+  await page.getByRole('checkbox', { name: 'Days off approved: 2 September' }).waitFor();
+  assert.deepEqual(await titles.allTextContents(), all.slice(0, 3));
+  await rows(page).nth(2).click();
+  await page.getByText('Thursday 2 September').waitFor();
+  assert.equal(await page.getByRole('link', { name: 'The next day' }).count(), 0);
+  await page.goto(`${APP}/trips/quince/day/5`);
+  await page.getByText('The trip has no such day.').waitFor();
+  await page.goto(`${APP}/trips/quince`);
+  await move('2027-08-31', '2027-09-08');
+  await page.getByRole('checkbox', { name: 'Days off approved: 2 to 4 September' }).waitFor();
+  assert.deepEqual(await titles.allTextContents(), all);
+});
+
+test('a trip without a plan that begins, and one that is over, are the page of what was done', async (t) => {
+  const page = await openTrip(t, '/trips/tin-bridge');
+  await page.getByRole('button', { name: 'Edit' }).click();
+  await page.getByLabel('First day').fill('2027-05-05');
+  await page.getByLabel('Last day').fill('2027-05-07');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByText('Write something about this day').first().waitFor();
+  assert.equal(await page.getByRole('dialog').count(), 0);
+  assert.equal(new URL(page.url()).pathname, '/trips/tin-bridge');
+  await page.goto(`${APP}/trips/kettle`);
+  await heading(page, 'The Copper Kettle Way').waitFor();
+  assert.equal(await page.getByRole('link', { name: 'The plan' }).count() + (await page.getByText(/^Planned/).count()), 0);
+  await page.goto(`${APP}/trips/kettle?view=plan`);
+  await page.getByText('Nothing was planned for this trip.').waitFor();
+  assert.match((await figures(page)).join(), /^1 to 5 May 2026 Finished,[\d  ]+ km done,[\d  ]+ m climbing$/);
+  await page.goto(`${APP}/trips/kettle/day/2`);
+  await page.getByText('Nothing was planned for this day.').waitFor();
+});
+
 test('a day: its times, the night, what to know, its sights and what is along the way', async (t) => {
   const page = await openTrip(t, '/trips/lantern-coast/day/3');
   await heading(page, 'Over Fog Pass to the island').waitFor();
@@ -289,4 +359,15 @@ test('a plan that can not be loaded offers to try again', async (t) => {
   await page.context().addCookies([{ name: 'mock-fail', value: '', url: APP }]);
   await page.getByRole('button', { name: 'Retry' }).click();
   await heading(page, 'Down the Quince River').waitFor();
+});
+
+test('a day without its pictures, as they come after it and may fail, is all there and offers them again', async (t) => {
+  const page = await openTrip(t, '/trips/lantern-coast/day/4', { fail: ['PlanPictures'] });
+  await page.getByText('The pictures are missing: PlanPictures: made-up failure').waitFor();
+  const sights = page.locator('.plan-sights');
+  assert.deepEqual([await sights.getByRole('listitem').count(), await sights.locator('img').count()], [3, 0]);
+  await page.context().clearCookies({ name: 'mock-fail' });
+  await page.getByRole('button', { name: 'Retry' }).click();
+  await sights.locator('img').nth(1).waitFor();
+  assert.equal(await page.getByText(/The pictures are missing/).count(), 0);
 });

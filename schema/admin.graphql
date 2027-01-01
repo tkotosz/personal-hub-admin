@@ -1869,7 +1869,7 @@ type Mutation {
   """
   saveTripPlanDay(input: SaveTripPlanDayInput!): TripPlanPayload!
   """
-  The way of a day, or of one of its versions, from a GPX file in the hub's files. What stands along it stays.
+  The way of a day, or of one of its versions, from a GPX file in the hub's files. What stands along it stays. A day nothing was planned for is a RIDE then.
   """
   drawTripPlanDay(input: DrawTripPlanDayInput!): TripPlanPayload!
   """
@@ -7991,9 +7991,10 @@ type TripPlanHead {
   """
   log: [PlanLogEntry!]!
   """
-  The ideas it came from.
+  The ideas it came from. Ask only for the `id` of each: explore knows nothing else of one that was removed, or merged into
+  another. Asked for more, that one is null, with an error.
   """
-  ideas: [Spot!]!
+  ideas: [Spot]!
   """
   The trail it is an outing on. Null for none.
   """
@@ -12260,7 +12261,7 @@ input PlanFileInput {
   """
   fileId: ID
   """
-  The text of a GPX file, at most 2 MB. It is put into the hub's files as it is, as trips/<trip>/<name>.
+  The text of a GPX file, at most 2 MB. It is put into the hub's files as it is, as trips/<trip>/<name>, or with a number when another file has that name: none is replaced.
   """
   gpx: String
 }
@@ -12321,8 +12322,8 @@ input PlanDayInput {
 
 """
 Without `line` it is drawn from a new file it is given with, else it keeps the line, heights and distances of the one
-that is there (of a version or another way, the one with its name). Without `fileId` and `gpx` it keeps the file. An empty
-text takes a line or a file away.
+that is there (of a version or another way, the one with its name). Without `fileId` and `gpx` it keeps the file. With a
+`line` beside it a GPX file may also be one without heights or a track. An empty text takes a line or a file away.
 """
 input PlanRouteInput {
   """
@@ -12355,7 +12356,7 @@ input PlanRouteInput {
   """
   fileId: ID
   """
-  The text of a GPX file, at most 2 MB. It is put into the hub's files as it is, as trips/<trip>/<fileName>.
+  The text of a GPX file, at most 2 MB. It is put into the hub's files as it is, as trips/<trip>/<fileName>, or with a number when another file has that name: none is replaced.
   """
   gpx: String
 }

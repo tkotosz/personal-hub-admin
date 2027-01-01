@@ -81,7 +81,7 @@ export function Overview({ plan, days, savedOn, links, today, now, packed, onPac
                         {day.route.climbMeters > 0 && <small>{count(day.route.climbMeters)} m</small>}
                       </>
                     ) : (
-                      DAY_SIGNS[day.kind] !== undefined && <Sign of={DAY_SIGNS[day.kind]!} />
+                      day.version > 0 && DAY_SIGNS[day.kind] !== undefined && <Sign of={DAY_SIGNS[day.kind]!} />
                     )}
                   </span>
                 </a>

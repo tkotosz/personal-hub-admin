@@ -1,25 +1,30 @@
 import { ICONS } from '@tkotosz/adventure-kit/ui';
 import { count, counted, kilometers, spanOf } from '@tkotosz/adventure-kit/words';
 import { useState, type ReactNode } from 'react';
+import type { Spot } from '../../ideas/api.ts';
+import { spotPath } from '../../ideas/spots.ts';
 import type { Trip } from '../../trips/api.ts';
 import { Link } from '../../ui/Link.tsx';
 import type { PlanFile, PlanTodo, TripPlan } from '../api.ts';
-import { TakeAlong } from '../road/file/TakeAlong.tsx';
 import { Rich } from '../text.tsx';
 import { gpxFilesOf } from './files.ts';
 import { Call, Fold } from './parts.tsx';
 import { DAY_SIGNS, Sign } from './signs.tsx';
-import { asChosen, climbText, dateText, datesText, isEmpty, markOf, newsOf, nightText, type DayAsChosen } from './words.ts';
+import { asChosen, climbText, dateText, datesText, isEmpty, markOf, newsOf, nightText, untitled, type DayAsChosen } from './words.ts';
 
 type Props = {
   plan: TripPlan;
   /** The trip as it was done; null until it is there. */
   trip: Trip | null;
+  /** All ideas, which know their names; undefined while they are not there. */
+  spots: Spot[] | undefined;
   /** The day it is. */
   today: string;
   busy: boolean;
   /** The map, where the page has one between its parts. */
   stage: ReactNode;
+  /** The button that saves the plan as a file. */
+  takeAlong: ReactNode;
   navigate: (to: string) => void;
   onTick: (todo: PlanTodo, isDone: boolean) => void;
   onDaysOff: (areApproved: boolean) => void;
@@ -32,11 +37,13 @@ type Props = {
 const STATES = { PLANNED: 'Planned', ONGOING: 'Under way', FINISHED: 'Finished' };
 
 /** The plan of a trip: what it is, its days, what is to be done and is not settled, and folded all else. */
-export function Overview({ plan, trip, today, busy, stage, navigate, onTick, onDaysOff, onShare, onGpx, onFile, onPointed }: Props) {
+export function Overview({ plan, trip, spots, today, busy, stage, takeAlong, navigate, onTick, onDaysOff, onShare, onGpx, onFile, onPointed }: Props) {
   const { trip: about, head } = plan;
   const isOver = about.state === 'FINISHED';
   const days = plan.days.map(asChosen);
   const nights = days.filter((day) => day.night !== null);
+  // one that was removed since is left out
+  const ideas = head.ideas.map(({ id }) => ({ id, name: spots?.find((spot) => spot.id === id)?.name })).filter(({ name }) => spots === undefined || name !== undefined);
   return (
     <>
       <h1>{about.name}</h1>
@@ -57,11 +64,11 @@ export function Overview({ plan, trip, today, busy, stage, navigate, onTick, onD
             <Sign name="down" /> GPX files
           </button>
         )}
-        {!isOver && !isEmpty(plan) && <TakeAlong plan={plan} />}
+        {!isOver && !isEmpty(plan) && takeAlong}
       </div>
       {!isOver && <News plan={plan} />}
       {isEmpty(plan) ? (
-        <p className="plan-empty">Nothing is planned yet. Tell Claude where you want to go and what matters to you: the days, their times and nights, and what is to be done then stand here.</p>
+        <p className="plan-empty">{isOver ? 'Nothing was planned for this trip.' : 'Nothing is planned yet. Tell Claude where you want to go and what matters to you: the days, their times and nights, and what is to be done then stand here.'}</p>
       ) : (
         <>
           {stage}
@@ -155,15 +162,15 @@ export function Overview({ plan, trip, today, busy, stage, navigate, onTick, onD
                 </ul>
               </Fold>
             )}
-            {(head.ideas.length > 0 || head.trail !== null || head.log.length > 0) && (
+            {(ideas.length > 0 || head.trail !== null || head.log.length > 0) && (
               <Fold title="Where this comes from">
                 <ul className="plan-plain">
-                  {head.ideas.map(({ id, name }) => (
+                  {ideas.map(({ id, name }) => (
                     <li key={id}>
-                      <Link className="plan-link" to={`/adventures/ideas?place=${encodeURIComponent(id)}`} navigate={navigate}>
-                        {name}
+                      <Link className="plan-link" to={spotPath(id)} navigate={navigate}>
+                        {name ?? 'An idea you saved'}
                       </Link>
-                      <small>An idea you saved</small>
+                      {name !== undefined && <small>An idea you saved</small>}
                     </li>
                   ))}
                   {head.trail !== null && (
@@ -231,7 +238,7 @@ export const Figures = ({ facts }: { facts: [string, string][] }) => (
 function DayRow({ day, ridden, isOver, isToday, to, navigate }: { day: DayAsChosen; ridden: number; isOver: boolean; isToday: boolean; to: string; navigate: (to: string) => void }) {
   const { route, kind } = day;
   const meters = route?.distanceMeters ?? 0;
-  const sign = DAY_SIGNS[kind];
+  const sign = day.version === 0 ? undefined : DAY_SIGNS[kind];
   return (
     <Link className={[kind !== 'RIDE' && kind !== 'HIKE' && 'quiet', isToday && 'today'].filter(Boolean).join(' ')} to={to} navigate={navigate}>
       <span className="date">
@@ -239,7 +246,7 @@ function DayRow({ day, ridden, isOver, isToday, to, navigate }: { day: DayAsChos
         <b>{Number(day.day.slice(8))}</b>
       </span>
       <span>
-        <b>{day.title ?? 'Nothing planned yet'}</b>
+        <b>{day.title ?? untitled(isOver)}</b>
         {ridden > 0 ? meters > 0 && <small>Planned {kilometers(meters)}</small> : day.brief !== null && !isOver && <small>{day.brief}</small>}
         {day.open.length > 0 && !isOver && <small className="open">Not settled yet</small>}
       </span>

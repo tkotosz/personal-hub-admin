@@ -9,7 +9,7 @@ import { Figures } from './Overview.tsx';
 import { Backup, Fold, Night, Outside, Times } from './parts.tsx';
 import { POINT_KINDS, Sign } from './signs.tsx';
 import { pictureOf, sightId } from './Stage.tsx';
-import { asChosen, changesToo, climbText, dayText, lasting, routeText, type DayAsChosen } from './words.ts';
+import { asChosen, changesToo, climbText, dayText, lasting, routeText, untitled, type DayAsChosen } from './words.ts';
 
 type Props = {
   plan: TripPlan;
@@ -33,11 +33,11 @@ type Props = {
 export function DayStory({ plan, day, done, isOver, busy, stage, other, kinds, navigate, onVersion, onOther, onKind, onGpx }: Props) {
   const { trip } = plan;
   const { route, way, number } = day;
-  const title = day.title ?? 'Nothing planned yet';
+  const title = day.title ?? untitled(isOver);
   const address = `/trips/${encodeURIComponent(trip.id)}`;
   const next = plan.days.find((one) => one.number === number + 1);
   const gpx = gpxFileOf(route, title);
-  const changed = changesToo(day, trip.from);
+  const changed = changesToo(day, trip);
   return (
     <>
       <p className="plan-date">
@@ -50,7 +50,7 @@ export function DayStory({ plan, day, done, isOver, busy, stage, other, kinds, n
           <Rich text={day.lead} />
         </p>
       )}
-      {day.version === 0 && <p className="plan-empty">Nothing is planned for this day yet. Tell Claude what you have in mind for it.</p>}
+      {day.version === 0 && <p className="plan-empty">{isOver ? 'Nothing was planned for this day.' : 'Nothing is planned for this day yet. Tell Claude what you have in mind for it.'}</p>}
       {route !== null && route.distanceMeters > 0 && <Figures facts={numbersOf(route)} />}
       {!isOver && day.open.length > 0 && (
         <div className="plan-unsettled">
@@ -172,7 +172,7 @@ export function DayStory({ plan, day, done, isOver, busy, stage, other, kinds, n
         <Link className="plan-next" to={`${address}/day/${next.number}`} navigate={navigate}>
           <span>
             <small>{dayText(next.day)}</small>
-            {asChosen(next).title ?? 'Nothing planned yet'}
+            {asChosen(next).title ?? untitled(isOver)}
           </span>
           <Sign name="right" />
         </Link>
@@ -198,7 +198,7 @@ function Sights({ sights }: { sights: PlanSight[] }) {
       <ul className="plan-sights">
         {sights.map(({ name, where, text, url, picture }, i) => (
           <li key={i} id={sightId(i)}>
-            {picture !== null && (
+            {picture != null && (
               <Outside url={url}>
                 <img src={pictureOf(picture)} alt="" width={600} height={400} loading="lazy" />
               </Outside>

@@ -54,7 +54,7 @@ export function Stage({ plan, trip, color, lighter, day, pointed, other, kinds, 
     return {
       color, lighter, days, day: day?.number ?? null, pointed, other: otherLine, withPlanned,
       points: (day?.route?.points ?? []).filter(({ kind }) => kinds.has(kind)),
-      sights: (day?.sights ?? []).flatMap(({ name, latitude, longitude, picture }, place) => (latitude === null || longitude === null ? [] : [{ name, at: [longitude, latitude] as Coordinate, picture: picture && pictureOf(picture), place }])),
+      sights: (day?.sights ?? []).flatMap(({ name, latitude, longitude, picture }, place) => (latitude === null || longitude === null ? [] : [{ name, at: [longitude, latitude] as Coordinate, picture: picture == null ? null : pictureOf(picture), place }])),
       night: day?.night && end !== undefined ? { name: day.night.name, at: end } : null,
     };
   }, [color, lighter, days, day, pointed, line, otherLine, kinds, withPlanned]);
