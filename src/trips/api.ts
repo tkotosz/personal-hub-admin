@@ -121,10 +121,10 @@ export const changeTripHead = (token: string, id: string, changes: TripChanges) 
 /** With other dates or another time zone the days are others. */
 export const changeTrip = (token: string, id: string, changes: TripChanges) => change<Trip>(token, 'changeTrip', { id, ...changes }, TRIP);
 
-/** What changed of a day. */
-export type DayChanged = Pick<TripDay, 'number'> & Partial<TripDay>;
+/** What changed of a day, by its date: its number is another one when the trip got other dates on another device. */
+export type DayChanged = Pick<TripDay, 'day'> & Partial<TripDay>;
 export const changeTripDay = (token: string, tripId: string, day: string, words: { title?: string; note?: string }) =>
-  change<{ days: DayChanged[] }>(token, 'changeTripDay', { tripId, day, ...words }, 'days { number title ownTitle note }');
+  change<{ days: DayChanged[] }>(token, 'changeTripDay', { tripId, day, ...words }, 'days { day title ownTitle note }');
 
 export const chooseTripPhotos = (token: string, tripId: string, day: string, photoIds: string[]) => change<Trip>(token, 'chooseTripPhotos', { tripId, day, photoIds }, TRIP);
 
@@ -132,7 +132,7 @@ export const leaveOutTripActivity = (token: string, tripId: string, activityId: 
 
 /** Null takes the choice back. */
 export const chooseMainPhoto = (token: string, tripId: string, day: string, photoId: string | null) =>
-  change<{ days: DayChanged[] }>(token, 'chooseMainPhoto', { tripId, day, photoId }, 'days { number mainPhotoId }');
+  change<{ days: DayChanged[] }>(token, 'chooseMainPhoto', { tripId, day, photoId }, 'days { day mainPhotoId }');
 
 /** Only whether it worked: a caption changes nothing else. */
 export async function captionTripPhoto(token: string, tripId: string, photoId: string, caption: string): Promise<{ userErrors: UserError[] }> {

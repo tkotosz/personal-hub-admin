@@ -317,9 +317,14 @@ test('a photo looked at closely: up, larger with two fingers, and back to the sa
   assert.equal(await scale(), 1);
   const wheel = (deltaY) => large.evaluate((box, by) => box.dispatchEvent(new WheelEvent('wheel', { deltaY: by, ctrlKey: true, clientX: 195, clientY: 400, bubbles: true, cancelable: true })), deltaY);
   assert.equal(await wheel(-100), false, 'the page itself is not zoomed');
-  assert.ok((await scale()) > 2);
+  // the picture follows with the next frame
+  const reaches = async (isIt) => {
+    for (let i = 0; i < 80 && !isIt(await scale()); i++) await page.waitForTimeout(25);
+    assert.ok(isIt(await scale()), `it is ${await scale()}`);
+  };
+  await reaches((now) => now > 2);
   await wheel(200);
-  assert.equal(await scale(), 1);
+  await reaches((now) => now === 1);
   // another button than the first is no finger
   await page.mouse.move(195, 300);
   await page.mouse.down({ button: 'middle' });
