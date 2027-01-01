@@ -30,19 +30,19 @@ jobs:
       - run: make test
       - run: make test-kit
 
-  # Each part takes every fifth file of tests/browser/, in alphabetical order. Another number of parts:
-  # change the list and the 5 below.
+  # Each part takes every sixth file of tests/browser/, in alphabetical order. Another number of parts:
+  # change the list and the 6 below.
   browser:
-    name: Browser tests ${{ matrix.part }}/5
+    name: Browser tests ${{ matrix.part }}/6
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5]
+        part: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v7
-      - run: make test-browser shard=${{ matrix.part }}/5
+      - run: make test-browser shard=${{ matrix.part }}/6
 
   # The one check the "CI must pass" ruleset requires, by this name. It has to run when a job before it
   # failed: GitHub takes a skipped check for a passed one.
