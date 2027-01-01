@@ -6,6 +6,7 @@ import type { UserError } from '../api.ts';
 import { useKept } from '../explore/useKept.ts';
 import { downloadFile } from '../files/api.ts';
 import { loadOriginal } from '../photos/original.ts';
+import { loadVideo } from '../photos/video.ts';
 import type { PageProps } from '../shell/Shell.tsx';
 import { SiteButton, SiteForm } from '../site/SiteForm.tsx';
 import { useSite } from '../site/useSite.ts';
@@ -52,7 +53,7 @@ export default function TrailPage({ token, id, navigate, onSessionExpired }: Pag
   const closeWhenOpen = (from: Over | null) => from !== null && isOpen(from) && close();
   /** An answer while the trail is measured with it, and after that failed. */
   const [given, setGiven] = useState<{ activityId: string; isPart: boolean } | null>(null);
-  const pictures = usePictures((fileId) => downloadFile(token, fileId), (photoId, signal) => loadOriginal(token, photoId, signal));
+  const pictures = usePictures((fileId) => downloadFile(token, fileId), (photoId, signal) => loadOriginal(token, photoId, signal), (photoId, ...how) => loadVideo(token, photoId, ...how));
   const site = useSite({ token, id, api: own, keep, reload, error });
 
   /** Makes a change and puts what came back into the trail; whether it worked. */

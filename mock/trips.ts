@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { clipOf, isVideo } from './clips.ts';
 import { encoded, type Place } from './polyline.ts';
 import { isOnSite, siteFields, type ForSite } from './site.ts';
 import { thumbnails } from './thumbnails.ts';
@@ -76,20 +77,21 @@ export function photosOfTripDay(from: string | undefined) {
   const on = Object.keys(KETTLE.days).find((one) => midnight(one) === from);
   if (on === undefined) return null;
   return allPhotos(on, KETTLE.days[on]).map((id, i) => ({
-    id, link: `https://photos.google.com/photo/example-${id}`, fileName: `TRIP_${i}.jpg`, kind: i % 9 === 8 ? 'VIDEO' : 'PHOTO', takenAt: takenAt(on, i),
-    description: null, durationSeconds: i % 9 === 8 ? 12 : null, thumbnail: i === 7 ? null : thumbnails[i % thumbnails.length],
+    id, link: `https://photos.google.com/photo/example-${id}`, fileName: `TRIP_${i}.jpg`, kind: isVideo(id) ? 'VIDEO' : 'PHOTO', takenAt: takenAt(on, i),
+    description: null, durationSeconds: isVideo(id) ? 6 : null, thumbnail: i === 7 ? null : thumbnails[i % thumbnails.length],
   })).reverse();
 }
 
 const madeLarge = new Set<string>();
 /**
  * The files of a photo of a trip or an outing, by its id: the tenth is a HEIC file, which browsers can't draw and which has no large picture
- * until it is asked for; what is said to be the eleventh's is no picture. Null for other photos.
+ * until it is asked for; what is said to be the eleventh's is no picture. Those of a video are in `clips.ts`. Null for other photos.
  */
 export function filesOfPhoto(session: string, id: string) {
   const i = Number(/^(?:\d{4}-\d\d-\d\d|w\d)-(\d+)$/.exec(id)?.[1] ?? NaN);
   if (Number.isNaN(i)) return null;
   const isHeic = i === 10;
+  if (isVideo(id)) return { ...clipOf(session, id), large: { id: `trip-picture-${i}` } };
   return {
     original: { id: i === 11 ? 'damaged' : `trip-picture-${i}`, mediaType: isHeic ? 'image/heic' : 'image/jpeg' },
     large: isHeic && !madeLarge.has(`${session} ${id}`) ? null : { id: `trip-picture-${i}` },
@@ -110,7 +112,7 @@ function photo(trip: Trip, id: string, places: Place[]): Photo {
   const i = Number(id.slice(11));
   const isUpright = i % 5 === 1;
   return {
-    id, takenAt: takenAt(id.slice(0, 10), i), isVideo: i % 9 === 8, caption: trip.captions[id] ?? null,
+    id, takenAt: takenAt(id.slice(0, 10), i), isVideo: isVideo(id), caption: trip.captions[id] ?? null,
     // those of a day without a route are at the harbor; one says nothing about where it was
     position: i === 78 ? null : (places[i % places.length] ?? { latitude: MILL[0] + 0.01, longitude: MILL[1] + 0.01 }),
     width: isUpright ? 1067 : 1600, height: isUpright ? 1600 : 1067, thumbnail: thumbnails[i % thumbnails.length], large: i === 66 ? null : { id: `trip-picture-${i}` },
@@ -234,22 +236,24 @@ export const tripMutations = {
 };
 
 const newAddress = () => Buffer.from(crypto.getRandomValues(new Uint8Array(17))).toString('base64url').slice(0, 22);
-const GUESTS = /^\/trip\/([\w-]{22})(?:\/(data)|\/photos\/([0-9a-f]{32}))?$/;
+const GUESTS = /^\/trip\/([\w-]{22})(?:\/(data)|\/photos\/([0-9a-f]{32})(\/clip)?)?$/;
 /** A photo's name for guests is not its id. */
 const nameFor = (address: string, id: string) => createHash('sha256').update(address + id).digest('hex').slice(0, 32);
 
 /** What a guest without a login is given at an address below /trip/, whoever's session the trip is in; null: another address. */
-export function guestAnswer(path: string): { page: true } | { json: unknown } | { picture: string } | 'none' | null {
-  const [, address, isData, name] = GUESTS.exec(path) ?? [];
+export function guestAnswer(path: string): { page: true } | { json: unknown } | { picture: string } | 'clip' | 'none' | null {
+  const [, address, isData, name, isClip] = GUESTS.exec(path) ?? [];
   if (address === undefined) return null;
   if (isData === undefined && name === undefined) return { page: true };
   const trip = [...kept.values()].flat().find((t) => t.share?.address === address);
   if (!trip?.share) return 'none';
   const { withPhotos, withNotes } = trip.share;
   const { days, cover, id: _id, isShared: _isShared, share: _share, site: _site, siteSlug: _slug, durationSeconds: _seconds, ...head } = shown(trip, { session: '', origin: '' });
-  const forGuest = ({ id, thumbnail, large, ...photo }: Photo) => ({ ...photo, id: nameFor(address, id), thumbnail, large: large && { id: nameFor(address, id) } });
+  const hasClip = (id: string) => isVideo(id) && clipOf('', id).clip !== null;
+  const forGuest = ({ id, thumbnail, large, ...photo }: Photo) => ({ ...photo, id: nameFor(address, id), thumbnail, large: large && { id: nameFor(address, id) }, hasClip: hasClip(id) });
   if (name !== undefined) {
     const asked = days.flatMap((d) => d.photos).find((p) => withPhotos && p.large !== null && nameFor(address, p.id) === name);
+    if (isClip !== undefined) return asked !== undefined && hasClip(asked.id) ? 'clip' : 'none';
     return asked === undefined ? 'none' : { picture: tripPicture(`/ids/${asked.large!.id}`)! };
   }
   return {

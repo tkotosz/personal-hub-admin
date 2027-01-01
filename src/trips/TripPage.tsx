@@ -5,6 +5,7 @@ import type { UserError } from '../api.ts';
 import { useKept } from '../explore/useKept.ts';
 import { downloadFile } from '../files/api.ts';
 import { loadOriginal } from '../photos/original.ts';
+import { loadVideo } from '../photos/video.ts';
 import type { PageProps } from '../shell/Shell.tsx';
 import { SiteButton, SiteForm } from '../site/SiteForm.tsx';
 import { useSite } from '../site/useSite.ts';
@@ -49,7 +50,7 @@ export default function TripPage({ token, id, navigate, onSessionExpired }: Page
     if (closed.what === 'photos') keepPicked(closed.day);
   });
   const closeWhenOpen = (from: Over | null) => from !== null && isOpen(from) && close();
-  const pictures = usePictures((fileId) => downloadFile(token, fileId), (photoId, signal) => loadOriginal(token, photoId, signal));
+  const pictures = usePictures((fileId) => downloadFile(token, fileId), (photoId, signal) => loadOriginal(token, photoId, signal), (photoId, ...how) => loadVideo(token, photoId, ...how));
   const site = useSite({ token, id, api: own, keep, reload, error });
 
   /** Makes a change and puts what came back into the trip; whether it worked. */

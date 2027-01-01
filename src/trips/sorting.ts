@@ -14,10 +14,10 @@ export type Deck = { round: number; cards: string[]; at: number; maybes: string[
 /** The deck, and how it was before each choice, the last one last. */
 export type Sorting = { deck: Deck; before: { deck: Deck; said: Said }[] };
 
-/** The photos of a pile. Videos are in none: the hub can't play them yet. */
+/** The photos and videos of a pile. */
 export function pileOf(pile: Pile, photos: Photo[], { picked, passed }: Said): string[] {
   const isIn = pile === 'chosen' ? (id: string) => picked.has(id) : (id: string) => !picked.has(id) && !passed.has(id);
-  return photos.filter((p) => p.kind === 'PHOTO' && isIn(p.id)).map((p) => p.id);
+  return photos.filter((p) => isIn(p.id)).map((p) => p.id);
 }
 
 export const sortingOf = (cards: string[]): Sorting => ({ deck: { round: 0, cards, at: 0, maybes: [] }, before: [] });

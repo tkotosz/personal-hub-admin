@@ -26,6 +26,7 @@ import type { Plugin } from 'vite';
 
 import { animeMutations, animeQueries } from './anime.ts';
 import { baseSchema, isBaseOperation } from './base.ts';
+import { makeClips, sendClip } from './clips.ts';
 import { connectionsStatus } from './connections.ts';
 import { foodMock } from './food.ts';
 import { lunchQueries, ordered } from './lunch.ts';
@@ -212,7 +213,7 @@ function photos(_: unknown, { first, after, filter }: { first: number; after?: s
 
 /** A photo of a day of Explore, whose ids are `2026-05-01-3`; the fourth of a day is gone. Or the files of one of a trip. */
 const photo = (_: unknown, { id }: { id: string }, { session }: Context, { operation }: GraphQLResolveInfo) => {
-  if (operation.name?.value === 'PhotoFiles') return { id, ...filesOfPhoto(session, id) };
+  if (operation.name?.value === 'PhotoFiles' || operation.name?.value === 'VideoFiles') return { id, ...filesOfPhoto(session, id) };
   const [, day, number] = /^(\d{4}-\d\d-\d\d)-(\d+)$/.exec(id) ?? [null, '2026-05-01', '0'];
   const i = Number(number);
   return i === 3 ? null : {
@@ -617,6 +618,10 @@ function mockSchema(): GraphQLSchema {
         } : null,
         makeLargePictures: (_: unknown, { input }: { input: { photoIds: string[] } }, { session }: Context) => {
           makeLarge(session, input.photoIds);
+          return { photos: [], userErrors: [] };
+        },
+        makeClips: (_: unknown, { input }: { input: { photoIds: string[] } }, { session }: Context) => {
+          makeClips(session, input.photoIds);
           return { photos: [], userErrors: [] };
         },
         savePreferences: (_: unknown, { key, document }: { key: string; document: unknown }, { session }: Context) => {
@@ -1024,6 +1029,7 @@ export function mockApi(): Plugin {
         }
         const guest = guestAnswer(url.pathname);
         if (guest !== null) {
+          if (guest === 'clip') return sendClip(request, response);
           if (guest === 'none') return json(response, { error: 'not_found' }, 404);
           if ('json' in guest) return cookieList(request, 'mock-fail').includes('guest') ? json(response, { error: 'made-up failure' }, 500) : json(response, guest.json);
           if ('picture' in guest) {
@@ -1034,6 +1040,7 @@ export function mockApi(): Plugin {
           request.url = '/trip.html';
           return next();
         }
+        if (url.pathname === '/ids/trip-clip') return sendClip(request, response);
         const picture = tripPicture(url.pathname) ?? kitPicture(url.pathname);
         if (picture !== null) {
           response.writeHead(200, { 'content-type': 'image/svg+xml' }).end(picture);

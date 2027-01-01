@@ -1,4 +1,4 @@
-import type { Pictures } from '@tkotosz/adventure-kit/ui';
+import type { LoadVideo, Pictures } from '@tkotosz/adventure-kit/ui';
 import { useEffect, useMemo, useRef } from 'react';
 
 /** Pictures as the hub's services give them: the small one in Base64, the large one a file, null until it is made. */
@@ -7,12 +7,12 @@ type HubPictures = { thumbnail: string | null; large: { id: string } | null; id?
 /**
  * The hub's pictures for the views: a large one is loaded with `load`, once, and kept while the page is open. The owner's own pages
  * give `loadOriginal` too, and their viewer shows the photo itself: it tells where it was taken, so nobody else gets it. It is
- * megabytes, so it is loaded for the one that is looked at and let go with it.
+ * megabytes, so it is loaded for the one that is looked at and let go with it. With `clipOf` videos play.
  */
-export function usePictures(load: (fileId: string) => Promise<Blob>, loadOriginal?: (photoId: string, signal: AbortSignal) => Promise<Blob>): Pictures<HubPictures> {
+export function usePictures(load: (fileId: string) => Promise<Blob>, loadOriginal?: (photoId: string, signal: AbortSignal) => Promise<Blob>, clipOf?: (photoId: string, ...how: Parameters<LoadVideo>) => ReturnType<LoadVideo>): Pictures<HubPictures> {
   const asked = useRef(new Map<string, Promise<string>>());
-  const loading = useRef({ load, loadOriginal });
-  loading.current = { load, loadOriginal };
+  const loading = useRef({ load, loadOriginal, clipOf });
+  loading.current = { load, loadOriginal, clipOf };
   useEffect(() => {
     const all = asked.current;
     return () => {
@@ -21,6 +21,7 @@ export function usePictures(load: (fileId: string) => Promise<Blob>, loadOrigina
     };
   }, []);
   const hasOriginals = loadOriginal !== undefined;
+  const hasClips = clipOf !== undefined;
   return useMemo(() => {
     return {
       small: ({ thumbnail }) => (thumbnail === null ? undefined : `data:image/webp;base64,${thumbnail}`),
@@ -40,8 +41,9 @@ export function usePictures(load: (fileId: string) => Promise<Blob>, loadOrigina
         signal.addEventListener('abort', () => void address.then((one) => URL.revokeObjectURL(one), () => undefined));
         return address;
       },
+      ...(hasClips && { clip: ({ id }: HubPictures, ...how: Parameters<LoadVideo>) => loading.current.clipOf!(id!, ...how) }),
     };
-  }, [hasOriginals]);
+  }, [hasOriginals, hasClips]);
 }
 
 /** The address of a picture that is ready to be drawn, so it takes another one's place at once. Bytes that are no picture are refused. */
