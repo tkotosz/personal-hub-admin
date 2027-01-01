@@ -536,8 +536,11 @@ It is black on white with large text in any theme, for a phone in the sun, and h
   half hour, or one from which nobody could reach it.
 - **Opening hours** are green only when it is surely open. The country of a day is not known (its time zone does not tell: trips to Hungary's neighbors keep Budapest's), so what a rule says of public holidays is
   written out, and on a holiday of Hungary the page says so on days by the clocks of Budapest, and no shop is green unless its hours say it is open on holidays.
-- **Phone numbers** (`callable` in `src/plans/text.tsx`) are called only when it is sure that they are whole: with a country or a 0 in front, or short as 112, and as long as numbers of that country are where that is known. Two in one field are two calls.
-  Hours behind one in a note are left out. What can't be read for sure is shown as it is written, never a part of it.
+  Easter Sunday and Whit Sunday count as such here (`shopHolidaysOf`), not in the year.
+- **Phone numbers** (`callable` in `src/plans/text.tsx`) are called only when they can be read in one way: with a country or a 0 in front, or short as 112, and as long as numbers of that country are where that is known (`NATIONAL`).
+  A 0 behind a country is a mistake, but not on Italy's landlines. Any white space or hyphen is one separator. Several whole ones in one field are as many calls, and so are two short ones.
+  In a note (`readable` in `words.ts`) hours behind a number are left out, and a count when the number would be too long with it. Where it is not known how long numbers are, one or two digits at the end may be
+  a count, so it is not called. What can't be read for sure is shown as it is written, never a part of it; an amount of money is no number.
 - **The plan** is loaded again each time the page is seen again, and for the file to take along; without a network the one that is there stays. Points come sorted by kilometer and departures by time
   (`src/plans/api.ts`): the hub keeps them as they were given.
 - **What is chosen** (version, delay, kilometer) stays in the browser, one document a trip (`keeping.ts`), by the day. A version is kept by its name, and only until the plan itself chooses another one.

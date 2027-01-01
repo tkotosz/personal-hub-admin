@@ -61,6 +61,39 @@ it('shows all of what it can not read in a note, and no stump of it', () => {
   expect(found('Inn (+36 30 123 4567). Climb +300 m, from +5 to +12 degrees')).toEqual([['+36 30 123 4567', 'tel:+36301234567']]);
 });
 
+const inNote = (note: string) => numbersOf(withTimes([], { notes: [{ what: 'Inn', note }] })).slice(0, -1).map(({ name, phone, address }) => [name, phone, address]);
+
+it('takes no count behind a number for its end, and no end for a count', () => {
+  // it is as long as it has to be without the last group, or only with it
+  for (const [note, phone] of [['+36 30 123 456 7', '+36 30 123 456 7'], ['+39 335 123 456 7', '+39 335 123 456 7'], ['+41 81 123 45 67', '+41 81 123 45 67'], ['+385 51 12 34 56', '+385 51 12 34 56'], ['+386 41 123 456 8 places', '+386 41 123 456'], ['+385 98 1234 567 9-17', '+385 98 1234 567'], ['+36 30 123 4567 - 12 places', '+36 30 123 4567'], ['+36 30 123 4567 – 120 places', '+36 30 123 4567'], ['+36 30 123 4567 2nd floor', '+36 30 123 4567'], ['+43 664 1234567 - 24/7', '+43 664 1234567']])
+    expect(inNote(note), note).toEqual([['Inn', phone, `tel:${phone.replaceAll(' ', '')}`]]);
+  // either way, or not for sure
+  for (const text of [
+    '+386 41 123 456 24', '+41 81 123 45 67 24', '+386 4 123 45 67 15', '+39 051 123456 12', '+43 5574 1234 10', '+43 664 123 456 7', '+43 664 12 34 56 7', '+49 89 12 34 56 7', '+49 151 2345678 9-17', '+49 151 23456 - 24', '+49 151 234 (2027)', '+49 151 234 (5678)',
+    '+385 51 123 456 7', '+44 1763 12345 6', '+353 86 123 4567 8.00',
+  ]) expect(inNote(`Inn: ${text} places`), text).toEqual([['Inn', text, null]]);
+  for (const between of [' / ', '/']) expect(inNote(`Taxi: +36 1 234 5678${between}06 1 234 5679 24 h`), between).toEqual([['Taxi', '+36 1 234 5678', 'tel:+3612345678'], ['Taxi', '06 1 234 5679 24', null]]);
+});
+
+it('reads on over every separator in a note', () => {
+  for (const text of ['+49 151 234  5678', '+49 151 234\u00a05678', '+49 151 234\u20115678', '+49 151 - 234 5678', '+49 151 \u2010 234  5678', '+49 (0)151  234 5678', '+49 (0) 151 2345678', '+49 151 / 2345678']) expect(inNote(`Inn: ${text}, all week`).map(([, , address]) => address), text).toEqual(['tel:+491512345678']);
+  expect(inNote('+39 0471 123\u00a0456')).toEqual([['Inn', '+39 0471 123 456', 'tel:+390471123456']]);
+  expect(inNote('+36 30 123\u20114567')).toEqual([['Inn', '+36 30 123-4567', 'tel:+36301234567']]);
+  for (const text of ['+49 151 234 / 35', '+49 151 234 – 5678', '+49 151 234 - 5678', '+36 30 (123) 4567', '+36301234567x5', '+43 0664 1234567']) expect(inNote(text), text).toEqual([['Inn', text, null]]);
+});
+
+it('takes no amount for a number', () => {
+  for (const note of ['Cleaning: +10 000-12 000 Ft', '+10 000/15 000 Ft per night', '+20 500 – 30 500 HUF', '+10.000-15.000 Ft', 'Climb +1 200-1 500 m']) expect(inNote(note), note).toEqual([]);
+  expect(inNote('Inn: +36 30 123 4567, 10 000 Ft')).toEqual([['Inn', '+36 30 123 4567', 'tel:+36301234567']]);
+});
+
+it('shows the number of a link that can not be called', () => {
+  for (const number of ['521012', '+36301234567/8', '+36(06)301234567']) expect(inNote(`[Taxi](tel:${number})`), number).toEqual([['Taxi', number, null]]);
+  expect(inNote('[Taxi](tel:112/911)')).toEqual([['Taxi', '112', 'tel:112'], ['Taxi', '911', 'tel:911']]);
+  expect(inNote('Taxi: [521 012](tel:521012)')).toEqual([['Taxi', '521012', null]]);
+  expect(inNote('Taxi: [+43 664 12 34 56](tel:+43664123456)')).toEqual([['Taxi', '+43 664 12 34 56', 'tel:+43664123456']]);
+});
+
 it('offers both numbers of one field', () => {
   expect(numbersOf(withTimes([time(at(9), 'Taxi', { phone: '1818 / 1819' })])).map(({ name, address }) => [name, address])).toEqual([['Taxi', 'tel:1818'], ['Taxi', 'tel:1819'], ['Emergency', 'tel:112']]);
 });

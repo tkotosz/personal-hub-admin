@@ -58,6 +58,38 @@ test('a number without its area or country is not called, and no half of one', (
   expect(['112', '1818', '116 117'].map(telAddress)).toEqual(['tel:112', 'tel:1818', 'tel:116117']);
 });
 
+test('one number in groups is not several short ones', () => {
+  for (const phone of ['600/123/456', '521/345', '521/3456', '112/911/155', '18 18', '18-18', '5 21']) expect(callable(phone), phone).toEqual([]);
+  expect(['116 117', '116-117'].map(telAddress)).toEqual(['tel:116117', 'tel:116117']);
+  expect(callable('116 117 / 116 123').map(({ address }) => address)).toEqual(['tel:116117', 'tel:116123']);
+});
+
+test('a 0 behind a country is a mistake, but not in Italy', () => {
+  for (const phone of ['+385 098 123 456', '+385 051 123 456', '+43 0664 1234567', '+41 079 123 45 67', '+49 0151 2345678', '0049 0151 2345678', '+353 086 123 4567', '+36 06 30 123 4567', '+49 (0)0151 2345678']) expect(telAddress(phone), phone).toBeNull();
+  expect(['+39 051 123456', '0039 051 123456', '+39 030 123456'].map(telAddress)).toEqual(['tel:+39051123456', 'tel:0039051123456', 'tel:+39030123456']);
+});
+
+test('the (0) of Italy is not clear before a 3: its mobile numbers have none', () => {
+  for (const phone of ['+39 (0)335 1234567', '+39 (0) 335 1234567', '+39(0)3351234567', '0039 (0)335 1234567', '+39 0335 1234567', '+39 (0)30 123456']) expect(telAddress(phone), phone).toBeNull();
+  expect(['+39 335 1234567', '+39 (0) 471 123456', '+49 (0) 151 2345678'].map(telAddress)).toEqual(['tel:+393351234567', 'tel:+390471123456', 'tel:+491512345678']);
+});
+
+test('a number is as long as those of its country', () => {
+  const whole = [
+    '+386 41 123 456', '+421 905 123 456', '+420 601 123 456', '+48 501 123 456', '+41 81 123 45 67', '+34 612 34 56 78', '+47 21 23 45 67', '+45 32 12 34 56', '+32 2 123 45 67', '+32 470 12 34 56', '+32 4 221 12 34', '+36 1 234 5678', '+36 30 123 4567',
+    '+385 1 2345 678', '+385 98 123 456', '+385 98 1234 567', '+31 6 12345678', '+351 212 345 678', '+30 21 0123 4567', '+40 21 123 4567', '+44 20 7946 0958', '+1 202 555 0123', '+7 912 345 67 89', '+90 212 345 67 89',
+  ];
+  for (const phone of whole) expect(telAddress(phone), phone).toBe(`tel:${phone.replaceAll(' ', '')}`);
+  for (const phone of ['+36 30 123 456', '+36 1 234 567', '+32 470 12 34 5', '+32 2 123 45 678', '+385 1 2345 6789', '+1 202 555 012', '+1 102 555 0123', '+1 0000 12000', '+44 20 7946 095', ...whole.map((phone) => `${phone} 24`)]) expect(telAddress(phone), phone).toBeNull();
+  // how many there are is not known
+  expect(['+43 664 123 456 7', '+49 89 12 34 56 7', '+353 86 123 4567'].map(telAddress)).toEqual(['tel:+436641234567', 'tel:+49891234567', 'tel:+353861234567']);
+  for (const phone of ['+036 30 123 4567', '000 30 123 4567']) expect(telAddress(phone), phone).toBeNull();
+});
+
+test('all white space and every kind of hyphen is one separator', () => {
+  for (const phone of ['+49 151 234  5678', '+49\u00a0151\u202f234\u20095678', '+49 151 234\u20115678', '+49 151 234 \u2010 5678', '+49 151 - 234 - 5678', '+49\u2212151\u2212234\u22125678', '\u202a+49 151 234 5678\u202c', '+49 151 234\n5678']) expect(telAddress(phone), phone).toBe('tel:+491512345678');
+});
+
 test('the end of a range is not dialed', () => {
   for (const phone of ['051 123 456-457', '051 123-456-457', '+36-74-12-34-56-58', '+385 51 123 456-457']) expect(callable(phone), phone).toEqual([]);
   expect(['051 123-456', '051/123-456', '0151 2345-2015'].map(telAddress)).toEqual(['tel:051123456', 'tel:051123456', 'tel:015123452015']);

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import type { PlanPointKind, TripPlan } from '../api.ts';
 import { colorOf } from '../color.ts';
 import { Rich } from '../text.tsx';
-import { holidaysOf } from '../year/holidays.ts';
+import { shopHolidaysOf } from '../year/holidays.ts';
 import { cardOf, type CardAction, type RoadCard } from './card.ts';
 import { choosing, roadDays, type DayChoices, type RoadDay } from './choices.ts';
 import { DrawnLine } from './DrawnLine.tsx';
@@ -257,7 +257,7 @@ function Ahead({ day, position, minute, zone }: { day: RoadDay; position: Positi
   const next = (day.kind === 'HIKE' ? AHEAD_ON_FOOT : AHEAD).flatMap((kind) => points.find((point) => point.kind === kind && point.alongMeters > here + TOO_NEAR && (point.offMeters ?? 0) < TOO_FAR_OFF) ?? []).sort((a, b) => a.alongMeters - b.alongMeters);
   const has = (kinds: string[]) => points.some((point) => kinds.includes(point.kind));
   // the clocks do not tell the country: trips to its neighbors keep this zone, too
-  const isPerhapsHoliday = zone === 'Europe/Budapest' && holidaysOf(Number(day.day.slice(0, 4))).has(day.day);
+  const isPerhapsHoliday = zone === 'Europe/Budapest' && shopHolidaysOf(Number(day.day.slice(0, 4))).has(day.day);
   const none = [!has(['WATER']) && 'water', !has(HAVE_HOURS) && 'food'].filter(Boolean);
   return (
     <>
