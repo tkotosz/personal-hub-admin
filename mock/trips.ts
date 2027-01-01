@@ -81,7 +81,7 @@ const YEAR: Trip[] = [
     '2026-03-08': { ...quiet, activities: [activity('w3', 'hiking', 'Two stages in a day', '2026-03-08T05:40:00.000Z', 11, 38.1, 905, winding([45.2, 5.38], [45.36, 5.75], 0.02), heights(320, 410, 160))], degrees: 6, sky: 'FOG' },
   }),
   inYear('geese', 'Three Geese Weekend', '2027-04-02', '2027-04-04', {
-    '2027-04-03': { ...quiet, note: 'Wind from behind all day.', activities: [activity('g2', 'cycling', 'To the Three Geese', at('2027-04-03', 9), 4.5, 52.8, 530, winding(MILL, HARBOR, 0.03), heights(210, 40, 160))], towns: towns('Three Geese'), degrees: 12 },
+    '2027-04-03': { ...quiet, note: 'Wind from behind all day.', photoCount: 120, activities: [activity('g2', 'cycling', 'To the Three Geese', at('2027-04-03', 9), 4.5, 52.8, 530, winding(MILL, HARBOR, 0.03), heights(210, 40, 160))], towns: towns('Three Geese'), degrees: 12 },
     '2027-04-04': { ...quiet, activities: [activity('g3', 'cycling', 'Home before the rain', at('2027-04-04', 8.5), 5, 58.1, 610, winding(HARBOR, FERRY, 0.03), heights(40, 15, 220))], degrees: 10, sky: 'SHOWERS' },
   }),
   inYear('lantern-coast', 'The Lantern Coast', '2027-05-04', '2027-05-09', {

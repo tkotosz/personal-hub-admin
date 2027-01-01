@@ -447,6 +447,11 @@ folder (npm workspaces), the site as a packed file of a release.
   beside the routes shows the whole trip again and leads back to the top of the page, as on a trail. Numbers, summits and photos are elements over the
   map: numbers that would cover
   each other stand side by side, and photos close together are one with their number.
+- **The buttons of a map** (the package's `MapFrame`, for a trip, a trail and a plan). One leads back to the whole trip, trail or day, and is there only while a part is
+  read. The last one lets the map fill the window: the map is in a `<dialog>` that stands in its place in the page until it is opened, so it stays the same map,
+  lies over everything and keeps the focus. The page keeps the map's place and goes to the day that is tapped there. Back closes it as it closes the photos, which come over it. Whether it is
+  open is known by the page (`useFullScreen`), as its map can be made again meanwhile: on a phone a day of a plan is another page with its own. That day takes the place of the step
+  in the history, which is then added again. While it is open the layout stays, so a phone that is turned keeps its map as it was moved.
 - **Pictures.** The small ones (400 pixels) come with the trip. A large one is a file of its own, loaded when it comes near the
   screen and kept while the page is open. Until the hub has it the small one stays.
 - **The cover and the main photos** are two choices, made below a photo in the viewer. The cover is at the top of the page and changes no day. Each day can

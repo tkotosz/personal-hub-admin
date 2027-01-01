@@ -3,8 +3,8 @@ import { decoded } from '../map/polyline.ts';
 import type { PhotoOnMap } from '../map/types.ts';
 import { Credits } from '../ui/Credits.tsx';
 import { Facts } from '../ui/Facts.tsx';
+import { useFullScreen } from '../ui/MapFrame.tsx';
 import { locatedOf, PicturesFrom, type PhotoShown, type Pictures } from '../ui/pictures.tsx';
-import { useIsWide } from '../ui/useIsWide.ts';
 import { useOver } from '../ui/useOver.ts';
 import { useReading } from '../ui/useReading.ts';
 import { Viewer, type PhotoTools } from '../ui/Viewer.tsx';
@@ -63,7 +63,7 @@ const NOTHING_PLANNED: number[] = [];
  * heights are at the bottom.
  */
 export function TrailView<T extends TrailShown>({ trail, pictures, bar, tools, color = TRAIL_COLORS[trail.kind], planned, foot }: Props<T>) {
-  const isWide = useIsWide();
+  const { isWide, ...full } = useFullScreen(true);
   const [chosen, setLook] = useState<Look>(null);
   const [viewed, view, closeViewer] = useOver<{ ids: string[]; first: string }>();
   const page = useRef<HTMLDivElement>(null);
@@ -140,7 +140,7 @@ export function TrailView<T extends TrailShown>({ trail, pictures, bar, tools, c
   const pace = paceOf(trail, today());
   const allPhotos = chapters.flatMap((c) => c.outings.flatMap((o) => o.photos.map((p) => ({ ...p, day: o.day, isMain: p.photo.id === o.mainPhotoId }))));
 
-  const map = <TrailMap content={content} look={look} isWide={isWide} onMap={onMap} onStage={openFromMap} onWhole={showWhole} onPhotos={(ids) => view({ ids, first: ids[0] })} />;
+  const map = <TrailMap content={content} look={look} isWide={isWide} full={full} onMap={onMap} onStage={openFromMap} onWhole={showWhole} onPhotos={(ids) => view({ ids, first: ids[0] })} />;
   const strip = <Strip way={way} color={color} lit={lit} planned={plannedStages} doneMeters={trail.doneMeters} doneWord={DONE_WORD[trail.kind]} onMap={onMap} onStage={openStage} />;
   const story = (
     <main>

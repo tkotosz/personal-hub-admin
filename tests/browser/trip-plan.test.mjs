@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { APP, ask, fingers, noScreenError, openApp, PHONE, recordMutations, WIDE } from './app.mjs';
+import { APP, ask, fingers, mapButtons, mapFills, noScreenError, openApp, PHONE, recordMutations, WIDE, WIDTHS } from './app.mjs';
 
 /** Opens a page of a trip on the day it is in the mock. */
 async function openTrip(t, path, options = {}) {
@@ -287,9 +287,9 @@ test('another version of a day is chosen, with the day that goes with it', async
 });
 
 test('the map of a plan stays where it was moved to when the window gets another size, until all of it is asked for', async (t) => {
-  const page = await openTrip(t, '/trips/lantern-coast', { viewport: WIDE });
+  const page = await openTrip(t, '/trips/lantern-coast/day/2', { viewport: WIDE });
   await map(page).locator('canvas.maplibregl-canvas').waitFor();
-  const pins = map(page).locator('.plan-date-pin');
+  const pins = map(page).locator('.plan-sight-pin, .plan-point');
   const apart = async () => {
     const [a, b] = [await pins.first().boundingBox(), await pins.last().boundingBox()];
     return Math.hypot(a.x - b.x, a.y - b.y);
@@ -305,9 +305,75 @@ test('the map of a plan stays where it was moved to when the window gets another
   await page.setViewportSize({ width: WIDE.width - 60, height: WIDE.height - 40 });
   await page.waitForTimeout(600);
   assert.ok(Math.abs((await apart()) - close) < 6);
-  await page.getByRole('button', { name: 'The whole trip' }).click();
+  await page.getByRole('button', { name: 'Whole day' }).click();
   await page.waitForTimeout(1500);
   assert.ok((await apart()) < close * 0.9);
+});
+
+test('the map of a plan in full screen: its buttons have room, a date leads to its day, and Back to the page of it', async (t) => {
+  const fullScreen = (page) => page.getByRole('button', { name: 'Full screen' });
+  for (const viewport of WIDTHS) {
+    const page = await openTrip(t, '/trips/lantern-coast', { viewport });
+    await map(page).locator('canvas.maplibregl-canvas').waitFor();
+    await fullScreen(page).scrollIntoViewIfNeeded();
+    assert.deepEqual(await mapButtons(page), ['Planned', 'Full screen']);
+    const scrolled = await page.evaluate(() => scrollY);
+    await fullScreen(page).click();
+    assert.equal(await mapFills(page), 'window');
+    assert.deepEqual(await mapButtons(page), ['Planned', 'Leave full screen']);
+    await map(page).getByRole('button', { name: /^Wed 5/ }).click();
+    await page.waitForURL(/\/day\/2$/);
+    await map(page).getByRole('button', { name: 'Chapel of the Umbrella' }).waitFor();
+    await page.waitForTimeout(1200);
+    assert.equal(await mapFills(page), 'window');
+    assert.deepEqual(await mapButtons(page), ['Whole day', 'Planned', 'Leave full screen']);
+    await page.goBack();
+    await fullScreen(page).waitFor();
+    assert.match(page.url(), /\/day\/2$/);
+    await page.getByText('Rode 53 km, 640 m up').waitFor();
+    await fullScreen(page).scrollIntoViewIfNeeded();
+    assert.deepEqual(await mapButtons(page), ['Whole day', 'Planned', 'Full screen']);
+
+    // a sight is told on the page
+    await fullScreen(page).click();
+    await map(page).getByRole('button', { name: 'Chapel of the Umbrella' }).click();
+    await fullScreen(page).waitFor();
+    await page.waitForTimeout(900);
+    const { top, bottom } = await page.evaluate(() => document.querySelector('#plan-sight-0').getBoundingClientRect().toJSON());
+    assert.ok(top < viewport.height && bottom > 0, `the sight is in the window: ${top} to ${bottom}`);
+    await page.goBack();
+    await page.waitForURL(/\/trips\/lantern-coast$/);
+    await rows(page).first().waitFor();
+    await page.waitForTimeout(300);
+    assert.ok(Math.abs((await page.evaluate(() => scrollY)) - scrolled) < 5, 'the trip is where it was');
+    await noScreenError(page, 'a plan');
+  }
+});
+
+test('on a phone one finger moves the map of a plan in full screen only', async (t) => {
+  const page = await openTrip(t, '/trips/lantern-coast');
+  await map(page).locator('canvas.maplibregl-canvas').waitFor();
+  const touch = await fingers(page);
+  const pin = map(page).locator('.plan-date-pin').first();
+  const button = (name) => page.getByRole('button', { name });
+  const moved = async () => {
+    const [box, before] = [await map(page).boundingBox(), await pin.boundingBox()];
+    const [x, y] = [box.x + box.width / 2, box.y + box.height - 30];
+    await touch('touchStart', [x, y]);
+    for (const by of [20, 40, 60, 80]) await touch('touchMove', [x - by, y]);
+    await touch('touchEnd');
+    await page.waitForTimeout(700);
+    return Math.round(before.x - (await pin.boundingBox()).x);
+  };
+  await map(page).evaluate((box) => box.scrollIntoView({ block: 'center' }));
+  assert.equal(await moved(), 0);
+  await button('Full screen').click();
+  await page.waitForTimeout(500);
+  assert.ok((await moved()) > 50);
+  await button('Leave full screen').click();
+  await button('Full screen').waitFor();
+  await page.waitForTimeout(500);
+  assert.equal(await moved(), 0);
 });
 
 test('on a wide screen the map stays beside the days, and another way is shown on it', async (t) => {

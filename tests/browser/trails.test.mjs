@@ -1,7 +1,7 @@
 // Trails: a trail on a phone and on a wide screen, the way around it by its heights, what the hub asks about, and what the owner writes and chooses.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { APP, ask, noScreenError, ON_THE_COAST, openApp, PHONE, recordMutations, showOthersMeanwhile, WIDE } from './app.mjs';
+import { APP, ask, mapButtons, mapFills, noScreenError, ON_THE_COAST, openApp, PHONE, recordMutations, showOthersMeanwhile, WIDE, WIDTHS } from './app.mjs';
 
 const strip = (page) => page.getByRole('group', { name: 'Stages' });
 const stageMark = (page, number) => strip(page).getByRole('button', { name: new RegExp(`^Stage ${number}, `) });
@@ -113,7 +113,7 @@ test('a trail on a phone: the map and the heights stay, follow the stage that is
   await page.getByText('3 stages, 60 km and 629 m up').waitFor();
   assert.deepEqual(await page.locator('.trail-ahead button > span:last-child').allTextContents(), ['14 km', '20 km', '26 km'], 'what is left of each');
   await page.getByRole('heading', { name: /^Harbor of Lanterns in \d{4}, at this pace$/ }).waitFor();
-  await page.getByRole('button', { name: 'The whole trail' }).click();
+  await page.getByRole('button', { name: 'Whole trail' }).click();
   await waitForLit(page);
   await page.waitForFunction(() => scrollY === 0);
   assert.deepEqual(await lit(page), [], 'the stages passed on the way back are not read');
@@ -151,6 +151,35 @@ test('a trail on a wide screen: the map beside the story, the heights below both
   await page.evaluate(() => scrollTo(0, 0));
   await waitForLit(page);
   await noScreenError(page, 'a trail');
+});
+
+test('the map of a trail in full screen: its buttons have room at every width, and a stage on it is the one the page is at', async (t) => {
+  for (const viewport of WIDTHS) {
+    const page = await openApp(t, { path: '/trails/lantern', viewport });
+    await waitForMap(page);
+    assert.deepEqual(await mapButtons(page), ['Photos', 'Full screen']);
+    await page.getByRole('button', { name: 'Full screen' }).click();
+    assert.equal(await mapFills(page), 'window');
+    assert.deepEqual(await mapButtons(page), ['Photos', 'Leave full screen']);
+    await map(page).getByRole('button', { name: 'Stage 2' }).click();
+    await waitForLit(page, 2, 3);
+    await page.waitForTimeout(1300);
+    assert.equal(await mapFills(page), 'window');
+    assert.deepEqual(await mapButtons(page), ['Whole trail', 'Photos', 'Leave full screen']);
+    await page.getByRole('button', { name: 'Photos', exact: true }).click();
+    await map(page).locator('.trip-pin').first().click();
+    await page.getByRole('dialog', { name: 'Photos of the trail' }).getByText(/^1 of \d+$/).waitFor();
+    await page.goBack();
+    await page.getByRole('dialog', { name: 'Photos of the trail' }).waitFor({ state: 'detached' });
+    assert.equal(await mapFills(page), 'window');
+    await page.goBack();
+    await page.getByRole('button', { name: 'Full screen' }).waitFor();
+    await page.waitForTimeout(300);
+    assert.deepEqual(await mapButtons(page), ['Whole trail', 'Photos', 'Full screen']);
+    assert.deepEqual(await lit(page), ['2', '3']);
+    const { top, under } = await page.evaluate(() => ({ top: document.querySelector('.trail-chapter[data-chapter="1"]').getBoundingClientRect().top, under: document.querySelector('.trail-stuck')?.getBoundingClientRect().bottom ?? 0 }));
+    assert.ok(Math.abs(top - under) < 70, `the chapter is ${top - under} pixels below what stays`);
+  }
 });
 
 test('what the hub asks: the activity on the map, a yes that measures everything again, and a no that is taken back', async (t) => {

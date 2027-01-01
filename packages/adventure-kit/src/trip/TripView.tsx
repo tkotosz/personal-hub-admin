@@ -1,8 +1,8 @@
 import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { Credits } from '../ui/Credits.tsx';
 import { Facts } from '../ui/Facts.tsx';
+import { useFullScreen } from '../ui/MapFrame.tsx';
 import { Picture, PicturesFrom, type PhotoShown, type Pictures } from '../ui/pictures.tsx';
-import { useIsWide } from '../ui/useIsWide.ts';
 import { useOver } from '../ui/useOver.ts';
 import { useReading } from '../ui/useReading.ts';
 import { Viewer, type PhotoTools } from '../ui/Viewer.tsx';
@@ -37,7 +37,7 @@ const NOTHING: string[] = [];
  * and the map on the right. Everything it shows is in `trip` and `pictures`.
  */
 export function TripView<T extends TripShown>({ trip, pictures, bar, tools, foot, planned }: Props<T>) {
-  const isWide = useIsWide();
+  const { isWide, ...full } = useFullScreen(true);
   const [day, setDay] = useState<number | null>(null);
   /** The day the mouse is on, on the map or on the heights. */
   const [pointed, setPointed] = useState<number | null>(null);
@@ -47,7 +47,7 @@ export function TripView<T extends TripShown>({ trip, pictures, bar, tools, foot
   const lineAt = useCallback(() => (stuck.current === null ? innerHeight * 0.35 : stuck.current.offsetHeight + 90), []);
   const goTo = useReading(page, lineAt, setDay);
 
-  const map = <TripMap trip={trip} pictures={pictures} planned={planned ?? NOTHING} day={day} pointed={pointed} isWide={isWide} onDay={goTo} onWhole={() => goTo(null)} onPoint={setPointed} onPhotos={(ids) => view({ ids, first: ids[0] })} />;
+  const map = <TripMap trip={trip} pictures={pictures} planned={planned ?? NOTHING} day={day} pointed={pointed} isWide={isWide} full={full} onDay={goTo} onWhole={() => goTo(null)} onPoint={setPointed} onPhotos={(ids) => view({ ids, first: ids[0] })} />;
   const ribbon = <Ribbon days={trip.days} day={day} pointed={pointed} onDay={goTo} onPoint={setPointed} />;
   const heading = (
     <div className="trip-heading">

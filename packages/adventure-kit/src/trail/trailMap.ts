@@ -31,7 +31,7 @@ export type TrailOnMap = {
 };
 
 type Taps = { onStage: (number: number | null) => void; onPhotos: (ids: string[]) => void };
-type Start = { content: OnTrailMap; look: Look; withPhotos: boolean; padding: PaddingOptions };
+type Start = { content: OnTrailMap; look: Look; withPhotos: boolean; /** What lies over the map right now. */ padding: () => Required<PaddingOptions> };
 
 /** Numbers closer to each other than this many pixels: only the first is shown. */
 const APART = 30;
@@ -62,7 +62,7 @@ const askedData = ({ asked }: OnTrailMap, look: Look) => ({
 export function showTrail(container: HTMLElement, start: Start, { onStage, onPhotos }: Taps, onFailed: () => void): TrailOnMap {
   let { content, look, withPhotos } = start;
   let markers: Marker[] = [];
-  const fit = { padding: start.padding as Required<PaddingOptions>, maxZoom: 13 };
+  const fit = () => ({ padding: start.padding(), maxZoom: 13 });
   const chapter = (now: Look) => (now?.what === 'chapter' ? content.chapters.find((c) => c.outings.includes(now.outing)) : undefined);
   const litNumbers = (): number[] => (look?.what === 'stage' ? [look.number] : (chapter(look)?.numbers ?? []));
   const around = (): Coordinate[] => {
@@ -70,7 +70,7 @@ export function showTrail(container: HTMLElement, start: Start, { onStage, onPho
     const own = look?.what === 'asked' ? (content.asked.get(look.id) ?? []).flat() : content.stages.filter((s) => lit.includes(s.number)).flatMap((s) => s.line);
     return own.length > 0 ? own : content.stages.flatMap((s) => s.line);
   };
-  const map = mapOf(container, around(), onFailed, { fillsPage: true, fit });
+  const map = mapOf(container, around(), onFailed, { fillsPage: true, fit: fit() });
   if (map === null) return { draw: () => {}, show: () => {}, dot: () => {}, photosShown: () => {}, remove: () => {} };
   map.touchZoomRotate.disableRotation();
   map.dragRotate.disable();
@@ -142,7 +142,7 @@ export function showTrail(container: HTMLElement, start: Start, { onStage, onPho
   map.on('mousemove', ({ point }) => {
     map.getCanvas().style.cursor = stageNear(point, 6) === null ? '' : 'pointer';
   });
-  const move = (isAnimated: boolean) => map.fitBounds(boundsOf(around()), { ...fit, duration: isAnimated ? 1000 : 0 });
+  const move = (isAnimated: boolean) => map.fitBounds(boundsOf(around()), { ...fit(), duration: isAnimated ? 1000 : 0 });
   const view = keptFitted(map, move);
   let dot: Marker | null = null;
 

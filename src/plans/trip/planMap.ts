@@ -8,6 +8,8 @@ import { POINT_KINDS, signElement } from './signs.tsx';
 export type DayLine = { number: number; /** On the map, such as its date. */ label: string; title: string; planned: Coordinate[]; ridden: Coordinate[][] };
 export type SightOnMap = { name: string; at: Coordinate; /** An address of a picture. */ picture: string | null; place: number };
 export type PlanOnMap = {
+  /** The map fills the window: one finger moves it, as nothing scrolls there. */
+  isFull: boolean;
   color: string;
   lighter: string;
   days: DayLine[];
@@ -66,13 +68,15 @@ export function showPlan(container: HTMLElement, start: PlanOnMap, isWide: boole
   let content = start;
   let marks: Marker[] = [];
   let dot: Marker | null = null;
-  const fit = { padding: isWide ? { top: 70, right: 70, bottom: 70, left: 70 } : { top: 40, right: 36, bottom: 40, left: 36 }, maxZoom: 13 };
-  const map = mapOf(container, around(content), onFailed, { fillsPage: isWide, fit });
+  const isRoomy = () => isWide || content.isFull;
+  // above are the buttons, and a sight stands above its place
+  const fit = () => ({ padding: isRoomy() ? { top: 94, right: 70, bottom: 70, left: 70 } : { top: 94, right: 36, bottom: 40, left: 36 }, maxZoom: 13 });
+  const map = mapOf(container, around(content), onFailed, { fillsPage: isRoomy(), fit: fit() });
   if (map === null) return { draw: () => {}, dot: () => {}, fit: () => {}, remove: () => {} };
   map.touchZoomRotate.disableRotation();
   map.dragRotate.disable();
 
-  const move = (isAnimated: boolean) => map.fitBounds(boundsOf(around(content)), { ...fit, duration: isAnimated ? 900 : 0 });
+  const move = (isAnimated: boolean) => map.fitBounds(boundsOf(around(content)), { ...fit(), duration: isAnimated ? 900 : 0 });
 
   function put(at: Coordinate, className: string, label: string, inside: (Node | string)[], onTap?: () => void): HTMLElement {
     const made = document.createElement(onTap === undefined ? 'span' : 'button');
@@ -155,6 +159,7 @@ export function showPlan(container: HTMLElement, start: PlanOnMap, isWide: boole
     draw: (next) => {
       const before = content;
       content = next;
+      if (before.isFull !== next.isFull) map.cooperativeGestures[isRoomy() ? 'disable' : 'enable']();
       paint();
       placeMarks();
       if (before.day !== next.day || before.other !== next.other) view.show();

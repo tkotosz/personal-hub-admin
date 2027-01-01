@@ -77,6 +77,13 @@ it('has nothing of the owner on a trail without tools', () => {
   expect(owners).toContain('of 1 stamp<');
 });
 
+it('has a button for the whole window on a map, and none for all of it while all of it is shown', () => {
+  for (const page of [<TripView trip={trip} pictures={pictures} bar={null} tools={null} />, <TrailView trail={trail} pictures={pictures} bar={null} tools={null} />].map(shown)) {
+    expect(page).toMatch(/<dialog class="map-frame" role="group">.*aria-label="Full screen".*<\/dialog>/);
+    expect(page).not.toMatch(/Whole tr/);
+  }
+});
+
 it('tells what is planned on a trail only when it is given', () => {
   // also when what the page was loaded with knows of it
   const known = { ...trail, planned: [{ tripId: 't1', name: 'Over Kettle Hill', from: '2026-08-21', to: '2026-08-22', stages: [2] }] };
