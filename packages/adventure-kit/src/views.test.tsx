@@ -59,3 +59,14 @@ it('has nothing of the owner on a trail without tools', () => {
   expect(owners).toMatch(/Is this part of it\?.*Edit the outing.*Not part of it/);
   expect(owners).toContain('of 1 stamp<');
 });
+
+it('tells what is planned on a trail only when it is given', () => {
+  // also when what the page was loaded with knows of it
+  const known = { ...trail, planned: [{ tripId: 't1', name: 'Over Kettle Hill', from: '2026-08-21', to: '2026-08-22', stages: [2] }] };
+  expect(shown(<TrailView trail={known} pictures={pictures} bar={null} tools={null} />)).not.toMatch(/planned|Kettle Hill/i);
+  const page = shown(<TrailView trail={known} pictures={pictures} bar={null} tools={trailTools} planned={{ stages: [2], part: <h2>What is planned</h2> }} />);
+  expect(page).toMatch(/What is planned.*Is this part of it\?/);
+  expect(page).toContain('aria-label="Stage 1, Place 1 – Place 2"');
+  expect(page).toContain('aria-label="Stage 2, Place 2 – Place 3, planned"');
+  expect(page).toContain('Place 2 – Place 3<small>Planned</small>');
+});

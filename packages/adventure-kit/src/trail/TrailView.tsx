@@ -48,24 +48,29 @@ type Props<T extends TrailShown> = {
   tools: TrailTools<T> | null;
   /** Its color where the app shows it elsewhere, too; else the one all trails of its kind have. */
   color?: string;
+  /** What is planned on it, for the owner only: everyone else's page leaves it out. `stages`: their numbers; `part` tells about it. */
+  planned?: { stages: number[]; part: ReactNode };
   /** Below the credits. */
   foot?: ReactNode;
 };
 
 const NOTHING_ASKED: TrailTools['asked']['routes'] = [];
+const NOTHING_PLANNED: number[] = [];
 
 /**
  * A trail on one page: how far it is, what comes next, what was done in the order of the stages, and what is ahead. The heights of the
  * whole trail are the way around. On a phone they and the map stay on top; on wide screens the map is on the right and the
  * heights are at the bottom.
  */
-export function TrailView<T extends TrailShown>({ trail, pictures, bar, tools, color = TRAIL_COLORS[trail.kind], foot }: Props<T>) {
+export function TrailView<T extends TrailShown>({ trail, pictures, bar, tools, color = TRAIL_COLORS[trail.kind], planned, foot }: Props<T>) {
   const isWide = useIsWide();
   const [chosen, setLook] = useState<Look>(null);
   const [viewed, view, closeViewer] = useOver<{ ids: string[]; first: string }>();
   const page = useRef<HTMLDivElement>(null);
   const stuck = useRef<HTMLDivElement>(null);
   const onMap = useRef<TrailOnMap | null>(null);
+
+  const plannedStages = planned?.stages ?? NOTHING_PLANNED;
 
   const way = useMemo(() => wayOf(trail.stages), [trail.stages]);
   const chapters = useMemo(() => chaptersOf(way, trail.outings), [way, trail.outings]);
@@ -136,7 +141,7 @@ export function TrailView<T extends TrailShown>({ trail, pictures, bar, tools, c
   const allPhotos = chapters.flatMap((c) => c.outings.flatMap((o) => o.photos.map((p) => ({ ...p, day: o.day }))));
 
   const map = <TrailMap content={content} look={look} isWide={isWide} onMap={onMap} onStage={openFromMap} onWhole={showWhole} onPhotos={(ids) => view({ ids, first: ids[0] })} />;
-  const strip = <Strip way={way} color={color} lit={lit} doneMeters={trail.doneMeters} doneWord={DONE_WORD[trail.kind]} onMap={onMap} onStage={openStage} />;
+  const strip = <Strip way={way} color={color} lit={lit} planned={plannedStages} doneMeters={trail.doneMeters} doneWord={DONE_WORD[trail.kind]} onMap={onMap} onStage={openStage} />;
   const story = (
     <main>
       {isWide && bar}
@@ -146,9 +151,10 @@ export function TrailView<T extends TrailShown>({ trail, pictures, bar, tools, c
           <WithLinks text={trail.text} />
         </p>
       )}
-      <HowFar trail={trail} />
+      <HowFar trail={trail} planned={plannedStages} />
       {facts.length > 0 && <Facts facts={facts} className="trail-facts" />}
       {next === null ? <p className="trail-finished">All of it is done.</p> : <Next stage={next} onStage={openStage} />}
+      {planned?.part}
       {tools?.asked.likely(showing)}
       {chapters.map((c, at) => (
         <ChapterView
@@ -164,7 +170,7 @@ export function TrailView<T extends TrailShown>({ trail, pictures, bar, tools, c
         />
       ))}
       {pace !== null && <PaceChart pace={pace} meters={trail.distanceMeters} end={endOf(way)} color={color} />}
-      {ahead.length > 0 && <Ahead stages={ahead} isAll={ahead.length === way.stages.length} lit={lit} onStage={openStage} />}
+      {ahead.length > 0 && <Ahead stages={ahead} isAll={ahead.length === way.stages.length} lit={lit} planned={plannedStages} onStage={openStage} />}
       {tools?.asked.others(showing)}
       <Credits />
       {foot}
@@ -197,7 +203,7 @@ export function TrailView<T extends TrailShown>({ trail, pictures, bar, tools, c
 const photosOnMap = (outings: OutingShown[], pictures: Pictures<PhotoShown>): PhotoOnMap[] =>
   locatedOf(outings.flatMap((o) => o.photos.map((p) => p.photo)), pictures);
 
-function HowFar({ trail }: { trail: TrailShown }) {
+function HowFar({ trail, planned }: { trail: TrailShown; planned: number[] }) {
   const { doneMeters, distanceMeters, officialMeters, stages } = trail;
   return (
     <>
@@ -210,17 +216,17 @@ function HowFar({ trail }: { trail: TrailShown }) {
           {count(stages.filter((s) => s.isDone).length)} of {counted(stages.length, 'stage', 'stages')}
         </span>
       </div>
-      <StageBar stages={stages} />
+      <StageBar stages={stages} planned={planned} />
     </>
   );
 }
 
 /** The whole trail in one row, a piece for each stage, as long as the stage is. The words above it say the same. */
-function StageBar({ stages }: { stages: StageShown[] }) {
+function StageBar({ stages, planned }: { stages: StageShown[]; planned: number[] }) {
   return (
     <div className="trail-stages" aria-hidden="true">
       {stages.map((s) => (
-        <span key={s.number} style={{ flexGrow: s.distanceMeters }}>
+        <span key={s.number} className={planned.includes(s.number) ? 'planned' : undefined} style={{ flexGrow: s.distanceMeters }}>
           {doneShares(s).map(({ from, to }) => (
             <i key={from} style={{ left: `${from * 100}%`, width: `${(to - from) * 100}%` }} />
           ))}
@@ -254,7 +260,7 @@ function Next({ stage, onStage }: { stage: StageOnWay; onStage: (number: number)
   );
 }
 
-function Ahead({ stages, isAll, lit, onStage }: { stages: StageOnWay[]; isAll: boolean; lit: number[]; onStage: (number: number) => void }) {
+function Ahead({ stages, isAll, lit, planned, onStage }: { stages: StageOnWay[]; isAll: boolean; lit: number[]; planned: number[]; onStage: (number: number) => void }) {
   const left = stages.reduce((sum, s) => sum + s.distanceMeters - doneMetersOf(s), 0);
   return (
     <section className="trail-ahead" data-chapter={NO_CHAPTER} aria-label="Still to come">
@@ -265,7 +271,10 @@ function Ahead({ stages, isAll, lit, onStage }: { stages: StageOnWay[]; isAll: b
       {stages.map((s) => (
         <button key={s.number} type="button" data-ahead={s.number} aria-pressed={lit.includes(s.number)} onClick={() => onStage(s.number)}>
           <span>{s.number}</span>
-          <span>{s.name}</span>
+          <span>
+            {s.name}
+            {planned.includes(s.number) && <small>Planned</small>}
+          </span>
           <Heights stage={s} />
           <span>{kilometers(s.distanceMeters - doneMetersOf(s))}</span>
         </button>

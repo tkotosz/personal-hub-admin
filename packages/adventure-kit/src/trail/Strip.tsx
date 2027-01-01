@@ -10,6 +10,8 @@ type Props = {
   color: string;
   /** The numbers of the stages that are read. */
   lit: number[];
+  /** The numbers of the stages that are planned. */
+  planned: number[];
   doneMeters: number;
   /** `walked` or `ridden`. */
   doneWord: string;
@@ -18,7 +20,7 @@ type Props = {
 };
 
 /** The heights of the whole trail from its start to its end: what was done in its color, and the way to every stage. */
-export function Strip({ way, color, lit, doneMeters, doneWord, onMap, onStage }: Props) {
+export function Strip({ way, color, lit, planned, doneMeters, doneWord, onMap, onStage }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -44,12 +46,14 @@ export function Strip({ way, color, lit, doneMeters, doneWord, onMap, onStage }:
       if (x > 0 && columns[x - 1].stage !== stage) return;
       const isLit = lit.includes(stage.number);
       context.globalAlpha = isWalked && lit.length > 0 && !isLit ? 0.5 : 1;
-      context.fillStyle = isWalked ? color : isLit ? '#c9cdd6' : '#3b3f49';
+      // what is planned has stripes in the color of what is done
+      const isStripe = x % 4 === 0 && planned.includes(stage.number);
+      context.fillStyle = isWalked || isStripe ? color : isLit ? '#c9cdd6' : '#3b3f49';
       // the lowest place still has some ground under it
       const tall = 4 + ((meters - way.lowest) / (way.highest - way.lowest)) * (height - head - 4);
       context.fillRect(x, height - tall, 1, tall);
     });
-  }, [columns, size, lit, color, way]);
+  }, [columns, size, lit, planned, color, way]);
 
   const at = (e: PointerEvent | React.MouseEvent) => {
     const { left, width } = box.current!.getBoundingClientRect();
@@ -78,7 +82,7 @@ export function Strip({ way, color, lit, doneMeters, doneWord, onMap, onStage }:
       <canvas ref={canvas} aria-hidden="true" />
       <div className="trail-marks">
         {way.stages.map((s) => (
-          <Mark key={s.number} stage={s} isLit={lit.includes(s.number)} left={share(s.startsAt)} width={share(s.distanceMeters)} onStage={onStage} />
+          <Mark key={s.number} stage={s} isLit={lit.includes(s.number)} isPlanned={planned.includes(s.number)} left={share(s.startsAt)} width={share(s.distanceMeters)} onStage={onStage} />
         ))}
       </div>
       {pointed === null && middle !== null && (
@@ -99,9 +103,9 @@ export function Strip({ way, color, lit, doneMeters, doneWord, onMap, onStage }:
   );
 }
 
-function Mark({ stage, isLit, left, width, onStage }: { stage: StageOnWay; isLit: boolean; left: string; width: string; onStage: (number: number) => void }) {
+function Mark({ stage, isLit, isPlanned, left, width, onStage }: { stage: StageOnWay; isLit: boolean; isPlanned: boolean; left: string; width: string; onStage: (number: number) => void }) {
   return (
-    <button type="button" className={stage.isDone ? 'done' : ''} style={{ left, width }} aria-label={`Stage ${stage.number}, ${stage.name}`} aria-pressed={isLit} onClick={() => onStage(stage.number)}>
+    <button type="button" className={stage.isDone ? 'done' : isPlanned ? 'planned' : ''} style={{ left, width }} aria-label={`Stage ${stage.number}, ${stage.name}${isPlanned ? ', planned' : ''}`} aria-pressed={isLit} onClick={() => onStage(stage.number)}>
       {stage.number}
     </button>
   );

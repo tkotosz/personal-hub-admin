@@ -40,6 +40,8 @@ const pictures = { small: (photo) => photo.picture.small, large: (photo) => phot
   `.error` itself.
 - **`planned`** of a `TripView`: encoded lines of the ways that were planned, drawn pale and dashed under the routes, with a button that hides them.
   Nothing else of a plan is known here, and a page for others leaves it out.
+- **`planned`** of a `TrailView`: the numbers of the stages that are planned, which get stripes in the heights and a word in the list, and a
+  part that tells about it. The owner's only: a page for others leaves it out, and nothing of it is drawn then, whatever the trail it is given holds.
 - **`color`** of a `TrailView`: its color where the app shows the trail elsewhere, too, as on a map of all. Without it, trails on foot
   have one and trails by bike another.
 - The photos over the page add a step to the browser's history, so Back closes them (`useOver`).
