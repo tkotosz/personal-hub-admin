@@ -172,7 +172,7 @@ export function MapPage(props: PageProps) {
 }
 
 function pageOf(view: ViewId | null, props: PageProps) {
-  if (view === 'all') return <Everything navigate={props.navigate} />;
+  if (view === 'all') return <Everything {...props} />;
   if (view === 'places') return <ExplorePages {...props} />;
   if (view === 'routes') return <RoutesPage {...props} />;
   if (view === 'summits') return <SummitsPage {...props} />;
