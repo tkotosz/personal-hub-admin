@@ -532,6 +532,7 @@ It is black on white with large text in any theme, for a phone in the sun, and h
 - **The way begins** after the last train before it. Which trains those are is what the plan says (kilometers, the rest of the ride, home, the names of the towns at both ends, the way to the train, leaving, the
   arrival) and only then the clock: the way is on the side of the train where there is time for it. Without any of it a day starts at 8:30, or in time for its first kilometer when that is less than an hour away.
 - **A plan with an arrival** (`endsThere`) ends its way there: a train or ferry before it may be in the middle of the ride, unless its name or the way to it says that it goes from the end.
+- **The slider** sets the kilometer whenever it is let go, also where it stood: for the browser that is no change.
 - **A delay** moves everything but trains and ferries, the start of the way too. It is said as long as it moves something. A train at the end of the ride counts as missed only with a kilometer of the last
   half hour, or one from which nobody could reach it.
 - **Opening hours** are green only when it is surely open. The country of a day is not known (its time zone does not tell: trips to Hungary's neighbors keep Budapest's), so what a rule says of public holidays is

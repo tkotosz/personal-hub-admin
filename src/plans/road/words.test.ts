@@ -103,7 +103,7 @@ it('takes only a whole word behind an amount for what it is of', () => {
 });
 
 it('takes no half of a number with slashes', () => {
-  for (const text of ['+39/0471/123456', '+39/0471 123456', '+39/0471-123456', '+43/0664/1234567', '+49/0151/2345678', '+385/051/123-456', '+44/020 7946 0958', '+36/30/123-4567', '+36 30/123-4567']) expect(inNote(`Inn: ${text}`), text).toEqual([['Inn', text, null]]);
+  for (const text of ['+39/0471/123456', '+39/0471 123456', '+39/0471-123456', '+43/0664/1234567', '+49/0151/2345678', '+385/051/123-456', '+44/020 7946 0958', '+36/30/123-4567']) expect(inNote(`Inn: ${text}`), text).toEqual([['Inn', text, null]]);
 });
 
 it('takes no number without its country for one, but the 06 of Hungary with its full length', () => {
@@ -111,9 +111,19 @@ it('takes no number without its country for one, but the 06 of Hungary with its 
   for (const behind of ['01 99 00 12 35', '0471 123456', '01/05 - 30/09/2027', '01-05 - 30-09-2027', '01/05-30/09/2027', '06 30 123 456', '06:30-12:00', '30 765 4321']) for (const between of [', ', ' / ', ' or '])
     expect(inNote(`Camp: +36 30 123 4567${between}${behind}`), between + behind).toEqual([number]);
   for (const between of [', ', ' / ', '/', ' or ']) expect(inNote(`Inn: +39 0471 123456${between}0471 654321`), between).toEqual([['Inn', '+39 0471 123456', 'tel:+390471123456']]);
+  for (const phone of ['+36 30/123-4567', '+36-30/123-4567', '+3630/1234567', '+3630 1234567', '+361 234 5678', '06-30/123-4567', '06 1/234-5678']) expect(inNote(`Inn: ${phone}, 9-17`), phone).toEqual([['Inn', phone, `tel:${phone.replace(/[^\d+]/g, '')}`]]);
+  for (const hours of ['Shop: 06-22 07-21 08-20', 'Shop: 06-22 08-20 09-18', 'Market: 06-25 10-18 50 €', 'Bus: 06 25 45 07 25 45', 'Bus: 06 22 34 46 58 past the hour', 'Bus: 06 22 34 46']) expect(inNote(hours), hours).toEqual([]);
   expect(inNote('Inn: +43 664 1234567 / 06 30 123 4567')).toEqual([['Inn', '+43 664 1234567', 'tel:+436641234567'], ['Inn', '06 30 123 4567', 'tel:06301234567']]);
   for (const note of ['Beach bar: 10-18, 01/05 - 30/09/2027', 'Museum: 9-16, 08-12 / 14-18', '0471 123456', '06 30 123 456', '06/30/123-4567', '06 30 - 123 4567', '06-12-2026 10 am', '06.12.2026 10 places', 'Open 06.21-08.31 9-17', 'Open 06.20 9-17, 1000 Ft', 'On 2027-06-20 123 4567', 'https://inn.example/06301234567?a=+36301234567', 'No. 106301234567']) expect(inNote(note), note).toEqual([]);
-  for (const phone of ['06 30 123 4567', '06-30-123-4567', '06 (30) 123 4567', '06 30 123-45-67', '06301234567', '06.30.123.4567', '06 1 234 5678', '06 74 12 34 56']) expect(inNote(`Camp: ${phone}, 9-17`), phone).toEqual([['Camp', phone, `tel:${phone.replace(/\D/g, '')}`]]);
+  for (const phone of ['06 30 123 4567', '06-30-123-4567', '06 (30) 123 4567', '06 30 123-45-67', '06301234567', '06.30.123.4567', '06 1 234 5678', '06 74 123 456', '06 30 12 34 567']) expect(inNote(`Camp: ${phone}, 9-17`), phone).toEqual([['Camp', phone, `tel:${phone.replace(/\D/g, '')}`]]);
+});
+
+it('names a second number by what stands between the two', () => {
+  const names = (note: string) => inNote(note).map(([name, phone]) => [name, phone]);
+  expect(names('Anna: +36 30 123 4567, Bela: +36 20 765 4321')).toEqual([['Anna', '+36 30 123 4567'], ['Bela', '+36 20 765 4321']]);
+  expect(names('Anna: 06 30 123 4567, Bela: 06 20 765 4321')).toEqual([['Anna', '06 30 123 4567'], ['Bela', '06 20 765 4321']]);
+  expect(names('Ferry: +385 1 2345 678, taxi: +385 98 123 4567')).toEqual([['Ferry', '+385 1 2345 678'], ['Taxi', '+385 98 123 4567']]);
+  for (const between of [' / ', ' or ', ', ', ', in the evening ']) expect(names(`Anna: 06 30 123 4567${between}06 20 765 4321`), between).toEqual([['Anna', '06 30 123 4567'], ['Anna', '06 20 765 4321']]);
 });
 
 it('shows the number of a link that can not be called', () => {

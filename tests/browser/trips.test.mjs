@@ -80,16 +80,19 @@ test('a trip on a phone: the map stays and follows the day that is read, and the
   await page.waitForURL(/\/adventures$/);
 });
 
-test('a trip on the map: its days, summits and photos, which can be hidden', async (t) => {
+test('a trip on the map: its days and summits, and its photos once they are asked for', async (t) => {
   const page = await openApp(t, { path: '/trips/kettle', viewport: WIDE });
   await map(page).locator('canvas.maplibregl-canvas').waitFor();
   assert.deepEqual((await map(page).locator('.trip-number').allTextContents()).sort(), ['1', '2', '3', '4', '5']);
   assert.deepEqual(await map(page).locator('.trip-peak').allTextContents(), ['Kettle Hill', 'Goose Saddle', 'Fog Pass']);
   const pins = map(page).locator('.trip-pin');
+  const photos = page.getByRole('button', { name: 'Photos', exact: true });
+  assert.deepEqual([await pins.count(), await photos.getAttribute('aria-pressed')], [0, 'false'], 'the way can be seen at first');
+  await photos.click();
   assert.ok((await pins.count()) > 1);
-  await page.getByRole('button', { name: 'Photos', exact: true }).click();
+  await photos.click();
   assert.equal(await pins.count(), 0);
-  await page.getByRole('button', { name: 'Photos', exact: true }).click();
+  await photos.click();
   // a number leads to its day, where only its own photos are left
   await map(page).getByRole('button', { name: 'Day 5' }).click();
   await waitForDay(page, 5);
@@ -103,6 +106,7 @@ test('a trip on the map: its days, summits and photos, which can be hidden', asy
 test('the map stays where it was moved to while a photo is looked at, and when the window gets another size', async (t) => {
   const page = await openApp(t, { path: '/trips/kettle', viewport: WIDE, hasScrollbars: true });
   await map(page).locator('canvas.maplibregl-canvas').waitFor();
+  await page.getByRole('button', { name: 'Photos', exact: true }).click();
   await page.waitForTimeout(500);
   /** How far apart two days start, in pixels: twice as far is one step closer. */
   const apart = async () => {

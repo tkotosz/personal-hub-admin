@@ -138,6 +138,8 @@ test('a trail on a wide screen: the map beside the story, the heights below both
 
   await map(page).getByRole('button', { name: 'Stage 2' }).click();
   await waitForLit(page, 2, 3);
+  assert.equal(await map(page).locator('.trip-pin').count(), 0, 'the way can be seen at first');
+  await page.getByRole('button', { name: 'Photos', exact: true }).click();
   await map(page).locator('.trip-pin').first().waitFor();
   await page.getByRole('button', { name: 'Photos', exact: true }).click();
   assert.equal(await map(page).locator('.trip-pin').count(), 0);

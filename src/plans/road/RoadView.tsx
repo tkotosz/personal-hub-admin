@@ -235,16 +235,34 @@ const Card = ({ card, act }: { card: RoadCard; act: (action: Exclude<CardAction,
   </div>
 );
 
-/** `onSlide` while it moves, `onSet` once it is let go. React tells only of the first. */
+/** The keys that move it, or say that it is right where it is. */
+const SLIDER_KEYS = /^(Arrow|Page|Home$|End$|Enter$| $)/;
+
+/** `onSlide` while it moves, `onSet` once it is let go, also where it stood before: for the browser that is no change. */
 function Slider({ max, value, onSlide, onSet }: { max: number; value: number; onSlide: (km: number) => void; onSet: (km: number) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const set = useRef(onSet);
   set.current = onSet;
   useEffect(() => {
     const element = input.current!;
-    const onChange = () => set.current(Number(element.value));
-    element.addEventListener('change', onChange);
-    return () => element.removeEventListener('change', onChange);
+    /** What was set since it was touched: the browser tells of a change after the pointer is up, and before the key is. */
+    let said: number | null = null;
+    const onTouch = () => {
+      said = null;
+    };
+    const onLetGo = () => {
+      const km = Number(element.value);
+      if (km !== said) set.current(km);
+      said = km;
+    };
+    const onKeyUp = ({ key }: KeyboardEvent) => {
+      if (SLIDER_KEYS.test(key)) onLetGo();
+    };
+    const stop = new AbortController();
+    for (const name of ['pointerdown', 'keydown']) element.addEventListener(name, onTouch, stop);
+    for (const name of ['pointerup', 'change']) element.addEventListener(name, onLetGo, stop);
+    element.addEventListener('keyup', onKeyUp, stop);
+    return () => stop.abort();
   }, []);
   return <input ref={input} type="range" min={0} max={max} value={value} onChange={(e) => onSlide(Number(e.target.value))} />;
 }

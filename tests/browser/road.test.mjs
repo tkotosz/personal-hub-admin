@@ -89,6 +89,59 @@ test('today on the road: the kilometer, what comes next on the way, and whom to 
   assert.deepEqual(await sheet(page, 'Call').getByRole('link').allTextContents(), ['Boat to Lantern Island+33 1 99 00 12 34', 'Camping in the Dunes+33 1 99 00 44 55', 'Emergency112']);
 });
 
+test('today on the road: the kilometer one is at can be set where the slider stands, by pointer and by keyboard, each time once', async (t) => {
+  const page = await onTheRoad(t, '2027-05-06T05:10Z');
+  const slider = page.getByRole('slider');
+  await page.getByText('At km 0, by the plan').waitFor();
+  await page.evaluate(() => {
+    window.saved = 0;
+    const { setItem } = Storage.prototype;
+    Storage.prototype.setItem = function (...item) {
+      window.saved++;
+      return setItem.apply(this, item);
+    };
+  });
+  const saved = () => page.evaluate(() => window.saved);
+  await slider.scrollIntoViewIfNeeded();
+  const { x, y, width, height } = await slider.boundingBox();
+  const drag = async (...places) => {
+    await page.mouse.move(x + places[0] * width, y + height / 2);
+    await page.mouse.down();
+    for (const place of places.slice(1)) await page.mouse.move(x + place * width, y + height / 2);
+    await page.mouse.up();
+  };
+  /** The page looks at the clock when it is seen again. */
+  const later = async (now) => {
+    await page.clock.setFixedTime(new Date(now));
+    await page.evaluate(() => dispatchEvent(new Event('focus')));
+    await page.getByText(/, 7:(15|20) Paris time/).waitFor();
+  };
+  await drag(0.02);
+  await page.getByText('At km 0, as you set it at 7:10').waitFor();
+  const once = await saved();
+  assert.ok(once > 0);
+
+  await later('2027-05-06T05:15Z');
+  await drag(0.02, 0.5, 0.02);
+  await page.getByText('At km 0, as you set it at 7:15').waitFor();
+  assert.equal(await saved(), 2 * once, 'away and back is one choice');
+  await drag(0.02, 0.5);
+  await page.getByText(/At km 2\d, as you set it at 7:15/).waitFor();
+  assert.equal(await saved(), 3 * once, 'letting go and the change after it are one choice');
+
+  await slider.press('Home');
+  await page.getByText('At km 0, as you set it at 7:15').waitFor();
+  assert.equal(await saved(), 4 * once);
+  await later('2027-05-06T05:20Z');
+  await slider.press('ArrowLeft');
+  await page.getByText('At km 0, as you set it at 7:20').waitFor();
+  assert.equal(await saved(), 5 * once);
+  await slider.press('Shift');
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  assert.equal(await saved(), 5 * once, 'passing by says nothing');
+});
+
 test('a day on foot on the road: the supper to be there for, and water, food and a shelter ahead', async (t) => {
   const page = await onTheRoad(t, '2027-08-21T08:00Z', { path: '/trips/kettle-hill/today' });
   await page.getByText('Saturday 21 August, 10:00').waitFor();

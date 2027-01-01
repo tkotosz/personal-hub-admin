@@ -40,12 +40,18 @@ export type PhoneNumber = { name: string; phone: string; address: string | null 
 
 /** A + with a country, alone or with more digits than an amount has: +2050 is a climb. */
 const ABROAD = String.raw`\+(?:(?=(?<country>${COUNTRY}))\k<country>(?!\d)|\d{5})`;
-/** The 06 of Hungary. 06-12-2027 is a date (no area begins with a 1), and so may be 06.21-08.31: with a dot behind the 06 there are only dots. */
-const HUNGARY = String.raw`(?<![\d\p{L}]|\d[.:-])06(?![ .-]1\d[ .-]|\.[\d.]*\d[ -]\d)`;
+/** A number of Hungary, +36 or 06, whole and in its usual groups: Budapest, one of the long areas, or another area. 06-22 07-21 08-20 are hours, and 06 22 34 46 58 minutes. */
+const LONG_AREA = '(?:[2357]0|[23]1)';
+const AREA = (area: string, number: string) => String.raw`(?:${area}|\(${area}\))[ ./-]?${number}`;
+const HUNGARY = String.raw`(?<![\d\p{L}]|\d[.:-])(?:\+36|06)[ .-]?(?:${[
+  AREA('1', String.raw`\d{3}[ .-]?\d{4}`),
+  AREA(LONG_AREA, String.raw`(?:\d{3}[ .-]?\d{4}|\d{3}[ .-]\d\d[ .-]\d\d|\d\d[ .-]\d\d[ .-]\d{3})`),
+  AREA(`(?!${LONG_AREA})[2-9]\\d`, String.raw`\d{3}[ .-]?\d{3}`),
+].join('|')})(?![\d\p{L}]|:\d)`;
 /** In a note: a link that calls, the address of a page, and where a number begins. */
-const IN_NOTE = new RegExp(String.raw`\[([^[\]]+)\]\(tel:((?:[^()\s]|\([^()\s]*\))+)\)|https?://[^\s)]+|(?:\((?=\+[\d ]{2,8}\)))?${ABROAD}|${HUNGARY}`, 'gu');
+const IN_NOTE = new RegExp(String.raw`\[([^[\]]+)\]\(tel:((?:[^()\s]|\([^()\s]*\))+)\)|https?://[^\s)]+|${HUNGARY}|(?:\((?=\+[\d ]{2,8}\)))?${ABROAD}`, 'gu');
 /** A number as it may be written: one separator at a time, and brackets only around its area. 8:00 and 34x5 are not of it. */
-const NUMBER = /^(?:\+\d+(?![\d\p{L}]|:\d)|06)(?:[ -]?\(\d{1,4}\))?(?:[ .-]?\d+(?![\d\p{L}]|:\d)){0,14}/u;
+const NUMBER = /^\+\d+(?![\d\p{L}]|:\d)(?:[ -]?\(\d{1,4}\))?(?:[ .-]?\d+(?![\d\p{L}]|:\d)){0,14}/u;
 /** All that stands together with a number that can't be read. */
 const ALL = /^(?:\(\+[\d ]{2,8}\)|\+\d[\d\p{L}]*)(?:(?: ?[-–—/] ?|[ .:])?(?:\d[\d\p{L}]*|\(\d{1,4}\)))*/u;
 
@@ -58,18 +64,21 @@ const MAY_GO_ON = /^ ?(?:[-–—/]|\((?=\d+\)))? ?(?!0(?:[ .-]?\d){8})\d(?!\d?(
 const AMOUNT = /^\+\d{1,3}(?:[ .]?\d{3}){1,2}(?: ?[-–—/] ?\d{1,3}(?:[ .]?\d{3}){1,2})?$/;
 const UNIT = /^ ?(?:[Ff]t|HUF|forint|EUR|euro|CHF|Kč|zł|k?m|[€£])(?!\p{L}| ?\d)/u;
 
+const HUNGARIAN = new RegExp(`^${HUNGARY}`, 'u');
+
 /** The number a text begins with when nothing else can be meant. */
 function numberAt(text: string): Callable | null {
+  const hungarian = HUNGARIAN.exec(text)?.[0];
+  if (hungarian !== undefined) return { phone: hungarian, address: `tel:${hungarian.replace(/[^\d+]/g, '')}` };
   const written = NUMBER.exec(text)?.[0] ?? '';
-  const isHungarian = written.startsWith('06');
   // where it is known how long it is, it ends there, whatever follows
   const whole = [...written.matchAll(/\d(?!\d)/g)].flatMap(({ index }) => {
     const phone = written.slice(0, index + 1);
-    return callable(phone.replace(/^06/, '+36').replace(/[.-]/g, ' ')).filter(isOfKnownLength).map(({ address }) => ({ phone, address: isHungarian ? address.replace('+36', '06') : address }));
+    return callable(phone.replace(/[.-]/g, ' ')).filter(isOfKnownLength).map(({ address }) => ({ phone, address }));
   });
   if (whole.length === 1) return whole[0];
   const behind = text.slice(written.length);
-  if (isHungarian || MAY_BE_MORE.test(written) || MAY_GO_ON.test(behind) || UNIT.test(behind)) return null;
+  if (MAY_BE_MORE.test(written) || MAY_GO_ON.test(behind) || UNIT.test(behind)) return null;
   return callable(written.replaceAll('.', ' ')).map(({ address }) => ({ phone: written, address }))[0] ?? null;
 }
 
@@ -108,13 +117,17 @@ export function numbersOf(day: RoadDay): PhoneNumber[] {
   for (const { what, note } of day.notes) {
     for (const line of (note ?? '').split('\n').map(plain)) {
       let end = 0;
+      let name = what;
       for (const { 0: begin, 1: words, 2: called, index } of line.matchAll(IN_NOTE)) {
         if (index < end || begin.startsWith('http')) continue;
-        const name = nameBefore(line.slice(0, index)) ?? what;
+        // a second number has the name that stands between the two, or the one of the first
+        const before = line.slice(end, index).replace(end === 0 ? '' : /^[\s,;/]+/, '');
+        name = nameBefore(before.endsWith(': ') ? capital(before) : before) ?? name;
         if (called !== undefined) {
           // as it is written, when that is the number it calls
           const address = telAddress(words);
           addAll(address !== null && address === telAddress(called) ? words : called, /\p{L}/u.test(words) ? words : name);
+          end = index + begin.length;
           continue;
         }
         const text = line.slice(index);

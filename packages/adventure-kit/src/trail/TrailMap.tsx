@@ -13,7 +13,8 @@ type Props = { content: OnTrailMap; look: Look; isWide: boolean; onMap: RefObjec
 
 /** The trail's map with its two buttons. It is loaded once and moves to what is read. `onMap` is the map while it is there. */
 export function TrailMap({ content, look, isWide, onMap, onStage, onWhole, onPhotos }: Props) {
-  const [withPhotos, setWithPhotos] = useState(true);
+  // so many lie over the way that it can't be seen: they come with their button
+  const [withPhotos, setWithPhotos] = useState(false);
   // As they are when the map is there.
   const latest = useRef({ content, look, withPhotos, onStage, onWhole, onPhotos });
   latest.current = { content, look, withPhotos, onStage, onWhole, onPhotos };

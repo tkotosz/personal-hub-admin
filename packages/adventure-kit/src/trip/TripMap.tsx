@@ -17,7 +17,8 @@ type Props = { trip: TripShown; pictures: Pictures<PhotoShown>; planned: string[
 
 /** The trip's map with its buttons. It is loaded once and moves to the day that is read; null is the whole trip, as after a tap beside the routes. */
 export function TripMap({ trip, pictures, planned, day, pointed, isWide, onDay, onWhole, onPoint, onPhotos }: Props) {
-  const [withPhotos, setWithPhotos] = useState(true);
+  // so many lie over the way that it can't be seen: they come with their button
+  const [withPhotos, setWithPhotos] = useState(false);
   const [withPlanned, setWithPlanned] = useState(true);
   const map = useRef<TripOnMap | null>(null);
   const days = useMemo(() => daysOnMap(trip, pictures), [trip.days, pictures]);
