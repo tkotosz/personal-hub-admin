@@ -2,7 +2,7 @@
 
 The admin app is the one client of the platform's private GraphQL API (gateway-admin). It is a
 static React app served by nginx on its own address; it talks only to that address: `/graphql`,
-the file route (`/files/…`, `/ids/…`) and `/config.json`.
+the file route (`/files/…`, `/ids/…`), the small pictures of photos (`/thumbnails/…`) and `/config.json`.
 
 ## Login
 
@@ -337,8 +337,7 @@ from the activities, the photos and what the owner says by hand; the page only s
 - **All towns** has its order and year in the address beside the filters (`townsAddress` in `places.ts`). The years come from the
   first days, so they are only there without a period.
 - **An activity's towns** (`TownsEntered.tsx`) come from the activities service, whose ids are the same, and lead to these pages.
-- **The days of a region or a town** (`PlaceDays.tsx`) come a page at a time, their photos when a day gets near the screen:
-  thumbnails are most of the data.
+- **The days of a region or a town** (`PlaceDays.tsx`) come a page at a time, their photos when a day gets near the screen.
 - **The last answers are kept** while the app is open (`useKept.ts`), so going up a level or coming back from an activity shows
   the page at once.
 
@@ -419,9 +418,14 @@ folder (npm workspaces), the site as a packed file of a release.
   the page gives it on its own (`planned`), as only the owner's does.
 - **The owner's part stays here**: the buttons below a day (`src/trips/dayTools.tsx`) and an outing (`src/trails/outingTools.tsx`), what the hub asks
   (`src/trails/Asked.tsx`), the forms and the picker, with their styles.
-- **Pictures** are addresses to the package. `usePictures` (`src/ui/pictures.ts`) makes them of what the hub gives: Base64 for a small one,
-  a loaded file for a large one. On the owner's pages the viewer shows the photo itself (`whole`, loaded by `src/photos/original.ts`): that file
+- **Pictures** are addresses to the package. `usePictures` (`src/ui/pictures.ts`) makes them of what the hub gives, a loaded file for a large one. On the owner's pages the viewer shows the photo itself (`whole`, loaded by `src/photos/original.ts`): that file
   tells where it was taken, so guests and the site never get it.
+- **Small pictures** are never in an answer of the hub: 600 of them would be 17 MB, each time. `thumbnailPath` says where one is, and it is
+  loaded when it comes near the screen (the package's `whenNear`), with the login, which an `<img>` can't give. So the package asks the app for an
+  address it can draw (`Pictures.loadSmall`). An address never gets another picture and the service lets the browser keep it for a year, so
+  the app and its service worker keep none beyond the open page. Everything that shows small ones takes them from `useOwnPictures`
+  (`src/photos/useOwnPictures.ts`): the trips and trails with their maps, the picker, the photos' page, the cards, Explore. The viewer and the deck load those of
+  the next photos ahead. Where one can't be loaded it is as if there were none. Only guests have theirs in the copy they get, in Base64.
 - **Videos** play in the viewer and in the deck (the package's `Video`) after a tap, never before. What plays is the clip the service photos makes
   of each. The owner's (`src/photos/video.ts`): the clip, else the file itself when this browser plays it (`canPlayType`, then a real try) and it has
   at most 100 MB, else the page waits for the clip while someone looks. One without a clip has it asked for at once in any case, as guests and

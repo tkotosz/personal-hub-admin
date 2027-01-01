@@ -1,4 +1,5 @@
 import { graphql, type UserError } from '../api.ts';
+import { download } from '../files/api.ts';
 
 /** A photo or a video in the owner's Google Photos: its thumbnail and the link that opens it there. */
 export type Photo = {
@@ -9,8 +10,8 @@ export type Photo = {
   takenAt: string;
   description: string | null;
   durationSeconds: number | null;
-  /** WebP in Base64; null when none could be made. */
-  thumbnail: string | null;
+  /** Where its small picture is (WebP, at most 400 pixels), which needs the login; null when none could be made. */
+  thumbnailPath: string | null;
 };
 
 export type PhotoPage = {
@@ -41,13 +42,16 @@ export type PhotoImport = {
 
 const IMPORT = 'id directory requestedAt finishedAt parts partsRead failedParts { path problem } newPhotos photos withoutThumbnail leftOver';
 
+/** A small picture, given its address. That never gets another picture, so the browser keeps it. */
+export const loadThumbnail = (token: string, path: string, signal?: AbortSignal): Promise<Blob> => download(token, path, signal);
+
 /** The latest taken first. */
 export async function listPhotos(token: string, filter: PhotoFilter, first: number, after: string | null): Promise<PhotoPage> {
   const data = await graphql<{ photos: PhotoPage }>(
     token,
     `query Photos($first: Int, $after: String, $filter: PhotoFilterInput) {
       photos(first: $first, after: $after, filter: $filter) {
-        nodes { id link fileName kind takenAt description durationSeconds thumbnail }
+        nodes { id link fileName kind takenAt description durationSeconds thumbnailPath }
         pageInfo { hasNextPage endCursor } totalCount
       }
     }`,

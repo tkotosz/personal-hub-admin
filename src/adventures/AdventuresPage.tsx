@@ -3,9 +3,9 @@ import { count, counted, daysText, kilometers, percent, spanOf, today, TRAIL_COL
 import { useState } from 'react';
 import { useAvailable } from '../available.ts';
 import { useKept } from '../explore/useKept.ts';
-import { downloadFile } from '../files/api.ts';
 import { loadSpots, type Spot } from '../ideas/api.ts';
 import { changeTripPlan, loadTripYear, setDaysOffAllowance, tickTripTodo, type PlanPeriod, type TripPlanHead, type YearTrip } from '../plans/api.ts';
+import { useOwnPictures } from '../photos/useOwnPictures.ts';
 import { moveTrip } from '../plans/move.ts';
 import { Calendar } from '../plans/year/Calendar.tsx';
 import { NewTripSheet } from '../plans/year/NewTripSheet.tsx';
@@ -21,7 +21,6 @@ import { NewTrailForm, putLine, type TrailWords } from '../trails/TrailForm.tsx'
 import { tent } from '../trips/sign.tsx';
 import { Link } from '../ui/Link.tsx';
 import { ErrorNote, PageHead, Sheet } from '../ui/parts.tsx';
-import { usePictures } from '../ui/pictures.ts';
 import { useApi } from '../useApi.ts';
 import { loadAdventures, type Adventure } from './api.ts';
 import { ADVENTURES } from './Back.tsx';
@@ -48,7 +47,7 @@ export function AdventuresPage({ token, search, navigate, onSessionExpired }: Pa
   /** Until that is known it is not shown; when it can't be known it is. */
   const isOnTrail = (a: Adventure) => isAsked && mayBeOnTrail(a) && (outings === undefined ? outingsError === null : outings.some(({ tripId }) => tripId === a.id));
   const { busy, error: problem, setError, run, succeeded } = useApi(onSessionExpired);
-  const pictures = usePictures((fileId) => downloadFile(token, fileId));
+  const pictures = useOwnPictures(token);
   const [making, setMaking] = useState<'trip' | 'trail' | Spot | null>(null);
   const [lit, setLit] = useState<string | null>(null);
   const start = (what: 'trip' | 'trail' | Spot) => {

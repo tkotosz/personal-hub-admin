@@ -24,7 +24,8 @@ async function swipe(page, [across, down]) {
   await page.mouse.up();
 }
 const chosen = (sent) => sent.filter((s) => s.name === 'ChooseTripPhotos').map((s) => [s.variables.input.day, s.variables.input.photoIds.toSorted()]);
-const isLoaded = (page) => page.waitForFunction(() => document.querySelector('.photo-deck .swipe-card img')?.src.startsWith('blob:'));
+/** The photo itself, or its large picture: the small ones are not that wide. */
+const isLoaded = (page) => page.waitForFunction(() => document.querySelector('.photo-deck .swipe-card img')?.naturalWidth === 1600);
 
 test('sorting the photos of a day: swiped and with the keys, taken back, and remembered', async (t) => {
   const page = await openApp(t, { path: '/trips/kettle' });
@@ -154,14 +155,14 @@ test('the photos themselves: in the deck and the viewer, a large picture of one 
   await page.keyboard.press('ArrowLeft');
   await says(page, '12 of 119');
   await deck(page).locator('.swipe-card').getByText('only the small picture could be loaded').waitFor();
-  assert.match(await top(page).getAttribute('src'), /^data:image\/webp/);
+  assert.equal(await top(page).evaluate((image) => image.naturalWidth), 40);
   await page.goBack();
   await page.goBack();
 
   const asked = page.waitForRequest((request) => request.postData()?.includes('PhotoFiles') === true && request.postData().includes('2026-05-01-12'));
   await day(page, 1).getByRole('button', { name: 'The kettle at the crossroads' }).click();
   await asked;
-  await page.waitForFunction(() => document.querySelector('.trip-slide[aria-hidden="false"] img').src.startsWith('blob:'));
+  await page.waitForFunction(() => document.querySelector('.trip-slide[aria-hidden="false"] img').naturalWidth === 1600);
 });
 
 test('a deck whose photos or memory can not be loaded says so and tries again', async (t) => {
@@ -301,7 +302,7 @@ test('a photo looked at closely: up, larger with two fingers, and back to the sa
   await isLoaded(page);
   await swipe(page, [5, -160]);
   await large.waitFor();
-  assert.match(await large.locator('img').getAttribute('src'), /^blob:/);
+  assert.equal(await large.locator('img').evaluate((image) => image.naturalWidth), 1600);
   const finger = (type, pointerId, clientX, clientY) =>
     large.evaluate((box, e) => {
       box.setPointerCapture = () => {};

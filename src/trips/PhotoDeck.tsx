@@ -4,7 +4,7 @@ import { useOver } from '@tkotosz/adventure-kit/ui';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Play, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import type { Photo } from '../photos/api.ts';
+import { loadThumbnail, type Photo } from '../photos/api.ts';
 import { loadOriginal } from '../photos/original.ts';
 import { useNearPhotos } from '../photos/useNearPhotos.ts';
 import { loadVideo } from '../photos/video.ts';
@@ -63,10 +63,15 @@ export function PhotoDeck({ name, pile, photos, timeZone, said, onSay, problem, 
   const [sorting, setSorting] = useState(() => sortingOf(pileOf(pile, photos, said)));
   const card = useRef<SwipeCardHandle>(null);
   const { deck, before } = sorting;
+  const photoOf = (id: string) => photos.find((p) => p.id === id)!;
   const top = topOf(deck);
   const coming = comingOf(deck, AHEAD);
-  // the one before may be taken back
-  const addresses = useNearPhotos(top === null ? [] : [top, ...coming], deck.cards.slice(Math.max(0, deck.at - 1), deck.at), (id, signal, onWait) => loadOriginal(token, id, signal, onWait));
+  const near = top === null ? [] : [top, ...coming];
+  // it may be taken back
+  const last = deck.cards.slice(Math.max(0, deck.at - 1), deck.at);
+  const hasSmall = (id: string) => photoOf(id).thumbnailPath !== null;
+  const smalls = useNearPhotos(near.filter(hasSmall), last.filter(hasSmall), (id, signal) => loadThumbnail(token, photoOf(id).thumbnailPath!, signal));
+  const addresses = useNearPhotos(near, last, (id, signal, onWait) => loadOriginal(token, id, signal, onWait));
   const stage = useRef<HTMLDivElement>(null);
   /** The card is on its way out. */
   const isLeaving = () => Number(getComputedStyle(stage.current?.querySelector('.swipe-card') ?? document.body).opacity) < 1;
@@ -142,11 +147,10 @@ export function PhotoDeck({ name, pile, photos, timeZone, said, onSay, problem, 
     { direction: 'down', label: 'Maybe', tone: 'maybe', isOn: true },
     { direction: 'right', label: WORDS[pile].right, tone: 'yes', isOn: canAdd },
   ] as const;
-  const photoOf = (id: string) => photos.find((p) => p.id === id)!;
-  const shot = (id: string) => <Shot photo={photoOf(id)} address={addresses.get(id)} timeZone={timeZone} onPlay={() => void card.current?.swipe('up')} />;
+  const shot = (id: string) => <Shot photo={photoOf(id)} small={smalls.get(id)} address={addresses.get(id)} timeZone={timeZone} onPlay={() => void card.current?.swipe('up')} />;
   const closeUpOf = (photo: Photo) => {
     const address = addresses.get(photo.id);
-    const picture = address ?? smallOf(photo);
+    const picture = address ?? smalls.get(photo.id) ?? undefined;
     if (photo.kind === 'VIDEO') return <VideoCloseUp picture={picture} name={nameOf(photo, timeZone)} about={clock(photo.takenAt, timeZone)} load={(...how) => loadVideo(token, photo.id, ...how)} onClose={endLook} />;
     return <PhotoCloseUp src={picture} name={`${nameOf(photo, timeZone)}, large`} about={aboutOf(photo, address, timeZone)} onClose={endLook} />;
   };
@@ -241,8 +245,6 @@ export function DeckScreen({ name, head, onClose, children }: { name: string; he
   );
 }
 
-const smallOf = ({ thumbnail }: Photo): string | undefined => (thumbnail === null ? undefined : `data:image/webp;base64,${thumbnail}`);
-
 const nameOf = (photo: Photo, timeZone: string): string => `${photo.kind === 'VIDEO' ? 'Video' : 'Photo'} at ${clock(photo.takenAt, timeZone)}`;
 
 /** When it was taken, and whether this is the photo itself yet. */
@@ -255,12 +257,12 @@ function aboutOf(photo: Photo, address: string | null | undefined, timeZone: str
 /** A finger that moved further than this was a swipe, in pixels. */
 const TAP = 10;
 
-/** The small picture at once, the photo itself as soon as it is there. Of a video it is a picture, too, with a sign that plays it. */
-function Shot({ photo, address, timeZone, onPlay }: { photo: Photo; address: string | null | undefined; timeZone: string; onPlay: () => void }) {
+/** The small picture, mostly there before its turn, and the photo itself as soon as it is there. Of a video it is a picture, too, with a sign that plays it. */
+function Shot({ photo, small, address, timeZone, onPlay }: { photo: Photo; small: string | null | undefined; address: string | null | undefined; timeZone: string; onPlay: () => void }) {
   const from = useRef({ x: 0, y: 0 });
   return (
     <figure className="photo-deck-shot">
-      <img src={address ?? smallOf(photo)} alt={nameOf(photo, timeZone)} draggable={false} />
+      <img src={address ?? small ?? undefined} alt={nameOf(photo, timeZone)} draggable={false} />
       {photo.kind === 'VIDEO' && (
         // no button: a swipe may start on it, and the one below does the same
         <span

@@ -46,6 +46,12 @@ it('has nothing of the owner on a trip without tools', () => {
   expect(shown(<TripView trip={trip} pictures={pictures} bar={null} tools={tripTools} />)).toMatch(/Write about the day.*Edit the day/);
 });
 
+it('draws no address of a small picture that has to be loaded first', () => {
+  const page = shown(<TripView trip={trip} pictures={{ ...pictures, loadSmall: (address) => Promise.resolve(address) }} bar={null} tools={null} />);
+  expect(page).toContain('class="trip-shot"');
+  expect(page).not.toContain('p1-small.webp');
+});
+
 /** The photos of a page, the large one of its day or chapter first. */
 const shots = (page: string) => [...page.matchAll(/<button[^>]*class="trip-shot.*?<\/button>/g)].map(([shot]) => /pictures\/(\w+)-/.exec(shot)![1]);
 

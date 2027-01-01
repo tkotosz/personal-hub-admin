@@ -2,7 +2,7 @@ import type { StageShown, StampShown } from '@tkotosz/adventure-kit/trail';
 import type { TrailKind } from '@tkotosz/adventure-kit/words';
 import { graphql, type UserError } from '../api.ts';
 import { SITE, type OnSite, type TrailSource } from '../site/api.ts';
-import type { LeftOut, TripPhoto } from '../trips/api.ts';
+import { PICTURES, type LeftOut, type TripPhoto } from '../trips/api.ts';
 
 export type AdventureState = 'PLANNED' | 'ONGOING' | 'FINISHED';
 
@@ -77,7 +77,7 @@ export type Done = Pick<Trail, 'siteSlug' | 'state' | 'doneMeters' | 'cover' | '
 export type TrailHead = Pick<Trail, 'siteSlug' | 'name' | 'text' | 'officialMeters' | 'cover'>;
 export type TrailAnswer<T> = { trail: T | null; userErrors: UserError[] };
 
-const PHOTO = 'photo { id takenAt isVideo caption position { latitude longitude } width height thumbnail large { id } } stage alongMeters';
+const PHOTO = `photo { id takenAt isVideo caption position { latitude longitude } width height ${PICTURES} } stage alongMeters`;
 const OUTINGS = `outings {
     activity { id sport name startedAt durationSeconds distanceMeters elevationGainMeters } day note stages onTrailMeters photoCount arePhotosChosen mainPhotoId tripId
     towns { name isFirst } summits { name elevationMeters } photos { ${PHOTO} }

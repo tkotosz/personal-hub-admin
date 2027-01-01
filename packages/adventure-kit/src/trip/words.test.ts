@@ -88,3 +88,15 @@ test('the photos on the map have the pictures the app gives', () => {
     { id: 'none', picture: undefined, at: [7, 47] },
   ]);
 });
+
+test('on the map, too, the small pictures an app has to load are only asked for when they are needed', async () => {
+  const asked: string[] = [];
+  const loadSmall = async (address: string) => {
+    asked.push(address);
+    return `blob:${address}`;
+  };
+  const at = { position: { latitude: 47, longitude: 7 } };
+  const [p, none] = daysOnMap(trip([day({ photos: [photo('p', at), photo('none', at)] })]), { ...PICTURES, loadSmall })[0].photos;
+  expect([asked, none.picture]).toEqual([[], undefined]);
+  expect(await (p.picture as () => Promise<string>)()).toBe('blob:/p.webp');
+});

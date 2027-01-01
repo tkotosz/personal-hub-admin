@@ -1,9 +1,20 @@
+import { createHash } from 'node:crypto';
+
 /** Small gradients, standing in for the photos' thumbnails. */
 export const thumbnails = [
   'UklGRnIAAABXRUJQVlA4IGYAAADQBACdASooAB4APrVIokq/pCMhsBVaq/AWiWQAxPV/oRK2x7pqC7Jt29QPWGwTwAD+cZaJ9L08fklbSFNM/cx2Je4uY+DkmOAiT3xLD+D+flP0onp69S4jPJLQEu/PmfnqpKOJwAA=',
   'UklGRlwAAABXRUJQVlA4IFAAAADQAwCdASooAB4APrVOo0snJCMhpWzI4BaJZwDLaAtzmArJexF3l4AA/s06osaQh8GyRTbcZc28Xmq8Kom63kn7a4bvvI68naSlfYedowAAAA==',
   'UklGRmgAAABXRUJQVlA4IFwAAABQBACdASooAB4APrVMo0qnJCOhqrgMAOAWiWMAyNQLM5gNfiwdNb1Mmy0AAP64yiifbqBP5HYQ3YYYTVmCFbeFUTdXn65Wy23KWVrvdX2kKoktDrlqY6nSYECgAA==',
 ];
+
+/** Where the service photos has the small picture of a photo. In the mock each has its own address, so a test can tell which were loaded. */
+export const thumbnailPathOf = (photoId: string): string => `/thumbnails/${createHash('sha256').update(photoId).digest('hex')}.webp`;
+
+/** The small picture at an address; null when there can be none. */
+export function thumbnailAt(path: string): Buffer | null {
+  const id = /^\/thumbnails\/([0-9a-f]{64})\.webp$/.exec(path)?.[1];
+  return id === undefined ? null : Buffer.from(thumbnails[parseInt(id.slice(0, 8), 16) % thumbnails.length], 'base64');
+}
 
 /** Drawn for the sights of a planned trip, 480 by 320: a lighthouse, an arch in the sea, a market hall. */
 export const sightPictures = {

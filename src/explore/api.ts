@@ -212,7 +212,7 @@ export async function unmarkExplored(token: string, place: string): Promise<Mark
 }
 
 export const loadPhotos = (token: string, ids: string[]): Promise<Photo[]> =>
-  loadByIds(token, 'photo', 'id link fileName kind takenAt description durationSeconds thumbnail', ids);
+  loadByIds(token, 'photo', 'id link fileName kind takenAt description durationSeconds thumbnailPath', ids);
 
 /** Activities or photos by their ids, asked for in one question; one that is gone is left out. */
 async function loadByIds<T>(token: string, field: 'activity' | 'photo', fields: string, ids: string[]): Promise<T[]> {

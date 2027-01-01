@@ -145,7 +145,7 @@ function PhotoOfKit({ photo, kit, token, onChange, onSessionExpired }: PhotoProp
       throw e;
     }
   });
-  const picture = useMemo(() => ({ id: fileId, thumbnail: null, large: { id: fileId } }), [fileId]);
+  const picture = useMemo(() => ({ id: fileId, large: { id: fileId } }), [fileId]);
   return (
     <figure style={{ '--shape': width / height } as CSSProperties}>
       <div className="kit-photo">

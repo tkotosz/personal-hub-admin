@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { PhotoOnMap } from '../map/types.ts';
+import { whenNear } from './near.ts';
 import type { LoadVideo } from './Video.tsx';
 
 /** A photo as the views draw it. */
@@ -21,6 +22,11 @@ export type PhotoShown = {
 export type Pictures<P> = {
   /** Its longer side about 400 pixels; undefined when there is none. */
   small(photo: P): string | undefined;
+  /**
+   * Gives an address an `<img>` can load for that of a small one, where it can't by itself, such as behind a login. Asked for when the photo
+   * comes near the screen. Left out where the small ones are there at once.
+   */
+  loadSmall?(address: string): Promise<string>;
   /** About 1600 pixels, asked for only when it comes near the screen; null when there is none. One in a promise is taken as loaded. */
   large(photo: P): string | Promise<string> | null;
   /** The photo itself, for the one that is looked at: it takes the large one's place until `signal` ends. Left out where there are only large ones. */
@@ -31,7 +37,11 @@ export type Pictures<P> = {
 
 /** The photos of which it is known where they were taken, for a map. */
 export const locatedOf = (photos: PhotoShown[], pictures: Pictures<PhotoShown>): PhotoOnMap[] =>
-  photos.flatMap((p) => (p.position === null ? [] : [{ id: p.id, picture: pictures.small(p), at: [p.position.longitude, p.position.latitude] }]));
+  photos.flatMap((p) => {
+    if (p.position === null) return [];
+    const small = pictures.small(p);
+    return [{ id: p.id, picture: small === undefined || pictures.loadSmall === undefined ? small : () => pictures.loadSmall!(small), at: [p.position.longitude, p.position.latitude] }];
+  });
 
 const Given = createContext<Pictures<unknown>>({ small: () => undefined, large: () => null });
 
@@ -46,32 +56,44 @@ const idOf = (photo: object): unknown => ('id' in photo ? photo.id : undefined);
 
 /**
  * A photo: the small picture at once and, when `isLarge`, the large one in its place as soon as it is there, asked for when it
- * comes near the screen. With `isWhole` the whole photo follows, where the app has it.
+ * comes near the screen. With `isWhole` the whole photo follows, where the app has it. A small one that has to be loaded is asked for
+ * near the screen, too, or at once when `isNext`: it is about to be looked at. `onFail` is told when it can't be had.
  */
-export function Picture({ photo, alt, isLarge = false, isWhole = false }: { photo: object; alt: string; isLarge?: boolean; isWhole?: boolean }) {
+export function Picture({ photo, alt, isLarge = false, isWhole = false, isNext = false, onFail }: { photo: object; alt: string; isLarge?: boolean; isWhole?: boolean; isNext?: boolean; onFail?: () => void }) {
   const pictures = useGiven();
   const box = useRef<HTMLImageElement>(null);
   const small = pictures.small(photo);
+  const [loadedSmall, setLoadedSmall] = useState<{ of: string; address: string } | null>(null);
+  const failed = useRef(onFail);
+  failed.current = onFail;
+  useEffect(() => {
+    if (small === undefined || pictures.loadSmall === undefined) return;
+    let isGone = false;
+    const load = () =>
+      void pictures.loadSmall!(small).then(
+        (address) => !isGone && setLoadedSmall({ of: small, address }),
+        () => !isGone && failed.current?.(),
+      );
+    const stop = isNext ? load() : whenNear(box.current!, load);
+    return () => {
+      isGone = true;
+      stop?.();
+    };
+  }, [small, isNext, pictures]);
   /** The large one, and what it is of: another photo starts with its small one again. */
   const [large, setLarge] = useState<{ id: unknown; small: string | undefined; address: string } | null>(null);
   useEffect(() => {
     const image = box.current;
     if (!isLarge || image === null) return;
     let isGone = false;
-    const near = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting) return;
-        near.disconnect();
-        const address = pictures.large(photo);
-        // the small one stays when the large one can't be had
-        if (address !== null) void loaded(address).then((one) => !isGone && setLarge({ id: idOf(photo), small, address: one }), () => undefined);
-      },
-      { rootMargin: '600px' },
-    );
-    near.observe(image);
+    const stop = whenNear(image, () => {
+      const address = pictures.large(photo);
+      // the small one stays when the large one can't be had
+      if (address !== null) void loaded(address).then((one) => !isGone && setLarge({ id: idOf(photo), small, address: one }), () => undefined);
+    });
     return () => {
       isGone = true;
-      near.disconnect();
+      stop();
     };
   }, [photo, small, isLarge, pictures]);
   const [whole, setWhole] = useState<string | null>(null);
@@ -97,7 +119,8 @@ export function Picture({ photo, alt, isLarge = false, isWhole = false }: { phot
       setWhole(null);
     };
   }, [id, isWhole, pictures]);
-  const address = whole !== null ? whole : isLarge && large !== null && large.id === idOf(photo) && large.small === small ? large.address : small;
+  const smallThere = pictures.loadSmall === undefined ? small : loadedSmall?.of === small ? loadedSmall?.address : undefined;
+  const address = whole !== null ? whole : isLarge && large !== null && large.id === idOf(photo) && large.small === small ? large.address : smallThere;
   return <img ref={box} src={address} alt={alt} decoding="async" />;
 }
 
