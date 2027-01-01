@@ -114,7 +114,7 @@ export default function TripPage({ token, id, plan, outings, onChanged, navigate
       <main className="trip-none">
         {bar}
         <ErrorNote message={error} onRetry={() => void reload()} />
-        {error === null && <p className="muted">{trip === null ? 'There is no such trip.' : 'Putting the trip together… The first time it takes a little longer.'}</p>}
+        {error === null && <p className="muted">{trip === null ? 'There is no such trip.' : 'Loading the trip…'}</p>}
       </main>
     );
   }

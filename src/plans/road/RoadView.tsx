@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import type { PlanPointKind, TripPlan } from '../api.ts';
 import { colorOf } from '../color.ts';
 import { Rich } from '../text.tsx';
-import { holidaysOf } from '../year/holidays.ts';
+import { shopHolidaysOf } from '../year/holidays.ts';
 import { cardOf, type CardAction, type RoadCard } from './card.ts';
 import { choosing, roadDays, type DayChoices, type RoadDay } from './choices.ts';
 import { DrawnLine } from './DrawnLine.tsx';
@@ -235,16 +235,34 @@ const Card = ({ card, act }: { card: RoadCard; act: (action: Exclude<CardAction,
   </div>
 );
 
-/** `onSlide` while it moves, `onSet` once it is let go. React tells only of the first. */
+/** The keys that move it, or say that it is right where it is. */
+const SLIDER_KEYS = /^(Arrow|Page|Home$|End$|Enter$| $)/;
+
+/** `onSlide` while it moves, `onSet` once it is let go, also where it stood before: for the browser that is no change. */
 function Slider({ max, value, onSlide, onSet }: { max: number; value: number; onSlide: (km: number) => void; onSet: (km: number) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const set = useRef(onSet);
   set.current = onSet;
   useEffect(() => {
     const element = input.current!;
-    const onChange = () => set.current(Number(element.value));
-    element.addEventListener('change', onChange);
-    return () => element.removeEventListener('change', onChange);
+    /** What was set since it was touched: the browser tells of a change after the pointer is up, and before the key is. */
+    let said: number | null = null;
+    const onTouch = () => {
+      said = null;
+    };
+    const onLetGo = () => {
+      const km = Number(element.value);
+      if (km !== said) set.current(km);
+      said = km;
+    };
+    const onKeyUp = ({ key }: KeyboardEvent) => {
+      if (SLIDER_KEYS.test(key)) onLetGo();
+    };
+    const stop = new AbortController();
+    for (const name of ['pointerdown', 'keydown']) element.addEventListener(name, onTouch, stop);
+    for (const name of ['pointerup', 'change']) element.addEventListener(name, onLetGo, stop);
+    element.addEventListener('keyup', onKeyUp, stop);
+    return () => stop.abort();
   }, []);
   return <input ref={input} type="range" min={0} max={max} value={value} onChange={(e) => onSlide(Number(e.target.value))} />;
 }
@@ -257,7 +275,7 @@ function Ahead({ day, position, minute, zone }: { day: RoadDay; position: Positi
   const next = (day.kind === 'HIKE' ? AHEAD_ON_FOOT : AHEAD).flatMap((kind) => points.find((point) => point.kind === kind && point.alongMeters > here + TOO_NEAR && (point.offMeters ?? 0) < TOO_FAR_OFF) ?? []).sort((a, b) => a.alongMeters - b.alongMeters);
   const has = (kinds: string[]) => points.some((point) => kinds.includes(point.kind));
   // the clocks do not tell the country: trips to its neighbors keep this zone, too
-  const isPerhapsHoliday = zone === 'Europe/Budapest' && holidaysOf(Number(day.day.slice(0, 4))).has(day.day);
+  const isPerhapsHoliday = zone === 'Europe/Budapest' && shopHolidaysOf(Number(day.day.slice(0, 4))).has(day.day);
   const none = [!has(['WATER']) && 'water', !has(HAVE_HOURS) && 'food'].filter(Boolean);
   return (
     <>
