@@ -31,7 +31,7 @@ test('trips: in the list, and a new trip from a name and two dates', async (t) =
   await page.getByRole('link', { name: 'Adventures' }).click();
   await page.waitForURL(/\/adventures$/);
   // the list as it was is there at once, the new one follows
-  await page.locator('.trip-card').nth(5).waitFor();
+  await page.locator('.trip-card').nth(11).waitFor();
 });
 
 test('trips: without any the page says what one is, and an unknown one says so', async (t) => {
@@ -260,7 +260,7 @@ test('a trip gets another name, text and dates, and is removed', async (t) => {
   await form.getByRole('button', { name: 'Remove…' }).click();
   await form.getByRole('button', { name: 'Remove', exact: true }).click();
   await page.waitForURL(/\/adventures$/);
-  await page.waitForFunction(() => document.querySelectorAll('.trip-card').length === 4);
+  await page.waitForFunction(() => document.querySelectorAll('.trip-card').length === 10);
 });
 
 const shareForm = (page) => page.getByRole('dialog', { name: 'Share the trip' });
