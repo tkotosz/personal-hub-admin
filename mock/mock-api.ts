@@ -392,7 +392,7 @@ function mockSchema(): GraphQLSchema {
           ? { nodes: discoveries(), pageInfo: { hasNextPage: false, endCursor: null } }
           : source === 'hucinema' ? { nodes: cinemaChanges(), totalCount: 2, pageInfo: { hasNextPage: false, endCursor: null } }
           : source === 'tmdb' ? { nodes: [], totalCount: 0, pageInfo: { hasNextPage: false, endCursor: null } }
-          : ({ nodes: [{ id: 'release1', source: 'ncore', title: 'Paper.Kites.2026.UHD',
+          : ({ nodes: [{ id: 'release1', source: 'ncore', title: `Paper.Kites.${new Date().getFullYear()}.UHD`,
           firstSeenAt: NOW(), fields: [{ name: 'category', values: ['Film (HUN HD)'] }] }] }),
         automationReminder: (_: unknown, { id }: { id: string }, { session }: Context) =>
           id === 'missing' ? null : remindersOf(session).get(id) ?? reminder(id, 3),
