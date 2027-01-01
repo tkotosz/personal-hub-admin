@@ -19,7 +19,7 @@ export type TripOnMap = {
   remove: () => void;
 };
 
-type TripTaps = { onDay: (day: number | null) => void; onPoint: (day: number | null) => void; onPhotos: (ids: string[]) => void };
+type TripTaps = { onDay: (day: number | null) => void; onPoint: (day: number | null) => void; onPhotos: (ids: string[]) => void; /** Whether it was moved by hand since it was fitted. */ onMoved: (isMoved: boolean) => void };
 
 type Start = {
   days: DayOnMap[];
@@ -27,8 +27,8 @@ type Start = {
   /** What was planned: to be seen under the routes, and nothing to tap. */
   planned: Coordinate[][];
   withPhotos: boolean;
-  /** What lies over the map, so the routes stay clear of it. */
-  padding: PaddingOptions;
+  /** What lies over the map right now, so the routes stay clear of it. */
+  padding: () => Required<PaddingOptions>;
 };
 
 /** Numbers closer than this move apart. */
@@ -47,28 +47,29 @@ const plannedData = (lines: Coordinate[][]) => ({ type: 'Feature' as const, prop
  * where they were taken. `onDay`: a tap on a route or a number, null on none of them; `onPoint`: the same for the mouse on its
  * way; `onPhotos`: a tap on a photo or a group of them, with their ids.
  */
-export function showTrip(container: HTMLElement, start: Start, { onDay, onPoint, onPhotos }: TripTaps, onFailed: () => void): TripOnMap {
+export function showTrip(container: HTMLElement, start: Start, { onDay, onPoint, onPhotos, onMoved }: TripTaps, onFailed: () => void): TripOnMap {
   let { days, day, planned, withPhotos } = start;
   let pointed: number | null = null;
   let pins: Marker[] = [];
   let fixed: Marker[] = [];
   let numbers: { of: DayOnMap; marker: Marker; element: HTMLElement }[] = [];
-  const fit = { padding: start.padding as Required<PaddingOptions>, maxZoom: 14.5 };
+  const fit = () => ({ padding: start.padding(), maxZoom: 14.5 });
   const shown = () => days.find((d) => d.number === day);
   const around = (): Coordinate[] => {
     const one = shown();
     const own = one === undefined ? [] : placesOf(one);
     return own.length > 0 ? own : days.flatMap(placesOf);
   };
-  const map = mapOf(container, around(), onFailed, { fillsPage: true, fit });
+  const map = mapOf(container, around(), onFailed, { fillsPage: true, fit: fit() });
   if (map === null) return { draw: () => {}, show: () => {}, point: () => {}, planned: () => {}, photosShown: () => {}, remove: () => {} };
   map.touchZoomRotate.disableRotation();
   map.dragRotate.disable();
 
   const move = (isAnimated: boolean) => {
+    const { padding, maxZoom } = fit();
     // the name of a summit is to the right of it
-    const padding = { ...fit.padding, right: fit.padding.right + ((shown()?.summits.length ?? 0) > 0 ? 56 : 0) };
-    map.fitBounds(boundsOf(around()), { padding, maxZoom: fit.maxZoom, duration: isAnimated ? 900 : 0 });
+    const right = padding.right + ((shown()?.summits.length ?? 0) > 0 ? 56 : 0);
+    map.fitBounds(boundsOf(around()), { padding: { ...padding, right }, maxZoom, duration: isAnimated ? 900 : 0 });
   };
 
   function placeFixed() {
@@ -158,7 +159,7 @@ export function showTrip(container: HTMLElement, start: Start, { onDay, onPoint,
     });
     map.on('mouseout', () => onPoint(null));
   }
-  const view = keptFitted(map, move);
+  const view = keptFitted(map, move, onMoved);
 
   return {
     draw: (next) => {

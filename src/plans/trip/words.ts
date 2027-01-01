@@ -101,7 +101,7 @@ export function doubtText({ source, doubt }: PlanTime, year: string): string | n
 }
 
 /** A way in a few words: `42 km, 560 m up and 480 m down`. */
-export const routeText = (route: Pick<PlanRoute, 'distanceMeters' | 'climbMeters' | 'heights'>): string => lengthText(route.distanceMeters, route.climbMeters, lossOf(route));
+export const routeText = (route: Pick<PlanRoute, 'distanceMeters' | 'climbMeters' | 'alongMeters' | 'heights'>): string => lengthText(route.distanceMeters, route.climbMeters, lossOf(route));
 export function lengthText(distanceMeters: number, climbMeters: number, lossMeters: number | null): string {
   const down = downText(lossMeters);
   return listed([...(distanceMeters > 0 ? [`${count(distanceMeters / 1000)} km`] : []), ...(climbMeters > 0 ? [`${climbText(climbMeters)} up`] : []), ...(down === null ? [] : [`${down} down`])]);

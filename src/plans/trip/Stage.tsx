@@ -1,7 +1,7 @@
 import { decoded, type Coordinate } from '@tkotosz/adventure-kit/map';
-import { ICONS, MapBox, type LoadMap } from '@tkotosz/adventure-kit/ui';
+import { MapFrame, type FullScreen, type LoadMap } from '@tkotosz/adventure-kit/ui';
 import { weekday } from '@tkotosz/adventure-kit/words';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { PlanDrive, TripPlan } from '../api.ts';
 import type { Trip } from '../../trips/api.ts';
 import type { Along } from './along.ts';
@@ -26,6 +26,7 @@ type Props = {
   /** What is shown of what is along the way of the open day. */
   along: Along;
   isWide: boolean;
+  full: FullScreen;
   onDay: (number: number) => void;
 };
 
@@ -44,9 +45,11 @@ function showItem(id: string): void {
 }
 
 /** The map with the days or with one of them, and its heights below it. */
-export function Stage({ plan, trip, color, lighter, day, pointed, other, along, isWide, onDay }: Props) {
+export function Stage({ plan, trip, color, lighter, day, pointed, other, along, isWide, full, onDay }: Props) {
   const [withPlanned, setWithPlanned] = useState(true);
   const [withDrives, setWithDrives] = useState(true);
+  /** Whether the map was moved by hand: then there is a way back to the whole, too. */
+  const [isMoved, setIsMoved] = useState(false);
   const map = useRef<PlanMap | null>(null);
   const lines = useMemo(() => new Map(plan.days.map((one) => [one.number, decoded(asChosen(one).route?.line ?? '')])), [plan.days]);
   const days = useMemo(
@@ -66,32 +69,47 @@ export function Stage({ plan, trip, color, lighter, day, pointed, other, along, 
   const content = useMemo((): PlanOnMap => {
     const end = line.at(-1);
     return {
-      color, lighter, days, day: day?.number ?? null, pointed, other: otherLine, withPlanned,
+      isFull: full.isFull, color, lighter, days, day: day?.number ?? null, pointed, other: otherLine, withPlanned,
       places: [...along.onTheWay, ...along.elsewhere].flatMap(({ id, name, kinds: [kind], alongMeters, at, isSight, picture }) => (at === null ? [] : [{ id, name, kind, alongMeters, at, isPin: isSight, picture: picture && pictureOf(picture) }])),
       withDrives,
       drives: roads,
       stops: stopsOf(drives).map(({ name, latitude, longitude }) => ({ name, at: [longitude, latitude] })),
       night: day?.night && end !== undefined ? { name: day.night.name, at: end } : null,
     };
-  }, [color, lighter, days, day, pointed, line, otherLine, along, drives, roads, withPlanned, withDrives]);
+  }, [full.isFull, color, lighter, days, day, pointed, line, otherLine, along, drives, roads, withPlanned, withDrives]);
 
   // as they are when the map is there
-  const latest = useRef({ content, onDay });
-  latest.current = { content, onDay };
+  const latest = useRef({ content, onDay, full });
+  latest.current = { content, onDay, full };
+  /** The item that was tapped while the map filled the window. */
+  const behind = useRef<string | null>(null);
   const load = useCallback<LoadMap>(async () => {
     const { showPlan } = await import('./planMap.ts');
     return (container, onFailed) => {
-      const shown = showPlan(container, latest.current.content, isWide, { onDay: (number) => latest.current.onDay(number), onPlace: showItem }, onFailed);
+      const onPlace = (id: string) => {
+        if (!latest.current.full.isFull) return showItem(id);
+        // its item is on the page, which can't be read before the map is back in it
+        behind.current = id;
+        latest.current.full.close();
+      };
+      const shown = showPlan(container, latest.current.content, isWide, { onDay: (number) => latest.current.onDay(number), onPlace, onMoved: setIsMoved }, onFailed);
       map.current = shown;
       return () => {
         map.current = null;
+        setIsMoved(false);
         shown.remove();
       };
     };
   }, [isWide]);
-  useEffect(() => {
+  // before the map tells its new size
+  useLayoutEffect(() => {
     map.current?.draw(content);
   }, [content]);
+  useLayoutEffect(() => {
+    if (full.isFull || behind.current === null) return;
+    showItem(behind.current);
+    behind.current = null;
+  }, [full.isFull]);
 
   const hasMap = days.length > 0 || drives.length > 0;
   const isRidden = days.some(({ number, ridden }) => ridden.length > 0 && (day === null || day.number === number));
@@ -101,10 +119,12 @@ export function Stage({ plan, trip, color, lighter, day, pointed, other, along, 
         {!hasMap ? (
           <p className="plan-no-map">No line yet.</p>
         ) : (
-          <MapBox load={load} height="100%" label="Map of the trip" fallback={<p className="plan-no-map">The map can't be shown now.</p>} />
-        )}
-        {hasMap && (
-          <div className="trip-map-tools">
+          <MapFrame full={full} load={load} label="Map of the trip" fallback={<p className="plan-no-map">The map can't be shown now.</p>}>
+            {(day !== null || isMoved) && (
+              <button type="button" className="trip-chip" onClick={() => map.current?.fit()}>
+                {day === null ? 'Whole trip' : 'Whole day'}
+              </button>
+            )}
             {isRidden && (
               <button type="button" className="trip-chip" aria-pressed={withPlanned} onClick={() => setWithPlanned(!withPlanned)}>
                 Planned
@@ -115,10 +135,7 @@ export function Stage({ plan, trip, color, lighter, day, pointed, other, along, 
                 <Sign name="car" /> By car
               </button>
             )}
-            <button type="button" className="trip-chip icon" aria-label={day === null ? 'The whole trip' : 'The whole day'} onClick={() => map.current?.fit()}>
-              {ICONS.whole}
-            </button>
-          </div>
+          </MapFrame>
         )}
       </div>
       {day === null ? isWide && <OfTrip plan={plan} onDay={onDay} /> : <OfDay day={day} along={along} onPoint={(place) => map.current?.dot(place === null ? null : line[place])} />}

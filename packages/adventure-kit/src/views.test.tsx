@@ -53,6 +53,14 @@ it('says how far down a trip and its days went, to be heard as well', () => {
   for (const unknown of [page(null), page()]) expect([unknown.match(/<b>900 m<\/b><span>climb<\/span>/g)?.length, unknown.includes('↓')]).toEqual([2, false]);
 });
 
+it('draws no address of a small picture that has to be loaded first', () => {
+  const page = shown(<TripView trip={trip} pictures={{ ...pictures, loadSmall: (address) => Promise.resolve(address) }} bar={null} tools={null} />);
+  expect(page).toContain('class="trip-shot"');
+  expect(page).not.toContain('p1-small.webp');
+  // it is asked for near the screen already
+  expect(page).not.toContain('loading=');
+});
+
 /** The photos of a page, the large one of its day or chapter first. */
 const shots = (page: string) => [...page.matchAll(/<button[^>]*class="trip-shot.*?<\/button>/g)].map(([shot]) => /pictures\/(\w+)-/.exec(shot)![1]);
 
@@ -90,6 +98,13 @@ it('has nothing of the owner on a trail without tools', () => {
   const owners = shown(<TrailView trail={trail} pictures={pictures} bar={null} tools={trailTools} />);
   expect(owners).toMatch(/Is this part of it\?.*Edit the outing.*Not part of it/);
   expect(owners).toContain('of 1 stamp<');
+});
+
+it('has a button for the whole window on a map, and none for all of it while all of it is shown', () => {
+  for (const page of [<TripView trip={trip} pictures={pictures} bar={null} tools={null} />, <TrailView trail={trail} pictures={pictures} bar={null} tools={null} />].map(shown)) {
+    expect(page).toMatch(/<dialog class="map-frame" role="group">.*aria-label="Full screen".*<\/dialog>/);
+    expect(page).not.toMatch(/Whole tr/);
+  }
 });
 
 it('tells what is planned on a trail only when it is given', () => {

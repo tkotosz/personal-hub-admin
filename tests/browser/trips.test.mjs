@@ -1,7 +1,7 @@
 // Trips: a new one, a trip on a phone and on a wide screen, its photos, and what the owner writes and chooses.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { APP, ask, noScreenError, ON_THE_COAST, openApp, openGuest, PHONE, recordMutations, showOthersMeanwhile, WIDE } from './app.mjs';
+import { APP, ask, mapButtons, mapFills, noScreenError, ON_THE_COAST, openApp, openGuest, PHONE, recordMutations, showOthersMeanwhile, WIDE, WIDTHS } from './app.mjs';
 
 const day = (page, number) => page.getByRole('region', { name: `Day ${number}`, exact: true });
 const ribbon = (page) => page.getByRole('group', { name: 'Days' });
@@ -9,6 +9,8 @@ const map = (page) => page.getByRole('region', { name: 'Map of the trip' });
 const viewer = (page) => page.getByRole('dialog', { name: 'Photos of the trip' });
 /** The day the page says is read: on the heights and beside its text. */
 const read = async (page) => [await ribbon(page).locator('[aria-pressed="true"]').allTextContents(), await page.locator('.trip-day.on').evaluateAll((all) => all.map((d) => d.dataset.day))];
+const fullScreen = (page) => page.getByRole('button', { name: 'Full screen' });
+const leave = (page) => page.getByRole('button', { name: 'Leave full screen' });
 const waitForDay = (page, number) => page.locator(`.trip-day.on[data-day="${number}"]`).waitFor();
 
 test('trips: in the list, and a new trip from a name and two dates', async (t) => {
@@ -101,8 +103,9 @@ test('a trip on the map: its days and summits, and its photos once they are aske
   await map(page).getByRole('button', { name: 'Day 5' }).click();
   await waitForDay(page, 5);
   assert.equal(await pins.count(), 0, 'day 5 has no photos');
-  await page.getByRole('button', { name: 'The whole trip' }).click();
+  await page.getByRole('button', { name: 'Whole trip' }).click();
   assert.deepEqual(await read(page), [[], []]);
+  assert.equal(await page.getByRole('button', { name: 'Whole trip' }).count(), 0, 'it is shown');
   await pins.first().click();
   await viewer(page).getByText(/^1 of \d+$/).waitFor();
 });
@@ -147,13 +150,169 @@ test('the map stays where it was moved to while a photo is looked at, and when t
   await page.waitForTimeout(600);
   isStill(close, await apart());
   // the page moves it again, and then it follows the size again
-  await page.getByRole('button', { name: 'The whole trip' }).click();
+  await page.getByRole('button', { name: 'Whole trip' }).click();
   await page.waitForTimeout(1600);
   const fitted = await apart();
   assert.ok(fitted < close, 'the whole trip is shown');
   await page.setViewportSize({ width: WIDE.width - 260, height: WIDE.height - 200 });
   await page.waitForTimeout(600);
   assert.ok((await apart()) < fitted * 0.95, 'all of it in the smaller window, too');
+});
+
+test('the buttons of the map have room at every width, in the page and in full screen', async (t) => {
+  for (const viewport of WIDTHS) {
+    const page = await openApp(t, { viewport, now: ON_THE_COAST });
+    // planned and with photos, so that it has all the buttons
+    await ask(page, 'mutation { chooseTripPhotos(input: { tripId: "geese", day: "2027-04-03", photoIds: ["2027-04-03-0", "2027-04-03-8"] }) { userErrors { code } } }');
+    await page.goto(`${APP}/trips/geese`);
+    await map(page).locator('canvas.maplibregl-canvas').waitFor();
+    assert.deepEqual(await mapButtons(page), ['Planned', 'Photos', 'Full screen']);
+    await ribbon(page).getByRole('button', { name: /^Day 2/ }).click();
+    await waitForDay(page, 2);
+    await page.waitForTimeout(1000);
+    assert.deepEqual(await mapButtons(page), ['Whole trip', 'Planned', 'Photos', 'Full screen']);
+    assert.equal(await mapFills(page), 'place');
+    await fullScreen(page).click();
+    assert.equal(await mapFills(page), 'window');
+    assert.deepEqual(await mapButtons(page), ['Whole trip', 'Planned', 'Photos', 'Leave full screen']);
+    const [size, canvas] = [page.viewportSize(), await map(page).locator('canvas.maplibregl-canvas').boundingBox()];
+    assert.deepEqual([canvas.width, canvas.height], [size.width, size.height]);
+    await leave(page).click();
+    await fullScreen(page).waitFor();
+    assert.equal(await mapFills(page), 'place');
+  }
+});
+
+test('the map in full screen: a day on it is the one the page is at, photos come over it, and Back or Escape lead back', async (t) => {
+  for (const viewport of [PHONE, WIDE]) {
+    const page = await openApp(t, { path: '/trips/kettle', viewport, hasScrollbars: viewport === WIDE });
+    await map(page).locator('canvas.maplibregl-canvas').waitFor();
+    await map(page).evaluate((box) => box.setAttribute('data-first', ''));
+    const steps = await page.evaluate(() => history.length);
+    const hasFocus = (button) => button.evaluate((one) => one === document.activeElement);
+    /** How far day 4 is from where a way to it ends. */
+    const fromDay = () => day(page, 4).evaluate((one) => Math.round(one.getBoundingClientRect().top - parseFloat(getComputedStyle(one).scrollMarginTop)));
+    const isAtDay = async (when) => assert.ok(Math.abs(await fromDay()) < 60, `${when}: ${await fromDay()} pixels from day 4`);
+
+    await fullScreen(page).focus();
+    await page.keyboard.press('Enter');
+    await leave(page).waitFor();
+    assert.ok(await hasFocus(leave(page)));
+    for (let i = 0; i < 30; i++) {
+      await page.keyboard.press('Tab');
+      assert.ok(await page.evaluate(() => document.activeElement === document.body || document.activeElement.closest('.map-frame') !== null), 'the focus stays in it');
+    }
+    await page.mouse.move(viewport.width / 2, viewport.height / 2);
+    await map(page).getByRole('button', { name: 'Day 4' }).click();
+    await waitForDay(page, 4);
+    await page.waitForTimeout(1300);
+    assert.equal(await mapFills(page), 'window');
+    await isAtDay('behind the map');
+    const scrolled = await page.evaluate(() => scrollY);
+    await page.evaluate(() => document.querySelector('.map-frame').dispatchEvent(new WheelEvent('wheel', { deltaY: 300, bubbles: true })));
+    assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).overflowY), 'hidden', 'the page does not scroll');
+
+    await page.getByRole('button', { name: 'Photos', exact: true }).click();
+    for (const close of [() => page.goBack(), () => page.keyboard.press('Escape'), () => viewer(page).getByRole('button', { name: 'Close' }).click()]) {
+      await map(page).locator('.trip-pin').first().click();
+      await viewer(page).getByText(/^1 of \d+$/).waitFor();
+      await close();
+      await viewer(page).waitFor({ state: 'detached' });
+      await page.waitForTimeout(200);
+      assert.equal(await mapFills(page), 'window', 'closing the photos leads back to it');
+    }
+    await page.keyboard.press('Escape');
+    await fullScreen(page).waitFor();
+    await page.waitForTimeout(300);
+    assert.equal(await mapFills(page), 'place');
+    assert.ok(await hasFocus(fullScreen(page)), 'the focus is back');
+    assert.ok(Math.abs((await page.evaluate(() => scrollY)) - scrolled) < 30);
+    await isAtDay('back in the page');
+    assert.deepEqual(await read(page), [['4'], ['4']]);
+
+    await fullScreen(page).click();
+    await page.getByRole('button', { name: 'Whole trip' }).click();
+    await page.waitForFunction(() => scrollY === 0);
+    await page.goBack();
+    await fullScreen(page).waitFor();
+    assert.deepEqual(await read(page), [[], []]);
+    assert.equal(await page.evaluate(() => scrollY), 0);
+    assert.equal(await map(page).getAttribute('data-first'), '', 'it is the same map all along');
+    await page.waitForFunction(() => history.scrollRestoration === 'auto'); // a step back to the page scrolls as ever
+    assert.deepEqual(await page.evaluate(() => [location.pathname, history.length]), ['/trips/kettle', steps + 1]);
+  }
+});
+
+test('the map in full screen is fitted to it, and one that was moved stays, also when the phone is turned', async (t) => {
+  const page = await openApp(t, { path: '/trips/kettle', viewport: { width: 430, height: 932 } });
+  await map(page).locator('canvas.maplibregl-canvas').waitFor();
+  await page.waitForTimeout(500);
+  const apart = async () => {
+    const [a, b] = [await map(page).getByRole('button', { name: 'Day 1' }).boundingBox(), await map(page).getByRole('button', { name: 'Day 4' }).boundingBox()];
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  };
+  /** How far down the window the days are. */
+  const middle = () => map(page).locator('.trip-number').evaluateAll((all) => all.reduce((sum, one) => sum + one.getBoundingClientRect().top, 0) / all.length);
+  const small = await apart();
+  assert.ok((await middle()) < 300);
+  await fullScreen(page).click();
+  await page.waitForTimeout(600);
+  const fitted = await apart();
+  assert.ok(Math.abs((await middle()) - 466) < 130, `in the middle of the window: ${await middle()}`);
+  await leave(page).click();
+  await page.waitForTimeout(600);
+  assert.ok(Math.abs((await apart()) - small) < 6);
+
+  await fullScreen(page).click();
+  await page.getByRole('button', { name: 'Photos', exact: true }).click();
+  await page.mouse.move(215, 200);
+  await page.mouse.wheel(0, -300);
+  await page.waitForTimeout(900);
+  const close = await apart();
+  assert.ok(close > fitted * 1.2, 'it was moved closer');
+  await map(page).evaluate((box) => box.setAttribute('data-first', ''));
+  // so wide that the page has its other layout
+  await page.setViewportSize({ width: 932, height: 430 });
+  await page.waitForTimeout(600);
+  assert.deepEqual([await mapFills(page), await map(page).getAttribute('data-first')], ['window', '']);
+  assert.deepEqual(await mapButtons(page), ['Whole trip', 'Photos', 'Leave full screen']);
+  assert.equal(await page.getByRole('button', { name: 'Photos', exact: true }).getAttribute('aria-pressed'), 'true');
+  await page.setViewportSize({ width: 430, height: 932 });
+  await leave(page).click();
+  await fullScreen(page).waitFor();
+  await page.waitForTimeout(600);
+  assert.ok(Math.abs((await apart()) - close) < 6, 'back in the page, too');
+  // no day is read, but the map was moved
+  await page.getByRole('button', { name: 'Whole trip' }).click();
+  await page.waitForTimeout(1300);
+  assert.ok(Math.abs((await apart()) - small) < 6, 'the whole trip is shown again');
+  assert.deepEqual(await mapButtons(page), ['Photos', 'Full screen']);
+});
+
+test('the page loaded again while the map is in full screen: Back still leads to where a list was', async (t) => {
+  const page = await openApp(t, { path: '/trips/kettle' });
+  const restores = () => page.evaluate(() => history.scrollRestoration);
+  await map(page).locator('canvas.maplibregl-canvas').waitFor();
+  await page.waitForTimeout(400);
+  await fullScreen(page).click();
+  await leave(page).waitFor();
+  await page.reload();
+  await fullScreen(page).waitFor();
+  assert.equal(await restores(), 'auto');
+  await page.goBack();
+  await page.waitForTimeout(500);
+  assert.equal(await restores(), 'auto', 'the step of the page, too');
+  await page.getByRole('link', { name: 'Adventures' }).first().click();
+  const trip = page.getByRole('link', { name: /^The Copper Kettle Way/ });
+  await trip.waitFor();
+  await page.evaluate(() => scrollTo(0, 300));
+  await page.waitForFunction(() => scrollY === 300);
+  await page.waitForTimeout(300);
+  await trip.dispatchEvent('click');
+  await map(page).waitFor();
+  await page.goBack();
+  await trip.waitFor();
+  await page.waitForFunction(() => scrollY === 300);
 });
 
 test('the routes on the map: a color for each day, one stands out under the mouse, and a click beside them shows the whole trip', async (t) => {

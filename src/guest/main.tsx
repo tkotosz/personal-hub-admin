@@ -21,7 +21,7 @@ function GuestPage() {
   /** Null when it is not shared. */
   const [trip, setTrip] = useState<GuestTrip | null | undefined>(undefined);
   const [hasFailed, setHasFailed] = useState(false);
-  const pictures = usePictures(load, undefined, clipOf);
+  const pictures = usePictures(load, { clipOf });
   const open = useCallback(() => {
     setHasFailed(false);
     loadShared(address).then(

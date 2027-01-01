@@ -57,6 +57,7 @@ takes the package from the folder. A change of what the package exports needs a 
 - `mock/site.ts`: what is on the owner's site but the kits, per session: nothing at first. It refuses as the service trips does; the session `site-none` is a hub without a site, and in `site-waiting` a change of a page waits for other services.
 - `mock/orders.ts`: invented orders, one of every kind, changed per session; the session `orders-none` has none.
 - `mock/kits.ts`: the invented things of the inventory and kits of them (one with bags, variants, a drawn photo with outlines and a thing that is gone, one that describes a bike, an empty one), two things with photos, and what of them is on the owner's site, changed per session; the session `kits-none` has no kits, `site-none` no site.
+- `/thumbnails/<id>.webp`: a photo's small picture, one of a few invented ones; without the login it is refused, as on the hub.
 - `/files/…`, `/ids/…`: uploads accepted, downloads answer a made-up file, a picture that was uploaded itself; an activity's (`mock/wornways.ts`) a made-up track.
 
 ## Layout

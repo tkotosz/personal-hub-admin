@@ -121,7 +121,7 @@ export function PhotosPage({ token, search, navigate, onSessionExpired }: PagePr
           {page !== null && (
             <div className="card">
               {looking.words !== '' && <h3 style={{ marginTop: 0 }}>{count(page.totalCount)} found</h3>}
-              {page.nodes.length === 0 ? <p className="muted empty">No photos.</p> : <PhotoGrid photos={page.nodes} />}
+              {page.nodes.length === 0 ? <p className="muted empty">No photos.</p> : <PhotoGrid photos={page.nodes} token={token} />}
               {page.pageInfo.hasNextPage && (
                 <button className="btn more" disabled={busy} onClick={() => void loadMore()}>
                   Load more

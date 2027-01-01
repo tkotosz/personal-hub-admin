@@ -10,6 +10,8 @@ export type DayLine = { number: number; /** On the map, such as its date. */ lab
 /** What has a sign of its own. `id`: its item on the page. `isPin`: a sight, with its picture where there is one (an address). */
 export type PlaceOnMap = { id: string; name: string; kind: PlanPointKind; /** Null: not on the way. */ alongMeters: number | null; at: Coordinate; isPin: boolean; picture: string | null };
 export type PlanOnMap = {
+  /** The map fills the window: one finger moves it, as nothing scrolls there. */
+  isFull: boolean;
   color: string;
   lighter: string;
   days: DayLine[];
@@ -35,7 +37,13 @@ export type PlanMap = {
   fit: () => void;
   remove: () => void;
 };
-type Taps = { onDay: (number: number) => void; /** A tap on the sign of a place. */ onPlace: (id: string) => void };
+type Taps = {
+  onDay: (number: number) => void;
+  /** A tap on the sign of a place. */
+  onPlace: (id: string) => void;
+  /** Whether it was moved by hand since it was fitted. */
+  onMoved: (isMoved: boolean) => void;
+};
 
 const NOT_OPEN = '#8b909b';
 /** No trip and no kind of point has it. */
@@ -86,20 +94,21 @@ function nameBeside([longitude]: Coordinate, shown: LngLatBounds, { offsetWidth,
  * Draws a plan: the ways of the days with their dates, or one day with what is along it, its drives and its night. A tap on a way or
  * its date opens that day.
  */
-export function showPlan(container: HTMLElement, start: PlanOnMap, isWide: boolean, { onDay, onPlace }: Taps, onFailed: () => void): PlanMap {
+export function showPlan(container: HTMLElement, start: PlanOnMap, isWide: boolean, { onDay, onPlace, onMoved }: Taps, onFailed: () => void): PlanMap {
   let content = start;
   let marks: Marker[] = [];
   /** The signs of the open day, each with where its middle is from its place, in pixels. */
   let signs: { mark: Marker; at: Coordinate; middle: [x: number, y: number] }[] = [];
   let dot: Marker | null = null;
-  // the buttons lie over the top of the map
-  const fit = { padding: isWide ? { top: 70, right: 70, bottom: 70, left: 70 } : { top: 70, right: 36, bottom: 40, left: 36 }, maxZoom: 13 };
-  const map = mapOf(container, around(content), onFailed, { fillsPage: isWide, fit });
+  const isRoomy = () => isWide || content.isFull;
+  // above are the buttons, and a sight stands above its place
+  const fit = () => ({ padding: isRoomy() ? { top: 94, right: 70, bottom: 70, left: 70 } : { top: 94, right: 36, bottom: 40, left: 36 }, maxZoom: 13 });
+  const map = mapOf(container, around(content), onFailed, { fillsPage: isRoomy(), fit: fit() });
   if (map === null) return { draw: () => {}, dot: () => {}, fit: () => {}, remove: () => {} };
   map.touchZoomRotate.disableRotation();
   map.dragRotate.disable();
 
-  const move = (isAnimated: boolean) => map.fitBounds(boundsOf(around(content)), { ...fit, duration: isAnimated ? 900 : 0 });
+  const move = (isAnimated: boolean) => map.fitBounds(boundsOf(around(content)), { ...fit(), duration: isAnimated ? 900 : 0 });
 
   function put(at: Coordinate, className: string, label: string, inside: (Node | string)[], onTap?: () => void): Marker {
     const made = document.createElement(onTap === undefined ? 'span' : 'button');
@@ -198,12 +207,13 @@ export function showPlan(container: HTMLElement, start: PlanOnMap, isWide: boole
     map.getCanvas().style.cursor = dayNear(point, 6) === null ? '' : 'pointer';
   });
   map.on('zoom', keepApart);
-  const view = keptFitted(map, move);
+  const view = keptFitted(map, move, onMoved);
 
   return {
     draw: (next) => {
       const before = content;
       content = next;
+      if (before.isFull !== next.isFull) map.cooperativeGestures[isRoomy() ? 'disable' : 'enable']();
       paint();
       placeMarks();
       if (before.day !== next.day || before.other !== next.other) view.show();

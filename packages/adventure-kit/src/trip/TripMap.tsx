@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { decoded } from '../map/polyline.ts';
 import { ICONS } from '../ui/icons.tsx';
-import { MapBox, type LoadMap } from '../ui/MapBox.tsx';
+import type { LoadMap } from '../ui/MapBox.tsx';
+import { FULL_PADDING, MapFrame, type FullScreen } from '../ui/MapFrame.tsx';
 import type { PhotoShown, Pictures } from '../ui/pictures.tsx';
 import { daysOnMap } from './onMap.ts';
 import type { TripOnMap } from './tripMap.ts';
@@ -13,19 +14,21 @@ const PADDING = {
   wide: { top: 116, left: 70, right: 70, bottom: 150 },
 };
 
-type Props = { trip: TripShown; pictures: Pictures<PhotoShown>; planned: string[]; day: number | null; pointed: number | null; isWide: boolean; onDay: (day: number) => void; onWhole: () => void; onPoint: (day: number | null) => void; onPhotos: (ids: string[]) => void };
+type Props = { trip: TripShown; pictures: Pictures<PhotoShown>; planned: string[]; day: number | null; pointed: number | null; isWide: boolean; full: FullScreen; onDay: (day: number) => void; onWhole: () => void; onPoint: (day: number | null) => void; onPhotos: (ids: string[]) => void };
 
 /** The trip's map with its buttons. It is loaded once and moves to the day that is read; null is the whole trip, as after a tap beside the routes. */
-export function TripMap({ trip, pictures, planned, day, pointed, isWide, onDay, onWhole, onPoint, onPhotos }: Props) {
+export function TripMap({ trip, pictures, planned, day, pointed, isWide, full, onDay, onWhole, onPoint, onPhotos }: Props) {
   // so many lie over the way that it can't be seen: they come with their button
   const [withPhotos, setWithPhotos] = useState(false);
   const [withPlanned, setWithPlanned] = useState(true);
+  /** Whether the map was moved by hand: then there is a way back to the whole, too. */
+  const [isMoved, setIsMoved] = useState(false);
   const map = useRef<TripOnMap | null>(null);
   const days = useMemo(() => daysOnMap(trip, pictures), [trip.days, pictures]);
   const plans = useMemo(() => (withPlanned ? planned.map(decoded) : []), [planned, withPlanned]);
   // As they are when the map is there.
-  const latest = useRef({ days, day, plans, withPhotos, onDay, onWhole, onPoint, onPhotos });
-  latest.current = { days, day, plans, withPhotos, onDay, onWhole, onPoint, onPhotos };
+  const latest = useRef({ isFull: full.isFull, days, day, plans, withPhotos, onDay, onWhole, onPoint, onPhotos });
+  latest.current = { isFull: full.isFull, days, day, plans, withPhotos, onDay, onWhole, onPoint, onPhotos };
   const drawn = useRef({ days, day, plans, withPhotos });
 
   const load = useCallback<LoadMap>(async () => {
@@ -35,17 +38,19 @@ export function TripMap({ trip, pictures, planned, day, pointed, isWide, onDay, 
       drawn.current = now;
       const shown = showTrip(
         container,
-        { days: now.days, day: now.day, planned: now.plans, withPhotos: now.withPhotos, padding: isWide ? PADDING.wide : PADDING.phone },
+        { days: now.days, day: now.day, planned: now.plans, withPhotos: now.withPhotos, padding: () => (latest.current.isFull ? FULL_PADDING : isWide ? PADDING.wide : PADDING.phone) },
         {
           onDay: (n) => (n === null ? latest.current.onWhole() : latest.current.onDay(n)),
           onPoint: (n) => latest.current.onPoint(n),
           onPhotos: (ids) => latest.current.onPhotos(ids),
+          onMoved: setIsMoved,
         },
         onFailed,
       );
       map.current = shown;
       return () => {
         map.current = null;
+        setIsMoved(false);
         shown.remove();
       };
     };
@@ -67,8 +72,12 @@ export function TripMap({ trip, pictures, planned, day, pointed, isWide, onDay, 
   const hasPhotos = days.some((d) => d.photos.length > 0);
   return (
     <div className="trip-map">
-      <MapBox load={load} height="100%" label="Map of the trip" fallback={<p className="muted trip-no-map">The map can't be shown now.</p>} />
-      <div className="trip-map-tools">
+      <MapFrame full={full} load={load} label="Map of the trip" fallback={<p className="muted trip-no-map">The map can't be shown now.</p>}>
+        {(day !== null || isMoved) && (
+          <button type="button" className="trip-chip" onClick={() => (day === null ? map.current?.show(null) : onWhole())}>
+            Whole trip
+          </button>
+        )}
         {planned.length > 0 && (
           <button type="button" className="trip-chip" aria-pressed={withPlanned} onClick={() => setWithPlanned(!withPlanned)}>
             Planned
@@ -79,10 +88,7 @@ export function TripMap({ trip, pictures, planned, day, pointed, isWide, onDay, 
             {ICONS.photo} Photos
           </button>
         )}
-        <button type="button" className="trip-chip icon" aria-label="The whole trip" onClick={() => (day === null ? map.current?.show(null) : onWhole())}>
-          {ICONS.whole}
-        </button>
-      </div>
+      </MapFrame>
     </div>
   );
 }

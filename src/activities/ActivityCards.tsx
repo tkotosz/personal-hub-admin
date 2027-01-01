@@ -1,9 +1,10 @@
 import { decoded } from '@tkotosz/adventure-kit/map';
-import { SportSign } from '@tkotosz/adventure-kit/ui';
+import { Picture, PicturesFrom, SportSign } from '@tkotosz/adventure-kit/ui';
 import { degrees, sportName } from '@tkotosz/adventure-kit/words';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SessionExpired } from '../api.ts';
 import { useAvailable } from '../available.ts';
+import { useOwnPictures } from '../photos/useOwnPictures.ts';
 import { ErrorNote } from '../ui/parts.tsx';
 import { SkySign } from '../weather/parts.tsx';
 import { inGroups, isRecent, loadDetails, loadPhotosOf, type CardDetails, type CardPhotos } from './cardDetails.ts';
@@ -36,8 +37,9 @@ export function ActivityCards({ activities, token, onOpen, onSessionExpired }: P
     [],
   );
   const groups = useMemo(() => inGroups(activities), [activities]);
+  const pictures = useOwnPictures(token);
   return (
-    <>
+    <PicturesFrom pictures={pictures}>
       <div className="act-cards">
         {groups.map((group) => (
           <CardGroup key={group.map((a) => a.id).join()} activities={group} token={token} onOpen={onOpen} onSessionExpired={onSessionExpired} stillMap={stillMap} />
@@ -49,7 +51,7 @@ export function ActivityCards({ activities, token, onOpen, onSessionExpired }: P
           <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>. <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Weather data by Open-Meteo.com</a>
         </p>
       )}
-    </>
+    </PicturesFrom>
   );
 }
 
@@ -187,14 +189,14 @@ function ActivityCard({ activity, details, photos, onOpen, stillMap }: CardProps
 }
 
 /** Up to three photos; the last one says how many more there are. */
-function PhotoStrip({ photos: { count, thumbnails } }: { photos: CardPhotos }) {
-  const more = count - thumbnails.length;
+function PhotoStrip({ photos: { count, first } }: { photos: CardPhotos }) {
+  const more = count - first.length;
   return (
     <div className="act-photos" role="img" aria-label={count === 1 ? '1 photo' : `${count} photos`}>
-      {thumbnails.map((thumbnail, i) => (
+      {first.map((photo, i) => (
         <span key={i}>
-          {thumbnail !== null && <img src={`data:image/webp;base64,${thumbnail}`} alt="" />}
-          {more > 0 && i === thumbnails.length - 1 && <em>+{more + 1}</em>}
+          <Picture photo={photo} alt="" />
+          {more > 0 && i === first.length - 1 && <em>+{more + 1}</em>}
         </span>
       ))}
     </div>

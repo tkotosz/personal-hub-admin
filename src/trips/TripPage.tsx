@@ -3,9 +3,7 @@ import { ICONS, useOver } from '@tkotosz/adventure-kit/ui';
 import { useMemo, useRef } from 'react';
 import type { UserError } from '../api.ts';
 import { useKept } from '../explore/useKept.ts';
-import { downloadFile } from '../files/api.ts';
-import { loadOriginal } from '../photos/original.ts';
-import { loadVideo } from '../photos/video.ts';
+import { useOwnPictures } from '../photos/useOwnPictures.ts';
 import type { TripPlan } from '../plans/api.ts';
 import { trailAddress } from '../plans/trip/OnTrail.tsx';
 import { asChosen, routeText } from '../plans/trip/words.ts';
@@ -15,7 +13,6 @@ import { useSite } from '../site/useSite.ts';
 import type { DoneOuting } from '../trails/api.ts';
 import { Link } from '../ui/Link.tsx';
 import { ErrorNote, Sheet } from '../ui/parts.tsx';
-import { usePictures } from '../ui/pictures.ts';
 import { useSaver } from '../ui/useSaver.ts';
 import { useApi } from '../useApi.ts';
 import { captionTripPhoto, changeTrip, changeTripDay, changeTripHead, chooseMainPhoto, chooseTripPhotos, leaveOutTripActivity, loadTrip, removeTrip, shareTrip, stopSharingTrip, type Shown, type Trip, type TripChanges, type TripDay, type TripShared } from './api.ts';
@@ -71,7 +68,7 @@ export default function TripPage({ token, id, plan, outings, onChanged, navigate
   };
   const trail = plan?.head.trail ?? null;
   const trailOf = (day: TripDay) => (trail !== null && isOnTrail(day, outings) ? { name: trail.name, to: trailAddress(trail) } : null);
-  const pictures = usePictures((fileId) => downloadFile(token, fileId), (photoId, signal) => loadOriginal(token, photoId, signal), (photoId, ...how) => loadVideo(token, photoId, ...how));
+  const pictures = useOwnPictures(token);
   const site = useSite({ token, id, api: own, keep, reload, error });
 
   /** Makes a change and puts what came back into the trip; whether it worked. */

@@ -971,6 +971,10 @@ type Query {
   photos(first: Int = 20, after: String, filter: PhotoFilterInput): PhotoConnection!
   photo(id: ID!): Photo
   """
+  At most 200 photos, in the order asked for. Null in place of one that is not there.
+  """
+  photosById(ids: [ID!]!): [Photo]!
+  """
   The months that have photos, the latest first.
   """
   photoMonths(filter: PhotoFilterInput): [PhotoMonth!]!
@@ -1093,6 +1097,8 @@ type Query {
   """
   adventures: [Adventure!]!
   trail(id: ID!): Trail
+  lakes: LakeList!
+  lake(id: ID!): Lake
   tripYear(year: Int!): TripYear!
   """
   Null when there is no such trip.
@@ -1500,9 +1506,9 @@ type Mutation {
   """
   deleteDirectory(path: String!): DeleteDirectoryPayload!
   """
-  Owner only: scans the hub's Drive folder now for what was changed there by hand (the worker does it every hour): new files registered, moved ones moved, trashed or removed ones deleted, ones taken out of Drive's trash restored. Nothing for the local stand-in.
+  Owner only: scans the hub's Drive folder now for what was changed there by hand (the worker does it every hour): new files registered, moved ones moved, trashed or removed ones deleted, ones taken out of Drive's trash restored. Nothing for the local stand-in. With a directory only that one is read, and what is below it, which takes seconds instead of minutes: what was added there, moved there or taken out of the trash. NOT_FOUND when Drive has no such folder.
   """
-  scanDrive: ScanDrivePayload!
+  scanDrive(directory: String): ScanDrivePayload!
   """
   Keeps an order that Teletál confirmed, once; a change or a cancellation is an order of its own. A text not understood in full is refused (UNREADABLE), and the owner is notified.
   """
@@ -1870,7 +1876,31 @@ type Mutation {
   """
   removeTrail(id: ID!): RemoveTrailPayload!
   """
-  Puts a trip or a trail on the owner's site, or changes how it is shown there. The suggested photos in `photos` are from then on the chosen ones. Codes: NOT_FOUND, INVALID_SLUG, SLUG_TAKEN, NOTHING_TO_SHOW, NO_SITE, SOURCE_NEEDED, INVALID_SOURCE.
+  Puts a lake on the list, or changes one. Its laps are in the answer. Codes: NOT_FOUND, MISSING, INVALID, TOO_LONG, NOT_READABLE, NO_GPX, NO_SHORE, NOT_CLOSED.
+  """
+  saveLake(input: SaveLakeInput!): LakePayload!
+  """
+  Takes a lake off the list, with what was said about its laps and its page on the site. Codes: NOT_FOUND.
+  """
+  removeLake(id: ID!): RemoveLakePayload!
+  """
+  A lap the hub did not find. One that lost a ride holds none of its others back, and is no lap any more once one of these is in another. Codes: NOT_FOUND, NO_ROUTE, ALREADY_IN_LAP.
+  """
+  addLap(input: AddLapInput!): LakePayload!
+  """
+  Codes: NOT_FOUND, TOO_LONG, ALREADY_IN_LAP (`isLap` true, while a ride of it is in another lap by now).
+  """
+  changeLap(input: ChangeLapInput!): LakePayload!
+  """
+  Each was taken from the lap's `startsAt` to its `endsAt`. Codes: NOT_FOUND, NOT_OF_LAP, TOO_MANY.
+  """
+  chooseLapPhotos(input: ChooseLapPhotosInput!): LakePayload!
+  """
+  The title and second line of the list, and whether it is on the owner's site. Codes: INVALID, TOO_LONG, NO_SITE.
+  """
+  saveLakeList(input: SaveLakeListInput!): LakeListPayload!
+  """
+  Puts a trip, a trail or the page of a lake on the owner's site, or changes how it is shown there. The suggested photos in `photos` are from then on the chosen ones. Codes: NOT_FOUND, INVALID_SLUG, SLUG_TAKEN, NOTHING_TO_SHOW, NO_SITE, NO_PAGE (a lake without `hasPage`), SOURCE_NEEDED, INVALID_SOURCE.
   """
   showOnSite(input: ShowOnSiteInput!): SitePagePayload!
   """
@@ -6380,7 +6410,12 @@ type Photo {
   durationSeconds: Float
   camera: String
   """
-  A small picture of it: WebP in Base64, its longer side at most 400 pixels. Null when none could be made.
+  Where its small picture is on the admin host, such as /thumbnails/<id>.webp: WebP, its longer side at most 400 pixels.
+  Another picture has another address, so it can be kept for good. Null when none could be made.
+  """
+  thumbnailPath: String
+  """
+  The same picture in Base64, about 20 to 40 KB each. For lists `thumbnailPath` is the better one.
   """
   thumbnail: String
   """
@@ -7316,9 +7351,14 @@ type TripCover {
   """
   id: ID!
   """
-  WebP in Base64, its longer side at most 400 pixels.
+  Where its small picture is on the admin host, such as /thumbnails/<id>.webp: WebP, its longer side at most 400 pixels.
+  Another picture has another address, so it can be kept for good.
   """
-  thumbnail: String
+  thumbnailPath: String
+  """
+  The same picture in Base64.
+  """
+  thumbnail: String @deprecated(reason: "Every picture makes the answer bigger. Use thumbnailPath.")
   """
   Its longer side at most 1600 pixels. Null until it is made.
   """
@@ -7355,7 +7395,7 @@ type Trip {
   days: [TripDay!]!
   distanceMeters: Float!
   """
-  Elapsed time of its activities.
+  How long its activities took, without their pauses.
   """
   durationSeconds: Int!
   elevationGainMeters: Float!
@@ -7402,7 +7442,7 @@ type TripShare {
 }
 
 """
-Where an adventure is on the owner's site.
+Where an adventure, or the page of a lake, is on the owner's site.
 """
 type SitePage {
   """
@@ -7411,12 +7451,12 @@ type SitePage {
   url: String!
   slug: String!
   """
-  With the text about it and the notes of its days or outings.
+  With the text about it and the notes of its days or outings. Always true for a lake.
   """
   withNotes: Boolean!
   publishedAt: DateTime!
   """
-  Who made the trail. Null on a trip.
+  Who made the trail. Null on a trip and on a lake.
   """
   source: TrailSource
 }
@@ -7478,7 +7518,7 @@ type TripDay {
   """
   distanceMeters: Float!
   """
-  Elapsed time of its activities.
+  How long its activities took, without their pauses.
   """
   durationSeconds: Int!
   elevationGainMeters: Float!
@@ -7528,7 +7568,11 @@ type TripActivity {
   name: String!
   startedAt: DateTime!
   """
-  Elapsed time.
+  When its recording ended, with all pauses. Null while the recording can't be read.
+  """
+  endedAt: DateTime
+  """
+  How long it took, without its pauses.
   """
   durationSeconds: Int!
   distanceMeters: Float!
@@ -7542,7 +7586,7 @@ type TripActivity {
   """
   route: [String!]!
   """
-  Meters above sea level at 100 places, the same distance apart, from its start to its end. Empty when they are not known.
+  Meters above sea level at places the same distance apart, from its start to its end: 496 of them on a trip of one day, else 100. Empty when they are not known.
   """
   heights: [Int!]!
 }
@@ -7635,14 +7679,24 @@ type TripPhoto {
   """
   position: TripPosition
   """
+  On a trip of one day: how far along that day's way it was taken, in meters, all its activities one after the other. Null where
+  nobody knows, on a longer trip and on a trail.
+  """
+  alongMeters: Float
+  """
   In pixels, as shown (turned upright).
   """
   width: Int
   height: Int
   """
-  WebP in Base64, its longer side at most 400 pixels. Null when none could be made.
+  Where its small picture is on the admin host, such as /thumbnails/<id>.webp: WebP, its longer side at most 400 pixels.
+  Another picture has another address, so it can be kept for good. Null when none could be made.
   """
-  thumbnail: String
+  thumbnailPath: String
+  """
+  The same picture in Base64.
+  """
+  thumbnail: String @deprecated(reason: "Every picture makes the answer bigger. Use thumbnailPath.")
   """
   Its longer side at most 1600 pixels. Null until it is made.
   """
@@ -8525,6 +8579,174 @@ type SitePagePayload {
 
 type RemoveTrailPayload {
   removedId: ID
+  userErrors: [UserError!]!
+}
+
+"""
+The lakes worth riding around.
+"""
+type LakeList {
+  title: String!
+  text: String
+  isOnSite: Boolean!
+  """
+  Where it is on the owner's site. Null when this hub has none.
+  """
+  siteUrl: String
+  """
+  The longest loop first.
+  """
+  lakes: [Lake!]!
+}
+
+type Lake {
+  id: ID!
+  name: String!
+  """
+  How long the way around is said to be.
+  """
+  loopMeters: Float!
+  timeZone: String!
+  """
+  The line on its card and its page.
+  """
+  text: String
+  """
+  The water its loop goes around: closed lines in Google's encoded polyline format (5 decimals, latitude first). © OpenStreetMap contributors.
+  """
+  outline: [String!]!
+  """
+  The way to draw: a lap once there is one, else the one suggested. Empty when neither is known.
+  """
+  way: [String!]!
+  sums: LapSums!
+  """
+  The first one first.
+  """
+  laps: [LakeLap!]!
+  """
+  What the owner said was no lap.
+  """
+  leftOut: [LakeLap!]!
+  """
+  Whether the laps are a thing of their own, with a card and a page on the site.
+  """
+  hasPage: Boolean!
+  """
+  The place to visit it is, in explore.
+  """
+  spot: Spot
+  """
+  Null while its page is not on the owner's site.
+  """
+  site: SitePage
+  """
+  What its address on the site would be called: the one it has or had, else made from its name.
+  """
+  siteSlug: String!
+}
+
+"""
+Of the laps that count.
+"""
+type LapSums {
+  """
+  0: still to ride.
+  """
+  count: Int!
+  distanceMeters: Float!
+  durationSeconds: Int!
+  """
+  Null when none was ridden in one day as a ride of its own.
+  """
+  fastestSeconds: Int
+  """
+  Of the fastest one; when there is none, of the last one. Null when that is not known, or nothing was ridden.
+  """
+  elevationGainMeters: Float
+  """
+  The days of the first one, such as 2026-05-01.
+  """
+  firstFrom: String
+  firstTo: String
+  """
+  The last day of the last one.
+  """
+  lastTo: String
+  """
+  How long the last ride was, when every lap was a part of a longer ride. Else null.
+  """
+  rideMeters: Float
+}
+
+type LakeLap {
+  id: ID!
+  """
+  The owner's title, else the name of its first ride.
+  """
+  name: String!
+  title: String
+  from: String!
+  to: String!
+  """
+  Days it was ridden on.
+  """
+  dayCount: Int!
+  """
+  With `endsAt`, when a photo was taken that can be chosen for it: on the days of its rides in the lake's time zone, what came before, between and after them included.
+  """
+  startsAt: DateTime!
+  endsAt: DateTime!
+  activityIds: [ID!]!
+  distanceMeters: Float!
+  """
+  Of a part of a longer ride only about: its share of the ride.
+  """
+  durationSeconds: Int!
+  elevationGainMeters: Float
+  """
+  How long the whole ride was, when the lap was a part of it. Else null.
+  """
+  rideMeters: Float
+  route: [String!]!
+  isFastest: Boolean!
+  """
+  Why it does not count as the fastest.
+  """
+  notFastestBecause: String
+  isByHand: Boolean!
+  """
+  It is not on the owner's site: one of its rides is kept off it, or the lap was a part of a longer ride, and with the outline and the length the lake has now it can't be told which. Its numbers are those of the whole ride then.
+  """
+  isOffSite: Boolean!
+  """
+  Those the owner chose, in the order they were taken.
+  """
+  photos: [TripPhoto!]!
+  """
+  All that were taken from `startsAt` to `endsAt`.
+  """
+  photoCount: Int!
+}
+
+type LakePayload {
+  """
+  As it is now. Null when there is a user error: then nothing changed.
+  """
+  lake: Lake
+  userErrors: [UserError!]!
+}
+
+type RemoveLakePayload {
+  removedId: ID
+  userErrors: [UserError!]!
+}
+
+type LakeListPayload {
+  """
+  As it is now. Null when there is a user error: then nothing changed.
+  """
+  lakes: LakeList
   userErrors: [UserError!]!
 }
 
@@ -12165,6 +12387,63 @@ input ChooseOutingMainPhotoInput {
   photoId: ID
 }
 
+input SaveLakeInput {
+  """
+  Left out: a new lake, which needs name, loopMeters, timeZone and fileId. Of one that is there, what is left out stays.
+  """
+  id: ID
+  name: String
+  loopMeters: Float
+  timeZone: String
+  """
+  One line of at most 200 characters. An empty text takes it away.
+  """
+  text: String
+  """
+  A GPX file in trips/: tracks named `shore`, each a closed line with water inside, and if there is a way to suggest, tracks named `way`. It replaces both.
+  """
+  fileId: ID
+  spotId: ID
+  hasPage: Boolean
+}
+
+input AddLapInput {
+  lakeId: ID!
+  """
+  In the order they were ridden.
+  """
+  activityIds: [ID!]!
+}
+
+input ChangeLapInput {
+  lakeId: ID!
+  lapId: ID!
+  """
+  False: it was no lap. True: it was one after all.
+  """
+  isLap: Boolean
+  """
+  An empty text: the name of its first ride again.
+  """
+  title: String
+  """
+  An empty text: it may be the fastest again. At most 200 characters. Visitors of the site read it.
+  """
+  notFastestBecause: String
+}
+
+input ChooseLapPhotosInput {
+  lakeId: ID!
+  lapId: ID!
+  photoIds: [ID!]!
+}
+
+input SaveLakeListInput {
+  title: String!
+  text: String
+  isOnSite: Boolean!
+}
+
 input CreateTripInput {
   """
   1 to 120 characters.
@@ -12277,7 +12556,7 @@ input ShareTripInput {
 
 input ShowOnSiteInput {
   """
-  Of a trip or a trail.
+  Of a trip, a trail or a lake. For a lake only `slug` counts: what is below it is ignored.
   """
   id: ID!
   """
@@ -12467,7 +12746,7 @@ input DrawTripPlanDayInput {
 }
 
 """
-The whole day: what is left out is taken away, but for lines, files and pictures.
+The whole day: what is left out is taken away, but for the lines and files of routes, and pictures.
 """
 input PlanDayInput {
   kind: PlanDayKind!

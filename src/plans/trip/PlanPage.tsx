@@ -1,4 +1,4 @@
-import { ICONS, useIsWide, useOver } from '@tkotosz/adventure-kit/ui';
+import { ICONS, useFullScreen, useOver } from '@tkotosz/adventure-kit/ui';
 import { today as dayNow } from '@tkotosz/adventure-kit/words';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type TouchEvent } from 'react';
 import type { UserError } from '../../api.ts';
@@ -45,7 +45,8 @@ const NOTHING: ReadonlySet<PlanPointKind> = new Set();
 /** The plan of a trip (`/trips/<id>`) and each of its days (`/trips/<id>/day/<number>`), beside one map. */
 export function PlanPage({ token, plan, number, outings, keep, reload, navigate, onSessionExpired }: Props) {
   const { id, name, state } = plan.trip;
-  const isWide = useIsWide();
+  // the sights of a day are on the page; the trip's days are pages of their own
+  const { isWide, ...full } = useFullScreen(number !== null);
   const own = useKept<Trip | null>(`trip ${id}`, () => loadTrip(token, id), onSessionExpired);
   const trip = own.value ?? null;
   const { busy, error, setError, run, succeeded } = useApi(onSessionExpired);
@@ -135,7 +136,12 @@ export function PlanPage({ token, plan, number, outings, keep, reload, navigate,
   const download = (file: Download) => void run(() => saveFile(token, file));
 
   const color = colorOf(plan.head.color, id);
-  const stage = <Stage plan={plan} trip={trip} color={color} lighter={lighterOf(color)} day={day} pointed={pointed} other={otherPlace} along={shown} isWide={isWide} onDay={(to) => navigate(`${address}/day/${to}`)} />;
+  const openOnMap = (to: number) => {
+    navigate(`${address}/day/${to}`);
+    // the day took the place of its step in the history
+    if (full.isFull) full.open();
+  };
+  const stage = <Stage plan={plan} trip={trip} color={color} lighter={lighterOf(color)} day={day} pointed={pointed} other={otherPlace} along={shown} isWide={isWide} full={full} onDay={openOnMap} />;
   // beside the page where there is room, else between its parts; without a line or a way by car there is no map to look at
   const hasLine = (day !== null && day.drives.length > 0) || plan.days.some((one) => (asChosen(one).route?.line ?? '') !== '') || trip?.days.some((one) => one.activities.some((activity) => activity.route.length > 0));
   const between = isWide || !hasLine ? null : stage;

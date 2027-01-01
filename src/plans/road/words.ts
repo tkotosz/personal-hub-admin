@@ -19,7 +19,7 @@ export function duration(minutes: number): string {
 }
 
 /** `560 m up`, `480 m down`; `560 m of climbing` alone. */
-export function climbWords(route: Pick<PlanRoute, 'climbMeters' | 'heights'>): string[] {
+export function climbWords(route: Pick<PlanRoute, 'climbMeters' | 'alongMeters' | 'heights'>): string[] {
   const [up, down] = [route.climbMeters, lossOf(route) ?? 0];
   return [...(up > 0 ? [`${count(up)} m ${down > 0 ? 'up' : 'of climbing'}`] : []), ...(down > 0 ? [`${count(down)} m down`] : [])];
 }
