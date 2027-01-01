@@ -1,7 +1,7 @@
 // Trails: a trail on a phone and on a wide screen, the way around it by its heights, what the hub asks about, and what the owner writes and chooses.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { APP, noScreenError, openApp, PHONE, recordMutations, WIDE } from './app.mjs';
+import { APP, ask, noScreenError, openApp, PHONE, recordMutations, showOthersMeanwhile, WIDE } from './app.mjs';
 
 const strip = (page) => page.getByRole('group', { name: 'Stages' });
 const stageMark = (page, number) => strip(page).getByRole('button', { name: new RegExp(`^Stage ${number}, `) });
@@ -260,6 +260,31 @@ test('an outing has a main photo: the large one of its stage, whatever the cover
   assert.equal(await large(), '1 of 6');
   const main = (photoId) => ({ name: 'ChooseOutingMainPhoto', variables: { input: { trailId: 'lantern', activityId: 'w3', photoId } } });
   assert.deepEqual(sent, [main('w3-55'), main(null)]);
+});
+
+test('a main photo of an outing that is not among those shown by now: the page says so and shows those of now', async (t) => {
+  const page = await openApp(t, { path: '/trails/lantern', viewport: WIDE });
+  const viewer = page.getByRole('dialog', { name: 'Photos of the trail' });
+  const show = (...ids) => `mutation { chooseTrailPhotos(input: { trailId: "lantern", activityId: "w3", photoIds: ${JSON.stringify(ids)} }) { userErrors { code } } }`;
+  const said = 'That photo is not among those shown of this outing any more. To make it the main one, choose it for the page first.';
+  const choose = async () => {
+    await chapter(page, 'Stages 2 and 3').locator('.trail-shots button').first().click();
+    await viewer.getByRole('button', { name: 'Main photo of the outing' }).click();
+  };
+  // the hub suggests others while it answers
+  await showOthersMeanwhile(page, 'ChooseOutingMainPhoto', show('w3-5', 'w3-12'));
+  await choose();
+  await viewer.getByText(said).waitFor();
+  await page.keyboard.press('Escape');
+  await viewer.waitFor({ state: 'detached' });
+  await outing(page, 'Two stages in a day').getByRole('button', { name: '2 of 120 photos shown' }).waitFor();
+  // others were chosen on another device: none of those looked at is left
+  await page.unrouteAll();
+  await ask(page, show('w3-90'));
+  await choose();
+  await viewer.waitFor({ state: 'detached' });
+  await page.getByText(said).waitFor();
+  await outing(page, 'Two stages in a day').getByRole('button', { name: '1 of 120 photos shown' }).waitFor();
 });
 
 test('a trail gets another name, text and length, a file without a way is refused, and it is removed', async (t) => {

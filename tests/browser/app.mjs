@@ -131,6 +131,15 @@ export function recordMutations(page) {
 /** What the mock answers to a query, past the page. */
 export const ask = (page, query) => page.evaluate(async (query) => (await (await fetch('/graphql', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ query }) })).json()).data, query);
 
+/** From now on other photos are shown by the time the hub answers a choice of a main photo: it keeps the choice, but that photo is not among them. */
+export const showOthersMeanwhile = (page, operation, query) =>
+  page.route('**/graphql', async (route) => {
+    if (!new RegExp(`^\\s*mutation ${operation}\\b`).test(route.request().postDataJSON()?.query ?? '')) return route.fallback();
+    const response = await route.fetch();
+    await ask(page, query);
+    await route.fulfill({ response, body: (await response.text()).replace(/"mainPhotoId":"[^"]*"/g, '"mainPhotoId":null') });
+  });
+
 /** How Home is styled: the same before and after a page with styles of its own. */
 export const homeLook = (page) =>
   page.evaluate(() => {

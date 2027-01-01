@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { Candidate, Trail } from './api.ts';
-import { aboutCandidate, photosShown, withDone, withMainPhotos } from './words.ts';
+import { aboutCandidate, photosShown, withDone, withMainPhoto } from './words.ts';
 
 it('says why an activity is asked about', () => {
   expect(aboutCandidate({ share: 0.976, stages: [2, 3] } as Candidate)).toBe('98% of it on the trail, stages 2 and 3');
@@ -14,8 +14,9 @@ it('an answer changes what is done and leaves the line', () => {
 
 it('a main photo comes to its outing and changes nothing else', () => {
   const trail = { cover: { id: 'p' }, outings: [{ activity: { id: 'a' }, note: 'N', mainPhotoId: 'p' }, { activity: { id: 'b' }, mainPhotoId: null }] } as unknown as Trail;
-  const after = withMainPhotos(trail, { outings: [{ activity: { id: 'a' }, mainPhotoId: null }, { activity: { id: 'b' }, mainPhotoId: 'q' }] });
-  expect([after.outings.map((o) => o.mainPhotoId), after.outings[0].note, after.cover]).toEqual([[null, 'q'], 'N', { id: 'p' }]);
+  const after = withMainPhoto(trail, 'b', 'q');
+  expect([after.outings.map((o) => o.mainPhotoId), after.outings[0].note, after.cover]).toEqual([['p', 'q'], 'N', { id: 'p' }]);
+  expect(withMainPhoto(after, 'a', null).outings.map((o) => o.mainPhotoId)).toEqual([null, 'q']);
 });
 
 it('knows the photos the page shows, also once an answer took an outing away', () => {

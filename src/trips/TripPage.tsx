@@ -16,6 +16,7 @@ import { captionTripPhoto, changeTrip, changeTripDay, changeTripHead, chooseMain
 import { ADVENTURES, BackToAdventures } from '../adventures/Back.tsx';
 import { dayTools } from './dayTools.tsx';
 import { DayForm, forgetDraft, type DayChange } from './DayForm.tsx';
+import { choosingMain } from './mainPhoto.ts';
 import { usePassed } from './passed.ts';
 import { PassedProblem, PhotoPicker } from './PhotoPicker.tsx';
 import { Removal } from './Removal.tsx';
@@ -142,23 +143,22 @@ export default function TripPage({ token, id, navigate, onSessionExpired }: Page
           onCover: (photoId) => change(() => changeTripHead(token, id, { coverPhotoId: photoId }), (now, head) => ({ ...now, ...head })),
           onMain: (photoId, isMain) => {
             const { day } = trip.days.find((d) => d.photos.some((p) => p.id === photoId))!;
-            return change(() => chooseMainPhoto(token, id, day, isMain ? photoId : null), (now, answer) => withDays(now, answer?.days ?? []));
+            const chosen = isMain ? photoId : null;
+            return change(
+              () => choosingMain('day', chosen, () => chooseMainPhoto(token, id, day, chosen), (answer) => answer.trip?.days.find((d) => d.day === day)?.mainPhotoId, reload),
+              (now) => withDays(now, [{ day, mainPhotoId: chosen }]),
+            );
           },
         }}
       />
-      {(photos.failed.size > 0 || passed.failed.size > 0) && (
-        <div className="trip-problem">
-          {over === null && <PassedProblem passed={passed} />}
-          {[...photos.failed].map(([key, { value, problem: why }]) => (
-            <ErrorNote key={key} message={`The photos of day ${value.day.number} are not saved: ${why}`} onRetry={() => photos.keep(key, value)} />
-          ))}
-        </div>
-      )}
-      {site.problem !== null && over?.what !== 'site' && (
-        <div className="trip-problem">
-          <ErrorNote message={site.problem} onRetry={site.retry} />
-        </div>
-      )}
+      <div className="trip-problem">
+        <ErrorNote message={over === null ? problem : null} />
+        {over === null && <PassedProblem passed={passed} />}
+        {[...photos.failed].map(([key, { value, problem: why }]) => (
+          <ErrorNote key={key} message={`The photos of day ${value.day.number} are not saved: ${why}`} onRetry={() => photos.keep(key, value)} />
+        ))}
+        <ErrorNote message={over?.what === 'site' ? null : site.problem} onRetry={site.retry} />
+      </div>
       {over?.what === 'trip' && (
         <Sheet title="Edit the trip" onClose={close}>
           <TripForm first={{ ...trip, text: trip.text ?? '' }} hasText busy={busy} action="Save" onSave={(words) => void saveTrip(words)}>

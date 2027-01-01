@@ -9,8 +9,8 @@ export const shownText = (shown: number, all: number): string => `${count(shown)
 
 /** The trip with what changed of its days. */
 export function withDays(trip: Trip, changed: DayChanged[]): Trip {
-  const byNumber = new Map(changed.map((d) => [d.number, d]));
-  return { ...trip, days: trip.days.map((d) => ({ ...d, ...byNumber.get(d.number) })) };
+  const byDate = new Map(changed.map((d) => [d.day, d]));
+  return { ...trip, days: trip.days.map((d) => ({ ...d, ...byDate.get(d.day) })) };
 }
 
 /** The trip with another caption under a photo: on its day and, when it is the cover, there. */

@@ -9,6 +9,7 @@ import { loadOriginal } from '../photos/original.ts';
 import type { PageProps } from '../shell/Shell.tsx';
 import { SiteButton, SiteForm } from '../site/SiteForm.tsx';
 import { useSite } from '../site/useSite.ts';
+import { choosingMain } from '../trips/mainPhoto.ts';
 import { usePassed } from '../trips/passed.ts';
 import { PassedProblem, PhotoPicker } from '../trips/PhotoPicker.tsx';
 import { Removal } from '../trips/Removal.tsx';
@@ -23,7 +24,7 @@ import { forgetNote, OutingForm } from './OutingForm.tsx';
 import { outingTools } from './outingTools.tsx';
 import './trail.css';
 import { putLine, TrailForm } from './TrailForm.tsx';
-import { photosShown, withDone, withMainPhotos } from './words.ts';
+import { photosShown, withDone, withMainPhoto } from './words.ts';
 
 type Over = { what: 'trail' | 'site' } | { what: 'outing' | 'photos'; outing: TrailOuting };
 
@@ -157,7 +158,11 @@ export default function TrailPage({ token, id, navigate, onSessionExpired }: Pag
           onMain: (photoId, isMain) => {
             setGiven(null);
             const { activity } = trail.outings.find((o) => o.photos.some((p) => p.photo.id === photoId))!;
-            return change(() => chooseOutingMainPhoto(token, id, activity.id, isMain ? photoId : null), withMainPhotos);
+            const chosen = isMain ? photoId : null;
+            return change(
+              () => choosingMain('outing', chosen, () => chooseOutingMainPhoto(token, id, activity.id, chosen), (answer) => answer.trail?.outings.find((o) => o.activity.id === activity.id)?.mainPhotoId, reload),
+              (now) => withMainPhoto(now, activity.id, chosen),
+            );
           },
         }}
       />
