@@ -16,7 +16,7 @@ sends the owner back through the login (`SessionExpired` from `src/api.ts`).
 The composed API holds only the services that are running. At start the shell asks the API for
 its root query and mutation fields (introspection, `src/available.ts`) and keeps them as the
 available set. `src/services.ts` names, per service, the root field that shows it runs, and the pages
-beside a service's main one (Orders, Places to visit, Coupons, nilmail, Daybreak, Tálválogató, Wornways, Base): Apps shows a tile for each. Whatever
+beside a service's main one (Orders, Ideas, Coupons, nilmail, Daybreak, Tálválogató, Wornways, Base): Apps shows a tile for each. Whatever
 belongs to a service that is not running is marked so (the Apps grid) or left out (Quick add,
 Edit Home's catalog); nothing asks a field the API does not have.
 
@@ -256,13 +256,14 @@ It fills the screen, in Hungarian and in its own light colors, and Close returns
 ## The one map
 
 `/map` (Map in Apps) is one page for all that has a place: **Everything** (`/map`), where the owner was (`/map/places`), the routes
-of the activities (`/map/routes`), the summits (`/map/summits`) and the places to visit (`/map/visit`). The page of the address is in
-a list beside the map from 900 px, and in a sheet over its lower part on a phone.
+of the activities (`/map/routes`) and the summits (`/map/summits`). The page of the address is in a list beside the map from 900 px,
+and in a sheet over its lower part on a phone. The ideas for trips are a layer, and found by name; a tap opens theirs on its own page.
 
 - **The map stays while the pages change.** `MapPage.tsx` keeps it; a page puts its things on it with `useOnMap` (`onMap.ts`): what
   to show, where the map goes for it (`focus`, moved to only when its `key` is another one, so the owner can look around), and what a
   tap on them does. While a page loads, what was there before stays.
-- **The Layers menu** (`layers.ts`) adds what else the hub knows, each view with its own choice, kept on the device. A layer is
+- **The Layers menu** (`layers.ts`) adds what else the hub knows, each view with its own choice, kept on the device (one made while the
+  ideas were the layer `visit` still counts). A layer is
   loaded only while it is on (`useAround.ts`), and is drawn fainter than what the view is about. A tap on it opens its page.
 - **Back** finds a page as it was left (`entries.ts`): how far the list was scrolled, how high the sheet was, where the map was. It is
   kept by the place in the browser's history, so opening the same address anew starts anew.
@@ -272,7 +273,7 @@ a list beside the map from 900 px, and in a sheet over its lower part on a phone
 - **Where the owner was** is countries far away, then regions, then towns (`been.ts`).
 - **The sheet** (`useSheet.ts`) has three heights. Nothing around the list is fixed or has a z-index: a sheet a page opens lies over the
   tab bar.
-- **Addresses from before** (`/explore…`, `/towns`, `/summits`, `/activities/map`, `/places`) lead to today's for good (`moved.ts`, called by
+- **Addresses from before** (`/explore…`, `/towns`, `/summits`, `/activities/map`, `/places`, `/map/visit`) lead to today's for good (`moved.ts`, called by
   the shell): notifications, memories and other services have links to them.
 
 ## Summits
@@ -373,14 +374,19 @@ made of, with what they weigh. `/inventory/kits/<id>` is one kit; search results
   every kit; only a part of an item and a thing in words have their own.
 - **By kind or by bag** and the variant shown are in the address (`?by=bag&for=Winter`), so coming back from a thing finds them.
 
-## Places to visit
+## Ideas: the places to visit
 
-`/map/visit` (`src/spots/`) shows the places the owner saw in videos and wants to go to. In the code and in the explore service's API
-one is a **spot**: there a place is a country, a region or a town. An agent saves them; the page is for looking and small
-corrections. The pages of where the owner has been know nothing of them.
+`/adventures/ideas` (`src/ideas/`) shows the places and routes the owner saw in videos and wants to go to. In the code and in the explore
+service's API one is a **spot**: there a place is a country, a region or a town. An agent saves them; the page is for looking, small
+corrections and making a trip of one. The pages of where the owner has been know nothing of them.
+
+- **Someday** are those with a star (`isStarred`), set and taken away on the card. They stand above the others, which are grouped by country, and on
+  the page of the year. One that was visited is not among them.
+- **Plan it** makes a trip of one (`src/plans/year/NewTripSheet.tsx`): the trip keeps its id, and so its note, links and line.
+  Its form takes the place of the card, and Back leads from it to the card.
 
 - **Every spot is loaded at once** and filtered on the device (`spots.ts`): still to visit, been or all, a country, a kind. The
-  filters are in the address, and so is an opened spot (`&place=<id>`), so Back closes its card. `/map/visit?place=<id>` is its
+  filters are in the address, and so is an opened spot (`&place=<id>`), so Back closes its card. `/adventures/ideas?place=<id>` is its
   address for links from elsewhere, whatever the filters.
 - **A route** is a spot with a line (`Spot.route`), of the kind `ROUTE` or any other; the spot is at its start. One that is not exact
   goes straight from place to place: it is dashed, and its length is the least it can be ("over 230 km").
@@ -389,7 +395,7 @@ corrections. The pages of where the owner has been know nothing of them.
   map and in the list; the other filters choose among these. A card opened from another card goes back to it, Close to the list.
 - **GPX files** are read and written on the device (`gpx.ts`), without a library: the service only gets and gives encoded lines.
   One with very many points is made simpler before it is sent. Addresses of files are for agents, not for this page.
-- **The map** has a pin per spot with the sign of its kind (`kinds.ts`, the same in the list);
+- **The map** is the page's own, not the one of `/map`. It has a pin per spot with the sign of its kind (`kinds.ts`, the same in the list);
   alike kinds share a color. Pins close together are one circle with their number. The routes lie under them, also under a circle,
   and open with a tap. It moves when the filters change, not when a spot does, and shows whole routes.
 - **Links** come from outside: only an address with `http` or `https` becomes one (`webAddress` in `src/ui/links.ts`), in
@@ -398,8 +404,8 @@ corrections. The pages of where the owner has been know nothing of them.
 
 ## Adventures: trips and trails
 
-`/adventures` (`src/adventures/`) lists the owner's trips and trails, the latest first; `/trips`, its address before there were trails,
-leads there. The service `trips` keeps what the owner wrote and chose and puts the rest together from the activities and the photos:
+`/adventures` (`src/adventures/`) is a year with its plans (below), and under it the owner's trips and trails that are under way or
+finished, the latest first; `/trips`, its address before there were trails, leads there. The service `trips` keeps what the owner wrote and chose and puts the rest together from the activities and the photos:
 one query brings a whole page. Both pages are outside the shell, so on a phone the map has the room.
 
 ### The package
@@ -409,12 +415,18 @@ folder (npm workspaces), the site as a packed file of a release.
 
 - **It draws what it is given.** `TripView` and `TrailView` get the trip or trail, where its pictures are, a bar for the top, and `tools`: what only the
   owner has, null for everyone else. Their types name what is drawn and nothing more, so what only the owner may see can't be
-  drawn by mistake; the app's own types have more and are given as they are.
+  drawn by mistake; the app's own types have more and are given as they are. What is planned on a trail is such a thing: it is drawn only when
+  the page gives it on its own (`planned`), as only the owner's does.
 - **The owner's part stays here**: the buttons below a day (`src/trips/dayTools.tsx`) and an outing (`src/trails/outingTools.tsx`), what the hub asks
   (`src/trails/Asked.tsx`), the forms and the picker, with their styles.
 - **Pictures** are addresses to the package. `usePictures` (`src/ui/pictures.ts`) makes them of what the hub gives: Base64 for a small one,
   a loaded file for a large one. On the owner's pages the viewer shows the photo itself (`whole`, loaded by `src/photos/original.ts`): that file
   tells where it was taken, so guests and the site never get it.
+- **Videos** play in the viewer and in the deck (the package's `Video`) after a tap, never before. What plays is the clip the service photos makes
+  of each. The owner's (`src/photos/video.ts`): the clip, else the file itself when this browser plays it (`canPlayType`, then a real try) and it has
+  at most 100 MB, else the page waits for the clip while someone looks. One without a clip has it asked for at once in any case, as guests and
+  visitors get nothing else. Bytes in the hub need the login, which a `<video>` can't give, so it is loaded as a whole, with its progress, and
+  given up when one leaves. Guests and visitors of the site play from the address, which answers ranges, so only what is watched is loaded.
 
 ### Trips
 
@@ -425,7 +437,7 @@ folder (npm workspaces), the site as a packed file of a release.
   page (`trip.html`, `src/guest/`) is a build of its own (`vite.guest.config.ts`), served on a port of its own: on the public address
   there is nothing of this app but the trip's view. It takes no login and knows no GraphQL; `trips` gives it the copy for guests
   (`/trip/<address>/data`), which the view draws as it is. What `src/guest/` imports ends up in public: it
-  must not bring other pages or the list of services along.
+  must not bring other pages or the list of services along. Nothing that is planned is in the copy, which the form says for a trip with a plan.
 - **Two layouts.** On a phone the map stays on top and the days go by under it; from 900 px the days are on the left and the
   map on the right. The strip with the heights has a part for each day and is the way to it.
 - **The day that is read** (`useReading.ts`) is the last one whose top is above a line in the window. The line goes to the bottom with
@@ -448,11 +460,90 @@ folder (npm workspaces), the site as a packed file of a release.
   it, and only what is on top of another. The picker's choice is saved however it is closed (`onClosed`), and a day's words that were not saved are
   there when its form opens again.
 - **The picker** (`PhotoPicker.tsx`) shows a day's photos as a grid and as a deck (`PhotoDeck.tsx`, with Deck Kit's card): the ones nothing was said of yet,
-  or the chosen ones once more. What a swipe does is in `sorting.ts`; up shows the photo large (`PhotoCloseUp.tsx`, `src/ui/zoom.ts`), and each choice offers its Undo for a moment. A photo passed over is remembered in the hub's preferences, one document
+  or the chosen ones once more, videos among them. What a swipe does is in `sorting.ts`; up shows the photo large (`PhotoCloseUp.tsx`, `src/ui/zoom.ts`) or plays the video (`VideoCloseUp.tsx`), and each choice offers its Undo for a moment. A photo passed over is remembered in the hub's preferences, one document
   a day (`photo-deck.<trip>.<day>`, or `photo-deck.<activity>` on a trail), so the deck goes on on any device. The deck loads the photos themselves, the one on top before
   all others and the next four before their turn, and lets go of those behind (`useNearPhotos.ts`). Chosen photos are saved (`useSaver.ts`, one day after the other) when the picker closes, when
   the next day comes, and when the phone turns to another app; a day opened again before that is done starts from what is on its way (`unsaved`). A suggestion
   that was gone through in a deck is saved as it is, or the hub would suggest others later.
+
+### Planned trips
+
+What is planned for a trip is asked for on its own (`src/plans/api.ts`): the year (`tripYear`) and a trip with its whole plan (`tripPlan`).
+Times are minutes since midnight of their day and days are numbers, so a trip that is moved takes its plan along. A day is saved
+whole with the `version` that was read; the code `CHANGED` says that somebody else saved it since. A day also has `versions`, the ways
+it can go, and `chosen` is the place of the one that is the plan. Texts called rich are shown by `Rich` (`src/plans/text.tsx`), which lets only pages of the web
+and calls to +digits become links.
+
+- **The numbers of a trip in the year** (`YearTrip`) are what was planned, also once it is over, and none without a plan. What was done is told by the trip itself (`trip`).
+- **The pictures of the sights** are most of a long plan, megabytes of it. They are a question of their own (`loadPlanPictures`), asked once a day with sights is opened and for the file to take along.
+- **The ideas a plan came from** are only ids in it: their names are in the list of spots, which another service answers. Without it they have no name, and nothing else is missing.
+
+`/trips/<id>` shows the plan until the trip is over, and what was done from then on (`src/plans/trip/TripPages.tsx`); `?view=done` and `?view=plan` show the other
+one. A day of the plan is `/trips/<id>/day/<number>`. What was done is always told beside what was planned.
+
+- **One map** (`Stage.tsx`, `planMap.ts`) stays while the days change: beside the page from 900 px, between its parts on a phone. Its heights (`HeightsStrip.tsx`)
+  are drawn here and not by the package, for the towns, the unpaved stretches and the marks along the way.
+- **A day is told as its chosen version says** (`asChosen` in `words.ts`), and as the day itself where the version says nothing. Choosing one brings back the whole
+  plan, because other days can go with it.
+- **The owner changes little by hand**: the name, the dates and the sentence, the text about the trip when it has one, whether the dates are settled, ticks, the version of a day, days off that are approved, and
+  whether the trip is on the site. Everything else is told to Claude, and an empty plan says so.
+- **An outing on a trail** (`OnTrail.tsx`) has a plan as every trip, which says which stages it is for. Once something done on its days is part of the trail
+  (`TrailOuting.tripId`, asked for with `loadTrailOutings`), its photos and notes are on the trail's page: then the plan stays what `/trips/<id>` shows,
+  with what was done beside it, and what would lead to the page of photos leads to the trail. The trip keeps its page at `?view=done`, which leads to the trail from the days that
+  are part of it. The plan leads there when that page has something of its own (`hasItsOwn` in `src/trips/words.ts`): a day's title, note or chosen photos, an activity that is not on
+  the trail, a share, or a page on the owner's site, whose button is on the plan, too. When nothing of it became part, the trip has its page as any other.
+- **A day on foot** (`HIKE`) is walked: by its own rule for the time the rest takes, with its own words, and with food, shelters and views among what is shown first along the way.
+- **Other dates** are said under the numbers, here as in the year; `moveTrip` (`src/plans/move.ts`) makes them the trip's.
+- **GPX files** are those of the hub, as they were made for the bike computer or the watch; a way without one gets a file made of its line. All of them come in one
+  ZIP (`zip.ts`, files stored as they are), named by their day so they stand in order. One that can't be loaded is named, and the others are saved. A file of the whole trip has a
+  title, which may have no ending: it gets the one it has in the hub.
+- **What changed since the owner looked** is known by the device only (`plan.seen.<trip>` in the local storage).
+
+**The year** (`src/plans/year/`, on `/adventures`, another one with `?year=2028`) is one answer, `tripYear`. What it counts and says is in `year.ts`, without React.
+
+- **Days off** are the days the plan names (`daysOff`), also when one is on a weekend or a holiday: nothing is worked out. How many the owner
+  has is asked for in place, once a year. Only what Christmas would take is counted from the calendar.
+- **Public holidays** are Hungary's (`holidays.ts`), worked out for any year from the date of Easter.
+- **The calendar** is small months: trips in their color, days off, days of work on the way, free weekends from today on, and paler where the dates are
+  only a possibility or are other dates of a trip (`otherDates`). Moving a trip to those keeps the old ones as its other dates. Only a trip that has not begun
+  is offered other dates, and only those that have not begun either (`otherDatesOf`, also on the page of the trip).
+- **Next to do** has the to-dos of all trips that are not over, by date. A tick shows at once and is taken back when the hub did not keep it. The days off of all trips are one thing
+  to ask for, ticked trip by trip. When a trip gets other dates the service takes the approval back, so they are asked for again.
+- **Under way and finished** leaves out what is only planned, and the finished outings that became part of a trail, of any year: they are on the trail's page. The list of
+  adventures does not say which those are, so the trails are asked (`loadTrailOutings`), and only when there is a finished trip with a plan. Until they answer such a trip is not shown;
+  when they can't, it is.
+
+### On the road
+
+`/trips/<id>/today` (`src/plans/road/`) is the plan on the day itself: the one thing to know now, the times as late as they are, and what comes next on the way.
+It is black on white with large text in any theme, for a phone in the sun, and has styles of its own (`usePageStyles`).
+
+- **The sums are pure functions** of the day, the minute and what was chosen: `moment.ts` (which day and minute it is, sunset), `times.ts` (the times moved by the
+  delay, what was missed, where one is), `places.ts` (the known places of a day), `way.ts` (the rest of the way, the way around), `opening.ts` and `card.ts` (what the card says). They know no clock of their own.
+- **A time that does not wait never moves.** The latest time to leave for it is when one has to be there minus the way. Until then it takes up the delay, after that
+  it is missed, with everything behind it. What comes before one that is still made is never later than it.
+  Without a known way the page claims nothing and asks. A road that closes is not missed: one waits, or takes another version of the day.
+- **The clocks are those of the day's time zone**, whatever the phone shows; the page names the zone when it is not the trip's or not the phone's. A day goes on after
+  midnight while it has times then, until 5:00 at most.
+- **Where one is** comes from known places (`places.ts`): the start of the way, the times at a kilometer, the kilometer the owner set at the moment they set it, and the end of the way at a time of arrival
+  and at anything behind the way, such as the train home or dinner. Between two of them one is where the time is, after the last one on at the pace of the day, never back behind it. A set kilometer
+  takes the place of all that was before it, and of a planned place nobody can reach from there in time. When the pace reaches the end and nothing says so, the page does not say that one is there: it
+  asks for the kilometer, and what is ahead starts at the last known one.
+- **The way begins** after the last train before it. Which trains those are is what the plan says (kilometers, the rest of the ride, home, the names of the towns at both ends, the way to the train, leaving, the
+  arrival) and only then the clock: the way is on the side of the train where there is time for it. Without any of it a day starts at 8:30, or in time for its first kilometer when that is less than an hour away.
+- **A plan with an arrival** (`endsThere`) ends its way there: a train or ferry before it may be in the middle of the ride, unless its name or the way to it says that it goes from the end.
+- **A delay** moves everything but trains and ferries, the start of the way too. It is said as long as it moves something. A train at the end of the ride counts as missed only with a kilometer of the last
+  half hour, or one from which nobody could reach it.
+- **Opening hours** are green only when it is surely open. The country of a day is not known (its time zone does not tell: trips to Hungary's neighbors keep Budapest's), so what a rule says of public holidays is
+  written out, and on a holiday of Hungary the page says so on days by the clocks of Budapest, and no shop is green unless its hours say it is open on holidays.
+- **Phone numbers** (`callable` in `src/plans/text.tsx`) are called only when it is sure that they are whole: with a country or a 0 in front, or short as 112, and as long as numbers of that country are where that is known. Two in one field are two calls.
+  Hours behind one in a note are left out. What can't be read for sure is shown as it is written, never a part of it.
+- **The plan** is loaded again each time the page is seen again, and for the file to take along; without a network the one that is there stays. Points come sorted by kilometer and departures by time
+  (`src/plans/api.ts`): the hub keeps them as they were given.
+- **What is chosen** (version, delay, kilometer) stays in the browser, one document a trip (`keeping.ts`), by the day. A version is kept by its name, and only until the plan itself chooses another one.
+- **The file to take along** (`file/`) is one HTML page with the plan in it as JSON, the script and the styles. The button `TakeAlong` makes it in the browser from `/take-along.js`, which
+  `vite.take-along.ts` builds as one script (the development server builds it when it is asked for). It has the page for the road, an overview and every day with its pictures, a drawn line in place of
+  the map, and its pages behind the `#` of its address. A policy in it forbids loading anything. Where the phone gives a file no storage, what is chosen is kept in the address.
 
 ### Trails
 
@@ -468,6 +559,8 @@ are done comes from the service.
   order of the trail's stages, whenever they were done. A chapter has exactly the stages of one of its outings, so days that end in
   the middle of a stage don't join the whole trail into one.
 - **The bar** below the percentage has a piece for each stage, as long as the stage is, filled where it is done.
+- **What is planned** (`Trail.planned`, the outings not over yet) is a part of its own (`src/trails/Planned.tsx`) that leads to the plans. Their stages have stripes in the bar and the
+  heights and a word in the list. An outing that was planned leads to its plan.
 - **The heights** (`Strip.tsx`) of the whole trail are the way around the page, below the map on a phone and at the bottom of a wide
   screen. A stage without an outing has no chapter: the map goes there, and on a phone its row in the list comes into view.
 - **What the page is about** (`Look` in `trailMap.ts`) is one state: a chapter, a stage without one, an activity that is asked about, or the whole trail.

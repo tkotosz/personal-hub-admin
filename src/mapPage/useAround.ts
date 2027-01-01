@@ -4,8 +4,8 @@ import { isVirtual } from '../activities/filters.ts';
 import { routesOf, useOverview, type Overview } from '../activities/overview.ts';
 import { loadTowns, loadTownsShapes, loadWorld, loadWorldShapes, type Country, type PlacedTown } from '../explore/api.ts';
 import { useBorders, useKept } from '../explore/useKept.ts';
-import { loadSpots, type Spot } from '../spots/api.ts';
-import { pinsOf } from '../spots/pins.ts';
+import { loadSpots, type Spot } from '../ideas/api.ts';
+import { pinsOf } from '../ideas/pins.ts';
 import { loadSummits, type VisitedSummit } from '../summits/api.ts';
 import type { LayerId } from './layers.ts';
 
@@ -21,7 +21,7 @@ export type Around = {
   /** Asks for the activities with their routes again. */
   reloadRoutes: () => void;
   /** Each as a layer of the map. */
-  layers: { places: OnMap['areas']; routes: OnMap['routes']; summits: OnMap['summits']; visit: OnMap['pins'] };
+  layers: { places: OnMap['areas']; routes: OnMap['routes']; summits: OnMap['summits']; ideas: OnMap['pins'] };
 };
 
 /** Loads what is `wanted` and makes the map's layers of it, all of them quiet: they are beside what the view is about. */
@@ -34,7 +34,7 @@ export function useAround(token: string, wanted: Record<LayerId, boolean>, onSes
   const townBorders = useBorders('towns', () => loadTownsShapes(token), townIds, onSessionExpired, wanted.places);
   const overview = useOverview(token, true, onSessionExpired, wanted.routes);
   const summits = useKept('summits', () => loadSummits(token), onSessionExpired, wanted.summits);
-  const spots = useKept('spots', () => loadSpots(token), onSessionExpired, wanted.visit);
+  const spots = useKept('spots', () => loadSpots(token), onSessionExpired, wanted.ideas);
 
   const places = useMemo<OnMap['areas']>(
     () => (world.value && worldBorders.borders ? { ...beenAreas(world.value, worldBorders.borders, towns.value ?? [], townBorders.borders), isQuiet: true } : undefined),
@@ -54,7 +54,7 @@ export function useAround(token: string, wanted: Record<LayerId, boolean>, onSes
   const placesProblem = world.error ?? worldBorders.error ?? towns.error ?? townBorders.error;
   // the same object while nothing of it changed: the page in the list is drawn again with another one
   return useMemo(() => {
-    const problems = { places: placesProblem, routes: overview.error, summits: summits.error, visit: spots.error };
+    const problems = { places: placesProblem, routes: overview.error, summits: summits.error, ideas: spots.error };
     return {
       countries,
       towns: towned,
@@ -63,7 +63,7 @@ export function useAround(token: string, wanted: Record<LayerId, boolean>, onSes
       spots: pinned,
       problems: Object.fromEntries(Object.entries(problems).filter(([, problem]) => problem !== null)) as Around['problems'],
       reloadRoutes: () => void reloadRoutes(),
-      layers: { places, routes, summits: peaks, visit: pins },
+      layers: { places, routes, summits: peaks, ideas: pins },
     };
   }, [countries, towned, activities, reached, pinned, placesProblem, overview.error, summits.error, spots.error, reloadRoutes, places, routes, peaks, pins]);
 }

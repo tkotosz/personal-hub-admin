@@ -26,6 +26,7 @@ import type { Plugin } from 'vite';
 
 import { animeMutations, animeQueries } from './anime.ts';
 import { baseSchema, isBaseOperation } from './base.ts';
+import { makeClips, sendClip } from './clips.ts';
 import { connectionsStatus } from './connections.ts';
 import { foodMock } from './food.ts';
 import { lunchQueries, ordered } from './lunch.ts';
@@ -37,6 +38,7 @@ import { activityOverview } from './activities.ts';
 import { activityTowns, exploreMutations, exploreQueries, exploreTypes } from './explore.ts';
 import { kitMutations, kitPicture, kitQueries } from './kits.ts';
 import { orderMutations, orderQueries } from './orders.ts';
+import { planMutations, planQueries, planTypes } from './plans.ts';
 import { spotMutations, spotQueries } from './spots.ts';
 import { thumbnails } from './thumbnails.ts';
 import { endedAt, isOffSite, SITE_HOST, siteMapMutations, siteMapQueries, siteMutations } from './site.ts';
@@ -212,7 +214,7 @@ function photos(_: unknown, { first, after, filter }: { first: number; after?: s
 
 /** A photo of a day of Explore, whose ids are `2026-05-01-3`; the fourth of a day is gone. Or the files of one of a trip. */
 const photo = (_: unknown, { id }: { id: string }, { session }: Context, { operation }: GraphQLResolveInfo) => {
-  if (operation.name?.value === 'PhotoFiles') return { id, ...filesOfPhoto(session, id) };
+  if (operation.name?.value === 'PhotoFiles' || operation.name?.value === 'VideoFiles') return { id, ...filesOfPhoto(session, id) };
   const [, day, number] = /^(\d{4}-\d\d-\d\d)-(\d+)$/.exec(id) ?? [null, '2026-05-01', '0'];
   const i = Number(number);
   return i === 3 ? null : {
@@ -425,7 +427,7 @@ function mockSchema(): GraphQLSchema {
         }),
         shares: () => { const nodes = [share({ id: 'link-page', asPage: true }), share({ id: 'link-file' })]; return { nodes, totalCount: nodes.length, pageInfo: { hasNextPage: false, endCursor: null } }; },
         // `page` is an HTML file; `moved` is a file whose link names the folder it was in before; `gone` was purged
-        file: (_: unknown, { id }: { id: string }) => id === 'gone' ? null : ({
+        file: (_: unknown, { id }: { id: string }) => id === 'gone' ? null : id.startsWith('gpx-') ? { id, name: id.slice(4), path: `trips/${id.slice(4)}`, size: 21, mediaType: 'application/gpx+xml', createdAt: NOW(), updatedAt: NOW(), deletedAt: null, restorable: true } : ({
           id, name: id === 'page' ? 'picnic.html' : 'notes.txt', path: id === 'moved' ? 'brain/note/new/notes.txt' : id === 'page' ? 'inbox/picnic.html' : 'inbox/notes.txt', size: 21, mediaType: id === 'page' ? 'text/html' : 'text/plain', updatedAt: NOW(), deletedAt: null, restorable: true }),
         brainGuidance: (_: unknown, _arguments: unknown, { session }: Context) => [...guidanceOf(session).values()],
         brainCore: (_: unknown, { mind }: { mind?: string }, { session }: Context) => coreOf(session, mind ?? 'OWNER'),
@@ -469,6 +471,7 @@ function mockSchema(): GraphQLSchema {
         ...exploreQueries,
         ...spotQueries,
         ...tripQueries,
+        ...planQueries,
         ...trailQueries,
         ...siteMapQueries,
         ...orderQueries,
@@ -493,6 +496,7 @@ function mockSchema(): GraphQLSchema {
       },
       ActivityOverview: { isOffSite, endedAt },
       ...exploreTypes,
+      ...planTypes,
       // as the video editor in the frame, so the hub can make its videos
       Library: { wornwaysVersion: () => editor.version },
       Mutation: {
@@ -619,6 +623,10 @@ function mockSchema(): GraphQLSchema {
           makeLarge(session, input.photoIds);
           return { photos: [], userErrors: [] };
         },
+        makeClips: (_: unknown, { input }: { input: { photoIds: string[] } }, { session }: Context) => {
+          makeClips(session, input.photoIds);
+          return { photos: [], userErrors: [] };
+        },
         savePreferences: (_: unknown, { key, document }: { key: string; document: unknown }, { session }: Context) => {
           const preferences = { key, document, updatedAt: NOW() };
           saved.set(`${session}:${key}`, preferences);
@@ -630,6 +638,7 @@ function mockSchema(): GraphQLSchema {
         ignoreSummitPhotos,
         ...spotMutations,
         ...tripMutations,
+        ...planMutations,
         ...trailMutations,
         ...siteMutations(findForSite),
         ...siteMapMutations,
@@ -1024,6 +1033,7 @@ export function mockApi(): Plugin {
         }
         const guest = guestAnswer(url.pathname);
         if (guest !== null) {
+          if (guest === 'clip') return sendClip(request, response);
           if (guest === 'none') return json(response, { error: 'not_found' }, 404);
           if ('json' in guest) return cookieList(request, 'mock-fail').includes('guest') ? json(response, { error: 'made-up failure' }, 500) : json(response, guest.json);
           if ('picture' in guest) {
@@ -1034,6 +1044,7 @@ export function mockApi(): Plugin {
           request.url = '/trip.html';
           return next();
         }
+        if (url.pathname === '/ids/trip-clip') return sendClip(request, response);
         const picture = tripPicture(url.pathname) ?? kitPicture(url.pathname);
         if (picture !== null) {
           response.writeHead(200, { 'content-type': 'image/svg+xml' }).end(picture);

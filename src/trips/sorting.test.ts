@@ -9,10 +9,10 @@ const after = (cards: string[], first: Said, ...choices: Choice[]) => choices.re
 
 describe('a pile', () => {
   const photos = [photo('a'), photo('b'), photo('film', 'VIDEO'), photo('c'), photo('d')];
-  it('is the photos nothing was said of, or the chosen ones, in their order and without videos', () => {
+  it('is the photos and videos nothing was said of, or the chosen ones, in their order', () => {
     const now = said(['d', 'a', 'film'], ['b']);
     expect(pileOf('rest', photos, now)).toEqual(['c']);
-    expect(pileOf('chosen', photos, now)).toEqual(['a', 'd']);
+    expect(pileOf('chosen', photos, now)).toEqual(['a', 'film', 'd']);
   });
 });
 

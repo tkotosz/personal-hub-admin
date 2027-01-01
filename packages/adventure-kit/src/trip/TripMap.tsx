@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { decoded } from '../map/polyline.ts';
 import { ICONS } from '../ui/icons.tsx';
 import { MapBox, type LoadMap } from '../ui/MapBox.tsx';
 import type { PhotoShown, Pictures } from '../ui/pictures.tsx';
@@ -12,17 +13,19 @@ const PADDING = {
   wide: { top: 116, left: 70, right: 70, bottom: 150 },
 };
 
-type Props = { trip: TripShown; pictures: Pictures<PhotoShown>; day: number | null; pointed: number | null; isWide: boolean; onDay: (day: number) => void; onWhole: () => void; onPoint: (day: number | null) => void; onPhotos: (ids: string[]) => void };
+type Props = { trip: TripShown; pictures: Pictures<PhotoShown>; planned: string[]; day: number | null; pointed: number | null; isWide: boolean; onDay: (day: number) => void; onWhole: () => void; onPoint: (day: number | null) => void; onPhotos: (ids: string[]) => void };
 
-/** The trip's map with its two buttons. It is loaded once and moves to the day that is read; null is the whole trip, as after a tap beside the routes. */
-export function TripMap({ trip, pictures, day, pointed, isWide, onDay, onWhole, onPoint, onPhotos }: Props) {
+/** The trip's map with its buttons. It is loaded once and moves to the day that is read; null is the whole trip, as after a tap beside the routes. */
+export function TripMap({ trip, pictures, planned, day, pointed, isWide, onDay, onWhole, onPoint, onPhotos }: Props) {
   const [withPhotos, setWithPhotos] = useState(true);
+  const [withPlanned, setWithPlanned] = useState(true);
   const map = useRef<TripOnMap | null>(null);
   const days = useMemo(() => daysOnMap(trip, pictures), [trip.days, pictures]);
+  const plans = useMemo(() => (withPlanned ? planned.map(decoded) : []), [planned, withPlanned]);
   // As they are when the map is there.
-  const latest = useRef({ days, day, withPhotos, onDay, onWhole, onPoint, onPhotos });
-  latest.current = { days, day, withPhotos, onDay, onWhole, onPoint, onPhotos };
-  const drawn = useRef({ days, day, withPhotos });
+  const latest = useRef({ days, day, plans, withPhotos, onDay, onWhole, onPoint, onPhotos });
+  latest.current = { days, day, plans, withPhotos, onDay, onWhole, onPoint, onPhotos };
+  const drawn = useRef({ days, day, plans, withPhotos });
 
   const load = useCallback<LoadMap>(async () => {
     const { showTrip } = await import('./tripMap.ts');
@@ -31,7 +34,7 @@ export function TripMap({ trip, pictures, day, pointed, isWide, onDay, onWhole, 
       drawn.current = now;
       const shown = showTrip(
         container,
-        { days: now.days, day: now.day, withPhotos: now.withPhotos, padding: isWide ? PADDING.wide : PADDING.phone },
+        { days: now.days, day: now.day, planned: now.plans, withPhotos: now.withPhotos, padding: isWide ? PADDING.wide : PADDING.phone },
         {
           onDay: (n) => (n === null ? latest.current.onWhole() : latest.current.onDay(n)),
           onPoint: (n) => latest.current.onPoint(n),
@@ -50,11 +53,12 @@ export function TripMap({ trip, pictures, day, pointed, isWide, onDay, onWhole, 
     const shown = map.current;
     if (shown === null) return;
     const before = drawn.current;
-    drawn.current = { days, day, withPhotos };
+    drawn.current = { days, day, plans, withPhotos };
     if (before.days !== days) shown.draw(days);
+    if (before.plans !== plans) shown.planned(plans);
     if (before.day !== day) shown.show(day);
     if (before.withPhotos !== withPhotos) shown.photosShown(withPhotos);
-  }, [days, day, withPhotos]);
+  }, [days, day, plans, withPhotos]);
   useEffect(() => {
     map.current?.point(pointed);
   }, [pointed]);
@@ -64,6 +68,11 @@ export function TripMap({ trip, pictures, day, pointed, isWide, onDay, onWhole, 
     <div className="trip-map">
       <MapBox load={load} height="100%" label="Map of the trip" fallback={<p className="muted trip-no-map">The map can't be shown now.</p>} />
       <div className="trip-map-tools">
+        {planned.length > 0 && (
+          <button type="button" className="trip-chip" aria-pressed={withPlanned} onClick={() => setWithPlanned(!withPlanned)}>
+            Planned
+          </button>
+        )}
         {hasPhotos && (
           <button type="button" className="trip-chip" aria-pressed={withPhotos} onClick={() => setWithPhotos(!withPhotos)}>
             {ICONS.photo} Photos

@@ -50,8 +50,9 @@ takes the package from the folder. A change of what the package exports needs a 
   fields are left out of the schema the app inspects: a service that is not running).
 - `mock/activities.ts`: the invented activities of the list and of the map of the routes.
 - `mock/explore.ts`: invented countries, regions and towns (a country with towns, one still waiting for them, one without); marks are kept per session, and the session `explore-problem` has a reading problem, `explore-deleted` a deleted activity on every day.
-- `mock/spots.ts`: invented places to visit, some of them routes (long, crossing, rough, one without its line); what is near is measured as the service does. Changes are kept per session, and the session `spots-none` has none.
-- `mock/trips.ts`: an invented trip with a day of every kind (many towns, summits known and new, no activity, two activities and one left out, no photos) and an empty one; its days have 120 photos for the picker: every ninth a video, the eighth without a thumbnail, the eleventh a HEIC file without a large picture until it is asked for, the twelfth a damaged file. Changes are kept per session, and the session `trips-none` has none. A shared one is at `/trip/<address>` for every session, as guests get it (`mock-fail=guest`: it can't be loaded).
+- `mock/spots.ts`: invented places to visit, some of them routes (long, crossing, rough, one without its line), two of them starred; what is near is measured as the service does. Changes are kept per session, and the session `spots-none` has none.
+- `mock/trips.ts`: an invented trip with a day of every kind (many towns, summits known and new, no activity, two activities and one left out, no photos) and an empty one; its days have 120 photos for the picker: every ninth a video, the eighth without a thumbnail, the eleventh a HEIC file without a large picture until it is asked for, the twelfth a damaged file; `mock/clips.ts` has what plays of the videos, and which have no clip. Changes are kept per session, and the session `trips-none` has none. A shared one is at `/trip/<address>` for every session, as guests get it (`mock-fail=guest`: it can't be loaded).
+- `mock/plans.ts`: what is planned for the invented trips of 2027. In the mock it is always 6 May 2027: one trip is over, The Lantern Coast is under way (it has all a plan can have, and day 3 is today), four are planned and one has no plan. Over Kettle Hill is an outing of two days on foot on The Lantern Way, with other dates; Past Owl Rock, of 2026, became part of that trail, and nothing of the geese became part of theirs. A page that looks at the clock is tested with the browser's set to that day. The file `damaged` has no way in it. Changes are kept per session, and the session `trips-none` has none.
 - `mock/trails.ts`: an invented trail with a chapter of every kind, an activity the hub asks about, one that only came by and one that was not part of it, a trail nothing was done of, and a finished one by bike. What is done is measured from the outings, so an answer changes it. Changes are kept per session, and the session `trips-none` has none.
 - `mock/site.ts`: what is on the owner's site but the kits, per session: nothing at first. It refuses as the service trips does; the session `site-none` is a hub without a site, and in `site-waiting` a change of a page waits for other services.
 - `mock/orders.ts`: invented orders, one of every kind, changed per session; the session `orders-none` has none.
@@ -69,7 +70,9 @@ takes the package from the folder. A change of what the package exports needs a 
 - `src/<service>/`: a service's pages and its API calls (`api.ts`).
 - `packages/adventure-kit/`: the pages of a trip and a trail, the engine of the one map, and how days, numbers and weather are written: what the owner's
   site shows, too. Its `README.md` says how it is used.
+- `src/adventures/`: the page Adventures; the year on it is in `src/plans/year/`, and the ideas for trips, the places to visit, in `src/ideas/`.
 - `src/mapPage/`: the page around the one map (`/map`), with its views, layers and addresses.
+- `src/plans/road/`: the page for the road (`/trips/<id>/today`), its sums, and in `file/` the file to take along, whose script is a build of its own (`vite.take-along.ts`).
 - `src/guest/`, `trip.html`: the page guests of a shared trip get, a build of its own for a public address.
 - `src/site/`: what the owner has on their public site: the switches on a trip, a trail, a kit, an activity and the map, and the photo of a thing.
 - `src/ui/`: shared parts (rows, tiles, sheets, the track line).
@@ -84,12 +87,14 @@ takes the package from the folder. A change of what the package exports needs a 
   its own; the card follows it (a list or visual card is not one link, a tile is).
 - Every page has a tile in Apps: a new one that is not its service's main page goes into
   `MORE_PAGES` in `src/services.ts` (`src/services.test.ts` checks the shell's routes).
-- Page addresses are stable (`/reminders`, `/map/visit?place=<id>`, `/activities?activity=<id>`, `/activities?from=YYYY-MM-DD`,
+- Page addresses are stable (`/reminders`, `/adventures/ideas?place=<id>`, `/activities?activity=<id>`, `/activities?from=YYYY-MM-DD`,
   `/browse?path=…`): notification and search links point at them. One that has to change leads to its new address for good
   (`src/mapPage/moved.ts`).
 - `packages/adventure-kit/` imports nothing from the app (a test checks it) and has nothing in it that only the owner may see: that comes
   in as `tools`. It is public: guests of a shared trip and the visitors of the owner's site get it.
 - What `src/guest/` imports is public, styles too: nothing of the owner's may come along (`src/guest/imports.test.ts` lists its files).
+- What `src/plans/road/` shows is in the file to take along, too, which has no network and no login: nothing in `RoadView.tsx`, `file/main.tsx` and
+  what they import may ask the hub, load anything or use the app's styles (`src/plans/road/file/imports.test.ts` lists the files).
 - A page or widget never fails the whole screen: a widget shows "could not load" with Retry,
   a page its own error with Retry.
 - `useEffect` callbacks never return a value: `() => { scrollTo(0, 0); }`, not

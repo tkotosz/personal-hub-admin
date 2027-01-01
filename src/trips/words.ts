@@ -1,4 +1,5 @@
 import { count, counted } from '@tkotosz/adventure-kit/words';
+import type { DoneOuting } from '../trails/api.ts';
 import type { DayChanged, Trip, TripDay } from './api.ts';
 
 /** What only the owner's page of a trip says, and what a change makes of the trip: pure, so unit-tested. */
@@ -25,3 +26,15 @@ export function withCaption(trip: Trip, photoId: string, caption: string): Trip 
 
 /** The photos the page shows now, by id. */
 export const photosShown = ({ days }: Pick<Trip, 'days'>): string[] => days.flatMap((day) => day.photos.map((photo) => photo.id));
+
+const isOneOf = (outings: DoneOuting[]) => ({ id }: { id: string }) => outings.some(({ activity }) => activity.id === id);
+/** Whether something done on the day is one of the `outings` of a trail: its photos and notes are on the trail's page. */
+export const isOnTrail = (day: TripDay, outings: DoneOuting[]): boolean => day.activities.some(isOneOf(outings));
+/**
+ * What the owner wrote or chose for the day itself, an activity that is not on the trail, or photos of a day without an activity
+ * (a trail shows only those taken on the way): that is only on the page of the trip.
+ */
+export const dayHasItsOwn = (day: TripDay, outings: DoneOuting[]): boolean =>
+  day.note !== null || day.ownTitle !== null || day.arePhotosChosen || (day.activities.length === 0 ? day.photoCount > 0 : !day.activities.every(isOneOf(outings)));
+/** Whether the page of the trip has something that is nowhere else, or others see it. */
+export const hasItsOwn = ({ share, site, days }: Pick<Trip, 'share' | 'site' | 'days'>, outings: DoneOuting[]): boolean => share !== null || site !== null || days.some((day) => dayHasItsOwn(day, outings));

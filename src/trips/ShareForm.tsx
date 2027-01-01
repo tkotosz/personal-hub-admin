@@ -5,6 +5,8 @@ import type { Shown, TripShare } from './api.ts';
 type Props = {
   name: string;
   share: TripShare | null;
+  /** Whether the owner sees a plan of it, which guests don't. */
+  hasPlan: boolean;
   busy: boolean;
   /** Shares the trip, or changes what guests of a shared one see. */
   onShare: (shown: Shown) => void;
@@ -12,7 +14,7 @@ type Props = {
 };
 
 /** How a trip is shared: what guests see, its link, and the end of it. */
-export function ShareForm({ name, share, busy, onShare, onStop }: Props) {
+export function ShareForm({ name, share, hasPlan, busy, onShare, onStop }: Props) {
   /** What was chosen last: not shared yet, or on its way. */
   const [chosen, setChosen] = useState<Shown>({ withPhotos: true, withNotes: true });
   const [isAsked, setIsAsked] = useState(false);
@@ -26,8 +28,9 @@ export function ShareForm({ name, share, busy, onShare, onStop }: Props) {
     <div className="form">
       <p className="muted">
         {share === null
-          ? 'Everyone with the link will see this page, without a login: the days with their routes, numbers, weather, towns and summits. They can’t change anything.'
-          : 'Everyone with this link sees the trip. What you change here reaches them a few seconds later.'}
+          ? `Everyone with the link will see ${hasPlan ? 'what was done' : 'this page'}, without a login: the days with their routes, numbers, weather, towns and summits. They can’t change anything.`
+          : `Everyone with this link sees ${hasPlan ? 'what was done on the trip' : 'the trip'}. What you change here reaches them a few seconds later.`}
+        {hasPlan && ' Nothing of the plan is in it: a day is empty until something was done on it.'}
       </p>
       {share !== null && <TripLink name={name} url={share.url} />}
       <fieldset className="trip-parts" disabled={busy}>

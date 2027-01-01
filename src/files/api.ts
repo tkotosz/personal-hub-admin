@@ -239,16 +239,26 @@ export async function uploadBeside(token: string, path: string, file: File, onPr
   }
 }
 
-/** The file's bytes, through the file route, as a blob (to play, show or save). */
-export const downloadFile = (token: string, id: string, signal?: AbortSignal): Promise<Blob> => download(token, `/ids/${encodeURIComponent(id)}`, signal);
+/** The file's bytes, through the file route, as a blob (to play, show or save). `onProgress` is told how much of it is there, 0 to 1. */
+export const downloadFile = (token: string, id: string, signal?: AbortSignal, onProgress?: (share: number) => void): Promise<Blob> => download(token, `/ids/${encodeURIComponent(id)}`, signal, onProgress);
 
 /** The same by the file's path. */
 export const downloadPath = (token: string, path: string): Promise<Blob> => download(token, `/files/${encodePath(path)}`);
 
-async function download(token: string, address: string, signal?: AbortSignal): Promise<Blob> {
+async function download(token: string, address: string, signal?: AbortSignal, onProgress?: (share: number) => void): Promise<Blob> {
   const response = await fetch(address, { headers: { authorization: `Bearer ${token}` }, signal });
   if (!response.ok) throw await failure(response);
-  return response.blob();
+  const size = Number(response.headers.get('content-length'));
+  if (onProgress === undefined || response.body === null || size === 0) return response.blob();
+  let loaded = 0;
+  const counted = new TransformStream<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>({
+    transform(part, out) {
+      loaded += part.length;
+      onProgress(loaded / size);
+      out.enqueue(part);
+    },
+  });
+  return new Response(response.body.pipeThrough(counted), { headers: response.headers }).blob();
 }
 
 /** 3165708 → "3.0 MB". */

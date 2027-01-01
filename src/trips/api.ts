@@ -83,7 +83,8 @@ export type Trip = OnSite & {
 
 /** What is left out stays as it is. */
 export type TripChanges = { name?: string; from?: string; to?: string; timeZone?: string; text?: string; coverPhotoId?: string };
-export type NewTrip = { name: string; from: string; to: string; timeZone: string };
+/** From the ideas it comes from, when there are any; `areDatesSettled` is false while the dates are only a possibility. */
+export type NewTrip = { name: string; from: string; to: string; timeZone: string; ideaIds?: string[]; areDatesSettled?: boolean };
 
 export type Answer<T> = { trip: T | null; userErrors: UserError[] };
 

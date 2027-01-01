@@ -1,31 +1,40 @@
 import { createHash } from 'node:crypto';
+import { clipOf, isVideo } from './clips.ts';
 import { encoded, type Place } from './polyline.ts';
 import { isOnSite, siteFields, type ForSite } from './site.ts';
 import { thumbnails } from './thumbnails.ts';
 
 /**
  * Made-up trips in the invented world of Explore. One has a day of every kind: a ride through many towns, a hike to a
- * summit, a day without an activity, one with two activities and a third left out, and one without photos. The other has
- * only its dates. A day's 120 photos are what the page's picker gets from the photos service. What is changed is kept per
+ * summit, a day without an activity, one with two activities and a third left out, and one without photos. Another has
+ * only its dates. Those of 2027 are the year of `plans.ts`, where what is planned for them is: one is over, with its activities,
+ * one under way, five are to come; one of 2026 was an outing on the Lantern Way of `trails.ts`. A day's 120 photos are what the page's picker gets from the photos service. What is changed is kept per
  * session; the session `trips-none` has none.
  */
-type Context = { session: string; origin: string };
+export type Context = { session: string; origin: string };
 type Shown = { withPhotos: boolean; withNotes: boolean };
 type Photo = { id: string; takenAt: string; isVideo: boolean; caption: string | null; position: Place | null; width: number; height: number; thumbnail: string | null; large: { id: string } | null };
 type Activity = { id: string; sport: string; name: string; startedAt: string; durationSeconds: number; distanceMeters: number; elevationGainMeters: number; route: string[]; heights: number[]; places: Place[] };
 type Town = { name: string; country: string; isFirst: boolean };
 type Summit = { name: string; isPass: boolean; elevationMeters: number | null; latitude: number; longitude: number; isFirst: boolean };
 type Day = { ownTitle: string | null; note: string | null; activities: Activity[]; leftOut: string[]; towns: Town[]; summits: Summit[]; photoCount: number; photos: string[]; arePhotosChosen?: boolean; mainPhotoId?: string | null; degrees: number; sky: string };
-type Trip = { id: string; name: string; from: string; to: string; timeZone: string; text: string | null; coverPhotoId: string | null; captions: Record<string, string>; days: Record<string, Day>; share: (Shown & { address: string }) | null };
+export type Trip = { id: string; name: string; from: string; to: string; timeZone: string; text: string | null; coverPhotoId: string | null; captions: Record<string, string>; days: Record<string, Day>; share: (Shown & { address: string }) | null };
 type Problem = { path: string[]; code: string; message: string };
 
 const DAY = 86_400_000;
-const next = (day: string, days = 1) => new Date(Date.parse(day) + days * DAY).toISOString().slice(0, 10);
-/** In May the made-up trip's clocks are two hours ahead. */
+export const next = (day: string, days = 1) => new Date(Date.parse(day) + days * DAY).toISOString().slice(0, 10);
+/** When it is in the mock, on the third day of the trip that is under way: a page that looks at the clock is tested with the browser's set to it. */
+const NOW = new Date('2027-05-06T06:10:00Z');
+/** By the clocks of the trip. */
+export function stateOf({ from, to, timeZone }: { from: string; to: string; timeZone: string }) {
+  const today = NOW.toLocaleDateString('sv-SE', { timeZone });
+  return from > today ? 'PLANNED' : to < today ? 'FINISHED' : 'ONGOING';
+}
+/** In April and May the made-up trip's clocks are two hours ahead. */
 const midnight = (day: string) => new Date(Date.parse(day) - 2 * 3_600_000).toISOString();
 const at = (day: string, hour: number) => new Date(Date.parse(midnight(day)) + hour * 3_600_000).toISOString();
 
-function winding([a, b]: [number, number], [c, d]: [number, number], sway: number): Place[] {
+export function winding([a, b]: [number, number], [c, d]: [number, number], sway: number): Place[] {
   return Array.from({ length: 121 }, (_, i) => {
     const share = i / 120;
     const aside = sway * Math.sin(Math.PI * share) * (Math.sin(share * 9) + 0.4 * Math.sin(share * 31));
@@ -66,6 +75,25 @@ const KETTLE: Trip = {
   },
 };
 const PLAIN: Trip = { id: 'plain', name: 'A weekend with the Lighthouse Keepers of the Bay of a Thousand Lanterns', from: '2025-12-31', to: '2026-01-01', timeZone: 'Europe/Paris', text: null, coverPhotoId: null, captions: {}, days: {}, share: null };
+const inYear = (id: string, name: string, from: string, to: string, days: Record<string, Day> = {}): Trip => ({ id, name, from, to, timeZone: 'Europe/Paris', text: null, coverPhotoId: null, captions: {}, days, share: null });
+const YEAR: Trip[] = [
+  inYear('owl-rock', 'Past Owl Rock', '2026-03-07', '2026-03-08', {
+    '2026-03-08': { ...quiet, activities: [activity('w3', 'hiking', 'Two stages in a day', '2026-03-08T05:40:00.000Z', 11, 38.1, 905, winding([45.2, 5.38], [45.36, 5.75], 0.02), heights(320, 410, 160))], degrees: 6, sky: 'FOG' },
+  }),
+  inYear('geese', 'Three Geese Weekend', '2027-04-02', '2027-04-04', {
+    '2027-04-03': { ...quiet, note: 'Wind from behind all day.', activities: [activity('g2', 'cycling', 'To the Three Geese', at('2027-04-03', 9), 4.5, 52.8, 530, winding(MILL, HARBOR, 0.03), heights(210, 40, 160))], towns: towns('Three Geese'), degrees: 12 },
+    '2027-04-04': { ...quiet, activities: [activity('g3', 'cycling', 'Home before the rain', at('2027-04-04', 8.5), 5, 58.1, 610, winding(HARBOR, FERRY, 0.03), heights(40, 15, 220))], degrees: 10, sky: 'SHOWERS' },
+  }),
+  inYear('lantern-coast', 'The Lantern Coast', '2027-05-04', '2027-05-09', {
+    '2027-05-04': { ...quiet, activities: [activity('l1', 'cycling', 'Along the canal', at('2027-05-04', 16), 1.25, 19.4, 30, winding([45.02, 5.02], [45.1, 5.2], 0.012), heights(205, 208, 10))], degrees: 15 },
+    '2027-05-05': { ...quiet, note: 'The bakery was closed, the hill was not.', activities: [activity('l2', 'cycling', 'To Copperton', at('2027-05-05', 8), 5.5, 52.7, 640, winding([45.1, 5.2], MILL, 0.035), heights(210, 380, 300))], degrees: 12, sky: 'PARTLY_CLOUDY' },
+  }),
+  inYear('quince', 'Down the Quince River', '2027-07-31', '2027-08-08'),
+  inYear('kettle-hill', 'Over Kettle Hill', '2027-08-21', '2027-08-22'),
+  inYear('marmalade', 'Marmalade Hills', '2027-10-08', '2027-10-11'),
+  inYear('tin-bridge', 'To Tin Bridge and back', '2027-11-13', '2027-11-14'),
+  inYear('fog', 'New Year in the Fog', '2027-12-29', '2028-01-02'),
+];
 
 const allPhotos = (on: string, of: Day | undefined): string[] => Array.from({ length: of?.photoCount ?? 0 }, (_, i) => `${on}-${i}`);
 /** The day's photos are spread from 8:00 to 20:00; every ninth is a video, every fifth is upright, one has no thumbnail. */
@@ -76,20 +104,21 @@ export function photosOfTripDay(from: string | undefined) {
   const on = Object.keys(KETTLE.days).find((one) => midnight(one) === from);
   if (on === undefined) return null;
   return allPhotos(on, KETTLE.days[on]).map((id, i) => ({
-    id, link: `https://photos.google.com/photo/example-${id}`, fileName: `TRIP_${i}.jpg`, kind: i % 9 === 8 ? 'VIDEO' : 'PHOTO', takenAt: takenAt(on, i),
-    description: null, durationSeconds: i % 9 === 8 ? 12 : null, thumbnail: i === 7 ? null : thumbnails[i % thumbnails.length],
+    id, link: `https://photos.google.com/photo/example-${id}`, fileName: `TRIP_${i}.jpg`, kind: isVideo(id) ? 'VIDEO' : 'PHOTO', takenAt: takenAt(on, i),
+    description: null, durationSeconds: isVideo(id) ? 6 : null, thumbnail: i === 7 ? null : thumbnails[i % thumbnails.length],
   })).reverse();
 }
 
 const madeLarge = new Set<string>();
 /**
  * The files of a photo of a trip or an outing, by its id: the tenth is a HEIC file, which browsers can't draw and which has no large picture
- * until it is asked for; what is said to be the eleventh's is no picture. Null for other photos.
+ * until it is asked for; what is said to be the eleventh's is no picture. Those of a video are in `clips.ts`. Null for other photos.
  */
 export function filesOfPhoto(session: string, id: string) {
   const i = Number(/^(?:\d{4}-\d\d-\d\d|w\d)-(\d+)$/.exec(id)?.[1] ?? NaN);
   if (Number.isNaN(i)) return null;
   const isHeic = i === 10;
+  if (isVideo(id)) return { ...clipOf(session, id), large: { id: `trip-picture-${i}` } };
   return {
     original: { id: i === 11 ? 'damaged' : `trip-picture-${i}`, mediaType: isHeic ? 'image/heic' : 'image/jpeg' },
     large: isHeic && !madeLarge.has(`${session} ${id}`) ? null : { id: `trip-picture-${i}` },
@@ -110,7 +139,7 @@ function photo(trip: Trip, id: string, places: Place[]): Photo {
   const i = Number(id.slice(11));
   const isUpright = i % 5 === 1;
   return {
-    id, takenAt: takenAt(id.slice(0, 10), i), isVideo: i % 9 === 8, caption: trip.captions[id] ?? null,
+    id, takenAt: takenAt(id.slice(0, 10), i), isVideo: isVideo(id), caption: trip.captions[id] ?? null,
     // those of a day without a route are at the harbor; one says nothing about where it was
     position: i === 78 ? null : (places[i % places.length] ?? { latitude: MILL[0] + 0.01, longitude: MILL[1] + 0.01 }),
     width: isUpright ? 1067 : 1600, height: isUpright ? 1600 : 1067, thumbnail: thumbnails[i % thumbnails.length], large: i === 66 ? null : { id: `trip-picture-${i}` },
@@ -149,16 +178,15 @@ function shown(trip: Trip, { session, origin }: Context) {
 }
 
 const kept = new Map<string, Trip[]>();
-function tripsOf(session: string): Trip[] {
-  const own = kept.get(session) ?? (session === 'trips-none' ? [] : [KETTLE, PLAIN]);
+export function tripsOf(session: string): Trip[] {
+  const own = kept.get(session) ?? (session === 'trips-none' ? [] : [...YEAR, KETTLE, PLAIN]);
   kept.set(session, own);
   return own;
 }
 /** The trips as the list of adventures has them. */
 export const tripAdventures = (session: string) => tripsOf(session).map((trip) => {
   const { id, name, from, to, cover, isShared } = shown(trip, { session, origin: '' });
-  const today = new Date().toISOString().slice(0, 10);
-  return { id, name, trail: null, from: from as string | null, to: to as string | null, state: from > today ? 'PLANNED' : to < today ? 'FINISHED' : 'ONGOING', cover, isShared, isOnSite: isOnSite(session, id) };
+  return { id, name, trail: null, from: from as string | null, to: to as string | null, state: stateOf(trip), cover, isShared, isOnSite: isOnSite(session, id) };
 });
 /** For the owner's site: the trip with this id, null when there is none. Only a day that has been over for 24 hours can be there. */
 export function tripForSite(session: string, id: string): (ForSite & { suggested: string }) | null {
@@ -193,6 +221,8 @@ const wrongDates = ({ from, to }: { from: string; to: string }): Problem | null 
 type Input<T> = { input: T };
 type Changes = { id: string; name?: string; from?: string; to?: string; timeZone?: string; text?: string; coverPhotoId?: string };
 
+export type NewTrip = { name: string; from: string; to: string; timeZone: string; ideaIds: string[]; areDatesSettled: boolean };
+
 export const tripQueries = {
   trips: (_: unknown, _arguments: unknown, context: Context) => tripsOf(context.session).map((t) => shown(t, context)).sort((a, b) => b.from.localeCompare(a.from)),
   trip: (_: unknown, { id }: { id: string }, context: Context) => {
@@ -202,13 +232,14 @@ export const tripQueries = {
 };
 
 export const tripMutations = {
-  createTrip: (_: unknown, { input }: Input<{ name: string; from: string; to: string; timeZone: string }>, context: Context) => {
-    const wrong = wrongDates(input);
+  createTrip: (_: unknown, { input: { name, from, to, timeZone } }: Input<NewTrip>, context: Context) => {
+    const wrong = wrongDates({ from, to });
     if (wrong !== null) return { trip: null, userErrors: [wrong] };
-    const trip: Trip = { ...input, id: crypto.randomUUID(), text: null, coverPhotoId: null, captions: {}, days: {}, share: null };
+    const trip: Trip = { name, from, to, timeZone, id: crypto.randomUUID(), text: null, coverPhotoId: null, captions: {}, days: {}, share: null };
     kept.set(context.session, [trip, ...tripsOf(context.session)]);
     return { trip: shown(trip, context), userErrors: [] };
   },
+  /** What it does to the plan is in `plans.ts`. */
   changeTrip: (_: unknown, { input: { id, text, ...changes } }: Input<Changes>, context: Context) =>
     change(context, id, (trip) => wrongDates({ ...trip, ...changes }) ?? { ...trip, ...changes, text: textOr(text, trip.text) }),
   changeTripDay: (_: unknown, { input }: Input<{ tripId: string; day: string; title?: string; note?: string }>, context: Context) =>
@@ -242,22 +273,24 @@ export const tripMutations = {
 };
 
 const newAddress = () => Buffer.from(crypto.getRandomValues(new Uint8Array(17))).toString('base64url').slice(0, 22);
-const GUESTS = /^\/trip\/([\w-]{22})(?:\/(data)|\/photos\/([0-9a-f]{32}))?$/;
+const GUESTS = /^\/trip\/([\w-]{22})(?:\/(data)|\/photos\/([0-9a-f]{32})(\/clip)?)?$/;
 /** A photo's name for guests is not its id. */
 const nameFor = (address: string, id: string) => createHash('sha256').update(address + id).digest('hex').slice(0, 32);
 
 /** What a guest without a login is given at an address below /trip/, whoever's session the trip is in; null: another address. */
-export function guestAnswer(path: string): { page: true } | { json: unknown } | { picture: string } | 'none' | null {
-  const [, address, isData, name] = GUESTS.exec(path) ?? [];
+export function guestAnswer(path: string): { page: true } | { json: unknown } | { picture: string } | 'clip' | 'none' | null {
+  const [, address, isData, name, isClip] = GUESTS.exec(path) ?? [];
   if (address === undefined) return null;
   if (isData === undefined && name === undefined) return { page: true };
   const trip = [...kept.values()].flat().find((t) => t.share?.address === address);
   if (!trip?.share) return 'none';
   const { withPhotos, withNotes } = trip.share;
   const { days, cover, id: _id, isShared: _isShared, share: _share, site: _site, siteSlug: _slug, durationSeconds: _seconds, ...head } = shown(trip, { session: '', origin: '' });
-  const forGuest = ({ id, thumbnail, large, ...photo }: Photo) => ({ ...photo, id: nameFor(address, id), thumbnail, large: large && { id: nameFor(address, id) } });
+  const hasClip = (id: string) => isVideo(id) && clipOf('', id).clip !== null;
+  const forGuest = ({ id, thumbnail, large, ...photo }: Photo) => ({ ...photo, id: nameFor(address, id), thumbnail, large: large && { id: nameFor(address, id) }, hasClip: hasClip(id) });
   if (name !== undefined) {
     const asked = days.flatMap((d) => d.photos).find((p) => withPhotos && p.large !== null && nameFor(address, p.id) === name);
+    if (isClip !== undefined) return asked !== undefined && hasClip(asked.id) ? 'clip' : 'none';
     return asked === undefined ? 'none' : { picture: tripPicture(`/ids/${asked.large!.id}`)! };
   }
   return {

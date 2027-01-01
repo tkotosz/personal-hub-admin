@@ -68,12 +68,16 @@ async function newPage(t, viewport, cookies, hasScrollbars = false) {
   return page;
 }
 
-/** Opens the app logged in, in a browser context of its own. `hasScrollbars`: they take their room, as on a computer. */
-export async function openApp(t, { viewport = PHONE, session = randomUUID(), fail = [], missing = [], path = '/', hasScrollbars = false } = {}) {
+/** The day on which the made-up year of trips is: The Lantern Coast is under way. */
+export const ON_THE_COAST = '2027-05-06T08:10:00';
+
+/** Opens the app logged in, in a browser context of its own. `now` is the time its clock stays at; `hasScrollbars`: they take their room, as on a computer. */
+export async function openApp(t, { viewport = PHONE, session = randomUUID(), fail = [], missing = [], path = '/', now, hasScrollbars = false } = {}) {
   const cookies = [{ name: 'mock-session', value: session }];
   if (fail.length > 0) cookies.push({ name: 'mock-fail', value: fail.join(',') });
   if (missing.length > 0) cookies.push({ name: 'mock-missing', value: missing.join(',') });
   const page = await newPage(t, viewport, cookies, hasScrollbars);
+  if (now !== undefined) await page.clock.setFixedTime(new Date(now));
   await page.goto(APP + path);
   const [address] = path.split('?');
   // Wornways is an app of its own, in a frame.
@@ -94,11 +98,13 @@ export async function openGuest(t, url, { viewport = PHONE, fail = [] } = {}) {
 /** The widget ids on Home, in order. */
 export const homeWidgets = (page) => page.locator('.home [data-widget]').evaluateAll((all) => all.map((w) => w.dataset.widget));
 
-/** The part of the one map that the list does not lie over. */
+/** The map of the page, or the part of the one map that the list does not lie over. */
 export async function openMap(page) {
   const canvas = page.getByRole('region', { name: 'Map', exact: true }).locator('canvas.maplibregl-canvas');
   await canvas.waitFor();
-  const [map, list] = [await canvas.boundingBox(), await page.locator('.map-panel').boundingBox()];
+  const [map, panel] = [await canvas.boundingBox(), page.locator('.map-panel')];
+  if ((await panel.count()) === 0) return map;
+  const list = await panel.boundingBox();
   return { ...map, height: Math.min(map.height, list.y <= map.y ? map.height : list.y - map.y) };
 }
 

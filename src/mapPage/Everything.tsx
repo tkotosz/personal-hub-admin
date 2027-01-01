@@ -6,7 +6,7 @@ import { hasRoute } from '../activities/overview.ts';
 import { cornersOf, countryPath, dayText, inOrder, townPath, townsAddress, whereText, WORLD_PATH } from '../explore/places.ts';
 import type { PageProps } from '../shell/Shell.tsx';
 import { SiteMap } from '../site/SiteMap.tsx';
-import { spotPath } from '../spots/spots.ts';
+import { IDEAS, spotPath } from '../ideas/spots.ts';
 import { summitPath } from '../summits/api.ts';
 import { Link } from '../ui/Link.tsx';
 import { MAP_PATHS } from './addresses.ts';
@@ -38,7 +38,7 @@ export function Everything({ token, navigate, onSessionExpired }: PageProps) {
     ['towns', towns?.filter((t) => t.visited).length, townsAddress(NO_FILTERS)],
     ['summits', summits?.length, MAP_PATHS.summits],
     ['routes', activities?.filter((a) => hasRoute(a) && !isVirtual(a.sport)).length, MAP_PATHS.routes],
-    ['to visit', spots?.filter((s) => !s.been).length, MAP_PATHS.visit],
+    ['ideas', spots?.filter((s) => !s.been).length, IDEAS],
   ];
 
   return (
@@ -50,7 +50,7 @@ export function Everything({ token, navigate, onSessionExpired }: PageProps) {
           <Names label="Countries" all={found.countries} to={countryPath} navigate={navigate} />
           <Names label="Towns" all={found.towns} to={townPath} navigate={navigate} />
           <Names label="Summits" all={found.summits} to={summitPath} navigate={navigate} />
-          <Names label="To visit" all={found.spots} to={spotPath} navigate={navigate} />
+          <Names label="Ideas" all={found.spots} to={spotPath} navigate={navigate} />
           <Names label="Activities" all={found.activities} to={(id) => `/activities?activity=${encodeURIComponent(id)}`} navigate={navigate} />
           {Object.values(found).every((all) => all.length === 0) && <p className="muted empty">Nothing on the map has this in its name.</p>}
         </>

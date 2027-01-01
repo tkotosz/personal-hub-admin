@@ -34,7 +34,7 @@
 .map-sign.places::before { width: 12px; height: 12px; border-radius: 3px; background: var(--explore); }
 .map-sign.routes::before { width: 16px; height: 3px; border-radius: 3px; background: #d9b08c; }
 .map-sign.summits::before { border: 7px solid transparent; border-top: 0; border-bottom: 12px solid #4ade80; }
-.map-sign.visit::before { width: 12px; height: 12px; border-radius: 50%; background: #b18cff; }
+.map-sign.ideas::before { width: 12px; height: 12px; border-radius: 50%; background: #b18cff; }
 
 /* MapLibre's own parts */
 .map-live .maplibregl-ctrl-bottom-right { bottom: var(--map-covered, 0); }

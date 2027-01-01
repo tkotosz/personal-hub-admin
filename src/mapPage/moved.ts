@@ -1,8 +1,9 @@
 import { movedTown } from '../explore/places.ts';
+import { IDEAS } from '../ideas/spots.ts';
 import { MAP_PATHS } from './addresses.ts';
 
-/** Pages that were on their own before the one map, and the list of trips before it had trails, too. */
-const MOVED: Record<string, string> = { '/summits': MAP_PATHS.summits, '/activities/map': MAP_PATHS.routes, '/places': MAP_PATHS.visit, '/trips': '/adventures' };
+/** Pages that were on their own before the one map, the ideas while they were places to visit, and the list of trips before it had trails, too. */
+const MOVED: Record<string, string> = { '/summits': MAP_PATHS.summits, '/activities/map': MAP_PATHS.routes, '/places': IDEAS, '/map/visit': IDEAS, '/trips': '/adventures' };
 
 /**
  * The address of today for one that has moved; null for any other. Notifications, memories and other services keep

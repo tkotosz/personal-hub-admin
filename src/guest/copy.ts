@@ -1,9 +1,9 @@
 import type { OnSite } from '../site/api.ts';
-import type { Trip, TripActivity, TripDay } from '../trips/api.ts';
+import type { Trip, TripActivity, TripDay, TripPhoto } from '../trips/api.ts';
 
 /** What the service `trips` gives a guest: the names of the owner's trip, without what is only the owner's. */
 export type GuestTrip = Omit<Trip, 'id' | 'share' | 'days' | keyof OnSite> & { days: GuestDay[] };
-type GuestDay = Omit<TripDay, 'startsAt' | 'endsAt' | 'ownTitle' | 'leftOut' | 'photoCount' | 'activities'> & { activities: Omit<TripActivity, 'id'>[] };
+type GuestDay = Omit<TripDay, 'startsAt' | 'endsAt' | 'ownTitle' | 'leftOut' | 'photoCount' | 'activities' | 'photos'> & { activities: Omit<TripActivity, 'id'>[]; photos: (TripPhoto & { hasClip: boolean })[] };
 
 /** The trip at an address (`/trip/<address>`); null when it is not shared, or no longer. */
 export async function loadShared(address: string): Promise<GuestTrip | null> {

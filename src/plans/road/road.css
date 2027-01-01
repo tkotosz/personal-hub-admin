@@ -1,0 +1,124 @@
+/* The page for the road and the file to take along: for a phone in the sun, black on white with large text, whatever the theme of the
+   phone. They have only these styles: the app's are off while the page is open (usePageStyles). --c is the color of the trip. */
+:root {
+  --bg: #fff; --card: #f1f2f4; --line: #d4d7dc; --text: #0b0c0e; --soft: #2b2e35; --muted: #565b66;
+  --red: #c4220f; --green: #137a2a; --amber: #9a4b00; --ground: #a0642a;
+  --side: min(580px, 46vw); color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font: 18px/1.5 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+h1, h2, h3, p, ul, ol, dl, dd { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+a { color: inherit; text-underline-offset: 3px; text-decoration-color: #8b909b; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: inherit; }
+small { display: block; font-size: 15px; color: var(--soft); }
+svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+:focus-visible { outline: 2px solid var(--muted); outline-offset: 2px; border-radius: 6px; }
+main:focus { outline: 0; }
+.num { font-variant-numeric: tabular-nums; }
+.hint { margin-top: 8px; font-size: 16.5px; }
+
+.road { --dark: color-mix(in srgb, var(--c, #f97316) 45%, #000); }
+.road main { max-width: 640px; margin: 0 auto; padding: 12px 16px 110px; }
+.road.plain main { padding-bottom: 50px; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.top a { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; font-size: 15px; color: var(--soft); text-decoration: none; }
+.top svg { width: 18px; height: 18px; }
+.date { margin-top: 6px; font-size: 16px; font-weight: 600; color: var(--dark); }
+h1 { margin: 2px 0 4px; font-size: 30px; line-height: 1.1; letter-spacing: -.027em; font-weight: 700; text-wrap: balance; }
+section { margin-top: 30px; }
+h2 { margin-bottom: 10px; font-size: 20px; line-height: 1.25; letter-spacing: -.012em; }
+h3 { font-size: 17px; font-weight: 620; line-height: 1.3; }
+.btn { display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 9px 14px; border: 1px solid #8b909b; border-radius: 11px; background: var(--card); font-size: 16.5px; font-weight: 620; text-decoration: none; }
+.btn.main { background: var(--text); border-color: var(--text); color: #fff; }
+.btn svg { width: 17px; height: 17px; }
+.acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.error { margin: 30px 0; padding: 12px 16px; border-radius: 12px; background: #fdeae7; color: var(--red); }
+.error .btn { margin-left: 10px; color: var(--text); }
+
+/* what is not settled, and the one thing to know now */
+.unset { margin-top: 16px; padding: 11px 16px 12px; border: 1.5px dashed color-mix(in srgb, var(--c) 70%, var(--text)); border-radius: 12px; }
+.unset p { font-size: 17px; }
+.now { margin-top: 18px; padding: 17px 20px 18px; border-radius: 20px; background: #0b0c0e; color: #fff; }
+.now .k { font-size: 16px; color: #d2d5db; }
+.now strong { display: block; margin: 3px 0; font-size: 50px; line-height: 1.02; letter-spacing: -.035em; font-weight: 720; font-variant-numeric: tabular-nums; }
+.now > b { display: block; font-size: 20px; line-height: 1.25; }
+.now p { margin-top: 9px; }
+.now p + p { margin-top: 5px; font-size: 16.5px; color: #dfe2e7; }
+.now .btn { background: #fff; color: #0b0c0e; border: 1.5px solid #fff; }
+.now .acts:has(.main) .btn:not(.main) { background: none; color: #fff; }
+.now.bad { background: #a81d0c; }
+.now.bad p + p { font-size: 18px; color: #fff; }
+.now :focus-visible { outline-color: #fff; }
+.late { color: var(--red); font-weight: 620; }
+
+/* the times */
+.times li { display: grid; grid-template-columns: 60px 20px 1fr auto; gap: 0 8px; align-items: baseline; padding: 7px 0; }
+.times time { text-align: right; font-variant-numeric: tabular-nums; }
+.times i { position: relative; align-self: stretch; }
+.times i::before { content: ''; position: absolute; left: 9px; top: -7px; bottom: -7px; border-left: 1.5px solid #b5bac3; }
+.times li:first-child i::before { top: 12px; }
+.times li:last-child i::before { bottom: calc(100% - 12px); }
+.times i::after { content: ''; position: absolute; left: 6px; top: 10px; width: 7px; height: 7px; border-radius: 50%; background: #565b66; }
+.times b { font-weight: 450; }
+.times small { line-height: 1.35; }
+.times .fix time, .times .fix b { font-weight: 680; }
+.times .fix i::after { left: 3px; top: 7px; width: 13px; height: 13px; border-radius: 4px; background: #0b0c0e; }
+.times .past { opacity: .5; }
+.times .lost b, .times .lost time { color: var(--red); }
+.times .source { color: var(--amber); }
+.times .km { font-size: 15px; color: var(--muted); }
+
+/* the way ahead */
+.heights { position: relative; height: 150px; margin: 6px 0 2px; }
+.heights svg { display: block; width: 100%; height: 100%; }
+.heights text { fill: var(--muted); stroke: none; font-size: 13px; }
+.heights text.town { fill: var(--text); }
+.tip { position: absolute; top: 4px; transform: translateX(-50%); padding: 1px 8px; border-radius: 6px; background: var(--text); color: var(--bg); font-size: 12.5px; white-space: nowrap; pointer-events: none; }
+input[type='range'] { width: 100%; height: 36px; margin: 0; accent-color: #0b0c0e; }
+.ahead li { display: grid; grid-template-columns: 30px 1fr auto; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); line-height: 1.3; }
+.ahead svg { width: 24px; height: 24px; }
+.ahead b { font-weight: 620; }
+.ahead .far { font-size: 20px; font-weight: 680; white-space: nowrap; }
+.open { color: var(--green); }
+.shut { color: var(--red); }
+
+.night { display: grid; grid-template-columns: 30px 1fr auto; gap: 2px 14px; align-items: start; padding: 15px 18px; border-radius: 16px; background: var(--card); }
+.night > svg { width: 26px; height: 26px; margin-top: 1px; color: var(--dark); }
+.night p { font-size: 16.5px; }
+.call { display: inline-flex; align-items: center; gap: 6px; height: 46px; padding: 0 16px; border-radius: 9px; background: #0b0c0e; color: #fff; font-size: 16.5px; text-decoration: none; white-space: nowrap; }
+.calls { display: inline-flex; flex-direction: column; gap: 6px; }
+.call svg { width: 15px; height: 15px; }
+.notes { display: grid; gap: 18px; }
+.notes p { margin-top: 2px; font-size: 16.5px; line-height: 1.45; }
+.steps { margin: 12px 0; }
+.steps li { display: grid; grid-template-columns: 24px 1fr auto; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 16.5px; }
+.steps.now-on li { grid-template-columns: 76px 1fr auto; font-size: 15px; }
+.steps span:first-child { color: var(--muted); }
+
+.bar { position: fixed; z-index: 8; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(4, 1fr); padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px)); background: #fff; border-top: 1px solid #c6cad1; }
+.bar button, .bar a { display: grid; place-items: center; align-content: center; gap: 2px; height: 58px; border-radius: 12px; font-size: 13.5px; font-weight: 580; text-align: center; text-decoration: none; }
+.bar button:active { background: #e4e6ea; }
+.bar svg { width: 24px; height: 24px; }
+
+dialog { width: min(520px, 100vw); max-width: none; max-height: 92vh; margin: auto auto 0; padding: 0; border: 0; border-radius: 22px 22px 0 0; background: #fff; color: #0b0c0e; }
+dialog > div { padding: 22px 22px 26px; }
+dialog::backdrop { background: #0008; }
+dialog h2 { font-size: 22px; }
+dialog p, dialog small { color: #3b3f48; }
+.big { display: grid; gap: 8px; margin-top: 14px; }
+.big button, .big a { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 18px; border-radius: 14px; background: #eceef1; font-weight: 600; text-decoration: none; }
+.big [aria-pressed='true'] { background: #fff; box-shadow: inset 0 0 0 1.5px #0b0c0e; }
+.big small { margin-left: auto; font-size: 16px; font-weight: 400; text-align: right; }
+.big.three { grid-template-columns: repeat(3, 1fr); }
+.big.three button { justify-content: center; font-size: 20px; }
+
+/* the line drawn: in place of a map in the file, and beside the page on a wide screen */
+.drawn { display: block; width: 100%; height: 100%; }
+.drawn text { fill: var(--text); stroke: none; font-size: 12px; font-weight: 600; }
+.road aside { display: none; }
+@media (min-width: 900px) {
+  .road main { width: var(--side); max-width: none; min-height: 100vh; margin: 0; padding: 20px 36px 110px; border-right: 1px solid var(--line); }
+  .road aside { display: block; position: fixed; top: 0; right: 0; bottom: 0; left: var(--side); padding: 30px; background: #e8eaed; }
+  .road .bar { right: auto; width: var(--side); }
+}

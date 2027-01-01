@@ -1,3 +1,4 @@
+import { isVideo } from './clips.ts';
 import { encoded, type Place } from './polyline.ts';
 import { isOnSite, siteFields, siteSource, type ForSite } from './site.ts';
 import { thumbnails } from './thumbnails.ts';
@@ -75,6 +76,9 @@ const DUCK: Trail = {
   activities: [{ ...quiet, id: 'd1', sport: 'cycling', name: 'All of it at once', startedAt: '2024-06-08T05:00:00.000Z', hours: 9, distanceMeters: 108_000, climb: 760, on: [{ stage: 1, from: 0, to: 1 }, { stage: 2, from: 0, to: 0.9 }] }],
 };
 
+/** A stage of the Lantern Way, whose points are 100 meters apart: what is planned on it is cut from it. */
+export const lanternStage = (number: number): Pick<Stage, 'places' | 'heights'> => stageOf(LANTERN, number);
+
 const PHOTO = /^(\w+)-(\d+)$/;
 const takenAt = (a: Activity, i: number) => new Date(Date.parse(a.startedAt) + ((i + 0.5) / a.photoCount) * a.hours * 3_600_000).toISOString();
 
@@ -83,8 +87,8 @@ export function photosOfOuting(from: string | undefined) {
   const activity = LANTERN.activities.find((a) => a.startedAt === from);
   if (activity === undefined) return null;
   return Array.from({ length: activity.photoCount }, (_, i) => ({
-    id: `${activity.id}-${i}`, link: `https://photos.google.com/photo/example-${activity.id}-${i}`, fileName: `TRAIL_${i}.jpg`, kind: 'PHOTO', takenAt: takenAt(activity, i),
-    description: null, durationSeconds: null, thumbnail: thumbnails[i % thumbnails.length],
+    id: `${activity.id}-${i}`, link: `https://photos.google.com/photo/example-${activity.id}-${i}`, fileName: `TRAIL_${i}.jpg`, kind: isVideo(`${activity.id}-${i}`) ? 'VIDEO' : 'PHOTO', takenAt: takenAt(activity, i),
+    description: null, durationSeconds: isVideo(`${activity.id}-${i}`) ? 6 : null, thumbnail: thumbnails[i % thumbnails.length],
   })).reverse();
 }
 
@@ -116,7 +120,7 @@ function photo(trail: Trail, a: Activity, i: number) {
   // one says nothing about where it was
   const isLost = i === 78;
   return {
-    photo: { id: `${a.id}-${i}`, takenAt: takenAt(a, i), isVideo: i === 101, caption: null, position: isLost ? null : s.places[pointOf(s, share)], width: isUpright ? 1067 : 1600, height: isUpright ? 1600 : 1067, thumbnail: thumbnails[i % thumbnails.length], large: { id: `trip-picture-${i}` } },
+    photo: { id: `${a.id}-${i}`, takenAt: takenAt(a, i), isVideo: isVideo(`${a.id}-${i}`), caption: null, position: isLost ? null : s.places[pointOf(s, share)], width: isUpright ? 1067 : 1600, height: isUpright ? 1600 : 1067, thumbnail: thumbnails[i % thumbnails.length], large: { id: `trip-picture-${i}` } },
     stage: isLost ? null : s.number, alongMeters: isLost ? null : startOf(trail, s.number) + share * s.distanceMeters,
   };
 }
@@ -157,7 +161,7 @@ function shown(trail: Trail, session: string) {
 }
 
 const kept = new Map<string, Trail[]>();
-function trailsOf(session: string): Trail[] {
+export function trailsOf(session: string): Trail[] {
   const own = kept.get(session) ?? (session === 'trips-none' ? [] : [LANTERN, GOOSE, DUCK]);
   kept.set(session, own);
   return own;

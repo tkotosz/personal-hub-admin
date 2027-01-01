@@ -5,5 +5,7 @@ export { textParts, webAddress, type TextPart } from './links.ts';
 export { MapBox, type LoadMap } from './MapBox.tsx';
 export { Picture, PicturesFrom, type PhotoShown, type Pictures } from './pictures.tsx';
 export { SportSign } from './SportSign.tsx';
+export { useIsWide } from './useIsWide.ts';
 export { useOver } from './useOver.ts';
+export { Video, type LoadVideo } from './Video.tsx';
 export { WithLinks } from './WithLinks.tsx';

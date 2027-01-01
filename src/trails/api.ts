@@ -25,7 +25,12 @@ export type TrailOuting = {
   arePhotosChosen: boolean;
   /** The large one of the outing, chosen by the owner. */
   mainPhotoId: string | null;
+  /** The planned trip it was done on. */
+  tripId: string | null;
 };
+
+/** An outing that is planned and not over yet. `stages`: the numbers of those it is for. */
+export type PlannedOuting = { tripId: string; name: string; from: string; to: string; stages: number[] };
 
 /** An activity that may be part of the trail. */
 export type Candidate = {
@@ -57,6 +62,8 @@ export type Trail = OnSite & {
   stages: StageShown[];
   stamps: StampShown[];
   outings: TrailOuting[];
+  /** The next one first. */
+  planned: PlannedOuting[];
   asked: Candidate[];
   declined: Declined[];
   siteSource: TrailSource | null;
@@ -72,7 +79,7 @@ export type TrailAnswer<T> = { trail: T | null; userErrors: UserError[] };
 
 const PHOTO = 'photo { id takenAt isVideo caption position { latitude longitude } width height thumbnail large { id } } stage alongMeters';
 const OUTINGS = `outings {
-    activity { id sport name startedAt durationSeconds distanceMeters elevationGainMeters } day note stages onTrailMeters photoCount arePhotosChosen mainPhotoId
+    activity { id sport name startedAt durationSeconds distanceMeters elevationGainMeters } day note stages onTrailMeters photoCount arePhotosChosen mainPhotoId tripId
     towns { name isFirst } summits { name elevationMeters } photos { ${PHOTO} }
   }`;
 const ANSWERS = `state doneMeters cover { id } ${OUTINGS}
@@ -80,7 +87,7 @@ const ANSWERS = `state doneMeters cover { id } ${OUTINGS}
   declined { id sport name startedAt distanceMeters }`;
 const DONE = `siteSlug ${ANSWERS} stages { number isDone doneParts { from to } } stamps { stampedOn }`;
 const HEAD = 'siteSlug name text officialMeters cover { id }';
-const TRAIL = `id kind timeZone distanceMeters ${SITE} siteSource { name url } ${HEAD} ${ANSWERS}
+const TRAIL = `id kind timeZone distanceMeters ${SITE} siteSource { name url } ${HEAD} ${ANSWERS} planned { tripId name from to stages }
   stages { number name distanceMeters climbMeters isDone doneParts { from to } route heights }
   stamps { name latitude longitude stage alongMeters stampedOn }`;
 const ERRORS = 'userErrors { path code message }';
@@ -88,6 +95,16 @@ const ERRORS = 'userErrors { path code message }';
 /** Null when there is none with this id. */
 export async function loadTrail(token: string, id: string): Promise<Trail | null> {
   return (await graphql<{ trail: Trail | null }>(token, `query Trail($id: ID!) { trail(id: $id) { ${TRAIL} } }`, { id })).trail;
+}
+
+/** What was done on a trail, without its places and photos. */
+export type DoneOuting = Pick<TrailOuting, 'stages' | 'onTrailMeters' | 'tripId'> & { activity: Pick<TrailOuting['activity'], 'id'> };
+/** The outings of these trails; of one that is gone there are none. */
+export async function loadTrailOutings(token: string, trailIds: string[]): Promise<DoneOuting[]> {
+  const ids = Object.fromEntries(trailIds.map((id, i) => [`t${i}`, id]));
+  const names = Object.keys(ids);
+  const query = `query TrailOutings(${names.map((name) => `$${name}: ID!`).join(', ')}) { ${names.map((name) => `${name}: trail(id: $${name}) { outings { activity { id } stages onTrailMeters tripId } }`).join(' ')} }`;
+  return Object.values(await graphql<Record<string, { outings: DoneOuting[] } | null>>(token, query, ids)).flatMap((trail) => trail?.outings ?? []);
 }
 
 /** One mutation with an input; `asks` is what of the trail comes back. */

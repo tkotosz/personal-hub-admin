@@ -21,6 +21,7 @@ import { FilesPage } from '../files/FilesPage.tsx';
 import { FoodPage, isFoodPath } from '../food/FoodPage.tsx';
 import { HealthPage, isHealthPath } from '../health/HealthPage.tsx';
 import { Home } from '../home/Home.tsx';
+import { IdeasPage } from '../ideas/IdeasPage.tsx';
 import { InventoryPage } from '../inventory/InventoryPage.tsx';
 import { KitsPage } from '../kits/KitsPage.tsx';
 import { MailPage } from '../mail/MailPage.tsx';
@@ -49,7 +50,8 @@ const SeasonPage = lazy(() => import('../anime/SeasonPage.tsx'));
 const LunchPage = lazy(() => import('../lunch/LunchPage.tsx'));
 const BasePage = lazy(() => import('../base/BasePage.tsx'));
 // they bring the pages' own styles
-const TripPage = lazy(() => import('../trips/TripPage.tsx'));
+const TripPages = lazy(() => import('../plans/trip/TripPages.tsx'));
+const TodayPage = lazy(() => import('../plans/road/TodayPage.tsx'));
 const TrailPage = lazy(() => import('../trails/TrailPage.tsx'));
 const WornwaysPage = lazy(() => import('../wornways/WornwaysPage.tsx'));
 // on its own: it brings the barcode library
@@ -212,11 +214,19 @@ export function Shell({ token, profile, onSignOut, onSessionExpired }: Props) {
       </AvailableContext.Provider>
     );
   }
-  const trip = /^\/trips\/([^/]+)$/.exec(path)?.[1];
+  const [, trip, planDay] = /^\/trips\/([^/]+)(?:\/day\/(\d+))?$/.exec(path) ?? [];
   if (trip !== undefined) {
     return (
       <AvailableContext.Provider value={available}>
-        <Suspense fallback={<main className="centered muted">Loading the trip…</main>}><TripPage key={trip} {...page} id={decodeURIComponent(trip)} /></Suspense>
+        <Suspense fallback={<main className="centered muted">Loading the trip…</main>}><TripPages key={trip} {...page} id={decodeURIComponent(trip)} number={planDay === undefined ? null : Number(planDay)} /></Suspense>
+      </AvailableContext.Provider>
+    );
+  }
+  const onRoad = /^\/trips\/([^/]+)\/today$/.exec(path)?.[1];
+  if (onRoad !== undefined) {
+    return (
+      <AvailableContext.Provider value={available}>
+        <Suspense fallback={<main className="centered muted">Loading today…</main>}><TodayPage key={onRoad} {...page} id={decodeURIComponent(onRoad)} /></Suspense>
       </AvailableContext.Provider>
     );
   }
@@ -317,6 +327,7 @@ function Page({ page, name, onEditing }: { page: PageProps; name: string | null;
   if (path === '/activities') return <ActivitiesPage {...page} />;
   if (isOnMap(path)) return <MapPage {...page} />;
   if (path === '/adventures') return <AdventuresPage {...page} />;
+  if (path === '/adventures/ideas') return <IdeasPage {...page} />;
   if (isHealthPath(path)) return <HealthPage {...page} />;
   if (isFoodPath(path)) return <FoodPage {...page} />;
   if (path === '/weather') return <WeatherPage {...page} />;

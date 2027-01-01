@@ -30,40 +30,40 @@ test('sorting the photos of a day: swiped and with the keys, taken back, and rem
   const page = await openApp(t, { path: '/trips/kettle' });
   const sent = recordMutations(page);
   await openPicker(page, 3, '1 of 120 photos shown');
-  // 120 without the 13 videos and the chosen one
-  await picker(page, 3).getByRole('button', { name: 'Sort the rest (106)' }).click();
-  await says(page, '1 of 106 · 1 chosen');
+  // 120 without the chosen one
+  await picker(page, 3).getByRole('button', { name: 'Sort the rest (119)' }).click();
+  await says(page, '1 of 119 · 1 chosen');
   assert.equal(await top(page).getAttribute('alt'), 'Photo at 08:00');
   await isLoaded(page);
   await swipe(page, [160, 10]);
-  await says(page, '2 of 106 · 2 chosen');
+  await says(page, '2 of 119 · 2 chosen');
   await says(page, 'Added');
   await swipe(page, [-160, 0]);
-  await says(page, '3 of 106 · 2 chosen');
+  await says(page, '3 of 119 · 2 chosen');
   await swipe(page, [5, 160]); // maybe
-  await says(page, '4 of 106 · 2 chosen');
+  await says(page, '4 of 119 · 2 chosen');
   await page.keyboard.press('ArrowLeft');
-  await says(page, '5 of 106 · 2 chosen');
+  await says(page, '5 of 119 · 2 chosen');
   await says(page, 'Passed over');
   await page.keyboard.press('Backspace'); // the last one again
-  await says(page, '4 of 106 · 2 chosen');
+  await says(page, '4 of 119 · 2 chosen');
   assert.equal(await deck(page).getByRole('button', { name: 'Undo' }).count(), 0, 'what was taken back is not offered again');
   await page.keyboard.press('ArrowLeft');
-  await says(page, '5 of 106 · 2 chosen');
+  await says(page, '5 of 119 · 2 chosen');
   // the offer goes after a while, the key still works
   await deck(page).getByRole('button', { name: 'Undo' }).waitFor({ state: 'detached', timeout: 8000 });
   await page.keyboard.press('Control+z');
-  await says(page, '4 of 106 · 2 chosen');
+  await says(page, '4 of 119 · 2 chosen');
   await swipe(page, [20, 0]); // not far enough
-  await says(page, '4 of 106 · 2 chosen');
+  await says(page, '4 of 119 · 2 chosen');
   await press(page, 'Add');
-  await says(page, '5 of 106 · 3 chosen');
+  await says(page, '5 of 119 · 3 chosen');
 
   await page.goBack(); // the phone's Back leads to the grid, and then to the page
   await deck(page).waitFor({ state: 'detached' });
   await picker(page, 3).getByText('3 of 120 shown.').waitFor();
   await picker(page, 3).getByText('1 passed over.').waitFor();
-  await picker(page, 3).getByRole('button', { name: 'Sort the rest (103)' }).waitFor();
+  await picker(page, 3).getByRole('button', { name: 'Sort the rest (116)' }).waitFor();
   assert.deepEqual(chosen(sent), []);
   await page.goBack();
   await day(page, 3).getByRole('button', { name: '3 of 120 photos shown' }).waitFor();
@@ -71,9 +71,9 @@ test('sorting the photos of a day: swiped and with the keys, taken back, and rem
 
   await page.reload();
   await openPicker(page, 3, '3 of 120 photos shown');
-  await picker(page, 3).getByRole('button', { name: 'Sort the rest (103)' }).waitFor();
+  await picker(page, 3).getByRole('button', { name: 'Sort the rest (116)' }).waitFor();
   await picker(page, 3).getByRole('button', { name: 'Start over' }).click();
-  await picker(page, 3).getByRole('button', { name: 'Sort the rest (104)' }).click();
+  await picker(page, 3).getByRole('button', { name: 'Sort the rest (117)' }).click();
   await page.keyboard.press('Escape');
   await deck(page).waitFor({ state: 'detached' });
   await picker(page, 3).waitFor();
@@ -83,13 +83,15 @@ test('reviewing what is chosen, the maybes at the end, and on to the next day', 
   const page = await openApp(t, { path: '/trips/kettle', viewport: WIDE });
   const sent = recordMutations(page);
   await openPicker(page, 2, '4 of 120 photos shown');
-  // one of the four is a video
-  await picker(page, 2).getByRole('button', { name: 'Review the chosen (3)' }).click();
-  await says(page, '1 of 3 · 4 chosen');
-  await press(page, 'Maybe');
-  await says(page, '2 of 3 · 4 chosen');
+  await picker(page, 2).getByRole('button', { name: 'Review the chosen (4)' }).click();
+  await says(page, '1 of 4 · 4 chosen');
+  assert.equal(await top(page).getAttribute('alt'), 'Video at 08:48');
   await press(page, 'Keep');
-  await says(page, '3 of 3 · 4 chosen');
+  await says(page, '2 of 4 · 4 chosen');
+  await press(page, 'Maybe');
+  await says(page, '3 of 4 · 4 chosen');
+  await press(page, 'Keep');
+  await says(page, '4 of 4 · 4 chosen');
   await press(page, 'Keep');
   await says(page, 'Maybes: 1 of 1 · 4 chosen');
   await press(page, 'Take out');
@@ -98,7 +100,7 @@ test('reviewing what is chosen, the maybes at the end, and on to the next day', 
   await says(page, 'Maybes: 1 of 1 · 4 chosen');
   await page.keyboard.press('ArrowLeft');
   await press(page, 'Sort day 3 ›');
-  await says(page, '1 of 106 · 1 chosen');
+  await says(page, '1 of 119 · 1 chosen');
   await page.waitForFunction(() => document.querySelector('[data-day="2"] .trip-tools button').textContent === '3 of 120 photos shown');
   assert.deepEqual(chosen(sent), [['2026-05-02', ['2026-05-02-66', '2026-05-02-8', '2026-05-02-90']]]);
   await page.goBack();
@@ -113,21 +115,21 @@ test('what is chosen is saved when the phone turns to something else', async (t)
   const page = await openApp(t, { path: '/trips/kettle' });
   const sent = recordMutations(page);
   await openPicker(page, 3, '1 of 120 photos shown');
-  await picker(page, 3).getByRole('button', { name: 'Sort the rest (106)' }).click();
+  await picker(page, 3).getByRole('button', { name: 'Sort the rest (119)' }).click();
   await press(page, 'Add');
-  await says(page, '2 of 106 · 2 chosen');
+  await says(page, '2 of 119 · 2 chosen');
   await page.evaluate(() => {
     Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
     document.dispatchEvent(new Event('visibilitychange'));
   });
   await page.waitForFunction(() => document.querySelector('[data-day="3"] .trip-tools button').textContent === '2 of 120 photos shown');
   await press(page, 'Undo');
-  await says(page, '1 of 106 · 1 chosen');
+  await says(page, '1 of 119 · 1 chosen');
   // taken back at once, before the card is gone: that one, not the one before
   await press(page, 'Add');
   await page.keyboard.press('Backspace');
   await page.waitForTimeout(600);
-  await says(page, '1 of 106 · 1 chosen');
+  await says(page, '1 of 119 · 1 chosen');
   await page.goBack();
   await page.goBack();
   await day(page, 3).getByRole('button', { name: '1 of 120 photos shown' }).waitFor();
@@ -138,19 +140,19 @@ test('the photos themselves: in the deck and the viewer, a large picture of one 
   const page = await openApp(t, { path: '/trips/kettle' });
   const sent = recordMutations(page);
   await openPicker(page, 3, '1 of 120 photos shown');
-  await picker(page, 3).getByRole('button', { name: 'Sort the rest (106)' }).click();
-  await says(page, '1 of 106');
+  await picker(page, 3).getByRole('button', { name: 'Sort the rest (119)' }).click();
+  await says(page, '1 of 119');
   // the eighth of the day has no thumbnail, the ninth is a video, the eleventh a HEIC file, and the twelfth's is damaged
-  for (let i = 2; i <= 10; i++) {
+  for (let i = 2; i <= 11; i++) {
     await page.keyboard.press('ArrowLeft');
-    await says(page, `${i} of 106`);
+    await says(page, `${i} of 119`);
   }
   assert.equal(await top(page).getAttribute('alt'), 'Photo at 09:00');
   await isLoaded(page);
   // asked for before its turn, and the next ones did not wait for it
   assert.deepEqual(sent.filter((s) => s.name === 'MakeLargePicture').map((s) => s.variables.id), ['2026-05-03-10']);
   await page.keyboard.press('ArrowLeft');
-  await says(page, '11 of 106');
+  await says(page, '12 of 119');
   await deck(page).locator('.swipe-card').getByText('only the small picture could be loaded').waitFor();
   assert.match(await top(page).getAttribute('src'), /^data:image\/webp/);
   await page.goBack();
@@ -165,7 +167,7 @@ test('the photos themselves: in the deck and the viewer, a large picture of one 
 test('a deck whose photos or memory can not be loaded says so and tries again', async (t) => {
   const page = await openApp(t, { path: '/trips/kettle', fail: ['SavePassedPhotos'] });
   await openPicker(page, 3, '1 of 120 photos shown');
-  await picker(page, 3).getByRole('button', { name: 'Sort the rest (106)' }).click();
+  await picker(page, 3).getByRole('button', { name: 'Sort the rest (119)' }).click();
   await press(page, 'Nope');
   await page.getByText('What you passed over is not saved').waitFor();
   await page.context().clearCookies({ name: 'mock-fail' });
@@ -176,8 +178,8 @@ test('a deck whose photos or memory can not be loaded says so and tries again', 
 test('a fast finger: a card touched on its way out still counts, and two fingers decide nothing', async (t) => {
   const page = await openApp(t, { path: '/trips/kettle' });
   await openPicker(page, 3, '1 of 120 photos shown');
-  await picker(page, 3).getByRole('button', { name: 'Sort the rest (106)' }).click();
-  await says(page, '1 of 106 · 1 chosen');
+  await picker(page, 3).getByRole('button', { name: 'Sort the rest (119)' }).click();
+  await says(page, '1 of 119 · 1 chosen');
   const box = await deck(page).locator('.swipe-card').boundingBox();
   const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
   await page.mouse.move(x, y);
@@ -186,9 +188,9 @@ test('a fast finger: a card touched on its way out still counts, and two fingers
   await page.waitForFunction(() => getComputedStyle(document.querySelector('.photo-deck .swipe-card')).opacity < 1);
   await page.mouse.down();
   await page.mouse.up();
-  await says(page, '2 of 106 · 2 chosen');
+  await says(page, '2 of 119 · 2 chosen');
   await press(page, 'Nope');
-  await says(page, '3 of 106 · 2 chosen');
+  await says(page, '3 of 119 · 2 chosen');
 
   const finger = (type, pointerId, isPrimary, [across, down]) =>
     deck(page).locator('.swipe-card').evaluate((card, e) => card.dispatchEvent(new PointerEvent(e.type, { bubbles: true, cancelable: true, pointerType: 'touch', ...e })), { type, pointerId, isPrimary, clientX: x + across, clientY: y + down, button: type === 'pointermove' ? -1 : 0, buttons: type === 'pointerup' ? 0 : 1 });
@@ -204,7 +206,7 @@ test('a fast finger: a card touched on its way out still counts, and two fingers
   };
   await spread(true);
   await page.waitForTimeout(500);
-  await says(page, '3 of 106 · 2 chosen');
+  await says(page, '3 of 119 · 2 chosen');
   // one finger beside the deck's photo, then lifted out of order: nothing is stuck
   await finger('pointerdown', 31, true, [0, 0]);
   await finger('pointerdown', 32, false, [-40, 0]);
@@ -213,7 +215,7 @@ test('a fast finger: a card touched on its way out still counts, and two fingers
   await finger('pointerup', 32, false, [-40, 0]);
   await finger('pointerup', 33, false, [0, 0]);
   await spread(false); // the same with one finger is an answer
-  await says(page, '4 of 106 · 3 chosen');
+  await says(page, '4 of 119 · 3 chosen');
 });
 
 test('a day opened again before its choice is saved starts from that choice', async (t) => {
@@ -250,11 +252,11 @@ test('a suggestion that was gone through is saved as it is, and only then', asyn
   await picker(page, 3).waitFor({ state: 'detached' });
   // a swipe that was taken back is none
   await openPicker(page, 3, '1 of 120 photos shown');
-  await picker(page, 3).getByRole('button', { name: 'Sort the rest (106)' }).click();
+  await picker(page, 3).getByRole('button', { name: 'Sort the rest (119)' }).click();
   await press(page, 'Nope');
-  await says(page, '2 of 106');
+  await says(page, '2 of 119');
   await press(page, 'Undo');
-  await says(page, '1 of 106');
+  await says(page, '1 of 119');
   await page.goBack();
   await page.goBack();
   await picker(page, 3).waitFor({ state: 'detached' });
@@ -280,7 +282,7 @@ test('the photo on top is loaded before the next ones', async (t) => {
     if (asked.length === 1) await held;
     await route.continue();
   });
-  await picker(page, 3).getByRole('button', { name: 'Sort the rest (106)' }).click();
+  await picker(page, 3).getByRole('button', { name: 'Sort the rest (119)' }).click();
   await deck(page).locator('.swipe-card').getByText('loading…').waitFor();
   await page.waitForTimeout(500);
   assert.deepEqual(asked, [0]);
@@ -295,7 +297,7 @@ test('a photo looked at closely: up, larger with two fingers, and back to the sa
   const large = page.getByRole('dialog', { name: 'Photo at 08:00, large' });
   const scale = () => large.locator('img').evaluate((image) => new DOMMatrix(getComputedStyle(image).transform).a);
   await openPicker(page, 3, '1 of 120 photos shown');
-  await picker(page, 3).getByRole('button', { name: 'Sort the rest (106)' }).click();
+  await picker(page, 3).getByRole('button', { name: 'Sort the rest (119)' }).click();
   await isLoaded(page);
   await swipe(page, [5, -160]);
   await large.waitFor();
@@ -339,7 +341,7 @@ test('a photo looked at closely: up, larger with two fingers, and back to the sa
   await large.waitFor();
   await page.keyboard.press('Escape');
   await large.waitFor({ state: 'detached' });
-  await says(page, '1 of 106 · 1 chosen');
+  await says(page, '1 of 119 · 1 chosen');
   // turned while zoomed in: still held at its edges
   await page.keyboard.press('ArrowUp');
   await large.waitFor();
@@ -375,16 +377,16 @@ test('a photo looked at closely: up, larger with two fingers, and back to the sa
   await page.mouse.move(195, 450, { steps: 4 });
   await page.mouse.up();
   await large.waitFor({ state: 'detached' });
-  await says(page, '1 of 106 · 1 chosen');
+  await says(page, '1 of 119 · 1 chosen');
   await press(page, 'Add');
-  await says(page, '2 of 106 · 2 chosen');
+  await says(page, '2 of 119 · 2 chosen');
   // a swipe that starts on what the last one did; its Undo tapped twice takes back one
   const words = await deck(page).locator('.photo-deck-done').boundingBox();
   await page.mouse.move(words.x + 20, words.y + words.height / 2);
   await page.mouse.down();
   await page.mouse.move(words.x + 200, words.y + words.height / 2, { steps: 6 });
   await page.mouse.up();
-  await says(page, '3 of 106 · 3 chosen');
+  await says(page, '3 of 119 · 3 chosen');
   await page.waitForTimeout(300);
   await deck(page).evaluate((box) => {
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
@@ -392,10 +394,10 @@ test('a photo looked at closely: up, larger with two fingers, and back to the sa
     setTimeout(() => box.querySelector('.photo-deck-done button').click(), 200);
   });
   await page.waitForTimeout(900);
-  await says(page, '3 of 106 · 3 chosen');
+  await says(page, '3 of 119 · 3 chosen');
   await page.keyboard.press('Control+Shift+Z'); // that is for doing it again
   await page.waitForTimeout(100);
-  await says(page, '3 of 106 · 3 chosen');
+  await says(page, '3 of 119 · 3 chosen');
   // closed while the card is on its way up: the deck goes, not only the photo
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('Escape');

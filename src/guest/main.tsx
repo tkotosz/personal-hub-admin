@@ -13,13 +13,15 @@ setMapWorker(workerUrl);
 
 const address = location.pathname.replace(/\/$/, '');
 const load = (name: string) => loadPicture(address, name);
+/** It plays from there, and only as much as is watched is loaded. */
+const clipOf = (name: string) => `${address}/photos/${name}/clip`;
 
 /** A shared trip for everyone with its address: the owner's page without anything to change. */
 function GuestPage() {
   /** Null when it is not shared. */
   const [trip, setTrip] = useState<GuestTrip | null | undefined>(undefined);
   const [hasFailed, setHasFailed] = useState(false);
-  const pictures = usePictures(load);
+  const pictures = usePictures(load, undefined, clipOf);
   const open = useCallback(() => {
     setHasFailed(false);
     loadShared(address).then(

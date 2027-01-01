@@ -43,7 +43,7 @@ import { createRoot } from 'react-dom/client';
 setMapWorker(workerUrl);
 // what a public API gives: no times, and addresses of pictures
 type Photo = PhotoShown & { picture: { small: string; large: string | null } };
-const pictures: Pictures<Photo> = { small: (p) => p.picture.small, large: (p) => p.picture.large };
+const pictures: Pictures<Photo> = { small: (p) => p.picture.small, large: (p) => p.picture.large, clip: (p) => p.picture.small.replace('.webp', '.mp4') };
 const photo: Photo = { id: '1', isVideo: false, caption: 'Owl Rock', position: { latitude: 45, longitude: 5 }, width: 1600, height: 1067, picture: { small: '/small.webp', large: null } };
 const trip: Omit<TripShown, 'days' | 'cover'> & { cover: Photo; days: (TripShown['days'][number] & { photos: Photo[] })[] } = {
   name: 'The Lantern Way', from: '2026-05-01', to: null, text: null, cover: photo, distanceMeters: 1000, elevationGainMeters: 10,

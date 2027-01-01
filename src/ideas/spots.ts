@@ -1,7 +1,9 @@
-import { isOnMap, MAP_PATHS } from '../mapPage/addresses.ts';
+import { isOnMap } from '../mapPage/addresses.ts';
 import type { Spot, SpotChanges, SpotReference } from './api.ts';
 import { KIND_KEYS, KINDS, type SpotKind } from './kinds.ts';
 import { lengthText } from './near.ts';
+
+export const IDEAS = '/adventures/ideas';
 
 /** The filters of the page, the address they are in, and the words of a spot: without React, so unit-tested. */
 export type Show = 'left' | 'been' | 'all';
@@ -46,20 +48,31 @@ export function addressOf({ show, country, kind, near, within }: SpotFilters, op
     if (within !== USUALLY_WITHIN) query.set('within', String(within));
   }
   if (opened !== undefined) query.set('place', opened);
-  return query.size === 0 ? MAP_PATHS.visit : `${MAP_PATHS.visit}?${query}`;
+  return query.size === 0 ? IDEAS : `${IDEAS}?${query}`;
 }
 
 /** A spot's own address, for links from elsewhere. */
-export const spotPath = (id: string): string => `${MAP_PATHS.visit}?place=${encodeURIComponent(id)}`;
+export const spotPath = (id: string): string => `${IDEAS}?place=${encodeURIComponent(id)}`;
 
 /**
- * How many cards lie over the list or another view of the map, each opened from the one before, by what the browser's history
+ * How many cards lie over the list, the year or the map, each opened from the one before, by what the browser's history
  * keeps with the address; 0 when the first was opened by a link from elsewhere.
  */
-export const cardsIn = (state: { from?: string; cards?: number } | null): number => (isOnMap(state?.from ?? '') ? (state?.cards ?? 1) : 0);
+export const cardsIn = (state: { from?: string; cards?: number } | null): number => {
+  const from = state?.from ?? '';
+  return from === IDEAS || from === '/adventures' || isOnMap(from) ? (state?.cards ?? 1) : 0;
+};
 
 export const matching = (spots: Spot[], { show, country, kind }: SpotFilters): Spot[] =>
   spots.filter((s) => (show === 'all' || s.been === (show === 'been')) && (country === null || countryOf(s) === country) && (kind === null || s.kind === kind));
+
+/** What stands together in the list: the starred ones as Someday, then the others by country, those without one last. */
+export function groupsOf(spots: Spot[]): { name: string; spots: Spot[] }[] {
+  const isDream = (spot: Spot) => spot.isStarred && !spot.been;
+  const others = spots.filter((spot) => !isDream(spot));
+  const countries = [...new Set(others.map((spot) => spot.countryName))].sort((a, b) => Number(a === null) - Number(b === null) || (a ?? '').localeCompare(b ?? '', 'en'));
+  return [{ name: 'Someday', spots: spots.filter(isDream) }, ...countries.map((country) => ({ name: country ?? 'No country', spots: others.filter((spot) => spot.countryName === country) }))].filter((group) => group.spots.length > 0);
+}
 
 export type Choice<T> = { value: T; label: string };
 
