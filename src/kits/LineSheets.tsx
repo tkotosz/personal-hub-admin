@@ -212,7 +212,7 @@ function LineFields({ kit, form, item, busy, action, onChange, onSubmit, childre
       </label>
       <label className="check">
         <input type="checkbox" {...check('isPrivate')} />
-        Only for me: never shown to others
+        Only for me: never shown to others in this kit
       </label>
       <div className="opts">
         <button className="btn primary" disabled={busy}>

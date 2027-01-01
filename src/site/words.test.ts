@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest';
 import { readFileSync } from 'node:fs';
+import type { KitItem, KitLine, WholeKit } from '../kits/api.ts';
 import type { OnSite, SitePage } from './api.ts';
-import { addressBefore, inWords, kitInWords, notesText, whatIsShown, whyNotShown, withoutAnswer, withSite } from './words.ts';
+import { addressBefore, inWords, KIT_SHOWN, kitInWords, notesText, photoInWords, privateText, whatIsShown, whyNotShown, withoutAnswer, withoutSitePhoto, withSite } from './words.ts';
 
 const source = { name: 'The Lantern Society', url: 'https://lanterns.example.org/' };
 const page: SitePage = { url: 'https://example.org/adventures/lantern-way-2026', slug: 'lantern-way-2026', withNotes: true, source: null };
@@ -9,9 +10,9 @@ const page: SitePage = { url: 'https://example.org/adventures/lantern-way-2026',
 test('every error the service can give has a sentence', () => {
   const schema = readFileSync(new URL('../../schema/admin.graphql', import.meta.url), 'utf8');
   const codesOf = (mutation: string) => new RegExp(String.raw`Codes: ([A-Z_, ]+)\.\s+"""\s+${mutation}\(`).exec(schema)![1].split(', ');
-  for (const [mutation, words] of [['showOnSite', inWords], ['showKitOnSite', kitInWords]] as const) {
+  for (const [mutation, words] of [['showOnSite', inWords], ['showKitOnSite', kitInWords], ['chooseSitePhoto', photoInWords]] as const) {
     const codes = codesOf(mutation);
-    expect(codes).toContain('SLUG_TAKEN');
+    expect(codes).toContain('NOT_FOUND');
     for (const code of codes) expect(words({ path: null, code, message: 'as it came' }).message, code).toMatch(/^[A-Z].{10,}\.$/);
     expect(words({ path: null, code: 'NEWER', message: 'as it came' }).message).toBe('as it came');
   }
@@ -63,7 +64,31 @@ test('without a clear answer it is said what the page found when it was loaded a
 });
 
 test('it is said why visitors do not see a kit', () => {
-  const bike = { id: 'bike', name: 'Gravel bike', brand: null, model: null, status: 'SOLD', weight: null } as const;
+  const bike = { id: 'bike', name: 'Gravel bike', brand: null, model: null, status: 'SOLD', weight: null, picture: null, sitePhoto: null } as const;
   expect(whyNotShown({ describes: bike })).toContain('it is about Gravel bike, which you no longer have');
   expect(whyNotShown({ describes: null })).toContain('only for you');
+});
+
+const [none, some, chosen] = [{ picture: null, sitePhoto: null }, { picture: { id: 'a' }, sitePhoto: null }, { picture: { id: 'a' }, sitePhoto: { id: 'b' } }];
+const line = (name: string, photos: typeof none | typeof some | typeof chosen | null, more: Partial<KitLine> = {}): KitLine => ({
+  item: photos && { id: name.toLowerCase(), ...photos }, name, brand: null, model: null, weight: null, quantity: 1, bag: null, part: null, variant: null, isWorn: false, isPrivate: false, isTaken: true, note: null, ...more,
+});
+const group = (...lines: KitLine[]) => ({ name: 'Camp', sums: [], lines });
+
+test('the things visitors see without a photo are named once, without those they do not see', () => {
+  const groups = [group(line('Tent', some, { part: 'poles' }), line('Tent', some, { part: 'fly' }), line('Stove', chosen), line('Coffee', null)), group(line('Mug', none), line('Lamp', some, { isTaken: false }), line('Diary', some, { isPrivate: true }))];
+  expect(withoutSitePhoto({ describes: null, groups })).toEqual([{ id: 'tent', name: 'Tent', hasPhotos: true }, { id: 'mug', name: 'Mug', hasPhotos: false }]);
+  const bike: KitItem = { id: 'bike', name: 'Gravel bike', brand: null, model: null, status: 'IN_USE', weight: null, ...some };
+  expect(withoutSitePhoto({ describes: bike, groups: [] })).toEqual([{ id: 'bike', name: 'Gravel bike', hasPhotos: true }]);
+  expect(withoutSitePhoto({ describes: { ...bike, status: 'SOLD' }, groups: [] })).toEqual([]);
+  expect(KIT_SHOWN.join(' ')).toContain('the photo you chose for your site');
+});
+
+test('it is warned of what is private in another kit, or in another line of this one', () => {
+  const thing = (name: string) => ({ id: name.toLowerCase(), name });
+  const kit = (isOn: boolean, groups: WholeKit['groups'], ...things: string[]) => ({ site: isOn ? { url: '', slug: '', isShown: true } : null, groups, privateElsewhere: things.map(thing) });
+  const lines = [group(line('Tent', some, { part: 'fly' }), line('Tent', some, { part: 'poles', isPrivate: true }), line('Mug', none), line('Stove', some))];
+  expect(privateText(kit(true, lines))).toEqual([]);
+  expect(privateText(kit(true, lines, 'Mug'))).toEqual(['Visitors can see Mug here, though it is only for you in another kit.']);
+  expect(privateText(kit(false, lines, 'Tent', 'Mug', 'Stove'))).toEqual(['Visitors will see Mug and Stove here, though they are only for you in another kit.', 'Visitors will see Tent here, though it is only for you in another line of this kit.']);
 });

@@ -1,5 +1,5 @@
 import type { UserError } from '../api.ts';
-import type { Kit } from '../kits/api.ts';
+import type { Kit, WholeKit } from '../kits/api.ts';
 import type { OnSite, SitePage } from './api.ts';
 
 /** What the forms of the owner's site say, and what a change makes of a trip or a trail: pure, so unit-tested. */
@@ -21,9 +21,15 @@ const OF_A_KIT: Record<string, string> = {
   NO_SITE: 'The hub does not know your site: its address is not set (SITE_BASE_URL of the service inventory).',
 };
 
+const OF_A_PHOTO: Record<string, string> = {
+  NOT_FOUND: 'The thing or this photo of it is not in the hub any more.',
+  NOT_A_PHOTO: 'This is none of its photos.',
+};
+
 /** An error of a service as a sentence for the owner; one this app does not know stays as it came. */
 export const inWords = (error: UserError): UserError => ({ ...error, message: SENTENCES[error.code] ?? error.message });
 export const kitInWords = (error: UserError): UserError => ({ ...error, message: OF_A_KIT[error.code] ?? error.message });
+export const photoInWords = (error: UserError): UserError => ({ ...error, message: OF_A_PHOTO[error.code] ?? error.message });
 
 /** The part of the site something is in. */
 export type Folder = 'adventures' | 'gear';
@@ -56,6 +62,9 @@ export const NOTES: Record<What, string> = {
   trail: 'The text about the trail and your notes of the outings',
 };
 
+/** Said when the service trips could not ask the others while it was changed. */
+export const STILL_TO_COME = 'What you changed here is on your site. The rest, such as new photos, follows by itself: activities, explore or photos did not answer just now.';
+
 /** What is said of the notes while it is on the site: without them other words of the owner are still shown. */
 export function notesText(what: What, withNotes: boolean): string {
   const notes = `${NOTES[what].charAt(0).toLowerCase()}${NOTES[what].slice(1)}`;
@@ -79,16 +88,34 @@ export function withoutAnswer(message: string, wanted: 'show' | 'takeOff', found
 /** What visitors will see of a kit, and what they never do. */
 export const KIT_SHOWN = [
   'Its name, the text about it, its facts, variants, groups and bags, as they are written here.',
-  'Of each thing its name, brand and model, how many, what it weighs and who says so, the sentence about it, its official page and its first photo.',
+  'Of each thing its name, brand and model, how many, what it weighs and who says so, the sentence about it, its official page and the photo you chose for your site.',
   'The photos of it all packed, with the outlines of its bags. Pictures come a minute or two later.',
   'What you change later, in the kit or in a thing of it, goes out by itself.',
 ];
 export const KIT_HIDDEN = [
   'What a thing cost, where it was bought, its serial number, its details, and where you keep it.',
   'Notes: neither those of a thing nor those of its line in the kit.',
-  'Things that are only for you, and that there are any. What you no longer have is left out the same way.',
+  'Things that are only for you in this kit, and that there are any. What you no longer have is left out the same way.',
 ];
 
 /** Why visitors do not see a kit that is on the site. */
 export const whyNotShown = ({ describes }: Pick<Kit, 'describes'>): string =>
   `Visitors don’t see it now: ${describes === null ? 'all that is in it is only for you, or you no longer have it' : `it is about ${describes.name}, which you no longer have`}. It comes back by itself when that changes.`;
+
+/** The things visitors can see in a kit without a photo chosen for them, each once. `hasPhotos`: there is one to choose. */
+export function withoutSitePhoto({ describes, groups }: Pick<Kit, 'describes' | 'groups'>): { id: string; name: string; hasPhotos: boolean }[] {
+  const lines = groups.flatMap((group) => group.lines).filter((line) => line.isTaken && !line.isPrivate);
+  const things = [...(describes?.status === 'IN_USE' ? [describes] : []), ...lines.flatMap(({ item, name }) => (item === null ? [] : [{ ...item, name }]))];
+  const once = new Map(things.map((thing) => [thing.id, thing]));
+  return [...once.values()].filter((thing) => thing.sitePhoto === null).map(({ id, name, picture }) => ({ id, name, hasPhotos: picture !== null }));
+}
+
+/** Warns of things visitors see in a kit although the owner said somewhere else that they are private: each line says it for itself. */
+export function privateText({ site, groups, privateElsewhere }: Pick<WholeKit, 'site' | 'groups' | 'privateElsewhere'>): string[] {
+  const hidden = new Set(groups.flatMap((group) => group.lines).filter((line) => line.isPrivate).map((line) => line.item?.id));
+  const say = (things: { name: string }[], where: string) => {
+    const names = new Intl.ListFormat('en').format(things.map(({ name }) => name));
+    return things.length === 0 ? [] : [`Visitors ${site === null ? 'will' : 'can'} see ${names} here, though ${things.length === 1 ? 'it is' : 'they are'} only for you in ${where}.`];
+  };
+  return [...say(privateElsewhere.filter(({ id }) => !hidden.has(id)), 'another kit'), ...say(privateElsewhere.filter(({ id }) => hidden.has(id)), 'another line of this kit')];
+}

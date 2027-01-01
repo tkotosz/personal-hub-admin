@@ -1,4 +1,5 @@
 import { graphql, type UserError } from '../api.ts';
+import { photoInWords } from '../site/words.ts';
 import { typedGrams, type Weight, type WeightSource } from './weights.ts';
 
 export type Money = { amount: string; currency: string };
@@ -34,6 +35,8 @@ export type Item = ItemSummary & {
   weight: Weight | null;
   about: string | null;
   officialLink: { url: string | null } | null;
+  /** The one of its photos visitors of the owner's site see. */
+  sitePhoto: { id: string } | null;
   kits: { id: string; name: string }[];
   purchase: { id: string; shop: string; orderedOn: string; orderNumber: string | null; orderLink: string | null; total: Money | null } | null;
   entries: { id: string; kind: 'NOTE' | 'LINK' | 'FILE'; createdAt: string; text: string | null; url: string | null; title: string | null; file: InventoryFile | null }[];
@@ -75,7 +78,7 @@ const MONEY = 'amount currency';
 const FILE = 'id fileId path name mediaType role';
 const SUMMARY = `id name brand model quantity category { id name } location acquiredOn price { ${MONEY} } warrantyUntil status`;
 const ITEM =
-  `${SUMMARY} details serialNumber acquired warrantyNote returnBy goneOn goneAmount { ${MONEY} } weight { grams from } about officialLink { url } kits { id name } ` +
+  `${SUMMARY} details serialNumber acquired warrantyNote returnBy goneOn goneAmount { ${MONEY} } weight { grams from } about officialLink { url } sitePhoto { id } kits { id name } ` +
   `purchase { id shop orderedOn orderNumber orderLink total { ${MONEY} } } ` +
   `entries { id kind createdAt text url title file { ${FILE} } } purchaseFiles { ${FILE} } ` +
   'deletedAt';
@@ -160,6 +163,12 @@ export const markGone = (token: string, input: { itemId: string; status: ItemSta
 export const markInUse = (token: string, id: string) => itemMutation(token, 'markItemInUse', '$id: ID!', 'id: $id', { id });
 export const deleteItem = (token: string, id: string) => itemMutation(token, 'deleteItem', '$id: ID!', 'id: $id', { id });
 export const restoreItem = (token: string, id: string) => itemMutation(token, 'restoreItem', '$id: ID!', 'id: $id', { id });
+
+/** `entryId`: one of its photos, or null for none. */
+export async function chooseSitePhoto(token: string, itemId: string, entryId: string | null): Promise<Payload<'item', Item>> {
+  const answer = await itemMutation(token, 'chooseSitePhoto', '$itemId: ID!, $entryId: ID', 'itemId: $itemId, entryId: $entryId', { itemId, entryId });
+  return { ...answer, userErrors: answer.userErrors.map(photoInWords) };
+}
 
 async function entryMutation(token: string, name: string, type: string, input: Record<string, unknown>): Promise<Payload<'item', Item>> {
   const data = await graphql<Record<string, Payload<'item', Item>>>(

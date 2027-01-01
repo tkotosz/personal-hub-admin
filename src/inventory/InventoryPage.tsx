@@ -1,8 +1,10 @@
 import { webAddress } from '@tkotosz/adventure-kit/ui';
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { SessionExpired } from '../api.ts';
 import { directoryOf } from '../files/api.ts';
 import { kitPath } from '../kits/kits.ts';
 import type { PageProps } from '../shell/Shell.tsx';
+import { PhotoChoice, SmallPhoto, usePhotos } from '../site/ItemPhoto.tsx';
 import { Link } from '../ui/Link.tsx';
 import { Chips, ErrorNote, Facts, PageHead, Pill, Sheet } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
@@ -10,6 +12,7 @@ import {
   addLink,
   addNote,
   changesOf,
+  chooseSitePhoto,
   createItem,
   deleteItem,
   formOf,
@@ -315,6 +318,9 @@ function FileLink({ file, navigate }: { file: InventoryFile; navigate: (to: stri
   );
 }
 
+type ItemEntry = Item['entries'][number];
+const isPhoto = (entry: ItemEntry): entry is ItemEntry & { file: InventoryFile } => entry.kind === 'FILE' && entry.file?.role === 'PHOTO';
+
 function ItemView({ token, id, navigate, onSessionExpired }: PageProps & { id: string }) {
   const { busy, error, run, succeeded } = useApi(onSessionExpired);
   const [item, setItem] = useState<Item | null | undefined>(undefined);
@@ -332,6 +338,21 @@ function ItemView({ token, id, navigate, onSessionExpired }: PageProps & { id: s
       setNotice(message);
     }
   };
+
+  const photos = usePhotos(token, onSessionExpired);
+  /** Without an answer it may have been done all the same: the page must not say that visitors see another photo than they do. */
+  const choose = (entryId: string | null) =>
+    apply(
+      async () => {
+        try {
+          return await chooseSitePhoto(token, id, entryId);
+        } catch (e) {
+          if (!(e instanceof SessionExpired)) await getItem(token, id).then(setItem, () => undefined);
+          throw e;
+        }
+      },
+      entryId === null ? 'Visitors see no photo of it now.' : 'This is the photo visitors see now.',
+    );
 
   const back = (
     <a
@@ -439,8 +460,10 @@ function ItemView({ token, id, navigate, onSessionExpired }: PageProps & { id: s
 
       <Section title="Notes, links and files">
         {item.entries.length === 0 && <p className="muted empty">Nothing yet.</p>}
+        {item.entries.some(isPhoto) && <p className="muted site-photo-about">Visitors of your site see only the photo you choose, where this is in a kit you show there.</p>}
         {item.entries.map((entry) => (
           <div key={entry.id} className="r">
+            {isPhoto(entry) && <SmallPhoto fileId={entry.file.fileId} pictures={photos} />}
             <div className="t">
               {entry.kind === 'NOTE' && <span className="prose" style={{ whiteSpace: 'pre-wrap', color: 'var(--text)', fontSize: 14 }}>{entry.text}</span>}
               {entry.kind === 'LINK' && (
@@ -456,6 +479,7 @@ function ItemView({ token, id, navigate, onSessionExpired }: PageProps & { id: s
                 </b>
               )}
               <span>{new Date(entry.createdAt).toLocaleDateString('en-GB')}</span>
+              {isPhoto(entry) && item.deletedAt === null && <PhotoChoice name={entry.file.name} isChosen={item.sitePhoto?.id === entry.id} busy={busy} onChoose={(isChosen) => void choose(isChosen ? entry.id : null)} />}
             </div>
             <button className="btn quiet small" aria-label="Remove" disabled={busy} onClick={() => void apply(() => removeEntry(token, entry.id), 'Removed.')}>
               ✕

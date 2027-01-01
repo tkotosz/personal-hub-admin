@@ -4,15 +4,17 @@ import type { Weight } from '../inventory/weights.ts';
 import { KIT_SITE, type KitOnSite } from '../site/api.ts';
 import { inWords } from './photos.ts';
 
+/** Whether an item has photos (its first one), and the one chosen for visitors of the owner's site. */
+type ItemPhotos = { picture: { id: string } | null; sitePhoto: { id: string } | null };
 /** An item as a kit names it. */
-export type KitItem = { id: string; name: string; brand: string | null; model: string | null; status: ItemStatus; weight: Weight | null };
+export type KitItem = ItemPhotos & { id: string; name: string; brand: string | null; model: string | null; status: ItemStatus; weight: Weight | null };
 
 /** What the things of a kit, a group or a bag weigh together, for one variant (null: the kit has none). */
 export type KitSum = { variant: string | null; things: number; carriedGrams: number; wornGrams: number; carriedNotWeighed: number; wornNotWeighed: number };
 
 /** One thing: an item of the inventory, or a thing in words. `isTaken`: false for an item that is gone. */
 export type KitLine = {
-  item: { id: string } | null;
+  item: ({ id: string } & ItemPhotos) | null;
   name: string;
   brand: string | null;
   model: string | null;
@@ -44,8 +46,8 @@ export type Kit = {
   groups: KitGroup[];
   bags: KitBag[];
 };
-/** A kit as its page needs it. */
-export type WholeKit = Kit & KitOnSite & { photos: KitPhoto[] };
+/** A kit as its page needs it. `privateElsewhere`: what visitors can see in it, though another line or kit says it is only for the owner. */
+export type WholeKit = Kit & KitOnSite & { photos: KitPhoto[]; privateElsewhere: { id: string; name: string }[] };
 
 export type KitLineInput = {
   itemId: string | null;
@@ -75,10 +77,11 @@ export type KitInput = {
 export type KitPayload = { kit: WholeKit | null; userErrors: UserError[] };
 
 const SUMS = 'sums { variant things carriedGrams wornGrams carriedNotWeighed wornNotWeighed }';
-const ITEM = '{ id name brand model status weight { grams from } }';
-const LINE = 'item { id } name brand model weight { grams from } quantity bag part variant isWorn isPrivate isTaken note';
+const ITEM_PHOTOS = 'picture { id } sitePhoto { id }';
+const ITEM = `{ id name brand model status weight { grams from } ${ITEM_PHOTOS} }`;
+const LINE = `item { id ${ITEM_PHOTOS} } name brand model weight { grams from } quantity bag part variant isWorn isPrivate isTaken note`;
 const KIT = `id version name text describes ${ITEM} facts { name value } variants ${SUMS} groups { name ${SUMS} lines { ${LINE} } } bags { name liters item ${ITEM} ${SUMS} }`;
-const WHOLE = `${KIT} photos { fileId path name mediaType size title width height outlines { bag path } } ${KIT_SITE}`;
+const WHOLE = `${KIT} photos { fileId path name mediaType size title width height outlines { bag path } } privateElsewhere { id name } ${KIT_SITE}`;
 const PAYLOAD = `{ kit { ${WHOLE} } userErrors { path code message } }`;
 
 export async function listKits(token: string): Promise<Kit[]> {

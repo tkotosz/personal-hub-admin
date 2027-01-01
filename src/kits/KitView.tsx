@@ -4,7 +4,7 @@ import type { UserError } from '../api.ts';
 import { useKept } from '../explore/useKept.ts';
 import type { PageProps } from '../shell/Shell.tsx';
 import { showKitOnSite, takeKitOffSite, type KitOnSite } from '../site/api.ts';
-import { KitSiteForm } from '../site/KitSiteForm.tsx';
+import { KitSiteForm, PrivateElsewhere } from '../site/KitSiteForm.tsx';
 import { SiteButton } from '../site/SiteForm.tsx';
 import { whyNotShown } from '../site/words.ts';
 import { Link } from '../ui/Link.tsx';
@@ -122,6 +122,7 @@ export function KitView({ token, id, search, navigate, onSessionExpired }: PageP
         </p>
       )}
       {kit.site?.isShown === false && <p className="page-note">It is on your site. {whyNotShown(kit)}</p>}
+      {kit.site !== null && <PrivateElsewhere kit={kit} />}
       {kit.variants.length > 1 && <Chips label="For" value={variant} choices={kit.variants.map((name) => ({ value: name, label: name }))} onChange={(next) => look({ variant: next })} />}
 
       {kit.groups.length === 0 && kit.describes === null && <p className="page-note">Nothing is in it yet.</p>}
@@ -193,7 +194,7 @@ export function KitView({ token, id, search, navigate, onSessionExpired }: PageP
       )}
       {over?.sheet === 'site' && (
         <Sheet title={kit.site === null ? 'Show on my site' : 'On my site'} onClose={close}>
-          <KitSiteForm kit={kit} busy={busy} onShow={(slug) => putOnSite(() => showKitOnSite(token, id, slug))} onTakeOff={() => void putOnSite(() => takeKitOffSite(token, id))} />
+          <KitSiteForm kit={kit} busy={busy} onShow={(slug) => putOnSite(() => showKitOnSite(token, id, slug))} onTakeOff={() => void putOnSite(() => takeKitOffSite(token, id))} navigate={navigate} />
           <ErrorNote message={problem} />
         </Sheet>
       )}

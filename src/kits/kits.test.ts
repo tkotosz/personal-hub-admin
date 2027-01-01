@@ -4,7 +4,7 @@ import { draftOf, inputOfDraft, isGroup, moveGroup, type DraftRow } from './draf
 import { aboutSum, formOf, inputOf, lineAbout, lineName, lineOf, newLine, partsOf, placeNow, sectionsOf, sumText, sumWords, toWeigh, weighsText, withItemWeight, withLine, withoutLine } from './kits.ts';
 
 const line = (name: string, more: Partial<KitLine> = {}): KitLine => ({
-  item: { id: name.toLowerCase() }, name, brand: null, model: null, weight: null, quantity: 1, bag: null, part: null, variant: null, isWorn: false, isPrivate: false, isTaken: true, note: null, ...more,
+  item: { id: name.toLowerCase(), picture: null, sitePhoto: null }, name, brand: null, model: null, weight: null, quantity: 1, bag: null, part: null, variant: null, isWorn: false, isPrivate: false, isTaken: true, note: null, ...more,
 });
 const sum = (more: Partial<KitSum> = {}): KitSum => ({ variant: null, things: 1, carriedGrams: 0, wornGrams: 0, carriedNotWeighed: 0, wornNotWeighed: 0, ...more });
 const SCALE = { grams: 500, from: 'SCALE' } as const;
@@ -114,7 +114,7 @@ describe('what goes on the scale', () => {
     expect(toWeigh([kit, other], 'maker').map(({ name, kits }) => [name, kits])).toEqual([['Blanket', ['Camping', 'Hiking']]]);
   });
   it('is what a kit describes too, after its parts, unless it is gone', () => {
-    const bike: KitItem = { id: 'bike', name: 'Bike', brand: 'Example Bikes', model: 'Pebble', status: 'IN_USE', weight: null };
+    const bike: KitItem = { id: 'bike', name: 'Bike', brand: 'Example Bikes', model: 'Pebble', status: 'IN_USE', weight: null, picture: null, sitePhoto: null };
     const parts: Kit = { ...other, id: 'b', name: 'The bike', describes: bike, groups: [{ name: 'All', sums: [], lines: [line('Mug')] }] };
     expect(toWeigh([parts], 'none').map(({ name, about, itemId }) => [name, about, itemId])).toEqual([['Mug', '', 'mug'], ['Bike', 'Example Bikes Pebble', 'bike']]);
     expect(toWeigh([{ ...parts, describes: { ...bike, status: 'SOLD' } }], 'none')).toHaveLength(1);
@@ -129,7 +129,7 @@ describe('what goes on the scale', () => {
 
 describe('a kit while it is edited', () => {
   const photo = (fileId: string, ...bags: string[]): KitPhoto => ({ fileId, path: `inventory/kits/k/${fileId}.jpg`, name: `${fileId}.jpg`, mediaType: 'image/jpeg', size: 900, title: null, width: 300, height: 200, outlines: bags.map((bag) => ({ bag, path: 'M1 1L9 9Z' })) });
-  const whole: WholeKit = { ...kit, site: null, siteSlug: 'camping', photos: [] };
+  const whole: WholeKit = { ...kit, site: null, siteSlug: 'camping', privateElsewhere: [], photos: [] };
   const outline = (rows: DraftRow[]) => rows.map((row) => (isGroup(row) ? row.group.toUpperCase() : row.label)).join(' ');
   it('is saved as it was when nothing is changed', () => {
     expect(inputOfDraft(draftOf(whole))).toEqual(inputOf(kit));
