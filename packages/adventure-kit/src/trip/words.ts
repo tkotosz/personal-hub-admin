@@ -7,16 +7,24 @@ import type { DayShown, TripShown } from './types.ts';
 
 /** How a trip is written and measured: pure, so unit-tested. Hours are the trip's own, not the browser's. */
 
+/** How far up it went, and beside it how far down, as far as that is known. */
+function upAndDown({ elevationGainMeters, elevationLossMeters }: Pick<DayShown, 'elevationGainMeters' | 'elevationLossMeters'>): Fact[] {
+  const [climb, loss] = [elevationGainMeters, Math.round(elevationLossMeters ?? 0)];
+  if (climb > 0 && loss > 0) return [{ number: `${count(climb)} m`, text: 'up and down', down: `${count(loss)} m` }];
+  if (climb > 0) return [{ number: `${count(climb)} m`, text: 'climb' }];
+  return loss > 0 ? [{ number: `${count(loss)} m`, text: 'down' }] : [];
+}
+
 /** The trip in numbers; what there is none of is left out. */
 export function totalsOf(trip: TripShown): Fact[] {
-  const { days, distanceMeters, elevationGainMeters } = trip;
+  const { days, distanceMeters } = trip;
   // a day often starts where the one before ended
   const towns = new Set(days.flatMap((d) => d.towns.map((t) => t.name))).size;
   const summits = new Set(days.flatMap((d) => d.summits.map((s) => `${s.name} ${s.latitude} ${s.longitude}`))).size;
   return [
     { number: count(days.length), text: days.length === 1 ? 'day' : 'days' },
     ...(distanceMeters > 0 ? [{ number: km(distanceMeters), text: 'distance' }] : []),
-    ...(elevationGainMeters > 0 ? [{ number: `${count(elevationGainMeters)} m`, text: 'climb' }] : []),
+    ...upAndDown(trip),
     ...(towns > 0 ? [{ number: count(towns), text: towns === 1 ? 'town' : 'towns' }] : []),
     ...(summits > 0 ? [{ number: count(summits), text: summits === 1 ? 'summit' : 'summits' }] : []),
   ];
@@ -27,7 +35,7 @@ export function numbersOf(day: DayShown): Fact[] {
   return [
     ...(day.distanceMeters > 0 ? [{ number: km(day.distanceMeters), text: 'distance' }] : []),
     { number: hoursMinutes(day.durationSeconds), text: 'time' },
-    ...(day.elevationGainMeters > 0 ? [{ number: `${count(day.elevationGainMeters)} m`, text: 'climb' }] : []),
+    ...upAndDown(day),
   ];
 }
 

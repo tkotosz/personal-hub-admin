@@ -46,6 +46,13 @@ it('has nothing of the owner on a trip without tools', () => {
   expect(shown(<TripView trip={trip} pictures={pictures} bar={null} tools={tripTools} />)).toMatch(/Write about the day.*Edit the day/);
 });
 
+it('says how far down a trip and its days went, to be heard as well', () => {
+  const page = (elevationLossMeters?: number | null) => shown(<TripView trip={{ ...trip, elevationLossMeters, days: [{ ...trip.days[0], elevationLossMeters }] }} pictures={pictures} bar={null} tools={null} />);
+  const both = /<span role="img" aria-label="up">↑<\/span> 900 m<\/span> <span><span role="img" aria-label="down">↓<\/span> 1 080 m</g;
+  expect(page(1080).match(both)).toHaveLength(2);
+  for (const unknown of [page(null), page()]) expect([unknown.match(/<b>900 m<\/b><span>climb<\/span>/g)?.length, unknown.includes('↓')]).toEqual([2, false]);
+});
+
 /** The photos of a page, the large one of its day or chapter first. */
 const shots = (page: string) => [...page.matchAll(/<button[^>]*class="trip-shot.*?<\/button>/g)].map(([shot]) => /pictures\/(\w+)-/.exec(shot)![1]);
 

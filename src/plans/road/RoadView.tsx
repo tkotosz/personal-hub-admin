@@ -14,7 +14,7 @@ import { Call, Night, Notes, NotSettled, Section, Times } from './parts.tsx';
 import { POINTS, Sign } from './signs.tsx';
 import { moved, positionOf, type Position } from './times.ts';
 import { around, timeAt } from './way.ts';
-import { clock, dayMonth, duration, numbersOf, titleOf, zoneText } from './words.ts';
+import { climbWords, clock, dayMonth, duration, numbersOf, titleOf, zoneText } from './words.ts';
 
 /** Where the links of the page lead: to the addresses of the app, or within the file to take along. */
 export type RoadLinks = { plan: string; day: (number: number) => string };
@@ -350,7 +350,7 @@ function Ways({ day, minute, links, onTake }: { day: RoadDay; minute: number; li
           {otherWays.map(({ name, minutes, route }) => (
             <a key={name} href={links.day(day.number)}>
               {name}
-              <small>{[`${count(route.distanceMeters / 1000)} km`, `${count(route.climbMeters)} m`, minutes !== null && duration(minutes)].filter(Boolean).join(', ')}</small>
+              <small>{[`${count(route.distanceMeters / 1000)} km`, ...climbWords(route), minutes !== null && duration(minutes)].filter(Boolean).join(', ')}</small>
             </a>
           ))}
         </div>

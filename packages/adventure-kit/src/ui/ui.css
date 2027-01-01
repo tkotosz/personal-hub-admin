@@ -5,6 +5,17 @@
 :where(.trip, .trail, .trip-viewer) button:disabled { opacity: .5; cursor: default; }
 :where(.trip, .trail) .muted { color: var(--muted); }
 
+.up-down > span { white-space: nowrap; }
+/* the arrow may come from another font, which would move the line */
+.up-down [role='img'] { line-height: 0; }
+.up-down > span + span { margin-left: .2em; }
+/* as wide as useIsWide.ts says: a row of numbers on a phone has no room for both */
+@media (max-width: 899.98px) {
+  .up-down.stacks > span + span { display: block; margin: 0; }
+  :is(b, dd) > .up-down.stacks > span + span { color: var(--muted); font-size: 13px; line-height: 18px; font-weight: 400; letter-spacing: normal; }
+  dd > .up-down.stacks > span + span { line-height: 1.5; }
+  b:has(> .up-down.stacks) + span, dt:has(+ dd > .up-down.stacks) { display: none; }
+}
 .sport-sign { width: 15px; height: 15px; flex: none; color: var(--activities); }
 /* the box of a map */
 .track-map { border-radius: 10px; overflow: hidden; margin: 6px 0 8px; background: #0f1115; }

@@ -1,13 +1,14 @@
 import { count, weekday } from '@tkotosz/adventure-kit/words';
 import type { PlanPoint, TripPlan } from '../../api.ts';
+import { lossOf } from '../../loss.ts';
 import { Rich } from '../../text.tsx';
 import { choosing, type DayChoices, type RoadDay } from '../choices.ts';
 import { DrawnLine } from '../DrawnLine.tsx';
 import { Heights } from '../Heights.tsx';
-import { Night, Notes, NotSettled, Section, Times } from '../parts.tsx';
+import { Night, Notes, NotSettled, Section, Times, UpAndDown } from '../parts.tsx';
 import { Backup, inColor, type RoadLinks } from '../RoadView.tsx';
 import { POINTS, Sign } from '../signs.tsx';
-import { dayMonth, duration, titleOf, zoneText } from '../words.ts';
+import { climbWords, dayMonth, duration, titleOf, zoneText } from '../words.ts';
 
 const offText = ({ offMeters, opening, note }: PlanPoint): string => [(offMeters ?? 0) > 30 && `${offMeters} m off the route`, opening !== null && `open ${opening}`, note].filter(Boolean).join(' · ');
 
@@ -17,8 +18,9 @@ type Props = { plan: TripPlan; days: RoadDay[]; day: RoadDay; choose: (changes: 
 export function DayPage({ plan, days, day, choose, links, today }: Props) {
   const [before, after] = [days[day.number - 2], days[day.number]];
   const { route } = day;
+  const down = route === null ? null : lossOf(route);
   const hasLine = route !== null && route.line !== '';
-  const facts = route === null ? [] : [...(route.distanceMeters > 0 ? [{ name: 'distance', value: `${count(route.distanceMeters / 1000)} km` }] : []), ...(route.climbMeters > 0 ? [{ name: 'climbing', value: `${count(route.climbMeters)} m` }] : []), ...route.facts.filter(({ value }) => !value.startsWith('0 '))];
+  const facts = route === null ? [] : [...(route.distanceMeters > 0 ? [{ name: 'distance', value: `${count(route.distanceMeters / 1000)} km` }] : []), ...(route.climbMeters > 0 || down ? [{ name: 'climbing', value: <UpAndDown up={route.climbMeters} down={down} /> }] : []), ...route.facts.filter(({ value }) => !value.startsWith('0 '))];
   const kinds = Object.entries(POINTS).map(([kind, { sign, name }]) => ({ sign, name, points: route?.points.filter((point) => point.kind === kind) ?? [] })).filter(({ points }) => points.length > 0);
   const credits = day.sights.filter((sight) => sight.credit !== null);
   return (
@@ -118,7 +120,7 @@ export function DayPage({ plan, days, day, choose, links, today }: Props) {
                   {name}, {count(way.distanceMeters / 1000)} km
                 </h3>
                 {when !== null && <p>{when}</p>}
-                <small>{[`${count(way.climbMeters)} m of climbing`, minutes !== null && `about ${duration(minutes)}`].filter(Boolean).join(', ')}</small>
+                <small>{[...climbWords(way), minutes !== null && `about ${duration(minutes)}`].filter(Boolean).join(', ')}</small>
               </div>
             ))}
             {day.backup !== null && (

@@ -48,6 +48,8 @@ export type TripDay = {
   distanceMeters: number;
   durationSeconds: number;
   elevationGainMeters: number;
+  /** How far down it went; null while that is not known. */
+  elevationLossMeters: number | null;
   weather: { temperatureCelsius: number; lowestCelsius: number; highestCelsius: number; sky: Sky; daylight: boolean; wind: Wind } | null;
   towns: { name: string }[];
   summits: { name: string; elevationMeters: number | null; latitude: number; longitude: number }[];
@@ -77,6 +79,7 @@ export type Trip = OnSite & {
   days: TripDay[];
   distanceMeters: number;
   elevationGainMeters: number;
+  elevationLossMeters: number | null;
   /** Null while only the owner sees it. */
   share: TripShare | null;
 };
@@ -91,14 +94,14 @@ export type Answer<T> = { trip: T | null; userErrors: UserError[] };
 export const PICTURES = 'thumbnail large { id }';
 const SHARE = 'url withPhotos withNotes';
 const PHOTO = `id takenAt isVideo caption position { latitude longitude } width height ${PICTURES}`;
-const DAY = `number day startsAt endsAt title ownTitle note sport distanceMeters durationSeconds elevationGainMeters photoCount arePhotosChosen mainPhotoId
+const DAY = `number day startsAt endsAt title ownTitle note sport distanceMeters durationSeconds elevationGainMeters elevationLossMeters photoCount arePhotosChosen mainPhotoId
   activities { id sport name startedAt durationSeconds distanceMeters route heights }
   leftOut { id sport name distanceMeters }
   weather { temperatureCelsius lowestCelsius highestCelsius sky daylight wind { metersPerSecond gustsMetersPerSecond directionDegrees } }
   towns { name }
   summits { name elevationMeters latitude longitude }
   photos { ${PHOTO} }`;
-const TRIP = `id name from to timeZone text distanceMeters elevationGainMeters share { ${SHARE} } ${SITE} cover { ${PHOTO} } days { ${DAY} }`;
+const TRIP = `id name from to timeZone text distanceMeters elevationGainMeters elevationLossMeters share { ${SHARE} } ${SITE} cover { ${PHOTO} } days { ${DAY} }`;
 const ERRORS = 'userErrors { path code message }';
 
 /** Null when there is none with this id. */

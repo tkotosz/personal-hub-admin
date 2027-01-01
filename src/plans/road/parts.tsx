@@ -1,3 +1,5 @@
+import { UpDown } from '@tkotosz/adventure-kit/ui';
+import { count } from '@tkotosz/adventure-kit/words';
 import type { ReactNode } from 'react';
 import type { PlanNight, PlanNote, PlanTime } from '../api.ts';
 import { callable, Rich } from '../text.tsx';
@@ -13,6 +15,12 @@ export const Section = ({ title, children }: { title: ReactNode; children: React
     {children}
   </section>
 );
+
+/** Meters up, and how far down where that is known. */
+export function UpAndDown({ up, down }: { up: number; down: number | null }) {
+  const climb = up > 0 ? `${count(up)} m` : null;
+  return down ? <UpDown up={climb} down={`${count(down)} m`} /> : climb;
+}
 
 /** One that can't be called is there to read. Of two each has its number. */
 export function Call({ phone, label, className = 'call' }: { phone: string | null; label?: string; className?: string }) {

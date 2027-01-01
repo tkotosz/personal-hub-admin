@@ -15,7 +15,7 @@
 .trip-text a, .trip-note a { color: var(--accent); }
 .trip-totals { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; max-width: 460px; white-space: nowrap; }
 .trip-totals b, .trip-numbers b { display: block; font-size: 19px; line-height: 1.2; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
-.trip-totals span, .trip-numbers span { color: var(--muted); font-size: 12px; }
+.trip-totals div > span, .trip-numbers div > span { color: var(--muted); font-size: 12px; }
 .trip-numbers { display: flex; gap: 26px; }
 .trip-credits { padding: 20px 0 34px; color: var(--muted); font-size: 12px; }
 .trip-credits a { text-decoration: underline; text-decoration-color: #4a4e58; text-underline-offset: 2px; }

@@ -36,6 +36,8 @@ test('a trip under way: the numbers, the days with what was ridden, and what is 
   // what is over needs no reminder, and what is to come has it
   assert.equal(await rows(page).nth(1).getByText('Sleep in Copperton, or ride on?').count(), 0);
   await rows(page).nth(2).getByText('The boat at 11:30').waitFor();
+  // day 4 has a climb and no heights: neither it nor the trip says how far down it goes
+  assert.deepEqual(await rows(page).locator('.far small').allTextContents(), ['↑ 260 m ↓ 630 m', '240 m', '↑ 410 m ↓ 270 m']);
   await rows(page).nth(2).getByText('Not settled yet').waitFor();
   assert.equal(await page.getByRole('link', { name: 'Today' }).getAttribute('href'), '/trips/lantern-coast/today');
   await map(page).locator('canvas.maplibregl-canvas').waitFor();
@@ -231,7 +233,7 @@ test('a trip without a plan that begins, and one that is over, are the page of w
   assert.equal(await page.getByRole('link', { name: 'The plan' }).count() + (await page.getByText(/^Planned/).count()), 0);
   await page.goto(`${APP}/trips/kettle?view=plan`);
   await page.getByText('Nothing was planned for this trip.').waitFor();
-  assert.match((await figures(page)).join(), /^1 to 5 May 2026 Finished,[\d  ]+ km done,[\d  ]+ m climbing$/);
+  assert.match((await figures(page)).join(), /^1 to 5 May 2026 Finished,[\d  ]+ km done,↑ [\d  ]+ m ↓ [\d  ]+ m up and down$/);
   await page.goto(`${APP}/trips/kettle/day/2`);
   await page.getByText('Nothing was planned for this day.').waitFor();
 });
@@ -240,7 +242,7 @@ test('a day: its times, the night, what to know, its sights and what is along th
   const page = await openTrip(t, '/trips/lantern-coast/day/3');
   await heading(page, 'Over Fog Pass to the island').waitFor();
   await page.getByText('Thursday 6 May').waitFor();
-  assert.deepEqual(await figures(page), ['53 km distance', '260 m climbing', '45 min ferry']);
+  assert.deepEqual(await figures(page), ['53 km distance', '↑ 260 m ↓ 630 m up and down', '45 min ferry']);
   await page.getByText('Does the 11:30 boat go in May?').waitFor();
   const boat = page.getByRole('list', { name: 'Times' }).getByRole('listitem').nth(3);
   assert.match(await boat.textContent(), /^11:30Boat to Lantern IslandThe small one, at the end of the pier\. · be there by 11:10, leave at 8:30 at the latestNot confirmed: A timetable of 2024\. Another page knows only one boat a day\.km 40$/);
@@ -323,8 +325,8 @@ test('on a wide screen the map stays beside the days, and another way is shown o
   await page.getByRole('link', { name: 'The Lantern Coast' }).click();
   await map(page).getByRole('button', { name: /^Wed 5/ }).click();
   await page.waitForURL(/\/day\/2$/);
-  await page.getByText('Rode 53 km, 640 m up').waitFor();
-  await page.getByText('Planned 51 km and 570 m up.').waitFor();
+  await page.getByText('Rode 53 km, 640 m up, 450 m down').waitFor();
+  await page.getByText('Planned 51 km, 570 m up and 400 m down.').waitFor();
   assert.equal(await map(page).getAttribute('data-first'), '', 'it is the same map all along');
   const planned = page.getByRole('button', { name: 'Planned', exact: true });
   await planned.click();
@@ -396,7 +398,7 @@ test('a finished trip keeps its page, with what was planned beside each day, and
   const page = await openTrip(t, '/trips/geese', { viewport: WIDE });
   const day = page.getByRole('region', { name: 'Day 2', exact: true });
   await day.getByText('Wind from behind all day.').waitFor();
-  assert.equal(await day.getByRole('link', { name: 'Planned: 45 km and 380 m up' }).getAttribute('href'), '/trips/geese/day/2');
+  assert.equal(await day.getByRole('link', { name: 'Planned: 45 km, 380 m up and 550 m down' }).getAttribute('href'), '/trips/geese/day/2');
   await page.getByRole('region', { name: 'Day 1', exact: true }).getByText('Planned: Train after work').waitFor();
   const planned = page.getByRole('button', { name: 'Planned', exact: true });
   assert.equal(await isPressed(planned), 'true');
@@ -429,7 +431,7 @@ test('a finished trip that gets another name and dates on its page has them in i
 
 test('an outing on a trail: its stages, two days on foot, and the other dates it can be moved to', async (t) => {
   const page = await openTrip(t, '/trips/kettle-hill');
-  assert.deepEqual(await figures(page), ['21 to 22 August 2027 Planned', '44 km 2 days on foot', '890 m climbing', 'Hut no day off']);
+  assert.deepEqual(await figures(page), ['21 to 22 August 2027 Planned', '44 km 2 days on foot', '↑ 890 m ↓ 1 060 m up and down', 'Hut no day off']);
   await page.getByText('Stages 4 and 5 of The Lantern Way').waitFor();
   assert.equal(await page.getByRole('link', { name: 'The Lantern Way' }).getAttribute('href'), '/trails/lantern');
   await page.getByText('Or 4 to 5 September: Two weeks later, if it rains.').waitFor();

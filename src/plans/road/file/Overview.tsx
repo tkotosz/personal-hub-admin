@@ -1,9 +1,10 @@
 import { count, counted, weekday } from '@tkotosz/adventure-kit/words';
 import type { PlanTodo, TripPlan } from '../../api.ts';
+import { lossOf, lossOfAll } from '../../loss.ts';
 import { Rich } from '../../text.tsx';
 import type { RoadDay } from '../choices.ts';
 import { DrawnLine } from '../DrawnLine.tsx';
-import { Call, Section } from '../parts.tsx';
+import { Call, Section, UpAndDown } from '../parts.tsx';
 import { inColor, type RoadLinks } from '../RoadView.tsx';
 import { DAY_SIGNS, Sign } from '../signs.tsx';
 import { dayMonth, titleOf } from '../words.ts';
@@ -17,6 +18,7 @@ type Props = { plan: TripPlan; days: RoadDay[]; savedOn: string; links: RoadLink
 export function Overview({ plan, days, savedOn, links, today, now, packed, onPack }: Props) {
   const { trip, head } = plan;
   const sum = (of: 'distanceMeters' | 'climbMeters') => days.reduce((all, day) => all + (day.route?.[of] ?? 0), 0);
+  const down = lossOfAll(days.map((day) => day.route));
   const moving = days.filter((day) => (day.kind === 'RIDE' || day.kind === 'HIKE') && day.title !== null);
   const todos = head.todos.filter((todo) => !todo.isDone);
   const nights = days.flatMap((day) => (day.night === null ? [] : [{ day, night: day.night }]));
@@ -36,10 +38,12 @@ export function Overview({ plan, days, savedOn, links, today, now, packed, onPac
               <dd className="num">{count(sum('distanceMeters') / 1000)} km</dd>
             </div>
           )}
-          {sum('climbMeters') > 0 && (
+          {(sum('climbMeters') > 0 || !!down) && (
             <div>
               <dt>climbing</dt>
-              <dd className="num">{count(sum('climbMeters'))} m</dd>
+              <dd className="num">
+                <UpAndDown up={sum('climbMeters')} down={down} />
+              </dd>
             </div>
           )}
           {head.sleep !== null && (
@@ -78,7 +82,9 @@ export function Overview({ plan, days, savedOn, links, today, now, packed, onPac
                     {day.route !== null && day.route.distanceMeters > 0 ? (
                       <>
                         {count(day.route.distanceMeters / 1000)} km
-                        {day.route.climbMeters > 0 && <small>{count(day.route.climbMeters)} m</small>}
+                        <small>
+                          <UpAndDown up={day.route.climbMeters} down={lossOf(day.route)} />
+                        </small>
                       </>
                     ) : (
                       day.version > 0 && DAY_SIGNS[day.kind] !== undefined && <Sign of={DAY_SIGNS[day.kind]!} />
