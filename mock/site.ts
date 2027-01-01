@@ -4,7 +4,7 @@ import { exploreSummits } from './summits.ts';
 
 /**
  * What the owner has on their site: the trips and trails, the map, and the activities kept off it, per session. Nothing is there at
- * first. The session `site-none` is a hub without a site. Errors are those of the services, with other words: the app has its own.
+ * first. The session `site-none` is a hub without a site, and in `site-waiting` the services trips asks do not answer: what is changed of a page follows. Errors are those of the services, with other words: the app has its own.
  */
 type Context = { session: string };
 type Source = { name: string; url: string };
@@ -19,8 +19,8 @@ type Kept = {
   routesSince: string | null;
   placesSince: string | null;
 };
-/** What the site needs to know of a trip or trail. `settle`: its photos are the chosen ones from now on. */
-export type ForSite = { id: string; isTrail: boolean; hasSomething: boolean; settle: () => void };
+/** What the site needs to know of a trip or trail. `settle`: of these photos, those suggested are the chosen ones from now on. */
+export type ForSite = { id: string; isTrail: boolean; hasSomething: boolean; settle: (seen: string[]) => void };
 
 export const SITE_HOST = 'example.org';
 const DAY = 86_400_000;
@@ -50,9 +50,9 @@ export function siteFields(session: string, { id, name, firstDay }: { id: string
 export const siteSource = (session: string, id: string): Source | null => siteOf(session).sources.get(id) ?? null;
 export const isOnSite = (session: string, id: string): boolean => siteOf(session).pages.get(id) != null;
 
-const refused = (code: string, path: string) => ({ site: null, userErrors: [{ path: ['input', path], code, message: `Made-up ${code}` }] });
+const refused = (code: string, path: string) => ({ site: null, isPending: false, userErrors: [{ path: ['input', path], code, message: `Made-up ${code}` }] });
 
-type ShowInput = { input: { id: string; slug?: string; withNotes: boolean; source?: Source } };
+type ShowInput = { input: { id: string; slug?: string; withNotes: boolean; source?: Source; photos?: string[] } };
 
 /** Needs to be told how a trip or trail is found. */
 export const siteMutations = (find: (session: string, id: string) => (ForSite & { suggested: string }) | null) => ({
@@ -68,18 +68,19 @@ export const siteMutations = (find: (session: string, id: string) => (ForSite & 
     if (adventure.isTrail && source === null) return refused('SOURCE_NEEDED', 'source');
     if (source !== null && (source.name.trim() === '' || !/^https:\/\/[^/@]+(\/|$)/.test(source.url))) return refused('INVALID_SOURCE', 'source');
     if (!adventure.hasSomething) return refused('NOTHING_TO_SHOW', 'id');
-    adventure.settle();
+    adventure.settle(input.photos ?? []);
+    const isPending = session === 'site-waiting' && pages.get(input.id) != null;
     slugs.delete(slug);
     slugs.set(slug, input.id);
     if (source !== null) sources.set(input.id, source);
     const page = { slug, withNotes: input.withNotes, publishedAt: pages.get(input.id)?.publishedAt ?? NOW(), source };
     pages.set(input.id, page);
-    return { site: pageOf(page), userErrors: [] };
+    return { site: pageOf(page), isPending, userErrors: [] };
   },
   takeOffSite: (_: unknown, { id }: { id: string }, { session }: Context) => {
     if (find(session, id) === null) return refused('NOT_FOUND', 'id');
     siteOf(session).pages.set(id, null);
-    return { site: null, userErrors: [] };
+    return { site: null, isPending: false, userErrors: [] };
   },
 });
 

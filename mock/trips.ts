@@ -149,8 +149,12 @@ export function tripForSite(session: string, id: string): (ForSite & { suggested
   if (trip === undefined) return null;
   return {
     id, isTrail: false, hasSomething: Date.parse(midnight(next(trip.from))) + DAY <= Date.now(), suggested: siteFields(session, { ...trip, firstDay: trip.from }).siteSlug,
-    settle: () => {
-      const days = Object.fromEntries(Object.entries(trip.days).map(([on, d]) => [on, { ...d, arePhotosChosen: true }]));
+    settle: (seen) => {
+      const settled = (d: Day): Day => {
+        const photos = d.arePhotosChosen ? [] : d.photos.filter((photo) => seen.includes(photo));
+        return photos.length === 0 ? d : { ...d, photos, arePhotosChosen: true };
+      };
+      const days = Object.fromEntries(Object.entries(trip.days).map(([on, d]) => [on, settled(d)]));
       kept.set(session, tripsOf(session).map((t) => (t.id === id ? { ...t, days } : t)));
     },
   };

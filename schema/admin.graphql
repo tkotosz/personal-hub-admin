@@ -1586,6 +1586,10 @@ type Mutation {
   addItemFile(input: AddItemFileInput!): ItemEntryPayload!
   removeItemEntry(id: ID!): RemoveItemEntryPayload!
   """
+  Chooses the photo visitors see of it; null: none. Codes: NOT_FOUND, NOT_A_PHOTO.
+  """
+  chooseSitePhoto(itemId: ID!, entryId: ID): ItemPayload!
+  """
   Writes a kit whole: a new one without an id; else with the version it was read with (KIT_CHANGED: it was changed since).
   """
   saveKit(id: ID, version: Int, input: InventoryKitInput!): InventoryKitPayload!
@@ -1840,7 +1844,7 @@ type Mutation {
   """
   removeTrail(id: ID!): RemoveTrailPayload!
   """
-  Puts a trip or a trail on the owner's site, or changes how it is shown there. The photos its page shows now are from then on the chosen ones. Codes: NOT_FOUND, INVALID_SLUG, SLUG_TAKEN, NOTHING_TO_SHOW, NO_SITE, SOURCE_NEEDED, INVALID_SOURCE.
+  Puts a trip or a trail on the owner's site, or changes how it is shown there. The suggested photos in `photos` are from then on the chosen ones. Codes: NOT_FOUND, INVALID_SLUG, SLUG_TAKEN, NOTHING_TO_SHOW, NO_SITE, SOURCE_NEEDED, INVALID_SOURCE.
   """
   showOnSite(input: ShowOnSiteInput!): SitePagePayload!
   """
@@ -4983,6 +4987,10 @@ type Item {
   The one of its links that is its official page.
   """
   officialLink: ItemEntry
+  """
+  The one of its photos visitors see where it is on the owner's site. Null until one is chosen.
+  """
+  sitePhoto: ItemEntry
   status: ItemStatus!
   """
   The day it went (for a status other than IN_USE).
@@ -5215,6 +5223,10 @@ type InventoryKit {
   What its address on the site would be called: the one it has or had, else one made from its name.
   """
   siteSlug: String!
+  """
+  Things visitors can see in it, though another line or kit says they are only for the owner.
+  """
+  privateElsewhere: [Item!]!
   createdAt: DateTime!
   updatedAt: DateTime!
 }
@@ -7832,6 +7844,10 @@ type SitePagePayload {
   Null when it is not on the site, or there is a user error: then nothing changed.
   """
   site: SitePage
+  """
+  True when activities, explore or photos did not answer: the address, the notes and the source are changed on the site already, what those services say now and photos chosen with this follow by themselves once they answer. Only for one that was on the site; else nothing is put on it, no photos are chosen, and the answer is an error.
+  """
+  isPending: Boolean!
   userErrors: [UserError!]!
 }
 
@@ -11499,6 +11515,10 @@ input ShowOnSiteInput {
   Who made the trail. Left out: the one it has or had on the site. A trail without one can't be put on; a trip has none, and it is ignored there.
   """
   source: TrailSourceInput
+  """
+  The photos the page shows now. Where the photos of a day (an outing) are still the hub's suggestion, these become the chosen ones, as far as they are of that day: as far as the hub still suggests them. Left out: suggestions stay suggestions, and are not on the site.
+  """
+  photos: [ID!]
 }
 
 input LeaveOutTripActivityInput {

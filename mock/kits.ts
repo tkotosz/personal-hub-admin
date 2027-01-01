@@ -1,14 +1,15 @@
 /**
  * Made-up things and kits: one with bags and two variants, some of whose things have no weight, are private or are gone; the parts
- * of a bike; and an empty one. The first has a drawn photo with outlines of three of its bags, two of which touch. The sums are made as the service makes
- * them, and so is what it says of the owner's site. What is changed is kept per session; the session `kits-none` has none, and
- * `site-none` is a hub without a site.
+ * of a bike; and an empty one. The first has a drawn photo with outlines of three of its bags, two of which touch. The tent has two
+ * photos and the stove one, none chosen for the owner's site. The sums are made as the service makes them, and so is what it says of
+ * that site. What is changed is kept per session; the session `kits-none` has none, and `site-none` is a hub without a site.
  */
 import { SITE_HOST } from './site.ts';
 
 type Context = { session: string };
 type Weight = { grams: number; from: string };
-type Item = { id: string; name: string; brand: string | null; model: string | null; status: string; weight: Weight | null; quantity: number; category: { id: string; name: string } };
+type Item = { id: string; name: string; brand: string | null; model: string | null; status: string; weight: Weight | null; quantity: number; category: { id: string; name: string }; entries: Entry[]; sitePhotoId: string | null };
+type Entry = { id: string; kind: string; createdAt: string; text: string | null; url: string | null; title: string | null; file: object | null };
 type LineInput = {
   itemId?: string | null; name?: string | null; brand?: string | null; model?: string | null; weight?: Weight | null; quantity?: number | null; bag?: string | null; part?: string | null; variant?: string | null;
   isWorn?: boolean | null; isPrivate?: boolean | null; note?: string | null;
@@ -28,18 +29,34 @@ const ROLL = 'M1010 318C1010 292 1030 276 1060 276L1180 276C1212 276 1230 294 12
 const SIDE = 'M250 520C250 500 264 488 284 488L420 488C442 488 456 500 456 522L446 742C445 764 430 778 408 778L296 778C274 778 260 764 259 742Z';
 const TOP = 'M880 346C880 338 886 332 894 332L996 332C1004 332 1010 338 1010 346L1010 388L880 388Z';
 const KIT_PHOTO = `<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="1000" viewBox="0 0 1500 1000"><rect width="1500" height="1000" fill="#cfd8d3"/><path d="M0 760H1500V1000H0Z" fill="#8fa08c"/><g fill="none" stroke="#2b3138" stroke-width="18"><circle cx="390" cy="720" r="190"/><circle cx="1110" cy="720" r="190"/></g><g fill="none" stroke="#b4532a" stroke-width="24" stroke-linejoin="round"><path d="M390 720 560 400 980 400 700 720ZM700 720 540 340M1110 720 970 340"/></g><path d="M480 336H610M960 336H1060" stroke="#2b3138" stroke-width="22" stroke-linecap="round"/><path d="${ROLL}" fill="#35586c"/><path d="${SIDE}" fill="#d1a23c"/><path d="${TOP}" fill="#7a4b6a"/></svg>`;
-/** The picture at an address of the file route: the drawn one, else null. */
-export const kitPicture = (path: string): string | null => (path === '/ids/kit-photo-left' ? KIT_PHOTO : null);
+/** Photos of things, by file: each a drawing. */
+const ITEM_PHOTOS: Record<string, string> = {
+  'item-photo-tent-pitched': '<rect width="800" height="600" fill="#bcd0dc"/><path d="M0 430H800V600H0Z" fill="#7d9468"/><path d="M120 470 400 170 680 470Z" fill="#c8642f"/><path d="M400 170 340 470H460Z" fill="#5b2c16"/>',
+  'item-photo-tent-packed': '<rect width="800" height="600" fill="#d9d2c5"/><rect x="170" y="230" width="460" height="150" rx="75" fill="#c8642f"/><path d="M290 230V380M510 230V380" stroke="#5b2c16" stroke-width="22"/>',
+  'item-photo-stove': '<rect width="800" height="600" fill="#cfd8d3"/><path d="M300 330H500L470 500H330Z" fill="#8a9198"/><path d="M260 300H540" stroke="#2b3138" stroke-width="26" stroke-linecap="round"/>',
+};
+/** The picture at an address of the file route: a drawn one, else null. */
+export function kitPicture(path: string): string | null {
+  const drawn = ITEM_PHOTOS[path.slice('/ids/'.length)];
+  if (drawn !== undefined) return `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600">${drawn}</svg>`;
+  return path === '/ids/kit-photo-left' ? KIT_PHOTO : null;
+}
+
+const entry = (id: string, kind: string, day: string, more: Partial<Entry>): Entry => ({ id, kind, createdAt: `${day}T10:00:00.000Z`, text: null, url: null, title: null, file: null, ...more });
+const photoEntry = (item: string, name: string, day: string): Entry => {
+  const fileId = `item-photo-${name}`;
+  return entry(`entry-${name}`, 'FILE', day, { file: { id: `entry-${name}`, fileId, path: `inventory/${item}/${name}.svg`, name: `${name}.svg`, mediaType: 'image/svg+xml', size: 900, role: 'PHOTO', createdAt: `${day}T10:00:00.000Z` } });
+};
 
 const item = (id: string, name: string, make: [string, string] | null, category: string, grams: number | null, more: Partial<Item> = {}): Item => ({
-  id, name, brand: make?.[0] ?? null, model: make?.[1] ?? null, status: 'IN_USE', quantity: 1, category: { id: category, name: category }, weight: grams === null ? null : { grams, from: 'MAKER' }, ...more,
+  id, name, brand: make?.[0] ?? null, model: make?.[1] ?? null, status: 'IN_USE', quantity: 1, category: { id: category, name: category }, weight: grams === null ? null : { grams, from: 'MAKER' }, entries: [], sitePhotoId: null, ...more,
 });
 const made = (): State => ({
   items: [
-    item('tent', 'Tent', ['Example Outdoor', 'Ridge 2'], 'Camping', 1180),
+    item('tent', 'Tent', ['Example Outdoor', 'Ridge 2'], 'Camping', 1180, { entries: [photoEntry('tent', 'tent-packed', '2026-05-09'), entry('entry-tent-note', 'NOTE', '2026-05-03', { text: 'The zip wants a little wax.' }), photoEntry('tent', 'tent-pitched', '2026-05-02')] }),
     item('bag', 'Sleeping bag', ['Example Outdoor', 'Down 5'], 'Camping', 720, { weight: { grams: 743, from: 'SCALE' } }),
     item('mat', 'Sleeping mat', ['Cloud Nine', 'Air'], 'Camping', null),
-    item('stove', 'Stove', ['Lantern & Kettle', 'Pocket'], 'Camping', 295),
+    item('stove', 'Stove', ['Lantern & Kettle', 'Pocket'], 'Camping', 295, { entries: [photoEntry('stove', 'stove', '2026-04-11')] }),
     item('mug', 'Enamel mug', ['Lantern & Kettle', 'Classic'], 'Kitchen', 130, { quantity: 2 }),
     item('gloves', 'Warm gloves', null, 'Clothes', null),
     item('jacket', 'Rain jacket', ['Example Outdoor', 'Drizzle'], 'Clothes', 210),
@@ -82,11 +99,14 @@ function stateOf(session: string): State {
 }
 
 const itemOf = (state: State, id?: string | null) => state.items.find((i) => i.id === id) ?? null;
+const isPhoto = ({ file }: Entry) => file !== null && 'role' in file && file.role === 'PHOTO';
+/** An item as a kit and its own page have it; its entries are the newest first. */
+const shownItem = (thing: Item | null) => thing && { ...thing, sitePhoto: thing.entries.find(({ id }) => id === thing.sitePhotoId) ?? null, picture: thing.entries.findLast(isPhoto)?.file ?? null };
 function lineOf(state: State, input: LineInput) {
   const thing = itemOf(state, input.itemId);
   const isWhole = thing !== null && (input.part ?? null) === null;
   return {
-    item: thing, name: thing?.name ?? input.name!, brand: thing === null ? (input.brand ?? null) : thing.brand, model: thing === null ? (input.model ?? null) : thing.model, weight: isWhole ? thing.weight : (input.weight ?? null),
+    item: shownItem(thing), name: thing?.name ?? input.name!, brand: thing === null ? (input.brand ?? null) : thing.brand, model: thing === null ? (input.model ?? null) : thing.model, weight: isWhole ? thing.weight : (input.weight ?? null),
     quantity: input.quantity ?? 1, bag: input.bag ?? null, part: input.part ?? null, variant: input.variant ?? null, isWorn: input.isWorn ?? false, isPrivate: input.isPrivate ?? false,
     isTaken: thing === null || thing.status === 'IN_USE', note: input.note ?? null,
   };
@@ -110,17 +130,20 @@ function shown(state: State, kit: Kit): object {
   const variants = input.variants ?? [];
   const groups = (input.groups ?? []).map((group) => ({ name: group.name, lines: (group.lines ?? []).map((line) => lineOf(state, line)) }));
   const lines = groups.flatMap((group) => group.lines);
-  const describes = itemOf(state, input.describesItemId);
+  const describes = shownItem(itemOf(state, input.describesItemId));
+  const visible = hasAny(state, kit) ? [describes, ...(input.bags ?? []).map((bag) => itemOf(state, bag.itemId)), ...lines.filter((line) => line.isTaken && !line.isPrivate).map((line) => line.item)] : [];
+  const isPrivateSomewhere = (thing: Item) => state.kits.some((one) => (one.input.groups ?? []).some((group) => (group.lines ?? []).some((line) => line.isPrivate === true && line.itemId === thing.id)));
   return {
     id, version, photos: photos.map((photo) => ({ mediaType: null, size: null, title: null, ...photo, outlines: photo.outlines ?? [] })),
     site: publishedAt === null ? null : { url: `https://${SITE_HOST}/gear/${slug}`, slug, publishedAt, isShown: hasAny(state, kit) }, siteSlug: slug ?? suggested(input.name),
+    privateElsewhere: state.items.filter((thing) => visible.some((one) => one?.id === thing.id) && isPrivateSomewhere(thing)),
     name: input.name, text: input.text ?? null, describes, facts: input.facts ?? [], variants,
     sums: describes === null ? sumsOf(lines, variants) : [{ variant: null, things: 1, carriedGrams: describes.weight?.grams ?? 0, wornGrams: 0, carriedNotWeighed: describes.weight === null ? 1 : 0, wornNotWeighed: 0 }],
     groups: groups.map((group) => ({ ...group, sums: sumsOf(group.lines, variants) })),
-    bags: (input.bags ?? []).map((bag) => ({ name: bag.name, liters: bag.liters ?? null, item: itemOf(state, bag.itemId), sums: sumsOf(lines.filter((l) => l.bag === bag.name), variants) })),
+    bags: (input.bags ?? []).map((bag) => ({ name: bag.name, liters: bag.liters ?? null, item: shownItem(itemOf(state, bag.itemId)), sums: sumsOf(lines.filter((l) => l.bag === bag.name), variants) })),
   };
 }
-const ofItem = (state: State, thing: Item) => ({ ...thing, about: null, officialLink: thing.id === 'stove' ? { url: 'https://www.example.com/pocket-stove' } : null, kits: state.kits.filter((kit) => (kit.input.groups ?? []).some((g) => (g.lines ?? []).some((l) => l.itemId === thing.id))).map((kit) => shown(state, kit)) });
+const ofItem = (state: State, thing: Item) => ({ ...shownItem(thing), about: null, officialLink: thing.id === 'stove' ? { url: 'https://www.example.com/pocket-stove' } : null, kits: state.kits.filter((kit) => (kit.input.groups ?? []).some((g) => (g.lines ?? []).some((l) => l.itemId === thing.id))).map((kit) => shown(state, kit)) });
 
 const refused = (path: string[], code: string, message: string) => ({ kit: null, userErrors: [{ path, code, message }] });
 /** Keeps a kit, or says what is wrong with it as the service does. */
@@ -142,6 +165,12 @@ function put(session: string, kit: Kit, slugs: State['slugs'] = {}): object {
   kept.set(session, next);
   return { kit: shown(next, kit), userErrors: [] };
 }
+function keepItem(session: string, item: Item) {
+  const state = stateOf(session);
+  const next = { ...state, items: state.items.map((thing) => (thing.id === item.id ? item : thing)) };
+  kept.set(session, next);
+  return { item: { ...ofItem(next, item), deletedAt: null }, userErrors: [] };
+}
 
 export const kitQueries = {
   inventoryKits: (_: unknown, _arguments: unknown, { session }: Context) => {
@@ -156,7 +185,7 @@ export const kitQueries = {
   /** An item that is none of these is made up by the mock. */
   item: (_: unknown, { id }: { id: string }, { session }: Context) => {
     const found = itemOf(stateOf(session), id);
-    return found === null ? { id, kits: [], officialLink: null } : { ...ofItem(stateOf(session), found), deletedAt: null };
+    return found === null ? { id, kits: [], officialLink: null, sitePhoto: null } : { ...ofItem(stateOf(session), found), deletedAt: null };
   },
   items: (_: unknown, { filter }: { filter?: { query?: string | null; status?: string | null } }, { session }: Context) => {
     const words = (filter?.query ?? '').toLowerCase().split(/\s+/);
@@ -210,11 +239,23 @@ export const kitMutations = {
     kept.set(session, { ...state, kits: state.kits.filter((kit) => kit.id !== id) });
     return { deletedKitId: id, userErrors: [] };
   },
-  updateItem: (_: unknown, { id, input }: { id: string; input: { weight?: Weight | null } }, { session }: Context) => {
+  chooseSitePhoto: (_: unknown, { itemId, entryId = null }: { itemId: string; entryId?: string | null }, { session }: Context) => {
     const state = stateOf(session);
-    const next = { ...state, items: state.items.map((thing) => (thing.id === id && input.weight !== undefined ? { ...thing, weight: input.weight } : thing)) };
-    kept.set(session, next);
-    const found = itemOf(next, id);
-    return { item: found === null ? { id, kits: [], officialLink: null } : ofItem(next, found), userErrors: [] };
+    const found = itemOf(state, itemId);
+    const entry = found?.entries.find(({ id }) => id === entryId);
+    const no = (code: string) => ({ item: null, userErrors: [{ path: ['entryId'], code, message: `Made-up ${code}` }] });
+    if (found === null || (entryId !== null && entry === undefined)) return no('NOT_FOUND');
+    if (entry !== undefined && !isPhoto(entry)) return no('NOT_A_PHOTO');
+    return keepItem(session, { ...found, sitePhotoId: entryId });
+  },
+  removeItemEntry: (_: unknown, { id }: { id: string }, { session }: Context) => {
+    const found = stateOf(session).items.find((thing) => thing.entries.some((entry) => entry.id === id));
+    if (found === undefined) return { removedEntryId: id, userErrors: [] };
+    return { removedEntryId: id, ...keepItem(session, { ...found, entries: found.entries.filter((entry) => entry.id !== id), sitePhotoId: found.sitePhotoId === id ? null : found.sitePhotoId }) };
+  },
+  updateItem: (_: unknown, { id, input }: { id: string; input: { weight?: Weight | null } }, { session }: Context) => {
+    const found = itemOf(stateOf(session), id);
+    if (found === null) return { item: { id, kits: [], officialLink: null, sitePhoto: null }, userErrors: [] };
+    return keepItem(session, input.weight === undefined ? found : { ...found, weight: input.weight });
   },
 };
