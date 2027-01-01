@@ -5,6 +5,7 @@ import { useAvailable } from '../available.ts';
 import { isOnMap, MAP_PATHS } from '../mapPage/addresses.ts';
 import { PhotosDuring } from '../photos/PhotoGrid.tsx';
 import type { PageProps } from '../shell/Shell.tsx';
+import { OffSite } from '../site/OffSite.tsx';
 import { REACHED, type ReachedSummit } from '../summits/api.ts';
 import { SummitsReached } from '../summits/SummitsReached.tsx';
 import { ErrorNote, PageHead, Rows, Sheet } from '../ui/parts.tsx';
@@ -401,6 +402,13 @@ function OpenedActivity({ id, token, navigate, onSessionExpired }: { id: string;
           ]}
         />
       </div>
+      <OffSite
+        activityId={activity.id}
+        isOff={activity.isOffSite}
+        token={token}
+        onSessionExpired={onSessionExpired}
+        onChanged={(isOffSite) => setActivity((shown) => shown && { ...shown, isOffSite })}
+      />
       {editing !== null && (
         <Sheet title="Rename" onClose={() => setEditing(null)}>
           <form className="form" onSubmit={(e) => void rename(e)}>
