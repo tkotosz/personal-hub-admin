@@ -48,14 +48,17 @@ test('a trip on a phone: the map stays and follows the day that is read, and the
   await page.getByRole('link', { name: /^The Copper Kettle Way/ }).click();
   await page.getByRole('heading', { name: 'The Copper Kettle Way' }).waitFor();
   await map(page).locator('canvas.maplibregl-canvas').waitFor();
-  assert.deepEqual(await page.locator('.trip-totals > div').allTextContents(), ['5days', '210 kmdistance', '2 310 mclimb', '13new towns', '2new summits']);
+  assert.deepEqual(await page.locator('.trip-totals > div').allTextContents(), ['5days', '210 kmdistance', '2 310 mclimb', '16towns', '3summits']);
   assert.deepEqual(await read(page), [[], []], 'the whole trip first');
-  await day(page, 1).getByText('Fri 1 May · 08:30 to 13:45').waitFor();
-  await day(page, 1).getByText('12 new towns: Lower Whistle').waitFor();
-  assert.equal(await day(page, 1).getByText('Copperton').count(), 0);
-  await day(page, 1).getByRole('button', { name: '4 more' }).click();
-  await day(page, 1).getByText('Copperton').waitFor();
-  await day(page, 2).getByText('First time on Kettle Hill, 1 345 m').waitFor();
+  await day(page, 1).getByText('Fri 1 May · 08:30 to 13:45 · ⛅ 10 to 16° · 💨 11 km/h W', { exact: true }).waitFor();
+  await day(page, 5).getByText('💨 11 km/h W, gusts 47').waitFor();
+  const list = (number, what) => day(page, number).getByRole('list', { name: what }).getByRole('listitem').allTextContents();
+  assert.deepEqual([(await list(1, 'Towns')).length, (await list(1, 'Towns')).at(-1)], [13, '3 more']);
+  await day(page, 1).getByRole('button', { name: '3 more' }).click();
+  assert.deepEqual([(await list(1, 'Towns')).length, (await list(1, 'Towns')).at(-1)], [15, 'Copperton']);
+  // known ones too, where the day before had been
+  assert.deepEqual([await list(2, 'Towns'), await list(2, 'Summits')], [[], ['Kettle Hill 1 345 m', 'Goose Saddle']]);
+  assert.deepEqual([await list(4, 'Towns'), await list(4, 'Summits')], [['Copperton', 'Harbor of Lanterns'], ['Fog Pass 612 m']]);
   await day(page, 3).getByRole('heading', { name: 'A day without an activity' }).waitFor();
 
   await ribbon(page).getByRole('button', { name: 'Day 4, Down to the harbor' }).click();
@@ -81,7 +84,7 @@ test('a trip on the map: its days, summits and photos, which can be hidden', asy
   const page = await openApp(t, { path: '/trips/kettle', viewport: WIDE });
   await map(page).locator('canvas.maplibregl-canvas').waitFor();
   assert.deepEqual((await map(page).locator('.trip-number').allTextContents()).sort(), ['1', '2', '3', '4', '5']);
-  assert.deepEqual(await map(page).locator('.trip-peak').allTextContents(), ['Kettle Hill', 'Fog Pass']);
+  assert.deepEqual(await map(page).locator('.trip-peak').allTextContents(), ['Kettle Hill', 'Goose Saddle', 'Fog Pass']);
   const pins = map(page).locator('.trip-pin');
   assert.ok((await pins.count()) > 1);
   await page.getByRole('button', { name: 'Photos', exact: true }).click();

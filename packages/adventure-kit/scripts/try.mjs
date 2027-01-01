@@ -46,7 +46,7 @@ type Photo = PhotoShown & { picture: { small: string; large: string | null } };
 const pictures: Pictures<Photo> = { small: (p) => p.picture.small, large: (p) => p.picture.large };
 const photo: Photo = { id: '1', isVideo: false, caption: 'Owl Rock', position: { latitude: 45, longitude: 5 }, width: 1600, height: 1067, picture: { small: '/small.webp', large: null } };
 const trip: Omit<TripShown, 'days' | 'cover'> & { cover: Photo; days: (TripShown['days'][number] & { photos: Photo[] })[] } = {
-  name: 'The Lantern Way', from: '2026-05-01', to: null, text: null, cover: photo, distanceMeters: 1000, elevationGainMeters: 10, newTownCount: 0, newSummitCount: 0,
+  name: 'The Lantern Way', from: '2026-05-01', to: null, text: null, cover: photo, distanceMeters: 1000, elevationGainMeters: 10,
   days: [{ number: 1, day: '2026-05-01', title: null, note: null, sport: null, activities: [], distanceMeters: 0, durationSeconds: 0, elevationGainMeters: 0, weather: null, towns: [], summits: [], photos: [photo] }],
 };
 const trail: TrailShown = { name: 'The Lantern Way', kind: 'ON_FOOT', state: 'PLANNED', text: null, distanceMeters: 1000, officialMeters: null, doneMeters: 0, cover: null, stages: [{ number: 1, name: 'Mill – Harbor', distanceMeters: 1000, climbMeters: 10, isDone: false, doneParts: [], route: '_seK_seK_ibE_ibE', heights: [100, 110] }], stamps: [], outings: [] };

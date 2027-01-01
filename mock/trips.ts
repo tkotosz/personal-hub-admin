@@ -4,7 +4,7 @@ import { isOnSite, siteFields, type ForSite } from './site.ts';
 import { thumbnails } from './thumbnails.ts';
 
 /**
- * Made-up trips in the invented world of Explore. One has a day of every kind: a ride through many new towns, a hike to a new
+ * Made-up trips in the invented world of Explore. One has a day of every kind: a ride through many towns, a hike to a
  * summit, a day without an activity, one with two activities and a third left out, and one without photos. The other has
  * only its dates. A day's 120 photos are what the page's picker gets from the photos service. What is changed is kept per
  * session; the session `trips-none` has none.
@@ -50,7 +50,7 @@ const KETTLE: Trip = {
   days: {
     [day(1)]: { ...quiet, ownTitle: 'Along the canal', note: 'Flat all morning. The bakery in Lower Whistle opens at six, and it is worth it.', degrees: 13, sky: 'PARTLY_CLOUDY', photoCount: 120, photos: picked(1, 3, 12, 31, 55, 78, 101),
       activities: [activity('k1', 'cycling', 'Morning ride', at(day(1), 8.5), 5.25, 62.4, 410, winding(START, MILL, 0.03), heights(210, 380, 120))],
-      towns: towns('Lower Whistle', 'Upper Whistle', 'Saint-Bouton', 'Little Lantern', 'Oldbridge', 'Three Geese', 'Marmalade', 'Fernhollow', 'Quince', 'Paper Mill', 'Dovetail', 'Copperton') },
+      towns: towns('Lower Whistle', 'Upper Whistle', 'Saint-Bouton', 'Little Lantern', 'Oldbridge', 'Three Geese', 'Marmalade', 'Fernhollow', 'Quince', 'Paper Mill', 'Dovetail', 'Umbrella Row', 'Tin Bridge', 'Anchor Green', 'Copperton') },
     [day(2)]: { ...quiet, degrees: 9, sky: 'FOG', note: 'Nothing to see for two hours, then everything.', photoCount: 120, photos: picked(2, 8, 40, 66, 90),
       activities: [activity('k2', 'hiking', 'Up Kettle Hill', at(day(2), 7), 6.5, 14.8, 980, winding(MILL, [45.36, 5.74], 0.02), heights(380, 520, 820))],
       summits: [{ name: 'Kettle Hill', isPass: false, elevationMeters: 1345, latitude: 45.345, longitude: 5.68, isFirst: true }, { name: 'Goose Saddle', isPass: true, elevationMeters: null, latitude: 45.33, longitude: 5.65, isFirst: false }] },
@@ -61,7 +61,7 @@ const KETTLE: Trip = {
         activity('k4b', 'open_water_swimming', 'A swim before dinner', at(day(4), 17), 0.5, 0.9, 0, [], []),
         activity('k4c', 'walking', 'Evening walk', at(day(4), 20), 1, 3.6, 20, winding(HARBOR, [45.52, 6.0], 0.004), heights(40, 45, 5)),
       ],
-      leftOut: ['k4b'], towns: towns('Harbor of Lanterns'), summits: [{ name: 'Fog Pass', isPass: true, elevationMeters: 612, latitude: 45.42, longitude: 5.8, isFirst: true }] },
+      leftOut: ['k4b'], towns: [{ name: 'Copperton', country: 'FR', isFirst: false }, ...towns('Harbor of Lanterns')], summits: [{ name: 'Fog Pass', isPass: true, elevationMeters: 612, latitude: 45.42, longitude: 5.8, isFirst: true }] },
     [day(5)]: { ...quiet, degrees: 19, sky: 'SHOWERS', activities: [activity('k5', 'cycling', 'The last one', at(day(5), 8), 7, 81.3, 640, [...winding(HARBOR, FERRY, 0.03), ...winding(FERRY, END, 0.02)], heights(40, 15, 300))] },
   },
 };
@@ -110,7 +110,7 @@ function shownDay(trip: Trip, on: string, number: number) {
     number, day: on, startsAt: midnight(on), endsAt: midnight(next(on)), title: kept.ownTitle ?? longest?.name ?? null, ownTitle: kept.ownTitle, note: kept.note,
     activities, leftOut: kept.activities.filter((a) => kept.leftOut.includes(a.id)), sport: longest?.sport ?? null,
     distanceMeters: sum((a) => a.distanceMeters), durationSeconds: sum((a) => a.durationSeconds), elevationGainMeters: sum((a) => a.elevationGainMeters),
-    weather: longest === undefined ? null : { temperatureCelsius: kept.degrees, lowestCelsius: kept.degrees - 3, highestCelsius: kept.degrees + 3, feelsLikeCelsius: kept.degrees, sky: kept.sky, daylight: true, wind: { metersPerSecond: 3, gustsMetersPerSecond: 6, directionDegrees: 270 } },
+    weather: longest === undefined ? null : { temperatureCelsius: kept.degrees, lowestCelsius: kept.degrees - 3, highestCelsius: kept.degrees + 3, feelsLikeCelsius: kept.degrees, sky: kept.sky, daylight: true, wind: { metersPerSecond: 3, gustsMetersPerSecond: kept.sky === 'SHOWERS' ? 13 : 6, directionDegrees: 270 } },
     towns: kept.towns, summits: kept.summits, photos: kept.photos.map((id) => photo(trip, id, kept.activities.flatMap((a) => a.places))), photoCount: kept.photoCount, arePhotosChosen: kept.arePhotosChosen ?? false,
   };
 }
@@ -127,7 +127,7 @@ function shown(trip: Trip, { session, origin }: Context) {
     cover: photos.find((p) => p.id === trip.coverPhotoId) ?? photos[Math.floor(photos.length / 2)] ?? null,
     distanceMeters: sum((d) => d.distanceMeters), durationSeconds: sum((d) => d.durationSeconds), elevationGainMeters: sum((d) => d.elevationGainMeters),
     isShared: trip.share !== null, ...siteFields(session, { ...trip, firstDay: trip.from }), share: trip.share && { ...trip.share, url: `${origin}/trip/${trip.share.address}`, sharedAt: SHARED_AT },
-    newTownCount: sum((d) => d.towns.length), newSummitCount: sum((d) => d.summits.filter((s) => s.isFirst).length),
+    newTownCount: sum((d) => d.towns.filter((t) => t.isFirst).length), newSummitCount: sum((d) => d.summits.filter((s) => s.isFirst).length),
   };
 }
 

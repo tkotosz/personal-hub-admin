@@ -49,8 +49,8 @@ export type TripDay = {
   durationSeconds: number;
   elevationGainMeters: number;
   weather: { temperatureCelsius: number; lowestCelsius: number; highestCelsius: number; sky: Sky; daylight: boolean; wind: Wind } | null;
-  towns: { name: string; isFirst: boolean }[];
-  summits: { name: string; isPass: boolean; elevationMeters: number | null; latitude: number; longitude: number; isFirst: boolean }[];
+  towns: { name: string }[];
+  summits: { name: string; elevationMeters: number | null; latitude: number; longitude: number }[];
   /** Those on the page. */
   photos: TripPhoto[];
   /** All that were taken on the day. */
@@ -73,8 +73,6 @@ export type Trip = OnSite & {
   days: TripDay[];
   distanceMeters: number;
   elevationGainMeters: number;
-  newTownCount: number;
-  newSummitCount: number;
   /** Null while only the owner sees it. */
   share: TripShare | null;
 };
@@ -92,10 +90,10 @@ const DAY = `number day startsAt endsAt title ownTitle note sport distanceMeters
   activities { id sport name startedAt durationSeconds distanceMeters route heights }
   leftOut { id sport name distanceMeters }
   weather { temperatureCelsius lowestCelsius highestCelsius sky daylight wind { metersPerSecond gustsMetersPerSecond directionDegrees } }
-  towns { name isFirst }
-  summits { name isPass elevationMeters latitude longitude isFirst }
+  towns { name }
+  summits { name elevationMeters latitude longitude }
   photos { ${PHOTO} }`;
-const TRIP = `id name from to timeZone text distanceMeters elevationGainMeters newTownCount newSummitCount share { ${SHARE} } ${SITE} cover { ${PHOTO} } days { ${DAY} }`;
+const TRIP = `id name from to timeZone text distanceMeters elevationGainMeters share { ${SHARE} } ${SITE} cover { ${PHOTO} } days { ${DAY} }`;
 const ERRORS = 'userErrors { path code message }';
 
 /** Null when there is none with this id. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { age, clock, compass, dayAt, dayName, degrees, skySign, temperatures, warning, windWords } from './weather.ts';
+import { age, clock, compass, dayAt, dayName, degrees, skySign, temperatures, warning, windOfDay, windWords } from './weather.ts';
 
 type Day = Parameters<typeof warning>[0];
 const day = (changed: Partial<Day> = {}): Day => ({ sky: 'OVERCAST', precipitationChancePercent: 10, precipitationMillimeters: 0, gustsMetersPerSecond: 5, ...changed });
@@ -17,6 +17,11 @@ describe('the weather in words', () => {
     expect([0, 22, 23, 325, 350, 360].map(compass)).toEqual(['N', 'N', 'NE', 'NW', 'N', 'N']);
     expect(windWords({ metersPerSecond: 3.6, gustsMetersPerSecond: 8.4, directionDegrees: 325 })).toBe('13 km/h NW, gusts 30');
     expect(windWords({ metersPerSecond: 3.6, gustsMetersPerSecond: 5, directionDegrees: 90 })).toBe('13 km/h E');
+  });
+
+  it('tells the gusts of a day that is over only when they were strong', () => {
+    expect(windOfDay({ metersPerSecond: 3.6, gustsMetersPerSecond: 11, directionDegrees: 325 })).toBe('💨 13 km/h NW, gusts 40');
+    expect(windOfDay({ metersPerSecond: 3.6, gustsMetersPerSecond: 10.9, directionDegrees: 325 })).toBe('💨 13 km/h NW');
   });
 
   it('has a moon at night, and rain either way', () => {

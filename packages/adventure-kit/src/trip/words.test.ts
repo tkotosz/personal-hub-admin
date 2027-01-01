@@ -3,21 +3,21 @@ import { encoded } from '../map/polyline.ts';
 import type { PhotoShown, Pictures } from '../ui/pictures.tsx';
 import { daysOnMap, placesOf } from './onMap.ts';
 import type { ActivityShown, DayShown, TripShown } from './types.ts';
-import { aboutDay, firstSummits, firstTowns, profileOf, rangeOf, slidesOf, totalsOf } from './words.ts';
+import { aboutDay, firstFew, profileOf, rangeOf, slidesOf, summitsOf, totalsOf } from './words.ts';
 
 const activity = (more: Partial<ActivityShown> = {}): ActivityShown => ({ sport: 'cycling', name: 'Ride', startedAt: '2026-05-01T06:30:00Z', durationSeconds: 3600, distanceMeters: 20_000, route: [], heights: [], ...more });
 const day = (more: Partial<DayShown> = {}): DayShown => ({
   number: 1, day: '2026-05-01', title: null, note: null, activities: [], sport: null, distanceMeters: 0, durationSeconds: 0, elevationGainMeters: 0, weather: null, towns: [], summits: [], photos: [], ...more,
 });
 const photo = (id: string, more: Partial<PhotoShown> = {}): PhotoShown => ({ id, takenAt: '2026-05-01T08:00:00Z', isVideo: false, caption: null, position: null, width: 1600, height: 1067, ...more });
-const trip = (days: DayShown[], more: Partial<TripShown> = {}): TripShown => ({ name: 'T', from: '2026-05-01', to: '2026-05-02', timeZone: 'Europe/Paris', text: null, cover: null, days, distanceMeters: 0, elevationGainMeters: 0, newTownCount: 0, newSummitCount: 0, ...more });
+const trip = (days: DayShown[], more: Partial<TripShown> = {}): TripShown => ({ name: 'T', from: '2026-05-01', to: '2026-05-02', timeZone: 'Europe/Paris', text: null, cover: null, days, distanceMeters: 0, elevationGainMeters: 0, ...more });
 const PICTURES: Pictures<PhotoShown> = { small: ({ id }) => (id === 'none' ? undefined : `/${id}.webp`), large: () => null };
 
 test('a day says when it was, in the time of the trip, to the end of the activity that ended last', () => {
   const evening = activity({ startedAt: '2026-05-01T18:00:00Z', durationSeconds: 600 });
   const long = activity({ durationSeconds: 13 * 3600 });
-  const weather = { temperatureCelsius: 12, lowestCelsius: 11, highestCelsius: 13, sky: 'CLEAR' as const, daylight: true };
-  expect(aboutDay(day({ activities: [long, evening], weather }), 'Europe/Paris')).toBe('Fri 1 May · 08:30 to 21:30 · ☀️ 12°');
+  const weather = { temperatureCelsius: 12, lowestCelsius: 11, highestCelsius: 13, sky: 'CLEAR' as const, daylight: true, wind: { metersPerSecond: 3.6, gustsMetersPerSecond: 8.4, directionDegrees: 325 } };
+  expect(aboutDay(day({ activities: [long, evening], weather }), 'Europe/Paris')).toBe('Fri 1 May · 08:30 to 21:30 · ☀️ 12° · 💨 13 km/h NW');
   expect(aboutDay(day(), 'Europe/Paris')).toBe('Fri 1 May');
 });
 
@@ -31,18 +31,28 @@ test('without a time zone, or the moments, only days are told', () => {
   expect(about(photo('q'))).toEqual([]);
 });
 
+const summit = (name: string, elevationMeters: number | null, latitude = 45) => ({ name, elevationMeters, latitude, longitude: 5 });
+
 test('the numbers leave out what there is none of', () => {
-  expect(totalsOf(trip([day()], { distanceMeters: 1_000, newTownCount: 1 })).map((f) => `${f.number} ${f.text}`)).toEqual(['1 day', '1.0 km distance', '1 new town']);
+  expect(totalsOf(trip([day({ towns: [{ name: 'Mill' }] })], { distanceMeters: 1_000 })).map((f) => `${f.number} ${f.text}`)).toEqual(['1 day', '1.0 km distance', '1 town']);
 });
 
-test('what was new on a day: summits and passes, and the first towns by name', () => {
-  const summit = { name: 'Kettle Hill', isPass: false, elevationMeters: 1345, latitude: 0, longitude: 0, isFirst: true };
-  expect(firstSummits(day({ summits: [summit, { ...summit, name: 'Fog Pass', isPass: true, elevationMeters: null }, { ...summit, isFirst: false }] }))).toEqual(['First time on Kettle Hill, 1 345 m', 'First time over Fog Pass']);
-  const towns = (n: number) => day({ towns: [{ name: 'Known', isFirst: false }, ...Array.from({ length: n }, (_, i) => ({ name: `T${i}`, isFirst: true }))] });
-  expect(firstTowns(towns(0))).toBeNull();
-  expect(firstTowns(towns(1))).toEqual({ text: 'New town: T0', more: [] });
-  expect(firstTowns(towns(10))?.more).toEqual([]);
-  expect(firstTowns(towns(11))).toEqual({ text: '11 new towns: T0, T1, T2, T3, T4, T5, T6, T7', more: ['T8', 'T9', 'T10'] });
+test('a town or a summit of two days is counted once, two summits of one name are two', () => {
+  const days = [
+    day({ towns: [{ name: 'Mill' }, { name: 'Harbor' }], summits: [summit('Kettle Hill', 1345)] }),
+    day({ towns: [{ name: 'Harbor' }, { name: 'Quince' }], summits: [summit('Kettle Hill', 1345), summit('Kettle Hill', 400, 46)] }),
+  ];
+  expect(totalsOf(trip(days)).map((f) => `${f.number} ${f.text}`)).toEqual(['2 days', '3 towns', '2 summits']);
+});
+
+test('a summit says how high it is, when that is known', () => {
+  expect(summitsOf(day({ summits: [summit('Kettle Hill', 1345), summit('Fog Pass', null)] }))).toEqual(['Kettle Hill 1 345 m', 'Fog Pass']);
+});
+
+test('a long list names the first few, and one or two more instead of counting them', () => {
+  const names = (n: number) => Array.from({ length: n }, (_, i) => `T${i}`);
+  expect(firstFew(names(14))).toEqual({ shown: names(14), more: [] });
+  expect(firstFew(names(15))).toEqual({ shown: names(12), more: ['T12', 'T13', 'T14'] });
 });
 
 test('the heights of a day: its activities side by side, as wide as they were long', () => {

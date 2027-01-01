@@ -8,7 +8,7 @@ import { WithLinks } from '../ui/WithLinks.tsx';
 import { km, sportName } from '../words/format.ts';
 import { inDayColor } from './dayColors.ts';
 import type { ActivityShown, DayShown, TripShown } from './types.ts';
-import { aboutDay, firstSummits, firstTowns, numbersOf, titleOf } from './words.ts';
+import { aboutDay, firstFew, numbersOf, summitsOf, titleOf } from './words.ts';
 
 /** What only the owner has in a day, drawn by the app. */
 export type DaySlots<D extends DayShown = DayShown, A extends ActivityShown = ActivityShown> = {
@@ -21,7 +21,7 @@ export type DaySlots<D extends DayShown = DayShown, A extends ActivityShown = Ac
 
 type Props = { trip: TripShown; day: DayShown; isWide: boolean; isRead: boolean; tools: DaySlots | null; onDay: (day: number) => void; onPhoto: (photo: PhotoShown) => void };
 
-/** A day of the trip: what it was, its note, photos and numbers, what was new, and for the owner what can be changed. */
+/** A day of the trip: what it was, its note, photos and numbers, the towns and summits it came to, and for the owner what can be changed. */
 export function Day({ trip, day, isWide, isRead, tools, onDay, onPhoto }: Props) {
   const numbers = numbersOf(day);
   return (
@@ -45,7 +45,12 @@ export function Day({ trip, day, isWide, isRead, tools, onDay, onPhoto }: Props)
         {day.photos.length > 0 && (isWide ? <Mosaic photos={day.photos} coverId={trip.cover?.id ?? null} onPhoto={onPhoto} /> : <Strip photos={day.photos} onPhoto={onPhoto} />)}
         {numbers.length > 0 && <Facts facts={numbers} className="trip-numbers" />}
         {day.activities.length > 1 && <Activities day={day} tools={tools} />}
-        <Firsts day={day} />
+        {(day.towns.length > 0 || day.summits.length > 0) && (
+          <div className="trip-places">
+            <Places what="Towns" sign={ICONS.pin} names={day.towns.map((t) => t.name)} />
+            <Places what="Summits" sign={ICONS.summit} names={summitsOf(day)} />
+          </div>
+        )}
         {tools?.underDay(day)}
       </div>
     </section>
@@ -67,37 +72,26 @@ function Activities({ day, tools }: { day: DayShown; tools: DaySlots | null }) {
   );
 }
 
-function Firsts({ day }: { day: DayShown }) {
+/** The towns or the summits of a day on one line, in the order they were reached: `Lower Whistle · Upper Whistle`. */
+function Places({ what, sign, names }: { what: 'Towns' | 'Summits'; sign: ReactNode; names: string[] }) {
   const [isAll, setIsAll] = useState(false);
-  const [summits, towns] = [firstSummits(day), firstTowns(day)];
-  if (summits.length === 0 && towns === null) return null;
+  if (names.length === 0) return null;
+  const { shown, more } = firstFew(names);
   return (
-    <div className="trip-firsts">
-      {summits.map((text) => (
-        <div key={text}>
-          <i className="up" aria-hidden="true">▲</i>
-          <span>{text}</span>
-        </div>
-      ))}
-      {towns !== null && (
-        <div>
-          <i aria-hidden="true">★</i>
-          <span>
-            {towns.text}
-            {towns.more.length > 0 &&
-              (isAll ? (
-                `, ${towns.more.join(', ')}`
-              ) : (
-                <>
-                  {' and '}
-                  <button type="button" onClick={() => setIsAll(true)}>
-                    {towns.more.length} more
-                  </button>
-                </>
-              ))}
-          </span>
-        </div>
-      )}
+    <div className={what.toLowerCase()}>
+      {sign}
+      <ul aria-label={what}>
+        {(isAll ? names : shown).map((name, i) => (
+          <li key={i}>{name}</li>
+        ))}
+        {more.length > 0 && !isAll && (
+          <li>
+            <button type="button" onClick={() => setIsAll(true)}>
+              {more.length} more
+            </button>
+          </li>
+        )}
+      </ul>
     </div>
   );
 }

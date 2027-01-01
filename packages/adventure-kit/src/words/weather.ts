@@ -46,6 +46,8 @@ export const temperatures = (average: number, lowest: number, highest: number): 
   highest - lowest < 5 ? degrees(average) : `${degrees(lowest).slice(0, -1)} to ${degrees(highest)}`;
 
 export const kmh = (metersPerSecond: number): number => Math.round(metersPerSecond * 3.6);
+/** In km/h. */
+const STRONG_GUSTS = 40;
 
 const POINTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 
@@ -58,13 +60,19 @@ export function windWords({ metersPerSecond, gustsMetersPerSecond, directionDegr
   return `${wind} km/h ${compass(directionDegrees)}${gusts >= wind + 10 ? `, gusts ${gusts}` : ''}`;
 }
 
+/** On a page of a day: `💨 13 km/h NW`; gusts only when they were strong. */
+export function windOfDay(wind: Wind): string {
+  const gusts = kmh(wind.gustsMetersPerSecond);
+  return `💨 ${kmh(wind.metersPerSecond)} km/h ${compass(wind.directionDegrees)}${gusts >= STRONG_GUSTS ? `, gusts ${gusts}` : ''}`;
+}
+
 /** What a day brings worth a word: likely rain or snow, else strong gusts; null for a quiet one. */
 export function warning(day: DaysWeather): string | null {
   const chance = day.precipitationChancePercent;
   if (chance !== null && chance >= 30 && day.precipitationMillimeters >= 0.1) {
     return `${isSnow(day.sky) ? 'snow' : 'rain'} ${chance}%`;
   }
-  return kmh(day.gustsMetersPerSecond) >= 40 ? `gusts ${kmh(day.gustsMetersPerSecond)} km/h` : null;
+  return kmh(day.gustsMetersPerSecond) >= STRONG_GUSTS ? `gusts ${kmh(day.gustsMetersPerSecond)} km/h` : null;
 }
 
 const isSnow = (sky: Sky): boolean => sky === 'SNOW' || sky === 'HEAVY_SNOW';

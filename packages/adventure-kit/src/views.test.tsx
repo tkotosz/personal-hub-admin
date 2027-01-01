@@ -12,9 +12,9 @@ const photo: PhotoShown = { id: 'p1', isVideo: false, caption: null, position: n
 const route = encoded([[5, 45], [5.1, 45], [5.2, 45]]);
 
 const trip: TripShown = {
-  name: 'The Lantern Way', from: '2026-05-01', to: null, text: 'To Owl Rock.', cover: photo, distanceMeters: 42_000, elevationGainMeters: 900, newTownCount: 1, newSummitCount: 0,
+  name: 'The Lantern Way', from: '2026-05-01', to: null, text: 'To Owl Rock.', cover: photo, distanceMeters: 42_000, elevationGainMeters: 900,
   days: [{
-    number: 1, day: '2026-05-01', title: 'Mill – Harbor', note: null, sport: 'cycling', distanceMeters: 42_000, durationSeconds: 7200, elevationGainMeters: 900, weather: null, towns: [{ name: 'Mill', isFirst: true }], summits: [], photos: [photo],
+    number: 1, day: '2026-05-01', title: 'Mill – Harbor', note: null, sport: 'cycling', distanceMeters: 42_000, durationSeconds: 7200, elevationGainMeters: 900, weather: null, towns: [{ name: 'Mill' }], summits: [], photos: [photo],
     activities: [{ sport: 'cycling', name: 'Morning ride', durationSeconds: 7200, distanceMeters: 42_000, route: [route], heights: [100, 200, 100] }, { sport: 'walking', name: 'To the harbor', durationSeconds: 600, distanceMeters: 800, route: [], heights: [] }],
   }],
 };

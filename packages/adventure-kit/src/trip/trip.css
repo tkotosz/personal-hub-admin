@@ -34,12 +34,16 @@
 .trip-activities li { display: flex; align-items: center; gap: 8px; }
 .trip-activities a:hover { color: var(--accent); }
 .trip-far { color: var(--muted); white-space: nowrap; }
-.trip-firsts { display: grid; gap: 4px; font-size: 14px; }
-.trip-firsts div { display: flex; gap: 8px; }
-.trip-firsts i { flex: none; color: var(--warn); font-style: normal; }
-.trip-firsts i.up { color: var(--ok); }
-.trip-firsts button, .trip-tools button, .trip-tools a { color: var(--muted); text-decoration: underline; text-decoration-color: #4a4e58; text-underline-offset: 3px; }
-.trip-firsts button { color: inherit; }
+/* what was passed, each name whole on its line */
+.trip-places { display: grid; gap: 6px; font-size: 14px; }
+.trip-places > div { display: flex; gap: 8px; }
+.trip-places svg { flex: none; width: 16px; height: 16px; margin-top: 2px; color: var(--muted); }
+.trip-places .summits svg { color: var(--ok); }
+.trip-places ul { min-width: 0; margin: 0; padding: 0; list-style: none; }
+.trip-places li { display: inline-block; }
+.trip-places li:not(:last-child)::after { content: '\a0·\a0'; color: var(--muted); }
+.trip-places button, .trip-tools button, .trip-tools a { color: var(--muted); text-decoration: underline; text-decoration-color: #4a4e58; text-underline-offset: 3px; }
+.trip-places button { color: inherit; }
 .trip-tools { display: flex; flex-wrap: wrap; gap: 0 18px; color: var(--muted); font-size: 13px; }
 .trip-tools > * { padding: 6px 0; }
 
