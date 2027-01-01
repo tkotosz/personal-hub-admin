@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { encoded } from '../map/polyline.ts';
 import type { OutingShown, StageShown, StampShown } from './types.ts';
 import { aheadParts, chaptersOf, climbAhead, columnsOf, doneMetersOf, doneShares, goesOnAt, isWalked, nextStage, paceOf, spotAt, stampsOf, wayOf } from './way.ts';
-import { aboutChapter, datesOf, endOf, factsOf, POINTS_PASSED, rowsOf, shapeOf, slidesOf, STAMPS, titleOf, whereText } from './words.ts';
+import { aboutChapter, datesOf, endOf, factsOf, POINTS_PASSED, shapeOf, slidesOf, STAMPS, titleOf, whereText } from './words.ts';
 
 const HEIGHTS = [100, 110, 120, 130, 140, 150, 140, 130, 120, 110, 100];
 /** 10 km with a point at every kilometer. */
@@ -141,10 +141,6 @@ describe('the pace', () => {
 });
 
 describe('the words', () => {
-  it('sets the small photos in full rows of at most four', () => {
-    expect([0, 1, 2, 4, 5, 6, 7, 9, 10, 13].map(rowsOf)).toEqual([[], [1], [2], [4], [2, 3], [3, 3], [3, 4], [3, 3, 3], [3, 3, 4], [3, 3, 3, 4]]);
-  });
-
   it('list days', () => {
     expect(datesOf(['2025-10-04', '2025-10-18'])).toBe('4 and 18 October 2025');
     expect(datesOf(['2026-03-03', '2026-02-28', '2026-03-03'])).toBe('28 February and 3 March 2026');
