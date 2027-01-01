@@ -1,23 +1,29 @@
+import { Picture, PicturesFrom } from '@tkotosz/adventure-kit/ui';
 import { useEffect, useState } from 'react';
 import { ErrorNote } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
 import { videoLength } from '../videos/api.ts';
 import { listPhotos, type Photo, type PhotoPage } from './api.ts';
+import { useOwnPictures } from './useOwnPictures.ts';
 
-/** Thumbnails side by side; a tap opens the photo in Google Photos. */
-export function PhotoGrid({ photos }: { photos: Photo[] }) {
+/** Thumbnails side by side, the name of the file where there is none or it can't be loaded; a tap opens the photo in Google Photos. */
+export function PhotoGrid({ photos, token }: { photos: Photo[]; token: string }) {
+  const pictures = useOwnPictures(token);
   return (
-    <div className="photos">
-      {photos.map((p) => {
-        const label = `${p.description ?? p.fileName}, ${new Date(p.takenAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}`;
-        return (
-          <a key={p.id} href={p.link} target="_blank" rel="noreferrer" title={label} aria-label={label}>
-            {p.thumbnail === null ? <span className="muted">{p.fileName}</span> : <img src={`data:image/webp;base64,${p.thumbnail}`} alt="" />}
-            {p.kind === 'VIDEO' && <span className="length">▶{p.durationSeconds === null ? '' : ` ${videoLength(p.durationSeconds)}`}</span>}
-          </a>
-        );
-      })}
-    </div>
+    <PicturesFrom pictures={pictures}>
+      <div className="photos">
+        {photos.map((p) => {
+          const label = `${p.description ?? p.fileName}, ${new Date(p.takenAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}`;
+          const name = <span className="muted">{p.fileName}</span>;
+          return (
+            <a key={p.id} href={p.link} target="_blank" rel="noreferrer" title={label} aria-label={label}>
+              {p.thumbnailPath === null ? name : <Picture photo={p} alt="" instead={name} />}
+              {p.kind === 'VIDEO' && <span className="length">▶{p.durationSeconds === null ? '' : ` ${videoLength(p.durationSeconds)}`}</span>}
+            </a>
+          );
+        })}
+      </div>
+    </PicturesFrom>
   );
 }
 
@@ -46,7 +52,7 @@ export function PhotosDuring({ from, to, token, onSessionExpired }: { from: stri
   return (
     <section className="card" aria-label="Photos">
       <h3 style={{ marginTop: 0 }}>{page.totalCount === 1 ? '1 photo' : `${page.totalCount} photos`}</h3>
-      <PhotoGrid photos={page.nodes} />
+      <PhotoGrid photos={page.nodes} token={token} />
       {page.pageInfo.hasNextPage && (
         <button className="btn more" disabled={busy} onClick={() => void loadMore()}>
           Load more

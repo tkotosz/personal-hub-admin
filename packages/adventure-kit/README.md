@@ -32,8 +32,10 @@ const pictures = { small: (photo) => photo.picture.small, large: (photo) => phot
 
 - **Types say what is drawn.** An app's own types may have more and are given as they are. Without `takenAt`, `startedAt` or
   `timeZone` only days are told, no times.
-- **`pictures`** gives addresses. `small` is there at once (undefined: there is none), `large` is asked for when a photo comes near
-  the screen: a text, or a promise for one that has to be loaded first; null: there is none, the small one stays. `whole`, which
+- **`pictures`** gives addresses. `small` (undefined: there is none) and `large` are asked for when a photo comes near the screen. `large` is a text, or a promise for one that has to be loaded first; null: there is none, the small one stays.
+  Where an `<img>` can't load the small ones by itself, such as behind a login, `loadSmall(address)` gives an address it can, asked for when the photo
+  comes near the screen; give the same promise when it is asked again, and a new one after it failed: it is asked when the photo
+  comes onto the screen the next time or the connection is back. `whole`, which
   can be left out, is the photo itself, for the viewer only. `clip`, which can be left out too, is what plays of a video: see below. Keep the object (outside the component, or `useMemo`): another one asks again.
 - **`mainPhotoId`** of a day or an outing, which can be left out: its large photo, first in the row on a phone. Without it the first landscape photo is large, else
   the first. The cover of a trip or a trail changes no day.

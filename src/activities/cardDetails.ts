@@ -1,4 +1,5 @@
 import { graphql } from '../api.ts';
+import type { Photo } from '../photos/api.ts';
 import type { ActivityWeather } from '../weather/ActivityWeather.tsx';
 import type { Overview } from './overview.ts';
 
@@ -14,8 +15,8 @@ export type CardDetails = {
   newTowns: string[];
 };
 
-/** The photos taken during it: the first few thumbnails (WebP in Base64, null when there is none) and how many there are. */
-export type CardPhotos = { count: number; thumbnails: (string | null)[] };
+/** The photos taken during it: where the small pictures of the first few are (null when there is none), and how many there are. */
+export type CardPhotos = { count: number; first: Pick<Photo, 'thumbnailPath'>[] };
 
 type Answer = {
   route: string[] | null;
@@ -63,14 +64,14 @@ function detailsOf({ route, weather, summits, towns }: Answer): CardDetails {
 
 /** The photos taken during a few activities, by the activity's id. */
 export async function loadPhotosOf(token: string, activities: Pick<Overview, 'id' | 'startedAt' | 'durationSeconds'>[]): Promise<Map<string, CardPhotos>> {
-  const data = await graphql<Record<string, { totalCount: number; nodes: { thumbnail: string | null }[] }>>(
+  const data = await graphql<Record<string, { totalCount: number; nodes: CardPhotos['first'] }>>(
     token,
     `query CardPhotos(${activities.map((_, i) => `$during${i}: PhotoFilterInput`).join(', ')}) { ${activities
-      .map((_, i) => `p${i}: photos(first: ${THUMBNAILS}, filter: $during${i}) { totalCount nodes { thumbnail } }`)
+      .map((_, i) => `p${i}: photos(first: ${THUMBNAILS}, filter: $during${i}) { totalCount nodes { thumbnailPath } }`)
       .join(' ')} }`,
     Object.fromEntries(
       activities.map((a, i) => [`during${i}`, { from: a.startedAt, to: new Date(Date.parse(a.startedAt) + a.durationSeconds * 1000).toISOString() }]),
     ),
   );
-  return new Map(activities.map((a, i) => [a.id, { count: data[`p${i}`].totalCount, thumbnails: data[`p${i}`].nodes.map((n) => n.thumbnail) }]));
+  return new Map(activities.map((a, i) => [a.id, { count: data[`p${i}`].totalCount, first: data[`p${i}`].nodes }]));
 }

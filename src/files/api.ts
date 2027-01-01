@@ -245,7 +245,8 @@ export const downloadFile = (token: string, id: string, signal?: AbortSignal, on
 /** The same by the file's path. */
 export const downloadPath = (token: string, path: string): Promise<Blob> => download(token, `/files/${encodePath(path)}`);
 
-async function download(token: string, address: string, signal?: AbortSignal, onProgress?: (share: number) => void): Promise<Blob> {
+/** What is at an address of this host that needs the login. */
+export async function download(token: string, address: string, signal?: AbortSignal, onProgress?: (share: number) => void): Promise<Blob> {
   const response = await fetch(address, { headers: { authorization: `Bearer ${token}` }, signal });
   if (!response.ok) throw await failure(response);
   const size = Number(response.headers.get('content-length'));

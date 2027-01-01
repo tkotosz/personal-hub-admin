@@ -15,6 +15,7 @@
 // - Two cookies for the browser tests: `mock-fail=<operation>,…` answers those operations with an
 //   error (a failing service); `mock-missing=<field>,…` leaves those root fields out of the
 //   composition (a service that is not running).
+// - /thumbnails/<id>.webp answers a photo's small picture, with the login only.
 // - /files/… and /ids/… answer the file route's uploads and downloads with a made-up file; an activity's
 //   (mock/wornways.ts) with a made-up track, and a picture that was uploaded with itself.
 import { readFileSync } from 'node:fs';
@@ -40,7 +41,7 @@ import { kitMutations, kitPicture, kitQueries } from './kits.ts';
 import { orderMutations, orderQueries } from './orders.ts';
 import { planMutations, planQueries, planTypes } from './plans.ts';
 import { spotMutations, spotQueries } from './spots.ts';
-import { thumbnails } from './thumbnails.ts';
+import { thumbnailAt, thumbnailPathOf } from './thumbnails.ts';
 import { endedAt, isOffSite, SITE_HOST, siteMapMutations, siteMapQueries, siteMutations } from './site.ts';
 import { findForSite, photosOfOuting, trailMutations, trailQueries } from './trails.ts';
 import { filesOfPhoto, guestAnswer, makeLarge, photosOfTripDay, tripMutations, tripPicture, tripQueries } from './trips.ts';
@@ -204,7 +205,7 @@ function photos(_: unknown, { first, after, filter }: { first: number; after?: s
     id: `photo-${i}`, link: `https://photos.google.com/photo/example-${i}`, fileName: `IMG_${1000 + i}.jpg`,
     kind: i % 7 === 3 ? 'VIDEO' : 'PHOTO', takenAt: new Date(end - (i + 1) * apart).toISOString(),
     description: i === 0 ? 'The lake at dawn' : null, durationSeconds: i % 7 === 3 ? 75 : null,
-    thumbnail: i === 5 ? null : thumbnails[i % thumbnails.length],
+    thumbnailPath: i === 5 ? null : thumbnailPathOf(`photo-${i}`),
   })).filter((p) => (!filter?.kind || p.kind === filter.kind) && (!filter?.from || p.takenAt >= filter.from)
     && (!filter?.text || `${p.description} ${p.fileName}`.toLowerCase().includes(filter.text.toLowerCase())));
   const offset = Number(after ?? 0);
@@ -219,7 +220,7 @@ const photo = (_: unknown, { id }: { id: string }, { session }: Context, { opera
   const i = Number(number);
   return i === 3 ? null : {
     id, link: `https://photos.google.com/photo/example-${id}`, fileName: `IMG_${2000 + i}.jpg`, kind: i === 2 ? 'VIDEO' : 'PHOTO', takenAt: `${day}T1${i % 10}:20:00.000Z`,
-    description: null, durationSeconds: i === 2 ? 75 : null, thumbnail: thumbnails[i % thumbnails.length],
+    description: null, durationSeconds: i === 2 ? 75 : null, thumbnailPath: thumbnailPathOf(id),
   };
 };
 
@@ -1043,6 +1044,14 @@ export function mockApi(): Plugin {
           // Vite answers with the page guests get
           request.url = '/trip.html';
           return next();
+        }
+        if (url.pathname.startsWith('/thumbnails/')) {
+          // as the proxy, which asks for the login first
+          if (!request.headers.authorization?.startsWith('Bearer ')) return json(response, { error: 'unauthenticated' }, 401);
+          const small = thumbnailAt(url.pathname);
+          if (small === null) return json(response, { error: 'not_found' }, 404);
+          response.writeHead(200, { 'content-type': 'image/webp', 'cache-control': 'private, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' }).end(small);
+          return;
         }
         if (url.pathname === '/ids/trip-clip') return sendClip(request, response);
         const picture = tripPicture(url.pathname) ?? kitPicture(url.pathname);

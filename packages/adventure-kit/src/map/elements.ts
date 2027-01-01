@@ -1,4 +1,5 @@
 import { Marker, type Map as LiveMap } from 'maplibre-gl';
+import { whenNear } from '../ui/near.ts';
 import type { PhotoOnMap } from './types.ts';
 
 /** What lies over a map as elements of the page, so that it can be tapped and read out. */
@@ -25,6 +26,9 @@ export function button(className: string, label: string, children: (Node | strin
   return made;
 }
 
+/** The addresses of the pictures that were loaded: a pin that is drawn again has its own at once. */
+const loaded = new WeakMap<PhotoOnMap, string>();
+
 /** The photos where they were taken, those close together as one with their number; again after each change of the view. */
 export function photoPins(map: LiveMap, photos: PhotoOnMap[], onPhotos: (ids: string[]) => void): Marker[] {
   const groups: { x: number; y: number; photos: PhotoOnMap[] }[] = [];
@@ -35,12 +39,26 @@ export function photoPins(map: LiveMap, photos: PhotoOnMap[], onPhotos: (ids: st
     else near.photos.push(photo);
   }
   return groups.map((group) => {
-    const picture = group.photos.find((p) => p.picture !== undefined)?.picture;
-    const image = element('img', '');
-    image.alt = '';
-    if (picture !== undefined) image.src = picture;
     const { length } = group.photos;
-    const pin = button('trip-pin', length === 1 ? 'Photo' : `${length} photos`, [...(picture === undefined ? [] : [image]), ...(length === 1 ? [] : [element('em', '', [String(length)])])], () => onPhotos(group.photos.map((p) => p.id)));
+    const pin = button('trip-pin', length === 1 ? 'Photo' : `${length} photos`, length === 1 ? [] : [element('em', '', [String(length)])], () => onPhotos(group.photos.map((p) => p.id)));
+    const show = (address: string) => {
+      const image = element('img', '');
+      image.alt = '';
+      image.src = address;
+      pin.prepend(image);
+    };
+    const photo = group.photos.find((p) => p.picture !== undefined);
+    const picture = photo && (loaded.get(photo) ?? photo.picture);
+    if (typeof picture === 'string') show(picture);
+    else if (picture !== undefined) {
+      const load = async () => {
+        const address = await picture();
+        loaded.set(photo!, address);
+        show(address);
+      };
+      // without its picture it is an empty pin
+      whenNear(pin, () => void load().catch(() => undefined));
+    }
     return new Marker({ element: pin, anchor: 'bottom', offset: [0, -7] }).setLngLat(group.photos[0].at).addTo(map);
   });
 }

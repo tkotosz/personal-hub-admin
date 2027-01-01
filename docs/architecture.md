@@ -2,7 +2,7 @@
 
 The admin app is the one client of the platform's private GraphQL API (gateway-admin). It is a
 static React app served by nginx on its own address; it talks only to that address: `/graphql`,
-the file route (`/files/…`, `/ids/…`) and `/config.json`.
+the file route (`/files/…`, `/ids/…`), the small pictures of photos (`/thumbnails/…`) and `/config.json`.
 
 ## Login
 
@@ -337,8 +337,7 @@ from the activities, the photos and what the owner says by hand; the page only s
 - **All towns** has its order and year in the address beside the filters (`townsAddress` in `places.ts`). The years come from the
   first days, so they are only there without a period.
 - **An activity's towns** (`TownsEntered.tsx`) come from the activities service, whose ids are the same, and lead to these pages.
-- **The days of a region or a town** (`PlaceDays.tsx`) come a page at a time, their photos when a day gets near the screen:
-  thumbnails are most of the data.
+- **The days of a region or a town** (`PlaceDays.tsx`) come a page at a time, their photos when a day gets near the screen.
 - **The last answers are kept** while the app is open (`useKept.ts`), so going up a level or coming back from an activity shows
   the page at once.
 
@@ -419,9 +418,15 @@ folder (npm workspaces), the site as a packed file of a release.
   the page gives it on its own (`planned`), as only the owner's does.
 - **The owner's part stays here**: the buttons below a day (`src/trips/dayTools.tsx`) and an outing (`src/trails/outingTools.tsx`), what the hub asks
   (`src/trails/Asked.tsx`), the forms and the picker, with their styles.
-- **Pictures** are addresses to the package. `usePictures` (`src/ui/pictures.ts`) makes them of what the hub gives: Base64 for a small one,
-  a loaded file for a large one. On the owner's pages the viewer shows the photo itself (`whole`, loaded by `src/photos/original.ts`): that file
+- **Pictures** are addresses to the package. `usePictures` (`src/ui/pictures.ts`) makes them of what the hub gives, a loaded file for a large one. On the owner's pages the viewer shows the photo itself (`whole`, loaded by `src/photos/original.ts`): that file
   tells where it was taken, so guests and the site never get it.
+- **Small pictures** are never in an answer of the hub: 600 of them would be 17 MB, each time. `thumbnailPath` says where one is, and it is
+  loaded when it comes near the screen (the package's `whenNear`), with the login, which an `<img>` can't give. So the package asks the app for an
+  address it can draw (`Pictures.loadSmall`). An address never gets another picture and the service lets the browser keep it for a year, so
+  the app and its service worker keep none beyond the open page. Everything that shows small ones takes them from `useOwnPictures`
+  (`src/photos/useOwnPictures.ts`): the trips and trails with their maps, the picker, the photos' page, the cards, Explore. The viewer and the deck load those of
+  the next photos ahead. Where one can't be loaded it is as if there were none. It is asked for again when it comes onto the screen the next time
+  or the connection is back (`whenAgain`), a pin when the map is zoomed. Only guests have theirs in the copy they get, in Base64.
 - **Videos** play in the viewer and in the deck (the package's `Video`) after a tap, never before. What plays is the clip the service photos makes
   of each. The owner's (`src/photos/video.ts`): the clip, else the file itself when this browser plays it (`canPlayType`, then a real try) and it has
   at most 100 MB, else the page waits for the clip while someone looks. One without a clip has it asked for at once in any case, as guests and
@@ -455,8 +460,8 @@ folder (npm workspaces), the site as a packed file of a release.
   open is known by the page (`useFullScreen`), as its map can be made again meanwhile: on a phone a day of a plan is another page with its own. That day takes the place of the step
   in the history, which is then added again. While it is open the layout stays, so a phone that is turned keeps its map as it was moved.
   A page that moves behind the map keeps the browser from scrolling it back (`history.scrollRestoration`), for that one step only.
-- **Pictures.** The small ones (400 pixels) come with the trip. A large one is a file of its own, loaded when it comes near the
-  screen and kept while the page is open. Until the hub has it the small one stays.
+- **Pictures.** The small ones (400 pixels) have addresses of their own ("Small pictures" above). A large one is a file, loaded when it comes near the
+  screen, too, and kept while the page is open. Until the hub has it the small one stays.
 - **The cover and the main photos** are two choices, made below a photo in the viewer. The cover is at the top of the page and changes no day. Each day can
   have a main photo (`mainPhotoId`): the large one on a wide screen, the first one of the row on a phone, where none is large. Without one the first
   landscape photo is large, else the first, and on a phone the order is that of time. An outing of a trail has one, too; the large photo of a chapter is that of the first of its

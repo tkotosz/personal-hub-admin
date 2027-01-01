@@ -102,7 +102,7 @@ function OneDay({ day, token, navigate, onSessionExpired }: { day: Day; token: s
 const seen = new Map<string, Photo>();
 const known = (ids: string[]) => ids.flatMap((id) => seen.get(id) ?? []);
 
-/** A day's photos, asked for when the day comes near the screen: they are most of the data. */
+/** A day's photos, asked for when the day comes near the screen. */
 function DayPhotos({ ids, token, onSessionExpired }: { ids: string[]; token: string; onSessionExpired: () => void }) {
   const { error, run } = useApi(onSessionExpired);
   const [photos, setPhotos] = useState(() => (ids.every((id) => seen.has(id)) ? known(ids) : null));
@@ -130,7 +130,7 @@ function DayPhotos({ ids, token, onSessionExpired }: { ids: string[]; token: str
     return () => observer.disconnect();
   }, [photos, load]);
 
-  if (photos !== null) return <PhotoGrid photos={photos} />;
+  if (photos !== null) return <PhotoGrid photos={photos} token={token} />;
   if (error !== null) return <ErrorNote message={`Photos: ${error}`} onRetry={() => void load()} />;
   return (
     <div ref={box} className="photos" aria-hidden="true">

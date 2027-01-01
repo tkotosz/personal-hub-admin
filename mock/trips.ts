@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { clipOf, isVideo } from './clips.ts';
 import { encoded, type Place } from './polyline.ts';
 import { isOnSite, siteFields, type ForSite } from './site.ts';
-import { thumbnails } from './thumbnails.ts';
+import { thumbnailPathOf, thumbnails } from './thumbnails.ts';
 
 /**
  * Made-up trips in the invented world of Explore. One has a day of every kind: a ride through many towns, a hike to a
@@ -13,7 +13,7 @@ import { thumbnails } from './thumbnails.ts';
  */
 export type Context = { session: string; origin: string };
 type Shown = { withPhotos: boolean; withNotes: boolean };
-type Photo = { id: string; takenAt: string; isVideo: boolean; caption: string | null; position: Place | null; width: number; height: number; thumbnail: string | null; large: { id: string } | null };
+type Photo = { id: string; takenAt: string; isVideo: boolean; caption: string | null; position: Place | null; width: number; height: number; thumbnailPath: string | null; large: { id: string } | null };
 type Activity = { id: string; sport: string; name: string; startedAt: string; durationSeconds: number; distanceMeters: number; elevationGainMeters: number; elevationLossMeters: number | null; route: string[]; heights: number[]; places: Place[] };
 type Town = { name: string; country: string; isFirst: boolean };
 type Summit = { name: string; isPass: boolean; elevationMeters: number | null; latitude: number; longitude: number; isFirst: boolean };
@@ -110,7 +110,7 @@ export function photosOfTripDay(from: string | undefined) {
   if (on === undefined) return null;
   return allPhotos(on, KETTLE.days[on]).map((id, i) => ({
     id, link: `https://photos.google.com/photo/example-${id}`, fileName: `TRIP_${i}.jpg`, kind: isVideo(id) ? 'VIDEO' : 'PHOTO', takenAt: takenAt(on, i),
-    description: null, durationSeconds: isVideo(id) ? 6 : null, thumbnail: i === 7 ? null : thumbnails[i % thumbnails.length],
+    description: null, durationSeconds: isVideo(id) ? 6 : null, thumbnailPath: i === 7 ? null : thumbnailPathOf(id),
   })).reverse();
 }
 
@@ -147,7 +147,7 @@ function photo(trip: Trip, id: string, places: Place[]): Photo {
     id, takenAt: takenAt(id.slice(0, 10), i), isVideo: isVideo(id), caption: trip.captions[id] ?? null,
     // those of a day without a route are at the harbor; one says nothing about where it was
     position: i === 78 ? null : (places[i % places.length] ?? { latitude: MILL[0] + 0.01, longitude: MILL[1] + 0.01 }),
-    width: isUpright ? 1067 : 1600, height: isUpright ? 1600 : 1067, thumbnail: thumbnails[i % thumbnails.length], large: i === 66 ? null : { id: `trip-picture-${i}` },
+    width: isUpright ? 1067 : 1600, height: isUpright ? 1600 : 1067, thumbnailPath: thumbnailPathOf(id), large: i === 66 ? null : { id: `trip-picture-${i}` },
   };
 }
 
@@ -292,7 +292,7 @@ export function guestAnswer(path: string): { page: true } | { json: unknown } | 
   const { withPhotos, withNotes } = trip.share;
   const { days, cover, id: _id, isShared: _isShared, share: _share, site: _site, siteSlug: _slug, durationSeconds: _seconds, ...head } = shown(trip, { session: '', origin: '' });
   const hasClip = (id: string) => isVideo(id) && clipOf('', id).clip !== null;
-  const forGuest = ({ id, thumbnail, large, ...photo }: Photo) => ({ ...photo, id: nameFor(address, id), thumbnail, large: large && { id: nameFor(address, id) }, hasClip: hasClip(id) });
+  const forGuest = ({ id, thumbnailPath: _path, large, ...photo }: Photo) => ({ ...photo, id: nameFor(address, id), thumbnail: thumbnails[Number(id.slice(11)) % thumbnails.length], large: large && { id: nameFor(address, id) }, hasClip: hasClip(id) });
   if (name !== undefined) {
     const asked = days.flatMap((d) => d.photos).find((p) => withPhotos && p.large !== null && nameFor(address, p.id) === name);
     if (isClip !== undefined) return asked !== undefined && hasClip(asked.id) ? 'clip' : 'none';

@@ -1,7 +1,8 @@
-import { useOver } from '@tkotosz/adventure-kit/ui';
+import { Picture, PicturesFrom, useOver } from '@tkotosz/adventure-kit/ui';
 import { clock, count } from '@tkotosz/adventure-kit/words';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { listPhotos, type Photo } from '../photos/api.ts';
+import { useOwnPictures } from '../photos/useOwnPictures.ts';
 import { ErrorNote, Sheet } from '../ui/parts.tsx';
 import { useApi } from '../useApi.ts';
 import type { Passed } from './passed.ts';
@@ -63,6 +64,7 @@ function Photos({ of, token, passed: memory, onSessionExpired, onPick, onKeep, n
   const [said, setSaid] = useState<Said>(() => ({ picked: new Set(of.chosen), passed: new Set() }));
   const { picked, passed } = said;
   const [first] = useState(of.chosen);
+  const pictures = useOwnPictures(token);
   const current = useRef(token);
   current.current = token;
   const load = useCallback(
@@ -178,9 +180,11 @@ function Photos({ of, token, passed: memory, onSessionExpired, onPick, onKeep, n
       <ErrorNote message={error} onRetry={reload} />
       {notRemembered}
       <div className="trip-picks">
-        {photos.map((p) => (
-          <Pick key={p.id} photo={p} isPicked={picked.has(p.id)} timeZone={of.timeZone} onTurn={turn} />
-        ))}
+        <PicturesFrom pictures={pictures}>
+          {photos.map((p) => (
+            <Pick key={p.id} photo={p} isPicked={picked.has(p.id)} timeZone={of.timeZone} onTurn={turn} />
+          ))}
+        </PicturesFrom>
       </div>
       {!isAll && error === null && <p className="muted">Loading the photos…</p>}
       <div className="trip-done">
@@ -205,7 +209,7 @@ export function PassedProblem({ passed: { failed, keep } }: { passed: Passed }) 
 const Pick = memo(function Pick({ photo, isPicked, timeZone, onTurn }: { photo: Photo; isPicked: boolean; timeZone: string; onTurn: (id: string) => void }) {
   return (
     <button type="button" aria-pressed={isPicked} aria-label={`${photo.kind === 'VIDEO' ? 'Video' : 'Photo'} at ${clock(photo.takenAt, timeZone)}`} onClick={() => onTurn(photo.id)}>
-      {photo.thumbnail !== null && <img loading="lazy" decoding="async" alt="" src={`data:image/webp;base64,${photo.thumbnail}`} />}
+      <Picture photo={photo} alt="" />
       {photo.kind === 'VIDEO' && <span className="trip-video" aria-hidden="true">▶</span>}
       <i aria-hidden="true">✓</i>
     </button>

@@ -58,7 +58,7 @@ const wornwaysApp = (): Plugin => {
 };
 
 // `npm run dev`: the app with hot reload against the running local platform (/graphql,
-// /config.json and the file route taken from https://admin.localhost, so login and data work as
+// /config.json, the file route and the small pictures taken from https://admin.localhost, so login and data work as
 // in the real build).
 // `npm run mock`: the same app against the mock API (mock/mock-api.ts): no platform needed; the
 // browser tests use it.
@@ -69,7 +69,7 @@ export default defineConfig(({ mode }) => ({
       ? { host: true, port: 5180, strictPort: true }
       : {
           proxy: Object.fromEntries(
-            ['/graphql', '/config.json', '/files', '/ids'].map((path) => [path, { target: 'https://admin.localhost', changeOrigin: true, secure: false }]),
+            ['/graphql', '/config.json', '/files', '/ids', '/thumbnails'].map((path) => [path, { target: 'https://admin.localhost', changeOrigin: true, secure: false }]),
           ),
         },
   // Loaded only when a map or the video editor is shown: found then, Vite's server would reload the page in the middle of its use.

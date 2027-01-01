@@ -45,8 +45,8 @@ export type Pin = {
  */
 export type AdventureOnMap = { id: string; name: string; note: string | null; color: string; done: Coordinate[][]; ahead: Coordinate[][]; href?: string };
 
-/** A photo where it was taken; without a picture it is an empty pin. */
-export type PhotoOnMap = { id: string; picture: string | undefined; at: Coordinate };
+/** A photo where it was taken; without a picture it is an empty pin. One that has to be loaded is asked for when the pin comes near the screen. */
+export type PhotoOnMap = { id: string; picture: string | (() => Promise<string>) | undefined; at: Coordinate };
 
 /**
  * Everything on the map at one time; what is left out is not shown. A layer is drawn again only when it is another object, so
