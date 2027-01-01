@@ -121,20 +121,22 @@ for (const [name, viewport] of SCREENS) {
     await page.getByRole('heading', { name: 'Tent', exact: true }).waitFor();
     await page.getByText('Visitors of your site see only the photo you choose').waitFor();
     await page.waitForFunction(() => [...document.querySelectorAll('.site-photo img')].filter((img) => img.naturalWidth > 0).length === 2);
-    assert.equal(await page.getByText('On my site', { exact: true }).count(), 0, 'none is chosen by itself');
+    assert.equal(await page.getByText('Chosen for my site', { exact: true }).count(), 0, 'none is chosen by itself');
     assert.equal(await entry(page, 'The zip wants').getByRole('button', { name: /on my site/ }).count(), 0, 'a note is no photo');
     await button(page, 'Show this one on my site: tent-pitched.svg').click();
-    await entry(page, 'tent-pitched.svg').getByText('On my site', { exact: true }).waitFor();
+    await entry(page, 'tent-pitched.svg').getByText('Chosen for my site', { exact: true }).waitFor();
     await button(page, 'Show this one on my site: tent-packed.svg').click();
-    await entry(page, 'tent-packed.svg').getByText('On my site', { exact: true }).waitFor();
-    assert.equal(await page.getByText('On my site', { exact: true }).count(), 1);
+    await entry(page, 'tent-packed.svg').getByText('Chosen for my site', { exact: true }).waitFor();
+    assert.equal(await page.getByText('Chosen for my site', { exact: true }).count(), 1);
+    // the only kit it is in is not on the site yet
+    assert.equal(await page.getByText(/visitors see now|On my site/).count(), 0, 'a choice alone puts nothing on the site');
     assert.ok(await fits(page), 'nothing is wider than the screen');
     await page.reload();
     await button(page, 'Don’t show it: tent-packed.svg').click();
-    await page.getByText('Visitors see no photo of it now.').waitFor();
-    assert.equal(await page.getByText('On my site', { exact: true }).count(), 0);
+    await page.getByText('Visitors will see no photo of it.').waitFor();
+    assert.equal(await page.getByText('Chosen for my site', { exact: true }).count(), 0);
     await button(page, 'Show this one on my site: tent-pitched.svg').click();
-    await page.getByText('This is the photo visitors see now.').waitFor();
+    await page.getByText('Visitors will see this photo where a kit on your site shows the thing.').waitFor();
     assert.deepEqual(sent.map(({ name, variables }) => [name, variables.itemId, variables.entryId]), ['entry-tent-pitched', 'entry-tent-packed', null, 'entry-tent-pitched'].map((id) => ['ChooseSitePhoto', 'tent', id]));
 
     await page.goto(`${APP}/inventory/kits/camp`);
@@ -324,17 +326,107 @@ test('a photo whose answer was lost when it was taken off is off, and not taken 
   assert.equal(await page.getByText('The photo is off the kit.').count(), 0);
 });
 
+test('a kit whose answer is lost is shown as it is on the site', async (t) => {
+  const page = await openApp(t, { path: '/inventory/kits/camp' });
+  const enabled = (name) => button(dialog(page), name).and(page.locator(':enabled'));
+  const alert = (text) => dialog(page).getByRole('alert').getByText(text).waitFor();
+  await button(page, 'Show on my site').click();
+  await loseFirst(page, 'ShowKitOnSite');
+  await enabled('Show on my site').click();
+  await alert(/^There was no clear answer: .* It is on your site\.$/);
+  await page.getByRole('dialog', { name: 'On my site', exact: true }).getByRole('link', { name: 'https://example.org/gear/camping-by-bike' }).waitFor();
+  await loseFirst(page, 'TakeKitOffSite');
+  await enabled('Take it off').click();
+  await alert(/^There was no clear answer: .* It is not on your site any more\.$/);
+  await enabled('Show on my site').waitFor();
+  assert.equal(await dialog(page).getByText('Everyone can see it on your site').count(), 0);
+
+  // nor can the kit be loaded again
+  await loseFirst(page, 'ShowKitOnSite');
+  await fail(page, 'InventoryKit');
+  await enabled('Show on my site').click();
+  await alert('It is not known whether it is on your site');
+  assert.ok(await fits(page), 'nothing is wider than the screen');
+  await page.goBack();
+  await dialog(page).waitFor({ state: 'detached' });
+  await page.getByText('It is not known whether it is on your site').waitFor();
+  await fail(page);
+  await button(page, 'Retry').click();
+  await button(page, 'On my site').waitFor();
+  assert.equal(await page.getByText('It is not known').count(), 0);
+
+  // and what the service did not do is still as it was
+  await fail(page, 'TakeKitOffSite');
+  await button(page, 'On my site').click();
+  await enabled('Take it off').click();
+  await alert(/It is still on your site\.$/);
+  await enabled('Take it off').waitFor();
+});
+
 test('a choice whose answer was lost is shown as it is, and the chosen photo goes with its entry', async (t) => {
   const page = await openApp(t, { path: '/inventory?item=stove' });
   const lost = await loseFirst(page, 'ChooseSitePhoto');
   await button(page, 'Show this one on my site: stove.svg').click();
   await page.getByRole('alert').waitFor();
   assert.equal(lost.times, 1);
-  await entry(page, 'stove.svg').getByText('On my site', { exact: true }).waitFor();
+  await entry(page, 'stove.svg').getByText('Chosen for my site', { exact: true }).waitFor();
   await entry(page, 'stove.svg').getByRole('button', { name: 'Remove' }).click();
   await page.getByText('Nothing yet.').waitFor();
   const { item } = await ask(page, 'query ($id: ID!) { item(id: $id) { sitePhoto { id } } }', { id: 'stove' });
   assert.equal(item.sitePhoto, null);
+});
+
+test('nothing said of the photo chosen before is left when the next choice has no answer', async (t) => {
+  const page = await openApp(t, { path: '/inventory?item=tent' });
+  const pill = (name) => entry(page, name).getByText('Chosen for my site', { exact: true });
+  await button(page, 'Show this one on my site: tent-pitched.svg').click();
+  await pill('tent-pitched.svg').waitFor();
+  await button(page, 'Don’t show it: tent-pitched.svg').click();
+  await page.getByRole('status').getByText('Visitors will see no photo of it.').waitFor();
+  await loseFirst(page, 'ChooseSitePhoto');
+  await button(page, 'Show this one on my site: tent-packed.svg').click();
+  await page.getByRole('alert').getByText(/^There was no clear answer: /).waitFor();
+  await pill('tent-packed.svg').waitFor();
+  assert.equal(await page.getByRole('status').count(), 0);
+
+  await button(page, 'Show this one on my site: tent-pitched.svg').click();
+  await page.getByRole('status').getByText('Visitors will see this photo').waitFor();
+  await loseFirst(page, 'ChooseSitePhoto');
+  await button(page, 'Don’t show it: tent-pitched.svg').click();
+  await page.getByRole('alert').waitFor();
+  await pill('tent-pitched.svg').waitFor({ state: 'detached' });
+  assert.equal(await page.getByRole('status').count(), 0);
+});
+
+test('which photo is chosen is not known when neither the choice nor the thing has an answer', async (t) => {
+  const page = await openApp(t, { path: '/inventory?item=tent', viewport: PHONE });
+  const pills = page.getByText('Chosen for my site', { exact: true });
+  const unknown = page.getByRole('alert').filter({ hasText: 'It is not known which photo is chosen for your site' });
+  await button(page, 'Show this one on my site: tent-pitched.svg').click();
+  await entry(page, 'tent-pitched.svg').locator(pills).waitFor();
+  await loseFirst(page, 'ChooseSitePhoto');
+  await fail(page, 'InventoryItem');
+  await button(page, 'Show this one on my site: tent-packed.svg').click();
+  await unknown.waitFor();
+  assert.equal(await pills.count(), 0, 'the choice before is not shown as true');
+  assert.ok(await fits(page), 'nothing is wider than the screen');
+  await button(unknown, 'Retry').click();
+  await page.getByText('InventoryItem: made-up failure').waitFor();
+  await unknown.waitFor();
+  assert.equal(await pills.count(), 0);
+  await fail(page);
+  await button(unknown, 'Retry').click();
+  await entry(page, 'tent-packed.svg').locator(pills).waitFor();
+  assert.equal(await page.getByRole('alert').count(), 0);
+
+  // a new choice tells it, too
+  await loseFirst(page, 'ChooseSitePhoto');
+  await fail(page, 'InventoryItem');
+  await button(page, 'Don’t show it: tent-packed.svg').click();
+  await unknown.waitFor();
+  await button(page, 'Show this one on my site: tent-pitched.svg').click();
+  await entry(page, 'tent-pitched.svg').locator(pills).waitFor();
+  assert.equal(await page.getByRole('alert').count(), 0);
 });
 
 test('a photo is changed in the kit as it is now: outlines traced meanwhile stay, and one that is gone is said to be', async (t) => {

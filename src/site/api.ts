@@ -55,7 +55,7 @@ export type KitOnSite = { site: KitSite | null; siteSlug: string };
 
 export const KIT_SITE = 'site { url slug isShown } siteSlug';
 
-type KitAnswer = { kit: KitOnSite | null; userErrors: UserError[] };
+export type KitAnswer = { kit: KitOnSite | null; userErrors: UserError[] };
 
 /** Puts a kit on the site, or gives it another address there. */
 export async function showKitOnSite(token: string, kitId: string, slug: string): Promise<KitAnswer> {

@@ -77,13 +77,17 @@ export function notesText(what: What, withNotes: boolean): string {
  * For a call that may have been done although no usable answer came. `found`: its place on the site when the page was loaded again after
  * it, undefined when it could not be.
  */
-export function withoutAnswer(message: string, wanted: 'show' | 'takeOff', found: SitePage | null | undefined): string {
+export function withoutAnswer(message: string, wanted: 'show' | 'takeOff', found: object | null | undefined): string {
   const first = `There was no clear answer: ${message.replace(/\.$/, '')}.`;
   if (found === undefined) return first;
   if (wanted === 'takeOff') return `${first} ${found === null ? 'It is not on your site any more.' : 'It is still on your site.'}`;
   // a slow hub may be at it even now
   return `${first} ${found === null ? 'It is not on your site now, but may still come there: look again in a minute.' : 'It is on your site.'}`;
 }
+
+/** Said of a choice of the photo of a thing. It is for every kit, so it says nothing of whether a visitor sees the thing at all. */
+export const photoChosen = (isChosen: boolean): string => (isChosen ? 'Visitors will see this photo where a kit on your site shows the thing.' : 'Visitors will see no photo of it.');
+export const PHOTO_UNKNOWN = 'It is not known which photo is chosen for your site, as this thing could not be loaded again.';
 
 /** What visitors will see of a kit, and what they never do. */
 export const KIT_SHOWN = [

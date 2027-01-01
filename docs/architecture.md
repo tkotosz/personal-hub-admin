@@ -475,11 +475,14 @@ visitors get, and this app never reads those.
 - **An address** comes from the service once the page is there. Before that the service only knows its end: the rest is the setting `SITE_HOST`, which
   reaches the app in `/config.json`.
 - **A kit** (`KitSiteForm.tsx`, on its page) is shown below `/gear/`. The form says what visitors will see and what they never do; the service
-  inventory leaves that out and makes its copy anew with every change, so nothing is loaded again. While there is nothing in it that
-  visitors may see (`isShown`), its page says so and why. "Only for me" is said of a line, so a thing can be private in one kit and seen in
-  another: the form and, once the kit is there, its page warn of those (`privateElsewhere`).
+  inventory leaves that out and makes its copy anew with every change, so the kit is loaded again only when putting it there or taking it off had no
+  answer, as for a trip (`useKitSite`). While there is nothing in it that visitors may see (`isShown`), its page says so and why. "Only for me" is
+  said of a line, so a thing can be private in one kit and seen in another: the form and, once the kit is there, its page warn of those
+  (`privateElsewhere`).
 - **The photo of a thing** is chosen on its page (`ItemPhoto.tsx`), for every kit at once; none is by itself. The form of a kit lists the things
-  visitors see without one, each leading to its page. A choice without an answer may have been kept all the same, so the thing is loaded again after it.
+  visitors see without one, each leading to its page. A choice without an answer may have been kept all the same, so the thing is loaded again after
+  it; when it can't be, its page shows none as chosen and says that it is not known. A thing may be in no kit on the site, so its page says what is
+  chosen, never that it is on the site.
 - **The map** (`SiteMap.tsx`, at the end of Everything on `/map`) is one switch, though the routes are of the service activities and the places of
   explore. Each half is asked and switched on its own (`map.ts`). When only one could be switched the page says which, asks that one
   again, as it may have been done without an answer, and offers to do the rest or to take all of it off. A half that could not be asked counts as

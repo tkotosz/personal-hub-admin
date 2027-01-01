@@ -29,11 +29,11 @@ export function SmallPhoto({ fileId, pictures }: { fileId: string; pictures: Ret
   );
 }
 
-/** Whether a photo of an item is the one visitors of the owner's site see, and the choice. */
+/** Whether a photo of an item is the one chosen for the owner's site, and the choice. It may be in no kit there, so it is not said to be on the site. */
 export function PhotoChoice({ name, isChosen, busy, onChoose }: { name: string; isChosen: boolean; busy: boolean; onChoose: (isChosen: boolean) => void }) {
   return (
     <div className="site-choice">
-      {isChosen && <Pill tone="ok">On my site</Pill>}
+      {isChosen && <Pill tone="ok">Chosen for my site</Pill>}
       <button type="button" className="btn small" aria-label={isChosen ? `Don’t show it: ${name}` : `Show this one on my site: ${name}`} disabled={busy} onClick={() => onChoose(!isChosen)}>
         {isChosen ? 'Don’t show it' : 'Show this one on my site'}
       </button>

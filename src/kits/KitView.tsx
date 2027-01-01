@@ -1,11 +1,10 @@
 import { useOver, WithLinks } from '@tkotosz/adventure-kit/ui';
 import { useEffect, useState, type ReactNode } from 'react';
-import type { UserError } from '../api.ts';
 import { useKept } from '../explore/useKept.ts';
 import type { PageProps } from '../shell/Shell.tsx';
-import { showKitOnSite, takeKitOffSite, type KitOnSite } from '../site/api.ts';
 import { KitSiteForm, PrivateElsewhere } from '../site/KitSiteForm.tsx';
 import { SiteButton } from '../site/SiteForm.tsx';
+import { useKitSite } from '../site/useSite.ts';
 import { whyNotShown } from '../site/words.ts';
 import { Link } from '../ui/Link.tsx';
 import { Back, Chips, ErrorNote, Facts, PageHead, Pill, Sheet } from '../ui/parts.tsx';
@@ -24,7 +23,9 @@ type Over = { sheet: 'add' | 'site' } | { sheet: 'line'; kit: Kit; place: Place 
 /** A kit (`/inventory/kits/<id>`): what it weighs, its photos, its things by kind or by bag (`?by=bag`), for one of its variants (`?for=`). `?edit` changes its frame. */
 export function KitView({ token, id, search, navigate, onSessionExpired }: PageProps & { id: string }) {
   const { value: kit, error, reload, keep } = useKept<WholeKit | null>(`kit:${id}`, () => getKit(token, id), onSessionExpired);
-  const { busy, error: problem, setError, run, succeeded } = useApi(onSessionExpired);
+  const own = useApi(onSessionExpired);
+  const { busy, error: problem, setError, run, succeeded } = own;
+  const site = useKitSite({ token, id, api: own, keep, reload, error });
   const [chosen, setChosen] = useState<{ by: By; variant: string | null }>({ by: search.get('by') === 'bag' ? 'bag' : 'kind', variant: search.get('for') });
   const [over, open, close, isOpen] = useOver<Over>();
   const [isDeleting, setIsDeleting] = useState(false);
@@ -43,14 +44,6 @@ export function KitView({ token, id, search, navigate, onSessionExpired }: PageP
     const saved = result.kit;
     keep(() => saved);
     return 'saved';
-  };
-  /** Puts what the service says of the kit's place on the owner's site into the page; whether it worked. */
-  const putOnSite = async (call: () => Promise<{ kit: KitOnSite | null; userErrors: UserError[] }>): Promise<boolean> => {
-    const result = await run(call);
-    if (!succeeded(result) || result?.kit == null) return false;
-    const { site, siteSlug } = result.kit;
-    keep((now) => now && { ...now, site, siteSlug });
-    return true;
   };
   /** Saves what a line's form does to the kit it was opened from, or else to the kit as it is now, when that still has the line as it was. */
   const changeLine = async (form: Extract<Over, { sheet: 'line' }>, change: (now: Kit, place: Place) => KitInput): Promise<void> => {
@@ -115,7 +108,8 @@ export function KitView({ token, id, search, navigate, onSessionExpired }: PageP
           Add a thing
         </button>
       </PageHead>
-      {over === null && <ErrorNote message={problem ?? error} />}
+      {over === null && <ErrorNote message={problem ?? (site.problem === null ? error : null)} />}
+      {over?.sheet !== 'site' && <ErrorNote message={site.problem} onRetry={site.retry} />}
       {kit.text !== null && (
         <p className="prose">
           <WithLinks text={kit.text} />
@@ -194,8 +188,9 @@ export function KitView({ token, id, search, navigate, onSessionExpired }: PageP
       )}
       {over?.sheet === 'site' && (
         <Sheet title={kit.site === null ? 'Show on my site' : 'On my site'} onClose={close}>
-          <KitSiteForm kit={kit} busy={busy} onShow={(slug) => putOnSite(() => showKitOnSite(token, id, slug))} onTakeOff={() => void putOnSite(() => takeKitOffSite(token, id))} navigate={navigate} />
+          <KitSiteForm kit={kit} busy={busy} onShow={site.show} onTakeOff={() => void site.takeOff()} navigate={navigate} />
           <ErrorNote message={problem} />
+          <ErrorNote message={site.problem} onRetry={site.retry} />
         </Sheet>
       )}
       {over?.sheet === 'line' && (
