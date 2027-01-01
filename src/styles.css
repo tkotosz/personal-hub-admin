@@ -434,7 +434,16 @@ details summary { cursor: pointer; color: var(--muted); font-size: 13px; margin:
 /* Summits: ten years or countries do not fit beside the map, and a mouse has no finger to push them along */
 @media (min-width: 900px) { .summits .chips { flex-wrap: wrap; } }
 
-/* Places to visit */
+/* Ideas: the map over the list, beside it from 900 px */
+.ideas-map { height: 260px; margin: 0 0 12px; border-radius: 14px; overflow: hidden; isolation: isolate; background: #05070b; }
+p.ideas-map { display: grid; place-items: center; height: 80px; }
+.ideas section:first-of-type h3 { margin-top: 6px; }
+@media (min-width: 900px) {
+  .ideas { display: grid; grid-template-columns: 408px minmax(0, 1fr); gap: 18px; align-items: start; }
+  .ideas-map { position: sticky; top: 64px; grid-column: 2; height: max(360px, calc(100dvh - 300px)); }
+  .ideas > [role='region'] { grid-column: 1; grid-row: 1; min-width: 0; }
+}
+.spot-star { color: var(--muted); } .spot-star.on { color: var(--warn); }
 .spots-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
 .spots-filters .chips { grid-column: 1 / -1; margin: 0; }
 .spot-sign { display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--kind); background: var(--kind); color: #0e0f11; vertical-align: middle; }

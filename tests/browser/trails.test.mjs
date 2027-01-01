@@ -1,7 +1,7 @@
 // Trails: a trail on a phone and on a wide screen, the way around it by its heights, what the hub asks about, and what the owner writes and chooses.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { APP, noScreenError, openApp, PHONE, recordMutations, WIDE } from './app.mjs';
+import { APP, noScreenError, ON_THE_COAST, openApp, PHONE, recordMutations, WIDE } from './app.mjs';
 
 const strip = (page) => page.getByRole('group', { name: 'Stages' });
 const stageMark = (page, number) => strip(page).getByRole('button', { name: new RegExp(`^Stage ${number}, `) });
@@ -15,8 +15,8 @@ const done = (page) => page.locator('.trail-done').textContent();
 const waitForMap = (page) => map(page).locator('canvas.maplibregl-canvas').waitFor();
 
 test('the list has trails beside the trips, and a new one is made from a GPX file', async (t) => {
-  const page = await openApp(t, { path: '/adventures' });
-  assert.deepEqual(await page.locator('.trip-card b').allTextContents(), ['The Goose Round', 'New Year in the Fog', 'To Tin Bridge and back', 'Marmalade Hills', 'Down the Quince River', 'The Lantern Coast', 'Three Geese Weekend', 'The Copper Kettle Way', 'The Lantern Way', 'A weekend with the Lighthouse Keepers of the Bay of a Thousand Lanterns', 'The Duck Round']);
+  const page = await openApp(t, { path: '/adventures', now: ON_THE_COAST });
+  assert.deepEqual(await page.locator('.trip-card b').allTextContents(), ['The Goose Round', 'The Lantern Coast', 'The Copper Kettle Way', 'The Lantern Way', 'A weekend with the Lighthouse Keepers of the Bay of a Thousand Lanterns', 'The Duck Round']);
   await page.getByText('52% of 125 km · 3 of 6 stages').waitFor();
   await page.getByText('0% of 134 km · 0 of 3 stages').waitFor();
   const sent = recordMutations(page);
@@ -40,7 +40,7 @@ test('the list has trails beside the trips, and a new one is made from a GPX fil
   await page.getByRole('button', { name: /^Next, stage 3/ }).waitFor();
   assert.equal(await page.locator('.trail-chapter, .trail-pace, .trail-facts, .trail-so-far').count(), 0);
   await page.getByRole('link', { name: 'Adventures' }).click();
-  await page.locator('.trip-card').nth(11).waitFor();
+  await page.locator('.trip-card').nth(6).waitFor();
 });
 
 test('an unknown trail says so', async (t) => {
@@ -252,7 +252,8 @@ test('a trail gets another name, text and length, a file without a way is refuse
   await form.getByRole('button', { name: 'Remove…' }).click();
   await form.getByRole('button', { name: 'Remove', exact: true }).click();
   await page.waitForURL(/\/adventures$/);
-  await page.waitForFunction(() => document.querySelectorAll('.trip-card').length === 10);
+  await page.getByRole('link', { name: /^The Duck Round/ }).waitFor();
+  await page.waitForFunction(() => ![...document.querySelectorAll('.trip-card b')].some((name) => /^(The )?Lantern( Way|s)$/.test(name.textContent)));
 });
 
 test('another line, and a finished trail by bike', async (t) => {

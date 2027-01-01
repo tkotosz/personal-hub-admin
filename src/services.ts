@@ -71,6 +71,7 @@ export const SERVICES: Service[] = [
 export type AppPage = Pick<Service, 'name' | 'sign' | 'path' | 'field'> & { service: ServiceId };
 
 const MORE_PAGES: AppPage[] = [
+  { service: 'trips', name: 'Ideas', sign: '★\uFE0E', path: '/adventures/ideas', field: 'spots' },
   { service: 'food', name: 'Tálválogató', sign: '☑\uFE0E', path: '/lunch', field: 'foodTeletalWeeks' },
   { service: 'wornways', name: 'Wornways', sign: '∿', path: '/wornways', field: 'activities' },
   { service: 'inventory', name: 'Orders', sign: parcel, path: '/orders', field: 'pendingOrders' },

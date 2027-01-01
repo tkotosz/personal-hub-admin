@@ -23,6 +23,8 @@ export type Spot = {
   countryName: string | null;
   note: string | null;
   been: boolean;
+  /** One the owner really dreams of: it stands under Someday. */
+  isStarred: boolean;
   references: SpotReference[];
   /** The spot is at its start. */
   route: SpotRoute | null;
@@ -30,7 +32,7 @@ export type Spot = {
 };
 
 /** What is left out stays as it is. */
-export type SpotChanges = { name?: string; kind?: SpotKind; note?: string; been?: boolean; removeReferences?: string[] };
+export type SpotChanges = { name?: string; kind?: SpotKind; note?: string; been?: boolean; isStarred?: boolean; removeReferences?: string[] };
 
 /** A spot near another one: how far, and how far along the route of the one asked about and of this one; null without a route. */
 export type Near = { id: string; meters: number; alongMeters: number | null; alongSpotMeters: number | null };
@@ -40,7 +42,7 @@ const ERRORS = 'userErrors { path code message }';
 
 /** Every spot, the one saved last first: the page filters them itself. */
 export async function loadSpots(token: string): Promise<Spot[]> {
-  const query = 'query Spots { spots { id name kind latitude longitude countryCode countryName note been savedAt references { id url title site addedAt } route { isExact meters lines } } }';
+  const query = 'query Spots { spots { id name kind latitude longitude countryCode countryName note been isStarred savedAt references { id url title site addedAt } route { isExact meters lines } } }';
   return (await graphql<{ spots: Spot[] }>(token, query)).spots;
 }
 

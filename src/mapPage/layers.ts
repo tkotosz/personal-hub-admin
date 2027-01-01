@@ -1,17 +1,17 @@
 import type { ViewId } from './addresses.ts';
 
 /** What can be on the map beside what a view is about: the Layers menu switches it. */
-export type LayerId = Exclude<ViewId, 'all'>;
+export type LayerId = Exclude<ViewId, 'all'> | 'ideas';
 
 export const LAYERS: { id: LayerId; label: string; field: string }[] = [
   { id: 'places', label: 'Places you were', field: 'exploreCountries' },
   { id: 'routes', label: 'Routes', field: 'activityOverview' },
   { id: 'summits', label: 'Summits', field: 'exploreSummits' },
-  { id: 'visit', label: 'Places to visit', field: 'spots' },
+  { id: 'ideas', label: 'Ideas', field: 'spots' },
 ];
 
 /** What a view shows beside its own things until the owner chooses. */
-const AT_FIRST: Record<ViewId, LayerId[]> = { all: ['places', 'routes', 'summits', 'visit'], places: [], routes: [], summits: ['routes'], visit: ['places'] };
+const AT_FIRST: Record<ViewId, LayerId[]> = { all: ['places', 'routes', 'summits', 'ideas'], places: [], routes: [], summits: ['routes'] };
 
 /** What the owner chose, by `<view>.<layer>`. */
 export type Choices = Record<string, boolean>;

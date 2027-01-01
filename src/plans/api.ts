@@ -19,6 +19,8 @@ export type PlanLogEntry = { day: string; text: string };
 /** A file that belongs to the plan: the line of the whole trip, a ticket, the old itinerary. */
 export type PlanFile = { name: string; note: string | null; file: { id: string } };
 export type PlanTrail = { id: string; name: string };
+/** Other days it could be on, such as two weeks later if the weather is bad. */
+export type PlanPeriod = { from: string; to: string; note: string | null };
 export type PlanIdea = Pick<Spot, 'id' | 'name' | 'kind'>;
 
 /** What was planned for the trip as a whole. */
@@ -32,6 +34,7 @@ export type TripPlanHead = {
   people: string | null;
   /** False while the dates are only a possibility. */
   areDatesSettled: boolean;
+  otherDates: PlanPeriod[];
   /** Numbers of the days that need a day off work. */
   daysOff: number[];
   areDaysOffApproved: boolean;
@@ -241,7 +244,7 @@ export type PlanDayInput = Omit<PlanDay, 'number' | 'day' | 'version' | 'route' 
 export type PlanAnswer<T> = { plan: T | null; userErrors: UserError[] };
 
 const TODO = 'id what note due dueText isHard phone isDone';
-const HEAD = `summary color sleep people areDatesSettled daysOff areDaysOffApproved daysOffNote workDays pack leftBehind isOnSite
+const HEAD = `summary color sleep people areDatesSettled daysOff areDaysOffApproved daysOffNote workDays pack leftBehind isOnSite otherDates { from to note }
   todos { ${TODO} } open { what note } tickets { what note state }
   weather { place heightMeters dayAndNight coldestNight dryDays } log { day text } files { name note file { id } } ideas { id name kind } trail { id name }`;
 const YEAR_TRIP = `id name from to state rideDayCount distanceMeters climbMeters outline plan { ${HEAD} }`;

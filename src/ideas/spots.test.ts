@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { Spot, SpotReference } from './api.ts';
-import { aboutSpot, addressOf, cardsIn, changesOf, countryChoices, filtersOf, googleMapsLink, kindChoices, linksText, matching, matchingAround, referenceLabel, siteName } from './spots.ts';
+import { aboutSpot, addressOf, cardsIn, changesOf, countryChoices, filtersOf, googleMapsLink, groupsOf, kindChoices, linksText, matching, matchingAround, referenceLabel, siteName } from './spots.ts';
 
 const reference = (more: Partial<SpotReference> = {}): SpotReference => ({ id: 'r1', url: 'https://www.youtube.com/watch?v=made-up', title: 'A walk', site: 'youtube', addedAt: '2026-12-01T10:00:00Z', ...more });
 const spot = (id: string, more: Partial<Spot> = {}): Spot => ({
-  id, name: id, kind: 'WATERFALL', latitude: 45.5, longitude: -5.25, countryCode: 'FR', countryName: 'France', note: null, been: false, references: [], route: null, savedAt: '2026-12-01T10:00:00Z', ...more,
+  id, name: id, kind: 'WATERFALL', latitude: 45.5, longitude: -5.25, countryCode: 'FR', countryName: 'France', note: null, been: false, isStarred: false, references: [], route: null, savedAt: '2026-12-01T10:00:00Z', ...more,
 });
 const SPOTS = [
   spot('falls'),
@@ -20,9 +20,9 @@ const filters = (query: string) => filtersOf(new URLSearchParams(query));
 describe('the filters', () => {
   it('are read from the address and written to it', () => {
     expect(filters('')).toEqual(LEFT);
-    for (const query of ['show=been', 'show=all&country=FR&kind=waterfall', 'country=none', 'kind=route&near=falls&within=100', 'near=falls']) expect(addressOf(filters(query))).toBe(`/map/visit?${query}`);
-    expect(addressOf(LEFT)).toBe('/map/visit');
-    expect(addressOf({ ...LEFT, country: 'FR' }, 'falls')).toBe('/map/visit?country=FR&place=falls');
+    for (const query of ['show=been', 'show=all&country=FR&kind=waterfall', 'country=none', 'kind=route&near=falls&within=100', 'near=falls']) expect(addressOf(filters(query))).toBe(`/adventures/ideas?${query}`);
+    expect(addressOf(LEFT)).toBe('/adventures/ideas');
+    expect(addressOf({ ...LEFT, country: 'FR' }, 'falls')).toBe('/adventures/ideas?country=FR&place=falls');
   });
 
   it('leave out what the address says wrong', () => {
@@ -35,6 +35,12 @@ describe('the filters', () => {
     expect(matching(SPOTS, { ...LEFT, show: 'all' })).toHaveLength(5);
     expect(ids(matching(SPOTS, { ...LEFT, country: 'FR', kind: 'GORGE' }))).toEqual(['gorge']);
     expect(ids(matching(SPOTS, { ...LEFT, country: 'none' }))).toEqual(['reef']);
+  });
+
+  it('leave the starred ones on top, and the others by country, those without one last', () => {
+    const spots = [SPOTS[4], ...SPOTS, spot('bay', { countryCode: 'JP', countryName: 'Japan', isStarred: true }), spot('mill', { isStarred: true, been: true })];
+    expect(groupsOf(spots).map((group) => [group.name, ...ids(group.spots)])).toEqual([['Someday', 'bay'], ['France', 'falls', 'gorge', 'mill'], ['Iceland', 'pool'], ['New Zealand', 'cave', 'cave'], ['No country', 'reef']]);
+    expect(groupsOf([])).toEqual([]);
   });
 
   it('never take away the spot it looks around', () => {
@@ -82,17 +88,18 @@ describe('the changes', () => {
 });
 
 describe('the cards over the list', () => {
-  it('are counted from the view of the map the first was opened from', () => {
-    expect(cardsIn({ from: '/map/visit' })).toBe(1);
+  it('are counted from the list, the year or the map, where the first was opened', () => {
+    expect(cardsIn({ from: '/adventures/ideas' })).toBe(1);
     expect(cardsIn({ from: '/map' })).toBe(1);
     expect(cardsIn({ from: '/map/routes' })).toBe(1);
-    expect(cardsIn({ from: '/map/visit', cards: 3 })).toBe(3);
+    expect(cardsIn({ from: '/adventures' })).toBe(1);
+    expect(cardsIn({ from: '/adventures/ideas', cards: 3 })).toBe(3);
   });
 
   it('are none when the first was opened from elsewhere', () => {
     expect(cardsIn(null)).toBe(0);
     expect(cardsIn({})).toBe(0);
     expect(cardsIn({ from: '/search' })).toBe(0);
-    expect(cardsIn({ from: '/map/visit', cards: 0 }), 'and another from it').toBe(0);
+    expect(cardsIn({ from: '/adventures/ideas', cards: 0 }), 'and another from it').toBe(0);
   });
 });

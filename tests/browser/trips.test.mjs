@@ -1,7 +1,7 @@
 // Trips: a new one, a trip on a phone and on a wide screen, its photos, and what the owner writes and chooses.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { APP, noScreenError, openApp, openGuest, PHONE, recordMutations, WIDE } from './app.mjs';
+import { APP, noScreenError, ON_THE_COAST, openApp, openGuest, PHONE, recordMutations, WIDE } from './app.mjs';
 
 const day = (page, number) => page.getByRole('region', { name: `Day ${number}`, exact: true });
 const ribbon = (page) => page.getByRole('group', { name: 'Days' });
@@ -12,7 +12,7 @@ const read = async (page) => [await ribbon(page).locator('[aria-pressed="true"]'
 const waitForDay = (page, number) => page.locator(`.trip-day.on[data-day="${number}"]`).waitFor();
 
 test('trips: in the list, and a new trip from a name and two dates', async (t) => {
-  const page = await openApp(t, { path: '/adventures' });
+  const page = await openApp(t, { path: '/adventures', now: ON_THE_COAST });
   await page.getByRole('link', { name: /^The Copper Kettle Way/ }).waitFor();
   await page.getByText('31 December 2025 to 1 January 2026 · 2 days').waitFor();
   const sent = recordMutations(page);
@@ -27,11 +27,11 @@ test('trips: in the list, and a new trip from a name and two dates', async (t) =
   await page.waitForURL(/\/trips\/[\w-]{36}$/);
   await page.getByRole('heading', { name: 'Two days in the fog' }).waitFor();
   await page.getByText('Nothing is planned yet. Tell Claude').waitFor();
-  assert.deepEqual(sent, [{ name: 'CreateTrip', variables: { input: { name: 'Two days in the fog', from: '2032-03-28', to: '2032-03-29', timeZone: 'Atlantic/Reykjavik' } } }]);
+  assert.deepEqual(sent, [{ name: 'CreateTrip', variables: { input: { name: 'Two days in the fog', from: '2032-03-28', to: '2032-03-29', timeZone: 'Atlantic/Reykjavik', ideaIds: [], areDatesSettled: true } } }]);
   await page.getByRole('link', { name: 'Adventures' }).click();
   await page.waitForURL(/\/adventures$/);
-  // the list as it was is there at once, the new one follows
-  await page.locator('.trip-card').nth(11).waitFor();
+  await page.goto(`${APP}/adventures?year=2032`);
+  await page.getByRole('region', { name: 'Planned' }).getByRole('link', { name: /Two days in the fog/ }).waitFor();
 });
 
 test('trips: without any the page says what one is, and an unknown one says so', async (t) => {
@@ -260,7 +260,8 @@ test('a trip gets another name, text and dates, and is removed', async (t) => {
   await form.getByRole('button', { name: 'Remove…' }).click();
   await form.getByRole('button', { name: 'Remove', exact: true }).click();
   await page.waitForURL(/\/adventures$/);
-  await page.waitForFunction(() => document.querySelectorAll('.trip-card').length === 10);
+  await page.getByRole('link', { name: /^The Lantern Coast/ }).last().waitFor();
+  await page.waitForFunction(() => !document.body.textContent.includes('Kettle Way'));
 });
 
 const shareForm = (page) => page.getByRole('dialog', { name: 'Share the trip' });

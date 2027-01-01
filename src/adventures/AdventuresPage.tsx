@@ -1,77 +1,157 @@
 import { Picture, PicturesFrom } from '@tkotosz/adventure-kit/ui';
 import { count, counted, daysText, kilometers, percent, spanOf, today, TRAIL_COLORS } from '@tkotosz/adventure-kit/words';
 import { useState } from 'react';
+import { useAvailable } from '../available.ts';
 import { useKept } from '../explore/useKept.ts';
 import { downloadFile } from '../files/api.ts';
+import { loadSpots, type Spot } from '../ideas/api.ts';
+import { changeTripPlan, loadTripYear, setDaysOffAllowance, tickTripTodo, type PlanPeriod, type TripPlanHead, type YearTrip } from '../plans/api.ts';
+import { Calendar } from '../plans/year/Calendar.tsx';
+import { NewTripSheet } from '../plans/year/NewTripSheet.tsx';
+import { NextToDo } from '../plans/year/NextToDo.tsx';
+import { NextTrip, PlannedTrips } from '../plans/year/PlannedTrips.tsx';
+import { Someday } from '../plans/year/Someday.tsx';
+import '../plans/year/year.css';
+import { isOver, withHead, withTick, type Task } from '../plans/year/year.ts';
+import { YearSum } from '../plans/year/YearSum.tsx';
 import type { PageProps } from '../shell/Shell.tsx';
 import { createTrail } from '../trails/api.ts';
 import { NewTrailForm, putLine, type TrailWords } from '../trails/TrailForm.tsx';
-import { createTrip } from '../trips/api.ts';
+import { changeTripHead } from '../trips/api.ts';
 import { tent } from '../trips/sign.tsx';
-import { ownTimeZone, TripForm, type TripWords } from '../trips/TripForm.tsx';
 import { Link } from '../ui/Link.tsx';
 import { ErrorNote, PageHead, Sheet } from '../ui/parts.tsx';
 import { usePictures } from '../ui/pictures.ts';
 import { useApi } from '../useApi.ts';
 import { loadAdventures, type Adventure } from './api.ts';
+import { ADVENTURES } from './Back.tsx';
 
-/** Adventures (`/adventures`): the owner's trips and trails, the latest first, and new ones. */
-export function AdventuresPage({ token, navigate, onSessionExpired }: PageProps) {
+/** The year in the address (`?year=2028`), else the one of today. */
+const yearIn = (search: URLSearchParams, day: string): number => Number(/^\d{4}$/.exec(search.get('year') ?? '')?.[0] ?? day.slice(0, 4));
+
+/**
+ * Adventures (`/adventures`): a year with its trips, days off and free weekends, what is next to do for them, the ideas the owner
+ * dreams of, and below it every trip and trail that is under way or finished, the latest first.
+ */
+export function AdventuresPage({ token, search, navigate, onSessionExpired }: PageProps) {
+  const now = today();
+  const shown = yearIn(search, now);
+  const hasIdeas = useAvailable().queries.has('spots');
+  const { value, error: yearError, reload: reloadYear, keep } = useKept(`trip year ${shown}`, () => loadTripYear(token, shown), onSessionExpired);
   const { value: adventures, error, reload } = useKept('adventures', () => loadAdventures(token), onSessionExpired);
+  const { value: ideas } = useKept('spots', () => loadSpots(token), onSessionExpired, hasIdeas);
   const { busy, error: problem, setError, run, succeeded } = useApi(onSessionExpired);
   const pictures = usePictures((fileId) => downloadFile(token, fileId));
-  const [making, setMaking] = useState<'trip' | 'trail' | null>(null);
-  const start = (what: 'trip' | 'trail') => {
+  const [making, setMaking] = useState<'trip' | 'trail' | Spot | null>(null);
+  const [lit, setLit] = useState<string | null>(null);
+  const start = (what: 'trip' | 'trail' | Spot) => {
     setError(null);
     setMaking(what);
-  };
-  const makeTrip = async ({ name, from, to, timeZone }: TripWords) => {
-    const answer = await run(() => createTrip(token, { name, from, to, timeZone }));
-    if (succeeded(answer) && answer?.trip) navigate(`/trips/${answer.trip.id}`);
   };
   const makeTrail = async ({ file, ...words }: TrailWords) => {
     const answer = await run(async () => createTrail(token, { ...words, fileId: await putLine(token, file) }));
     if (succeeded(answer) && answer?.trail) navigate(`/trails/${answer.trail.id}`);
   };
 
+  // a tick shows at once, and is taken back when the hub did not keep it
+  const tick = async (task: Task, isDone: boolean) => {
+    keep((year) => withTick(year, task, isDone));
+    if (!succeeded(await run(() => tickTripTodo(token, task.trip.id, task.todo.id, isDone)))) keep((year) => withTick(year, task, !isDone));
+  };
+  const approve = async ({ id }: YearTrip, areDaysOffApproved: boolean) => {
+    const put = (is: boolean) => keep((year) => withHead(year, id, (): Partial<TripPlanHead> => ({ areDaysOffApproved: is })));
+    put(areDaysOffApproved);
+    if (!succeeded(await run(() => changeTripPlan(token, id, { areDaysOffApproved })))) put(!areDaysOffApproved);
+  };
+  const allow = async (days: number) => {
+    const isKept = succeeded(await run(() => setDaysOffAllowance(token, shown, days)));
+    if (isKept) keep((year) => ({ ...year, daysOffAllowance: days }));
+    return isKept;
+  };
+  /** The dates it had become its other ones, so it can be moved back. */
+  const move = async (trip: YearTrip, { from, to }: PlanPeriod) => {
+    const otherDates = (trip.plan?.otherDates ?? []).map((one) => (one.from === from && one.to === to ? { from: trip.from, to: trip.to, note: null } : one));
+    const isMoved = succeeded(await run(() => changeTripHead(token, trip.id, { from, to }))) && succeeded(await run(() => changeTripPlan(token, trip.id, { otherDates })));
+    // also when only the first was kept
+    await reloadYear();
+    if (isMoved) void reload();
+  };
+
+  const year = value?.year === shown ? value : undefined;
+  const trips = year?.trips ?? [];
+  const planned = trips.filter((trip) => trip.from > now);
+  // a finished outing stands on the page of its trail
+  const onTrails = new Set(trips.filter((trip) => isOver(trip, now) && trip.plan?.trail != null).map((trip) => trip.id));
+  const cards = adventures?.filter((a) => (a.trail !== null || a.state !== 'PLANNED') && !onTrails.has(a.id));
+
   return (
     <>
       <PageHead title="Adventures">
-        <button className="btn" onClick={() => start('trail')}>
+        <Link className="btn" to="/map" navigate={navigate}>
+          On the map
+        </Link>
+        <button className="btn year-wide" onClick={() => start('trail')}>
           New trail
         </button>
         <button className="btn primary" onClick={() => start('trip')}>
           New trip
         </button>
       </PageHead>
-      <ErrorNote message={error} onRetry={() => void reload()} />
-      {adventures === undefined && error === null && <p className="muted">Loading…</p>}
-      {adventures?.length === 0 && (
-        <p className="page-note">No adventures yet. Give a trip its name and dates: its activities, photos, weather, towns and summits come by themselves. A trail is a long way done in many outings: it starts with a GPX file of its stages.</p>
-      )}
-      <PicturesFrom pictures={pictures}>
-        <div className="trips">
-          {adventures?.map((a) => (
-            <Link key={a.id} className="trip-card" to={`${a.trail === null ? '/trips' : '/trails'}/${a.id}`} navigate={navigate}>
-              <span className="trip-card-cover">{a.cover === null ? tent : <Picture photo={a.cover} isLarge alt="" />}</span>
-              <b>{a.name}</b>
-              {a.trail === null ? <TripLine trip={a} /> : <TrailLine trail={a.trail} isOnSite={a.isOnSite} />}
-            </Link>
-          ))}
+      <div className="year-pick" role="group" aria-label="Year">
+        <Link className="btn small" to={`${ADVENTURES}?year=${shown - 1}`} navigate={navigate}>
+          ‹ {shown - 1}
+        </Link>
+        <h2>{shown}</h2>
+        <Link className="btn small" to={`${ADVENTURES}?year=${shown + 1}`} navigate={navigate}>
+          {shown + 1} ›
+        </Link>
+      </div>
+      <ErrorNote message={yearError} onRetry={() => void reloadYear()} />
+      {year === undefined && yearError === null && <p className="muted">Loading…</p>}
+      {year !== undefined && <YearSum key={shown} year={year} today={now} busy={busy} onAllowance={allow} />}
+      {making === null && <ErrorNote message={problem} />}
+      {year !== undefined && shown === Number(now.slice(0, 4)) && <NextTrip trips={trips} today={now} navigate={navigate} />}
+      <div className="year-columns">
+        <div>
+          {year !== undefined && <Calendar key={shown} year={shown} trips={trips} today={now} lit={lit} onLight={setLit} navigate={navigate} />}
+          <PlannedTrips trips={planned} today={now} lit={lit} onLight={setLit} busy={busy} onMove={(trip, to) => void move(trip, to)} navigate={navigate} />
         </div>
-      </PicturesFrom>
-      {making === 'trip' && (
-        <Sheet title="New trip" onClose={() => setMaking(null)}>
-          <TripForm first={{ name: '', from: today(), to: today(), timeZone: ownTimeZone(), text: '' }} hasText={false} busy={busy} action="Make the trip" onSave={(words) => void makeTrip(words)} />
-          <ErrorNote message={problem} />
-        </Sheet>
-      )}
+        <div>
+          <NextToDo key={shown} trips={trips} today={now} onTick={(task, isDone) => void tick(task, isDone)} onApprove={(trip, is) => void approve(trip, is)} navigate={navigate} />
+          {ideas !== undefined && <Someday ideas={ideas} onPlan={start} navigate={navigate} />}
+        </div>
+      </div>
+      <section aria-label="Under way and finished">
+        <div className="year-head">
+          <h2>Under way and finished</h2>
+          <button className="btn small year-narrow" onClick={() => start('trail')}>
+            New trail
+          </button>
+        </div>
+        <ErrorNote message={error} onRetry={() => void reload()} />
+        {adventures === undefined && error === null && <p className="muted">Loading…</p>}
+        {adventures?.length === 0 && (
+          <p className="page-note">No adventures yet. Give a trip its name and dates: its activities, photos, weather, towns and summits come by themselves. A trail is a long way done in many outings: it starts with a GPX file of its stages.</p>
+        )}
+        <PicturesFrom pictures={pictures}>
+          <div className="trips">
+            {cards?.map((a) => (
+              <Link key={a.id} className="trip-card" to={`${a.trail === null ? '/trips' : '/trails'}/${a.id}`} navigate={navigate}>
+                <span className="trip-card-cover">{a.cover === null ? tent : <Picture photo={a.cover} isLarge alt="" />}</span>
+                <b>{a.name}</b>
+                {a.trail === null ? <TripLine trip={a} /> : <TrailLine trail={a.trail} isOnSite={a.isOnSite} />}
+              </Link>
+            ))}
+          </div>
+        </PicturesFrom>
+      </section>
       {making === 'trail' && (
         <Sheet title="New trail" onClose={() => setMaking(null)}>
           <NewTrailForm busy={busy} onSave={(words) => void makeTrail(words)} />
           <ErrorNote message={problem} />
         </Sheet>
       )}
+      {making !== null && making !== 'trail' && <NewTripSheet token={token} idea={making === 'trip' ? null : making} onClose={() => setMaking(null)} navigate={navigate} onSessionExpired={onSessionExpired} />}
     </>
   );
 }
@@ -81,7 +161,7 @@ function TripLine({ trip: { from, to, state, isShared, isOnSite } }: { trip: Adv
   return (
     <span className="muted">
       {spanOf(from, to)} · {daysText(from, to)}
-      {state === 'PLANNED' && ' · to come'}
+      {state === 'ONGOING' && ' · under way'}
       {isShared && ' · shared'}
       {isOnSite && ' · on my site'}
     </span>

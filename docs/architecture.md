@@ -16,7 +16,7 @@ sends the owner back through the login (`SessionExpired` from `src/api.ts`).
 The composed API holds only the services that are running. At start the shell asks the API for
 its root query and mutation fields (introspection, `src/available.ts`) and keeps them as the
 available set. `src/services.ts` names, per service, the root field that shows it runs, and the pages
-beside a service's main one (Orders, Places to visit, Coupons, nilmail, Daybreak, Tálválogató, Wornways, Base): Apps shows a tile for each. Whatever
+beside a service's main one (Orders, Ideas, Coupons, nilmail, Daybreak, Tálválogató, Wornways, Base): Apps shows a tile for each. Whatever
 belongs to a service that is not running is marked so (the Apps grid) or left out (Quick add,
 Edit Home's catalog); nothing asks a field the API does not have.
 
@@ -256,8 +256,8 @@ It fills the screen, in Hungarian and in its own light colors, and Close returns
 ## The one map
 
 `/map` (Map in Apps) is one page for all that has a place: **Everything** (`/map`), where the owner was (`/map/places`), the routes
-of the activities (`/map/routes`), the summits (`/map/summits`) and the places to visit (`/map/visit`). The page of the address is in
-a list beside the map from 900 px, and in a sheet over its lower part on a phone.
+of the activities (`/map/routes`) and the summits (`/map/summits`). The page of the address is in a list beside the map from 900 px,
+and in a sheet over its lower part on a phone. The ideas for trips are a layer, and found by name; a tap opens theirs on its own page.
 
 - **The map stays while the pages change.** `MapPage.tsx` keeps it; a page puts its things on it with `useOnMap` (`onMap.ts`): what
   to show, where the map goes for it (`focus`, moved to only when its `key` is another one, so the owner can look around), and what a
@@ -272,7 +272,7 @@ a list beside the map from 900 px, and in a sheet over its lower part on a phone
 - **Where the owner was** is countries far away, then regions, then towns (`been.ts`).
 - **The sheet** (`useSheet.ts`) has three heights. Nothing around the list is fixed or has a z-index: a sheet a page opens lies over the
   tab bar.
-- **Addresses from before** (`/explore…`, `/towns`, `/summits`, `/activities/map`, `/places`) lead to today's for good (`moved.ts`, called by
+- **Addresses from before** (`/explore…`, `/towns`, `/summits`, `/activities/map`, `/places`, `/map/visit`) lead to today's for good (`moved.ts`, called by
   the shell): notifications, memories and other services have links to them.
 
 ## Summits
@@ -373,14 +373,18 @@ made of, with what they weigh. `/inventory/kits/<id>` is one kit; search results
   every kit; only a part of an item and a thing in words have their own.
 - **By kind or by bag** and the variant shown are in the address (`?by=bag&for=Winter`), so coming back from a thing finds them.
 
-## Places to visit
+## Ideas: the places to visit
 
-`/map/visit` (`src/ideas/`) shows the places the owner saw in videos and wants to go to. In the code and in the explore service's API
-one is a **spot**: there a place is a country, a region or a town. An agent saves them; the page is for looking and small
-corrections. The pages of where the owner has been know nothing of them.
+`/adventures/ideas` (`src/ideas/`) shows the places and routes the owner saw in videos and wants to go to. In the code and in the explore
+service's API one is a **spot**: there a place is a country, a region or a town. An agent saves them; the page is for looking, small
+corrections and making a trip of one. The pages of where the owner has been know nothing of them.
+
+- **Someday** are those with a star (`isStarred`), set and taken away on the card. They stand above the others, which are grouped by country, and on
+  the page of the year. One that was visited is not among them.
+- **Plan it** makes a trip of one (`src/plans/year/NewTripSheet.tsx`): the trip keeps its id, and so its note, links and line.
 
 - **Every spot is loaded at once** and filtered on the device (`spots.ts`): still to visit, been or all, a country, a kind. The
-  filters are in the address, and so is an opened spot (`&place=<id>`), so Back closes its card. `/map/visit?place=<id>` is its
+  filters are in the address, and so is an opened spot (`&place=<id>`), so Back closes its card. `/adventures/ideas?place=<id>` is its
   address for links from elsewhere, whatever the filters.
 - **A route** is a spot with a line (`Spot.route`), of the kind `ROUTE` or any other; the spot is at its start. One that is not exact
   goes straight from place to place: it is dashed, and its length is the least it can be ("over 230 km").
@@ -389,7 +393,7 @@ corrections. The pages of where the owner has been know nothing of them.
   map and in the list; the other filters choose among these. A card opened from another card goes back to it, Close to the list.
 - **GPX files** are read and written on the device (`gpx.ts`), without a library: the service only gets and gives encoded lines.
   One with very many points is made simpler before it is sent. Addresses of files are for agents, not for this page.
-- **The map** has a pin per spot with the sign of its kind (`kinds.ts`, the same in the list);
+- **The map** is the page's own, not the one of `/map`. It has a pin per spot with the sign of its kind (`kinds.ts`, the same in the list);
   alike kinds share a color. Pins close together are one circle with their number. The routes lie under them, also under a circle,
   and open with a tap. It moves when the filters change, not when a spot does, and shows whole routes.
 - **Links** come from outside: only an address with `http` or `https` becomes one (`webAddress` in `src/ui/links.ts`), in
@@ -398,8 +402,8 @@ corrections. The pages of where the owner has been know nothing of them.
 
 ## Adventures: trips and trails
 
-`/adventures` (`src/adventures/`) lists the owner's trips and trails, the latest first; `/trips`, its address before there were trails,
-leads there. The service `trips` keeps what the owner wrote and chose and puts the rest together from the activities and the photos:
+`/adventures` (`src/adventures/`) is a year with its plans (below), and under it the owner's trips and trails that are under way or
+finished, the latest first; `/trips`, its address before there were trails, leads there. The service `trips` keeps what the owner wrote and chose and puts the rest together from the activities and the photos:
 one query brings a whole page. Both pages are outside the shell, so on a phone the map has the room.
 
 ### The package
@@ -469,6 +473,17 @@ one. A day of the plan is `/trips/<id>/day/<number>`. What was ridden is always 
 - **GPX files** are those of the hub, as they were made for the bike computer; a way without one gets a file made of its line. All of them come in one
   ZIP (`zip.ts`, files stored as they are), named by their day so they stand in order.
 - **What changed since the owner looked** is known by the device only (`plan.seen.<trip>` in the local storage).
+
+**The year** (`src/plans/year/`, on `/adventures`, another one with `?year=2028`) is one answer, `tripYear`. What it counts and says is in `year.ts`, without React.
+
+- **Days off** are the days the plan names (`daysOff`), also when one is on a weekend or a holiday: nothing is worked out. How many the owner
+  has is asked for in place, once a year. Only what Christmas would take is counted from the calendar.
+- **Public holidays** are Hungary's (`holidays.ts`), worked out for any year from the date of Easter.
+- **The calendar** is small months: trips in their color, days off, days of work on the way, free weekends from today on, and paler where the dates are
+  only a possibility or are other dates of a trip (`otherDates`). Moving a trip to those keeps the old ones as its other dates.
+- **Next to do** has the to-dos of all trips that are not over, by date. A tick shows at once and is taken back when the hub did not keep it. The days off of all trips are one thing
+  to ask for, ticked trip by trip.
+- **Under way and finished** leaves out what is only planned, and the finished outings of the year that belong to a trail: they are on the trail's page.
 
 ### Trails
 

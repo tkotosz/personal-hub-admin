@@ -1,0 +1,130 @@
+/* The year on the page Adventures. `--trip` is the color of a trip. Below 900 px everything is in one column, what is next to do first. */
+.year-pick { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; }
+.year-pick h2 { margin: 0; font-size: 20px; font-variant-numeric: tabular-nums; }
+.year-sum { color: #c4c8d1; font-size: 16px; line-height: 1.5; }
+.year-sum p { margin: 0; }
+.year-sum b { color: var(--text); font-weight: 650; }
+.year-sum button:not(.btn) { font-weight: inherit; text-decoration: underline; text-decoration-color: #565b66; text-underline-offset: 3px; }
+.year-sum small { font-size: 14px; color: var(--muted); }
+.year-sum form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; font-size: 14px; }
+.year-sum input { width: 76px; margin-left: 4px; padding: 5px 8px; }
+.year-columns { display: flex; flex-direction: column; }
+.year-columns > div { display: contents; }
+.year-columns section { order: 3; }
+.year-columns .year-todo { order: 1; } .year-columns .year-calendar { order: 2; } .year-columns .year-someday { order: 4; }
+.content section:has(> .year-head), .year-calendar { margin-top: 30px; }
+.year-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 10px; }
+.year-head h2 { margin: 0; font-size: 19px; letter-spacing: -.012em; line-height: 1.25; }
+.year-head small { margin-left: auto; font-size: 13px; color: var(--muted); }
+.year-head .btn { margin-left: auto; align-self: center; }
+.btn.year-wide { display: none; }
+
+/* the trip that is on, or the next one */
+.year-next { display: block; margin-top: 16px; padding: 15px 17px 14px; border-radius: 18px; background: color-mix(in srgb, var(--trip) 17%, var(--card)); }
+.year-next span { display: block; color: color-mix(in srgb, var(--trip) 75%, #fff); font-size: 14px; font-weight: 600; }
+.year-next strong { display: block; margin: 2px 0 3px; font-size: 22px; line-height: 1.2; letter-spacing: -.015em; overflow-wrap: anywhere; }
+.year-next small { font-size: 14.5px; color: #c4c8d1; }
+
+/* small months next to each other, so that free weekends can be seen */
+.year-tabs { display: flex; gap: 6px; }
+.year-tabs button { flex: 1; padding: 9px 4px; border-radius: 10px; background: var(--card); color: var(--muted); font-size: 14px; }
+.year-tabs [aria-pressed='true'] { background: #30343c; color: var(--text); font-weight: 600; }
+.year-months { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; margin: 12px -14px 0; scrollbar-width: none; }
+.year-four { flex: 0 0 100%; min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 24px; align-content: start; padding: 0 14px; scroll-snap-align: start; }
+.year-four.gone { display: none; }
+.year-month h3 { margin: 0 0 5px; font-size: 13px; font-weight: 500; text-transform: none; letter-spacing: normal; }
+.year-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 3px; }
+.year-day { position: relative; display: grid; place-items: center; height: 20px; font-size: 11.5px; line-height: 1; color: #5d616b; font-variant-numeric: tabular-nums; }
+.year-day.weekend { color: #9da2ad; }
+.year-day.free { background: #24272e; color: #fff; font-weight: 600; }
+.year-day.free:nth-child(7n + 6) { border-radius: 6px 0 0 6px; } .year-day.free:nth-child(7n) { border-radius: 0 6px 6px 0; }
+.year-day.holiday { color: #e9967e; }
+.year-day.on { background: var(--trip); color: #0b0c0e; font-weight: 650; border-radius: 0; }
+.year-day.on.work { background: color-mix(in srgb, var(--trip) 32%, var(--bg)); color: var(--text); }
+.year-day.on.perhaps { background: color-mix(in srgb, var(--trip) 16%, var(--bg)); color: color-mix(in srgb, var(--trip) 70%, #fff); }
+.year-day.on.first { border-radius: 6px 0 0 6px; } .year-day.on.last { border-radius: 0 6px 6px 0; } .year-day.on.first.last { border-radius: 6px; }
+.year-day.off::after { content: ''; position: absolute; left: 22%; right: 22%; bottom: 1.5px; height: 2px; border-radius: 2px; background: #0b0c0e; }
+.year-day.off.perhaps::after { background: currentColor; }
+.year-day.past { opacity: .45; }
+.year-day.now { box-shadow: inset 0 0 0 1.5px var(--text); }
+.year-day.now:not(.on) { border-radius: 6px; color: var(--text); }
+.year-months.has-lit .year-day.on:not(.lit) { opacity: .28; }
+.year-key { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 12px 0 0; font-size: 13px; color: var(--muted); }
+.year-key i { position: relative; display: inline-block; width: 18px; height: 12px; margin-right: 6px; border-radius: 3px; vertical-align: -1px; background: #8b909b; }
+.year-key i.off::after { content: ''; position: absolute; left: 4px; right: 4px; bottom: 1.5px; height: 2px; background: #0b0c0e; }
+.year-key i.free { background: #24272e; box-shadow: inset 0 0 0 1px #3a3d44; }
+.year-key i.work { background: #4a4e57; }
+.year-key i.perhaps { background: #26292f; box-shadow: inset 0 0 0 1px #6b707b; }
+.year-key i.holiday { width: auto; height: auto; background: none; color: #e9967e; font-style: normal; font-size: 12px; line-height: 12px; }
+
+/* the trips to come */
+.year-trip { position: relative; margin: 0 -12px; border-radius: 14px; }
+.year-trip + .year-trip::before { content: ''; position: absolute; left: 12px; right: 12px; top: 0; border-top: 1px solid var(--line); }
+.year-trip:hover, .year-trip.lit { background: var(--card); }
+.year-trip-link { display: grid; grid-template: auto 1fr / 76px minmax(0, 1fr); gap: 2px 14px; align-items: start; padding: 13px 12px; }
+.year-when { grid-row: span 2; }
+.year-when b { display: block; font-size: 16px; line-height: 1.25; font-weight: 650; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.year-when small { display: block; font-size: 13px; color: var(--muted); }
+.year-way { display: none; }
+.year-about { min-width: 0; overflow-wrap: anywhere; }
+.year-about > b { display: block; font-size: 16px; line-height: 1.3; font-weight: 620; letter-spacing: -.008em; }
+.year-about > span { display: none; color: #c4c8d1; line-height: 1.4; }
+.year-about small { display: block; font-size: 13.5px; color: var(--muted); }
+.year-about em { font-style: normal; font-weight: 550; color: var(--text); }
+.year-facts { grid-column: 2; font-size: 13.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.year-facts > span + span::before { content: ' · '; }
+.year-facts b { color: var(--text); font-weight: 620; }
+.year-other { margin: 0; padding: 0 12px 12px 102px; font-size: 13.5px; color: var(--muted); }
+.year-other .btn { margin-left: 4px; }
+
+/* what is next to do */
+.year-todo ul, .year-someday ul { margin: 0; padding: 0; list-style: none; }
+.year-todo li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 12px; padding: 11px 0; border-top: 1px solid var(--line); }
+.year-todo li:first-child { border-top: 0; padding-top: 2px; }
+.year-todo input { appearance: none; width: 22px; height: 22px; margin: 0; padding: 0; border: 1.5px solid #565b66; border-radius: 7px; background: none; cursor: pointer; }
+.year-todo input:checked { border-color: var(--ok); background: var(--ok) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3'%3E%3Cpath d='m6 12.5 4 4 8-9'/%3E%3C/svg%3E"); }
+.year-todo li > input:checked ~ div { opacity: .45; text-decoration: line-through; }
+.year-todo b { display: block; font-size: 15px; line-height: 1.35; font-weight: 550; overflow-wrap: anywhere; }
+.year-todo small { display: block; font-size: 13px; color: var(--muted); }
+.year-of { color: color-mix(in srgb, var(--trip) 75%, #fff); }
+.year-todo .hard { color: var(--warn); }
+.year-ask > i { width: 22px; height: 22px; border-radius: 7px; background: #2b2e35; }
+.year-ask summary { width: max-content; margin: 0; padding: 5px 0; color: #c4c8d1; font-size: 14px; text-decoration: underline; text-decoration-color: #565b66; text-underline-offset: 3px; list-style: none; }
+.year-ask summary::-webkit-details-marker { display: none; }
+.year-ask details[open] summary { color: var(--muted); text-decoration: none; }
+.year-ask label { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; padding: 5px 0; font-size: 14px; line-height: 1.35; cursor: pointer; }
+.year-ask input:checked ~ span { opacity: .5; }
+.year-more { display: block; width: 100%; margin-top: 6px; padding: 8px 0; color: var(--muted); font-size: 14px; text-align: left; }
+.year-more:hover { color: var(--text); }
+
+/* the ideas one dreams of */
+.year-someday li { margin-bottom: 10px; padding: 13px 15px; border: 1px dashed #3a3d46; border-radius: 14px; }
+.year-idea { display: block; overflow-wrap: anywhere; }
+.year-idea b { display: block; font-size: 15px; font-weight: 600; }
+.year-idea:hover b { color: var(--accent); }
+.year-idea span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; color: #c4c8d1; line-height: 1.4; }
+.year-idea small { font-size: 13px; color: var(--muted); }
+.year-someday .btn { margin-top: 9px; }
+
+@media (min-width: 900px) {
+  .year-columns { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 0 44px; }
+  .year-columns > div { display: block; min-width: 0; }
+  .btn.year-wide { display: inline-flex; } .btn.year-narrow { display: none; }
+  .year-next:not(.is-on) { display: none; }
+  .year-tabs { display: none; }
+  .year-months { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px 22px; margin: 0; overflow: visible; }
+  .year-four, .year-four.gone { display: contents; }
+  .year-day { height: 19px; font-size: 11px; }
+  .year-trip-link { grid-template: auto / 84px 72px minmax(0, 1fr) auto; gap: 4px 18px; align-items: center; }
+  .year-when { grid-row: auto; }
+  .year-way { display: block; width: 72px; text-align: center; font-size: 12px; line-height: 1.25; color: var(--muted); }
+  svg.year-way { height: 44px; fill: none; stroke: var(--trip); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .year-way .gap { stroke-width: 1.4; stroke-dasharray: .1 3.6; opacity: .75; }
+  .year-about > span { display: block; }
+  .year-facts { grid-column: auto; text-align: right; white-space: nowrap; line-height: 1.45; }
+  .year-facts > span { display: block; }
+  .year-facts > span + span::before { content: none; }
+  .year-facts b { font-size: 15.5px; }
+  .year-other { padding-left: 204px; }
+}
+@media (min-width: 1100px) { .year-months { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
