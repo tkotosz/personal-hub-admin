@@ -30,7 +30,7 @@ export type TrailOnMap = {
   remove: () => void;
 };
 
-type Taps = { onStage: (number: number | null) => void; onPhotos: (ids: string[]) => void };
+type Taps = { onStage: (number: number | null) => void; onPhotos: (ids: string[]) => void; /** Whether it was moved by hand since it was fitted. */ onMoved: (isMoved: boolean) => void };
 type Start = { content: OnTrailMap; look: Look; withPhotos: boolean; /** What lies over the map right now. */ padding: () => Required<PaddingOptions> };
 
 /** Numbers closer to each other than this many pixels: only the first is shown. */
@@ -59,7 +59,7 @@ const askedData = ({ asked }: OnTrailMap, look: Look) => ({
  * Draws a trail: what was done as a line, what is ahead dashed, the numbers of the stages, the stamping points from close by,
  * and the photos of the stage that is read. `onStage`: a tap on the trail or a number, null beside them.
  */
-export function showTrail(container: HTMLElement, start: Start, { onStage, onPhotos }: Taps, onFailed: () => void): TrailOnMap {
+export function showTrail(container: HTMLElement, start: Start, { onStage, onPhotos, onMoved }: Taps, onFailed: () => void): TrailOnMap {
   let { content, look, withPhotos } = start;
   let markers: Marker[] = [];
   const fit = () => ({ padding: start.padding(), maxZoom: 13 });
@@ -143,7 +143,7 @@ export function showTrail(container: HTMLElement, start: Start, { onStage, onPho
     map.getCanvas().style.cursor = stageNear(point, 6) === null ? '' : 'pointer';
   });
   const move = (isAnimated: boolean) => map.fitBounds(boundsOf(around()), { ...fit(), duration: isAnimated ? 1000 : 0 });
-  const view = keptFitted(map, move);
+  const view = keptFitted(map, move, onMoved);
   let dot: Marker | null = null;
 
   return {

@@ -32,7 +32,7 @@ export type PlanMap = {
   fit: () => void;
   remove: () => void;
 };
-type Taps = { onDay: (number: number) => void; onSight: (place: number) => void };
+type Taps = { onDay: (number: number) => void; onSight: (place: number) => void; /** Whether it was moved by hand since it was fitted. */ onMoved: (isMoved: boolean) => void };
 
 const NOT_OPEN = '#8b909b';
 const DIMMED: ExpressionSpecification = ['literal', [1.2, 1.8]];
@@ -64,7 +64,7 @@ const nearSame = (points: PlanPoint[], way: number): PlanPoint[] => {
  * Draws a plan: the ways of the days with their dates, or one day with what is along it, its sights and its night. A tap on a way or
  * its date opens that day.
  */
-export function showPlan(container: HTMLElement, start: PlanOnMap, isWide: boolean, { onDay, onSight }: Taps, onFailed: () => void): PlanMap {
+export function showPlan(container: HTMLElement, start: PlanOnMap, isWide: boolean, { onDay, onSight, onMoved }: Taps, onFailed: () => void): PlanMap {
   let content = start;
   let marks: Marker[] = [];
   let dot: Marker | null = null;
@@ -153,7 +153,7 @@ export function showPlan(container: HTMLElement, start: PlanOnMap, isWide: boole
   map.on('mousemove', ({ point }) => {
     map.getCanvas().style.cursor = dayNear(point, 6) === null ? '' : 'pointer';
   });
-  const view = keptFitted(map, move);
+  const view = keptFitted(map, move, onMoved);
 
   return {
     draw: (next) => {

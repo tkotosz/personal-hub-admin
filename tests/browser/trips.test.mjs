@@ -271,13 +271,44 @@ test('the map in full screen is fitted to it, and one that was moved stays, also
   await page.setViewportSize({ width: 932, height: 430 });
   await page.waitForTimeout(600);
   assert.deepEqual([await mapFills(page), await map(page).getAttribute('data-first')], ['window', '']);
-  assert.deepEqual(await mapButtons(page), ['Photos', 'Leave full screen']);
+  assert.deepEqual(await mapButtons(page), ['Whole trip', 'Photos', 'Leave full screen']);
   assert.equal(await page.getByRole('button', { name: 'Photos', exact: true }).getAttribute('aria-pressed'), 'true');
   await page.setViewportSize({ width: 430, height: 932 });
   await leave(page).click();
   await fullScreen(page).waitFor();
   await page.waitForTimeout(600);
   assert.ok(Math.abs((await apart()) - close) < 6, 'back in the page, too');
+  // no day is read, but the map was moved
+  await page.getByRole('button', { name: 'Whole trip' }).click();
+  await page.waitForTimeout(1300);
+  assert.ok(Math.abs((await apart()) - small) < 6, 'the whole trip is shown again');
+  assert.deepEqual(await mapButtons(page), ['Photos', 'Full screen']);
+});
+
+test('the page loaded again while the map is in full screen: Back still leads to where a list was', async (t) => {
+  const page = await openApp(t, { path: '/trips/kettle' });
+  const restores = () => page.evaluate(() => history.scrollRestoration);
+  await map(page).locator('canvas.maplibregl-canvas').waitFor();
+  await page.waitForTimeout(400);
+  await fullScreen(page).click();
+  await leave(page).waitFor();
+  await page.reload();
+  await fullScreen(page).waitFor();
+  assert.equal(await restores(), 'auto');
+  await page.goBack();
+  await page.waitForTimeout(500);
+  assert.equal(await restores(), 'auto', 'the step of the page, too');
+  await page.getByRole('link', { name: 'Adventures' }).first().click();
+  const trip = page.getByRole('link', { name: /^The Copper Kettle Way/ });
+  await trip.waitFor();
+  await page.evaluate(() => scrollTo(0, 300));
+  await page.waitForFunction(() => scrollY === 300);
+  await page.waitForTimeout(300);
+  await trip.dispatchEvent('click');
+  await map(page).waitFor();
+  await page.goBack();
+  await trip.waitFor();
+  await page.waitForFunction(() => scrollY === 300);
 });
 
 test('the routes on the map: a color for each day, one stands out under the mouse, and a click beside them shows the whole trip', async (t) => {

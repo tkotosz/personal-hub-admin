@@ -19,7 +19,7 @@ export type TripOnMap = {
   remove: () => void;
 };
 
-type TripTaps = { onDay: (day: number | null) => void; onPoint: (day: number | null) => void; onPhotos: (ids: string[]) => void };
+type TripTaps = { onDay: (day: number | null) => void; onPoint: (day: number | null) => void; onPhotos: (ids: string[]) => void; /** Whether it was moved by hand since it was fitted. */ onMoved: (isMoved: boolean) => void };
 
 type Start = {
   days: DayOnMap[];
@@ -47,7 +47,7 @@ const plannedData = (lines: Coordinate[][]) => ({ type: 'Feature' as const, prop
  * where they were taken. `onDay`: a tap on a route or a number, null on none of them; `onPoint`: the same for the mouse on its
  * way; `onPhotos`: a tap on a photo or a group of them, with their ids.
  */
-export function showTrip(container: HTMLElement, start: Start, { onDay, onPoint, onPhotos }: TripTaps, onFailed: () => void): TripOnMap {
+export function showTrip(container: HTMLElement, start: Start, { onDay, onPoint, onPhotos, onMoved }: TripTaps, onFailed: () => void): TripOnMap {
   let { days, day, planned, withPhotos } = start;
   let pointed: number | null = null;
   let pins: Marker[] = [];
@@ -159,7 +159,7 @@ export function showTrip(container: HTMLElement, start: Start, { onDay, onPoint,
     });
     map.on('mouseout', () => onPoint(null));
   }
-  const view = keptFitted(map, move);
+  const view = keptFitted(map, move, onMoved);
 
   return {
     draw: (next) => {

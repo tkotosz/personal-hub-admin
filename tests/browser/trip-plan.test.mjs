@@ -310,6 +310,26 @@ test('the map of a plan stays where it was moved to when the window gets another
   assert.ok((await apart()) < close * 0.9);
 });
 
+test('a turn of the wheel over the map of a whole plan is taken back with a button', async (t) => {
+  const page = await openTrip(t, '/trips/lantern-coast', { viewport: WIDE });
+  await map(page).locator('canvas.maplibregl-canvas').waitFor();
+  await page.waitForTimeout(500);
+  const pins = map(page).locator('.plan-date-pin');
+  const apart = async () => Math.abs((await pins.first().boundingBox()).x - (await pins.last().boundingBox()).x);
+  const whole = await apart();
+  const button = page.getByRole('button', { name: 'Whole trip' });
+  assert.equal(await button.count(), 0);
+  const box = await map(page).boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.wheel(0, -300);
+  await page.waitForTimeout(900);
+  assert.ok((await apart()) > whole * 1.2, 'it was moved closer');
+  await button.click();
+  await page.waitForTimeout(1500);
+  assert.ok(Math.abs((await apart()) - whole) < 3);
+  assert.equal(await button.count(), 0);
+});
+
 test('the map of a plan in full screen: its buttons have room, a date leads to its day, and Back to the page of it', async (t) => {
   const fullScreen = (page) => page.getByRole('button', { name: 'Full screen' });
   for (const viewport of WIDTHS) {

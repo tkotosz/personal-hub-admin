@@ -161,6 +161,19 @@ test('the map of a trail in full screen: its buttons have room at every width, a
     await page.getByRole('button', { name: 'Full screen' }).click();
     assert.equal(await mapFills(page), 'window');
     assert.deepEqual(await mapButtons(page), ['Photos', 'Leave full screen']);
+    // moved by hand, it has a way back to all of it
+    await page.waitForTimeout(500);
+    const places = () => map(page).locator('.trail-number').evaluateAll((all) => all.map((one) => Math.round(one.getBoundingClientRect().left / 4)));
+    const whole = await places();
+    await page.mouse.move(viewport.width / 2, viewport.height / 2);
+    await page.mouse.wheel(0, -200);
+    await page.getByRole('button', { name: 'Whole trail' }).waitFor();
+    await page.waitForTimeout(700);
+    assert.notDeepEqual(await places(), whole);
+    await page.getByRole('button', { name: 'Whole trail' }).click();
+    await page.waitForTimeout(1300);
+    assert.deepEqual(await places(), whole);
+    assert.deepEqual(await mapButtons(page), ['Photos', 'Leave full screen']);
     await map(page).getByRole('button', { name: 'Stage 2' }).click();
     await waitForLit(page, 2, 3);
     await page.waitForTimeout(1300);

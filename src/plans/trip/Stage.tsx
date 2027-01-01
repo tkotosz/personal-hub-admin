@@ -36,6 +36,8 @@ export const pictureOf = (webp: string): string => `data:image/webp;base64,${web
 /** The map with the days or with one of them, and its heights below it. */
 export function Stage({ plan, trip, color, lighter, day, pointed, other, kinds, isWide, full, onDay }: Props) {
   const [withPlanned, setWithPlanned] = useState(true);
+  /** Whether the map was moved by hand: then there is a way back to the whole, too. */
+  const [isMoved, setIsMoved] = useState(false);
   const map = useRef<PlanMap | null>(null);
   const lines = useMemo(() => new Map(plan.days.map((one) => [one.number, decoded(asChosen(one).route?.line ?? '')])), [plan.days]);
   const days = useMemo(
@@ -71,10 +73,11 @@ export function Stage({ plan, trip, color, lighter, day, pointed, other, kinds, 
         if (latest.current.full.isFull) latest.current.full.close();
         document.getElementById(sightId(place))?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
       };
-      const shown = showPlan(container, latest.current.content, isWide, { onDay: (number) => latest.current.onDay(number), onSight }, onFailed);
+      const shown = showPlan(container, latest.current.content, isWide, { onDay: (number) => latest.current.onDay(number), onSight, onMoved: setIsMoved }, onFailed);
       map.current = shown;
       return () => {
         map.current = null;
+        setIsMoved(false);
         shown.remove();
       };
     };
@@ -92,9 +95,9 @@ export function Stage({ plan, trip, color, lighter, day, pointed, other, kinds, 
           <p className="plan-no-map">No line yet.</p>
         ) : (
           <MapFrame full={full} load={load} label="Map of the trip" fallback={<p className="plan-no-map">The map can't be shown now.</p>}>
-            {day !== null && (
+            {(day !== null || isMoved) && (
               <button type="button" className="trip-chip" onClick={() => map.current?.fit()}>
-                Whole day
+                {day === null ? 'Whole trip' : 'Whole day'}
               </button>
             )}
             {isRidden && (

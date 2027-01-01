@@ -16,6 +16,8 @@ type Props = { content: OnTrailMap; look: Look; isWide: boolean; full: FullScree
 export function TrailMap({ content, look, isWide, full, onMap, onStage, onWhole, onPhotos }: Props) {
   // so many lie over the way that it can't be seen: they come with their button
   const [withPhotos, setWithPhotos] = useState(false);
+  /** Whether the map was moved by hand: then there is a way back to the whole, too. */
+  const [isMoved, setIsMoved] = useState(false);
   // As they are when the map is there.
   const latest = useRef({ isFull: full.isFull, content, look, withPhotos, onStage, onWhole, onPhotos });
   latest.current = { isFull: full.isFull, content, look, withPhotos, onStage, onWhole, onPhotos };
@@ -29,12 +31,13 @@ export function TrailMap({ content, look, isWide, full, onMap, onStage, onWhole,
       const shown = showTrail(
         container,
         { content: now.content, look: now.look, withPhotos: now.withPhotos, padding: () => (latest.current.isFull ? FULL_PADDING : isWide ? PADDING.wide : PADDING.phone) },
-        { onStage: (n) => (n === null ? latest.current.onWhole() : latest.current.onStage(n)), onPhotos: (ids) => latest.current.onPhotos(ids) },
+        { onStage: (n) => (n === null ? latest.current.onWhole() : latest.current.onStage(n)), onPhotos: (ids) => latest.current.onPhotos(ids), onMoved: setIsMoved },
         onFailed,
       );
       onMap.current = shown;
       return () => {
         onMap.current = null;
+        setIsMoved(false);
         shown.remove();
       };
     };
@@ -52,8 +55,8 @@ export function TrailMap({ content, look, isWide, full, onMap, onStage, onWhole,
   return (
     <div className="trip-map">
       <MapFrame full={full} load={load} label="Map of the trail" fallback={<p className="muted trip-no-map">The map can't be shown now.</p>}>
-        {look !== null && (
-          <button type="button" className="trip-chip" onClick={onWhole}>
+        {(look !== null || isMoved) && (
+          <button type="button" className="trip-chip" onClick={() => (look === null ? onMap.current?.show(null) : onWhole())}>
             Whole trail
           </button>
         )}

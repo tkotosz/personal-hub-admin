@@ -21,6 +21,8 @@ export function TripMap({ trip, pictures, planned, day, pointed, isWide, full, o
   // so many lie over the way that it can't be seen: they come with their button
   const [withPhotos, setWithPhotos] = useState(false);
   const [withPlanned, setWithPlanned] = useState(true);
+  /** Whether the map was moved by hand: then there is a way back to the whole, too. */
+  const [isMoved, setIsMoved] = useState(false);
   const map = useRef<TripOnMap | null>(null);
   const days = useMemo(() => daysOnMap(trip, pictures), [trip.days, pictures]);
   const plans = useMemo(() => (withPlanned ? planned.map(decoded) : []), [planned, withPlanned]);
@@ -41,12 +43,14 @@ export function TripMap({ trip, pictures, planned, day, pointed, isWide, full, o
           onDay: (n) => (n === null ? latest.current.onWhole() : latest.current.onDay(n)),
           onPoint: (n) => latest.current.onPoint(n),
           onPhotos: (ids) => latest.current.onPhotos(ids),
+          onMoved: setIsMoved,
         },
         onFailed,
       );
       map.current = shown;
       return () => {
         map.current = null;
+        setIsMoved(false);
         shown.remove();
       };
     };
@@ -69,8 +73,8 @@ export function TripMap({ trip, pictures, planned, day, pointed, isWide, full, o
   return (
     <div className="trip-map">
       <MapFrame full={full} load={load} label="Map of the trip" fallback={<p className="muted trip-no-map">The map can't be shown now.</p>}>
-        {day !== null && (
-          <button type="button" className="trip-chip" onClick={onWhole}>
+        {(day !== null || isMoved) && (
+          <button type="button" className="trip-chip" onClick={() => (day === null ? map.current?.show(null) : onWhole())}>
             Whole trip
           </button>
         )}

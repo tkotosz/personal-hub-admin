@@ -21,24 +21,26 @@ export function useFullScreen(movesPage: boolean): FullScreen & { isWide: boolea
   const isWideNow = useIsWide();
   const isWide = useRef(isWideNow);
   if (!isFull) isWide.current = isWideNow;
-  /** Gives the page its own way of scrolling back again, while that is due. */
-  const giveBack = useRef<{ timer: number; was: ScrollRestoration } | null>(null);
   useEffect(() => {
-    if (!isFull) return;
-    return () => {
+    let timer = 0;
+    // the browser keeps 'manual' with the page's step, also over a reload: it ends with each step back, and when the page starts
+    const giveBack = () => {
+      clearTimeout(timer);
       // Safari asks for it only after it told of the step back
-      if (giveBack.current !== null) giveBack.current.timer = window.setTimeout(() => {
-        history.scrollRestoration = giveBack.current!.was;
-        giveBack.current = null;
+      timer = window.setTimeout(() => {
+        history.scrollRestoration = 'auto';
       }, 300);
     };
-  }, [isFull]);
+    giveBack();
+    addEventListener('popstate', giveBack);
+    return () => removeEventListener('popstate', giveBack);
+  }, []);
   const open = () => {
-    clearTimeout(giveBack.current?.timer);
-    giveBack.current ??= { timer: 0, was: history.scrollRestoration };
     // a page that took the place of the step was not scrolled yet
     if (movesPage || isFull) history.scrollRestoration = 'manual';
     show('full');
+    // only for the step back to the page, not for what is opened or loaded again from here
+    history.scrollRestoration = 'auto';
   };
   return { isFull, open, close, isWide: isWide.current };
 }
