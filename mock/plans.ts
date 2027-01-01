@@ -3,13 +3,14 @@ import type { PlanDay, PlanDayInput, PlanNight, PlanPoint, PlanRoute, PlanRouteI
 import { encoded, type Place } from './polyline.ts';
 import { spotsOf } from './spots.ts';
 import { sightPictures } from './thumbnails.ts';
-import { trailsOf } from './trails.ts';
+import { lanternStage, trailsOf } from './trails.ts';
 import { next, stateOf, tripMutations, tripsOf, winding, type Context, type NewTrip, type Trip } from './trips.ts';
 
 /**
  * What is planned for the made-up trips of 2027, in the invented world of Explore. The Lantern Coast is under way and has all a plan
  * can have: days whose versions go together (2 and 3), a ferry nobody confirmed with a way around, a road the tide closes and opens,
- * a train at the end of the ride, and a day without a line. The others have a little, and To Tin Bridge and back has no plan.
+ * a train at the end of the ride, and a day without a line. Over Kettle Hill is two days on foot on the Lantern Way, with two cars and
+ * other dates; Past Owl Rock was one, done in a day. The others have a little, and To Tin Bridge and back has no plan.
  * Changes are kept per session; the session `trips-none` has no trips.
  */
 type Head = Omit<TripPlanHead, 'ideas'> & { ideaIds: string[] };
@@ -22,7 +23,7 @@ const at = (hour: number, minute = 0) => hour * 60 + minute;
 
 const NO_HEAD: Head = {
   summary: null, color: null, sleep: null, people: null, areDatesSettled: true, otherDates: [], daysOff: [], areDaysOffApproved: false, daysOffNote: null, workDays: [], todos: [], open: [], tickets: [], pack: [],
-  weather: [], log: [], ideaIds: [], trail: null, leftBehind: [], files: [], isOnSite: false,
+  weather: [], log: [], ideaIds: [], trail: null, stages: [], leftBehind: [], files: [], isOnSite: false,
 };
 const NO_DAY: Day = {
   version: 0, kind: 'RIDE', title: null, brief: null, lead: null, label: null, timeZone: null, route: null, versions: [], chosen: 0, timesNote: null, night: null, notes: [], open: [], otherWays: [], backup: null, sights: [],
@@ -43,12 +44,13 @@ const sight = (name: string, more: Partial<PlanSight> = {}): PlanSight => ({ nam
 type Stop = [latitude: number, longitude: number];
 type Leg = { to: Stop; sway?: number; isFerry?: true };
 type Mark = [km: number, kind: PlanPoint['kind'], name: string, more?: Partial<PlanPoint>];
-type Way = { from: Stop; legs: Leg[]; /** Heights, as far apart as their places here. */ ups: number[]; towns?: [km: number, name: string][]; points?: Mark[]; unpaved?: [number, number][]; facts?: [string, string][]; fileName?: string };
+type Marks = { towns?: [km: number, name: string][]; points?: Mark[]; unpaved?: [number, number][]; facts?: [string, string][]; fileName?: string };
+type Way = Marks & { from: Stop; legs: Leg[]; /** Heights, as far apart as their places here. */ ups: number[] };
 
 const metersBetween = (a: Place, b: Place) => Math.hypot((b.latitude - a.latitude) * 111_195, (b.longitude - a.longitude) * 78_200);
 
 /** A way through the stops, as long as its line is, and its climbing as its heights are. */
-function way({ from, legs, ups, towns = [], points = [], unpaved = [], facts = [], fileName }: Way): PlanRoute {
+function way({ from, legs, ups, ...marks }: Way): PlanRoute {
   const places: Place[] = [];
   const along: number[] = [];
   let start = from;
@@ -68,12 +70,20 @@ function way({ from, legs, ups, towns = [], points = [], unpaved = [], facts = [
     const eased = (1 - Math.cos(Math.PI * (share - i))) / 2;
     return Math.round(ups[i] + (ups[i + 1] - ups[i]) * eased);
   });
+  return routeOf(places, along, heights, marks);
+}
+/** A stage of the Lantern Way. */
+function stageWay(number: number, marks: Marks = {}): PlanRoute {
+  const { places, heights } = lanternStage(number);
+  return routeOf(places, places.map((_, i) => i * 100), heights, marks);
+}
+function routeOf(places: Place[], along: number[], heights: number[], { towns = [], points = [], unpaved = [], facts = [], fileName }: Marks): PlanRoute {
   const pointAt = ([km, kind, name, more]: Mark): PlanPoint => {
     const { latitude, longitude } = places[along.findIndex((meters) => meters >= km * 1000)] ?? places.at(-1)!;
     return { alongMeters: Math.round(km * 1000), kind, name, latitude, longitude, offMeters: null, opening: null, note: null, url: null, ...more };
   };
   return {
-    distanceMeters: Math.round(length), climbMeters: heights.reduce((sum, height, i) => sum + Math.max(0, height - (heights[i - 1] ?? height)), 0),
+    distanceMeters: Math.round(along.at(-1)!), climbMeters: heights.reduce((sum, height, i) => sum + Math.max(0, height - (heights[i - 1] ?? height)), 0),
     line: encoded(places), alongMeters: along.map(Math.round), heights, fileName: fileName ?? null, file: fileName === undefined ? null : { id: `gpx-${fileName}` },
     unpaved: unpaved.map(([a, b]) => ({ fromMeters: a * 1000, toMeters: b * 1000 })), facts: facts.map(([name, value]) => ({ name, value })),
     towns: towns.map(([km, name]) => ({ alongMeters: Math.round(km * 1000), name })), points: points.map(pointAt),
@@ -232,7 +242,7 @@ const COAST: Plan = {
 const PLANS: Record<string, Plan> = {
   'lantern-coast': COAST,
   geese: {
-    head: { ...NO_HEAD, summary: 'The first weekend with the tent.', color: '#fb923c', sleep: 'Tent', daysOff: [1], areDaysOffApproved: true, trail: { id: 'goose', name: 'The Goose Round' }, todos: [todo('geese-train', 'Look up the train on Friday', { due: '2027-03-30', isDone: true })], log: [{ day: '2027-02-01', text: 'The first plan.' }] },
+    head: { ...NO_HEAD, summary: 'The first weekend with the tent.', color: '#fb923c', sleep: 'Tent', daysOff: [1], areDaysOffApproved: true, trail: { id: 'goose', name: 'The Goose Round' }, stages: [4, 5], todos: [todo('geese-train', 'Look up the train on Friday', { due: '2027-03-30', isDone: true })], log: [{ day: '2027-02-01', text: 'The first plan.' }] },
     days: {
       1: { ...NO_DAY, version: 1, kind: 'TRAVEL', title: 'Train after work', night: night('Camping at the Mill') },
       2: { ...NO_DAY, version: 1, title: 'To the Three Geese', label: 'Stage 4', route: way({ from: COPPERTON, legs: [{ to: HARBOR, sway: 0.03 }], ups: [210, 420, 130, 300, 40], towns: [[0, 'Copperton'], [36, 'Harbor of Lanterns']] }), night: night('Harbor Camping', { isBooked: true }) },
@@ -256,6 +266,53 @@ const PLANS: Record<string, Plan> = {
       5: { ...NO_DAY, version: 1, kind: 'REST', title: 'A day in Fernhollow' },
       6: { ...NO_DAY, version: 1, kind: 'WORK', title: 'Work from Fernhollow' },
       7: { ...NO_DAY, version: 1, kind: 'WORK', title: 'Work from Fernhollow' },
+    },
+  },
+  'kettle-hill': {
+    head: {
+      ...NO_HEAD, summary: 'Two days on foot over the highest place of the trail.', color: '#a48bff', sleep: 'Hut', people: 'With Robin, in two cars', trail: { id: 'lantern', name: 'The Lantern Way' }, stages: [4, 5],
+      otherDates: [{ from: '2027-09-04', to: '2027-09-05', note: 'Two weeks later, if it rains.' }], pack: ['Both car keys'], log: [{ day: '2027-04-25', text: 'The first plan.' }],
+    },
+    days: {
+      1: {
+        ...NO_DAY, version: 1, kind: 'HIKE', title: 'Quince to Kettle Hill', label: 'Stage 4', brief: 'The first car stays in Copperton', lead: 'Along the river until lunch, then **up, and up**.',
+        route: stageWay(4, {
+          fileName: 'kettle-1.gpx',
+          towns: [[0, 'Quince']], facts: [['Highest', '1 300 m']],
+          points: [
+            [0, 'PARKING', 'Parking at the old mill', { note: 'Free, ten places.' }], [5.4, 'WATER', 'Spring at the ford'], [9.2, 'VIEW', 'Lookout over the Quince'], [10, 'FOOD', 'The Goose Inn', { opening: 'We-Su 11:00-18:00', note: 'Soup all day.' }],
+            [16.8, 'STAMP', 'Stamp at the Fog Hut'], [16.9, 'SHELTER', 'Fog Hut', { note: 'Three walls and a bench.' }], [23.2, 'VIEW', 'Edge of Kettle Hill', { offMeters: 80 }],
+          ],
+        }),
+        versions: [
+          version('The plan', [
+            time(at(6, 45), 'Leave home in both cars'),
+            time(at(8), 'Leave the first car in Copperton', { note: 'Behind the church.', stay: '10 min' }),
+            time(at(8, 40), 'Park the second car in Quince'),
+            time(at(8, 50), 'Start walking', { alongMeters: 0 }),
+            time(at(12), 'Lunch at the Goose Inn', { stay: '1 h', alongMeters: 10_000 }),
+            time(at(17, 45), 'At the hut', { alongMeters: 24_000 }),
+            time(at(18, 45), 'Supper in the hut', { kind: 'FIXED', beThereBy: at(18, 30), isRestOfRide: true, alongMeters: 24_000, why: 'The kitchen closes.', ifMissed: 'Bread from the backpack.' }),
+          ]),
+        ],
+        night: night('Hut on Kettle Hill', { text: 'Two beds under the roof.', url: 'https://huts.example.com/kettle-hill', phone: '+33 1 99 00 77 88', season: 'May to October', isBooked: true }),
+        notes: [{ what: 'Two cars', note: 'The first waits at the end, the second brings us to the start. **Both keys** go along.' }],
+      },
+      2: {
+        ...NO_DAY, version: 1, kind: 'HIKE', title: 'Kettle Hill to Copperton', label: 'Stage 5',
+        route: stageWay(5, {
+          towns: [[20, 'Copperton']],
+          points: [[0.3, 'VIEW', 'The last lantern'], [7.9, 'FOOD', 'Cheese at the Shepherd’s', { opening: 'Mo-Su 09:00-17:00' }], [12, 'WATER', 'Well of the Two Brothers'], [13.5, 'SHELTER', 'Hunters’ roof'], [20, 'PARKING', 'Behind the church', { note: 'The first car.' }]],
+        }),
+        versions: [version('The plan', [time(at(8), 'Leave the hut', { alongMeters: 0 }), time(at(10, 30), 'Cheese at the Shepherd’s', { stay: '30 min', alongMeters: 7_900 }), time(at(14), 'At the first car', { alongMeters: 20_000 }), time(at(14, 40), 'Fetch the second car in Quince'), time(at(16, 30), 'Home')], { endsThere: false })],
+      },
+    },
+  },
+  'owl-rock': {
+    head: { ...NO_HEAD, summary: 'The first long walk of the year.', color: '#62d96f', sleep: 'Room', trail: { id: 'lantern', name: 'The Lantern Way' }, stages: [2, 3] },
+    days: {
+      1: { ...NO_DAY, version: 1, kind: 'HIKE', title: 'Three Geese to Fernhollow', label: 'Stage 2', route: stageWay(2), night: night('Room above the bakery') },
+      2: { ...NO_DAY, version: 1, kind: 'HIKE', title: 'Fernhollow to Quince', label: 'Stage 3', route: stageWay(3) },
     },
   },
   marmalade: { head: { ...NO_HEAD, summary: 'Seven mills, if the autumn is dry.', areDatesSettled: false, otherDates: [{ from: '2027-10-22', to: '2027-10-25', note: 'Two weeks later, when it rains.' }], daysOff: [1, 4], todos: [todo('marmalade-dates', 'Decide on the weekend', { due: '2027-08-31' })], ideaIds: ['mills'] }, days: {} },
@@ -311,7 +368,18 @@ export const planQueries = {
     return trip === undefined ? null : shown(session, trip);
   },
 };
-export const planTypes = { Adventure: { isPlanned: ({ id }: { id: string }, _arguments: unknown, { session }: Context) => id in plansOf(session) } };
+/** The trips planned on a trail, the first one first. */
+const onTrail = (session: string, trailId: string) => tripsOf(session).filter(({ id }) => plansOf(session)[id]?.head.trail?.id === trailId).sort((a, b) => a.from.localeCompare(b.from));
+/** What of a trail and of the list is known by the plans. */
+export const planTypes = {
+  Adventure: { isPlanned: ({ id }: { id: string }, _arguments: unknown, { session }: Context) => id in plansOf(session) },
+  Trail: {
+    planned: ({ id }: { id: string }, _arguments: unknown, { session }: Context) =>
+      onTrail(session, id).filter((trip) => stateOf(trip) !== 'FINISHED').map((trip) => ({ tripId: trip.id, name: trip.name, from: trip.from, to: trip.to, stages: plansOf(session)[trip.id].head.stages })),
+    outings: ({ id, outings }: { id: string; outings: { day: string }[] }, _arguments: unknown, { session }: Context) =>
+      outings.map((outing) => ({ ...outing, tripId: onTrail(session, id).find(({ from, to }) => from <= outing.day && outing.day <= to)?.id ?? null })),
+  },
+};
 
 // ---- changes ----
 
@@ -352,14 +420,18 @@ export const planMutations = {
     if (answer.trip !== null && (input.ideaIds.length > 0 || !input.areDatesSettled)) keep(context.session, answer.trip.id, { head: { ...NO_HEAD, areDatesSettled: input.areDatesSettled, ideaIds: input.ideaIds }, days: {} });
     return answer;
   },
-  changeTripPlan: (_: unknown, { input: { tripId, todos, trailId, ...changes } }: Input<TripPlanChanges & { tripId: string }>, context: Context) =>
+  changeTripPlan: (_: unknown, { input: { tripId, todos, trailId, stages, ...changes } }: Input<TripPlanChanges & { tripId: string }>, context: Context) =>
     change(context, tripId, ({ head, days }) => {
       const trail = trailId == null ? null : trailsOf(context.session).find((t) => t.id === trailId);
       if (trail === undefined) return refused('NOT_FOUND', 'There is no such trail.', 'trailId');
       // null empties a text; what can't be empty stays
       const given = Object.fromEntries(Object.entries(changes).filter(([name, value]) => value !== null || NO_HEAD[name as keyof Head] === null));
       const named = trailId === undefined ? head.trail : trail && { id: trail.id, name: trail.name };
-      return { days, head: { ...head, ...given, trail: named, todos: todos?.map((one) => todo('', one.what, { ...one, id: one.id ?? crypto.randomUUID() })) ?? head.todos } };
+      // those it had were of the other trail
+      const numbers = [...new Set(stages ?? (named?.id === head.trail?.id ? head.stages : []))].sort((a, b) => a - b);
+      const known = trailsOf(context.session).find((t) => t.id === named?.id)?.stages.map((stage) => stage.number) ?? [];
+      if (numbers.some((number) => !known.includes(number))) return refused('NOT_FOUND', 'The trail has no such stage.', 'stages');
+      return { days, head: { ...head, ...given, trail: named, stages: numbers, todos: todos?.map((one) => todo('', one.what, { ...one, id: one.id ?? crypto.randomUUID() })) ?? head.todos } };
     }),
   saveTripPlanDay: (_: unknown, { input: { tripId, number, version: read, day } }: Input<{ tripId: string; number: number; version: number; day: PlanDayInput }>, context: Context) =>
     change(context, tripId, ({ head, days }, trip) => {

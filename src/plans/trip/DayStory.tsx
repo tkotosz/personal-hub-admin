@@ -16,6 +16,8 @@ type Props = {
   day: DayAsChosen;
   /** The day as it was done, when something was. */
   done: TripDay | null;
+  /** Where its photos and notes are. */
+  storyAddress: string;
   isOver: boolean;
   busy: boolean;
   /** The map, where the page has one between its parts. */
@@ -30,7 +32,7 @@ type Props = {
 };
 
 /** One day of a plan: when, where one sleeps, what to know, the other ways it can go, what there is to see and what is along the way. */
-export function DayStory({ plan, day, done, isOver, busy, stage, other, kinds, navigate, onVersion, onOther, onKind, onGpx }: Props) {
+export function DayStory({ plan, day, done, storyAddress, isOver, busy, stage, other, kinds, navigate, onVersion, onOther, onKind, onGpx }: Props) {
   const { trip } = plan;
   const { route, way, number } = day;
   const title = day.title ?? 'Nothing planned yet';
@@ -67,7 +69,7 @@ export function DayStory({ plan, day, done, isOver, busy, stage, other, kinds, n
           </b>
           <small>
             {route !== null && route.distanceMeters > 0 && `Planned ${routeText(route)}. `}
-            <Link className="plan-link" to={trip.state === 'FINISHED' ? address : `${address}?view=done`} navigate={navigate}>
+            <Link className="plan-link" to={storyAddress} navigate={navigate}>
               Photos and your note
             </Link>
           </small>

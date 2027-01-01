@@ -13,12 +13,13 @@ const daysOff = (page, trip) => part(page, 'Next to do').getByRole('checkbox', {
 
 test('the year: its sum, the trip that is on, and the trips to come', async (t) => {
   const page = await open(t, { viewport: WIDE });
-  assert.match(await sum(page), /^6 trips, about 290 km, 13 of 25 days off\.12 days left for the rest of the year\. Christmas \(20 to 31 December\) would take 6 more\.$/);
+  assert.match(await sum(page), /^7 trips, about 340 km, 13 of 25 days off\.12 days left for the rest of the year\. Christmas \(20 to 31 December\) would take 6 more\.$/);
   await page.getByRole('link', { name: /^Under way, day 3 of 6\s*The Lantern Coast\s*4 to 9 May · / }).waitFor();
   const planned = part(page, 'Planned');
-  assert.deepEqual(await planned.locator('.year-about > b').allTextContents(), ['Down the Quince River', 'Marmalade Hills', 'To Tin Bridge and back', 'New Year in the Fog']);
+  assert.deepEqual(await planned.locator('.year-about > b').allTextContents(), ['Down the Quince River', 'Over Kettle Hill', 'Marmalade Hills', 'To Tin Bridge and back', 'New Year in the Fog']);
   await planned.getByText('the first one in 12 weeks').waitFor();
   await planned.getByRole('link', { name: /^31 Jul\s*to 8 Aug\s*Down the Quince River.*By the middle of May: Ask for 2 to 4 August off.*Huts · 3 days off$/ }).waitFor();
+  await planned.getByRole('link', { name: /^21 – 22\s*August.*Over Kettle Hill.*Stages 4 and 5 · Hut · no day off$/ }).waitFor();
   await planned.getByRole('link', { name: /^8 – 11\s*October, perhaps/ }).waitFor();
   await planned.getByRole('link', { name: /Tin Bridge/ }).click();
   await page.waitForURL(/\/trips\/tin-bridge$/);
@@ -73,10 +74,10 @@ test('another year: how many days off it has is asked for once, and can be chang
   assert.deepEqual(sent.map(({ name, variables }) => [name, Object.values(variables)]), [['SetDaysOffAllowance', [2028, 27]], ['SetDaysOffAllowance', [2028, 28]]]);
   await page.goBack();
   await page.waitForURL(/\/adventures$/);
-  await page.getByText('6 trips').waitFor();
+  await page.getByText('7 trips').waitFor();
   // nobody asks about one that is over
   await page.getByRole('group', { name: 'Year' }).getByRole('link', { name: '2026' }).click();
-  await page.getByText('2 trips').waitFor();
+  await page.getByText('3 trips').waitFor();
   assert.equal(await page.getByLabel('How many days off').count(), 0);
 });
 
@@ -124,6 +125,16 @@ test('a trip is moved to its other dates, and could be moved back', async (t) =>
   await hills.getByRole('button', { name: 'Move it there' }).click();
   await hills.getByText('8 – 11', { exact: true }).waitFor();
   await hills.getByText('Or 22 to 25 October').waitFor();
+});
+
+test('a trip that is part of its trail has no card of its own; when the trails can not tell, it has', async (t) => {
+  const cards = (page) => part(page, 'Under way and finished');
+  const page = await open(t);
+  await cards(page).getByRole('link', { name: /^Three Geese Weekend/ }).waitFor();
+  await cards(page).getByRole('link', { name: /^The Lantern Way/ }).waitFor();
+  assert.equal(await cards(page).getByText('Past Owl Rock').count(), 0);
+  const failing = await open(t, { fail: ['TrailOutings'] });
+  await cards(failing).getByRole('link', { name: /^Past Owl Rock/ }).waitFor();
 });
 
 test('Someday: an idea becomes a trip, with dates that are only a possibility', async (t) => {

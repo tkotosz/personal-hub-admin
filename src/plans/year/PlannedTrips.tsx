@@ -1,4 +1,4 @@
-import { count, counted, kilometers } from '@tkotosz/adventure-kit/words';
+import { count, counted, kilometers, stagesText } from '@tkotosz/adventure-kit/words';
 import type { CSSProperties } from 'react';
 import { Link } from '../../ui/Link.tsx';
 import type { PlanPeriod, YearTrip } from '../api.ts';
@@ -102,7 +102,7 @@ function Trip({ trip, today }: { trip: YearTrip; today: string }) {
             {climbMeters > 0 && `, ${rounded(climbMeters)} m up`}
           </span>
         )}
-        <span>{[plan?.sleep, off === 0 ? 'no day off' : `${counted(off, 'day', 'days')} off`].filter(Boolean).join(' · ')}</span>
+        <span>{[plan !== null && plan.stages.length > 0 && stagesText(plan.stages), plan?.sleep, off === 0 ? 'no day off' : `${counted(off, 'day', 'days')} off`].filter(Boolean).join(' · ')}</span>
       </span>
     </>
   );

@@ -2,6 +2,7 @@ import type { TrailTools } from '@tkotosz/adventure-kit/trail';
 import { shownText } from '../trips/words.ts';
 import { Link } from '../ui/Link.tsx';
 import type { Trail, TrailOuting } from './api.ts';
+import { tripAddress } from './Planned.tsx';
 
 type What = {
   busy: boolean;
@@ -27,6 +28,11 @@ export function outingTools({ busy, saving, navigate, onEdit, onPick }: What): P
         <Link className="" to={`/activities?activity=${encodeURIComponent(outing.activity.id)}`} navigate={navigate}>
           Open the activity
         </Link>
+        {outing.tripId !== null && (
+          <Link className="" to={tripAddress(outing.tripId)} navigate={navigate}>
+            What was planned
+          </Link>
+        )}
       </div>
     ),
   };

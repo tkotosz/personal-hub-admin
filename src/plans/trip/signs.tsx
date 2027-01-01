@@ -65,5 +65,9 @@ export const POINT_KINDS: Record<PlanPointKind, { label: string; color: string }
   STAMP: { label: 'Stamps', color: '#fb923c' },
   PARKING: { label: 'Parking', color: '#7aa2ff' },
 };
+const ON_THE_WAY: PlanPointKind[] = ['WARNING', 'WATER', 'BAKERY', 'CAMP', 'FERRY', 'TUNNEL', 'STAMP', 'PARKING'];
+const BY_BIKE: ReadonlySet<PlanPointKind> = new Set(ON_THE_WAY);
+/** There is less along a day on foot, and one goes there for the views. */
+const ON_FOOT: ReadonlySet<PlanPointKind> = new Set([...ON_THE_WAY, 'FOOD', 'SHELTER', 'VIEW']);
 /** Those shown until the owner chooses others: what one needs on the way. */
-export const SHOWN_FIRST: ReadonlySet<PlanPointKind> = new Set(['WARNING', 'WATER', 'BAKERY', 'CAMP', 'FERRY', 'TUNNEL', 'STAMP', 'PARKING']);
+export const shownFirst = (kind: PlanDayKind | undefined): ReadonlySet<PlanPointKind> => (kind === 'HIKE' ? ON_FOOT : BY_BIKE);

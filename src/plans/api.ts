@@ -55,6 +55,8 @@ export type TripPlanHead = {
   ideas: PlanIdea[];
   /** The trail it is an outing on. */
   trail: PlanTrail | null;
+  /** The numbers of the stages of that trail it is for. */
+  stages: number[];
   /** Found in the itinerary it was brought over from, and not taken over. */
   leftBehind: string[];
   files: PlanFile[];
@@ -246,7 +248,7 @@ export type PlanAnswer<T> = { plan: T | null; userErrors: UserError[] };
 const TODO = 'id what note due dueText isHard phone isDone';
 const HEAD = `summary color sleep people areDatesSettled daysOff areDaysOffApproved daysOffNote workDays pack leftBehind isOnSite otherDates { from to note }
   todos { ${TODO} } open { what note } tickets { what note state }
-  weather { place heightMeters dayAndNight coldestNight dryDays } log { day text } files { name note file { id } } ideas { id name kind } trail { id name }`;
+  weather { place heightMeters dayAndNight coldestNight dryDays } log { day text } files { name note file { id } } ideas { id name kind } trail { id name } stages`;
 const YEAR_TRIP = `id name from to state rideDayCount distanceMeters climbMeters outline plan { ${HEAD} }`;
 const ROUTE = `distanceMeters climbMeters line alongMeters heights fileName file { id } unpaved { fromMeters toMeters } facts { name value } towns { alongMeters name }
   points { alongMeters kind name latitude longitude offMeters opening note url }`;

@@ -413,7 +413,8 @@ folder (npm workspaces), the site as a packed file of a release.
 
 - **It draws what it is given.** `TripView` and `TrailView` get the trip or trail, where its pictures are, a bar for the top, and `tools`: what only the
   owner has, null for everyone else. Their types name what is drawn and nothing more, so what only the owner may see can't be
-  drawn by mistake; the app's own types have more and are given as they are.
+  drawn by mistake; the app's own types have more and are given as they are. What is planned on a trail is such a thing: it is drawn only when
+  the page gives it on its own (`planned`), as only the owner's does.
 - **The owner's part stays here**: the buttons below a day (`src/trips/dayTools.tsx`) and an outing (`src/trails/outingTools.tsx`), what the hub asks
   (`src/trails/Asked.tsx`), the forms and the picker, with their styles.
 - **Pictures** are addresses to the package. `usePictures` (`src/ui/pictures.ts`) makes them of what the hub gives: Base64 for a small one,
@@ -462,7 +463,7 @@ it can go, and `chosen` is the place of the one that is the plan. Texts called r
 and calls to +digits become links.
 
 `/trips/<id>` shows the plan until the trip is over, and what was done from then on (`src/plans/trip/TripPages.tsx`); `?view=done` and `?view=plan` show the other
-one. A day of the plan is `/trips/<id>/day/<number>`. What was ridden is always told beside what was planned.
+one. A day of the plan is `/trips/<id>/day/<number>`. What was done is always told beside what was planned.
 
 - **One map** (`Stage.tsx`, `planMap.ts`) stays while the days change: beside the page from 900 px, between its parts on a phone. Its heights (`HeightsStrip.tsx`)
   are drawn here and not by the package, for the towns, the unpaved stretches and the marks along the way.
@@ -470,7 +471,12 @@ one. A day of the plan is `/trips/<id>/day/<number>`. What was ridden is always 
   plan, because other days can go with it.
 - **The owner changes little by hand**: the name, the dates and the sentence, whether the dates are settled, ticks, the version of a day, days off that are approved, and
   whether the trip is on the site. Everything else is told to Claude, and an empty plan says so.
-- **GPX files** are those of the hub, as they were made for the bike computer; a way without one gets a file made of its line. All of them come in one
+- **An outing on a trail** (`OnTrail.tsx`) has a plan as every trip, which says which stages it is for. Once something done on its days is part of the trail
+  (`TrailOuting.tripId`, asked for with `loadTrailOutings`), its photos and notes are on the trail's page and nowhere else: then the plan stays what `/trips/<id>` shows,
+  with what was done beside it, and what would lead to the page of photos leads to the trail. When nothing of it became part, the trip has its page as any other.
+- **A day on foot** (`HIKE`) is walked: by its own rule for the time the rest takes, with its own words, and with food, shelters and views among what is shown first along the way.
+- **Other dates** are said under the numbers, here as in the year; `moveTrip` (`src/plans/move.ts`) makes them the trip's.
+- **GPX files** are those of the hub, as they were made for the bike computer or the watch; a way without one gets a file made of its line. All of them come in one
   ZIP (`zip.ts`, files stored as they are), named by their day so they stand in order.
 - **What changed since the owner looked** is known by the device only (`plan.seen.<trip>` in the local storage).
 
@@ -483,7 +489,9 @@ one. A day of the plan is `/trips/<id>/day/<number>`. What was ridden is always 
   only a possibility or are other dates of a trip (`otherDates`). Moving a trip to those keeps the old ones as its other dates.
 - **Next to do** has the to-dos of all trips that are not over, by date. A tick shows at once and is taken back when the hub did not keep it. The days off of all trips are one thing
   to ask for, ticked trip by trip.
-- **Under way and finished** leaves out what is only planned, and the finished outings of the year that belong to a trail: they are on the trail's page.
+- **Under way and finished** leaves out what is only planned, and the finished outings that became part of a trail, of any year: they are on the trail's page. The list of
+  adventures does not say which those are, so the trails are asked (`loadTrailOutings`), and only when there is a finished trip with a plan. Until they answer such a trip is not shown;
+  when they can't, it is.
 
 ### On the road
 
@@ -516,6 +524,8 @@ are done comes from the service.
   order of the trail's stages, whenever they were done. A chapter has exactly the stages of one of its outings, so days that end in
   the middle of a stage don't join the whole trail into one.
 - **The bar** below the percentage has a piece for each stage, as long as the stage is, filled where it is done.
+- **What is planned** (`Trail.planned`, the outings not over yet) is a part of its own (`src/trails/Planned.tsx`) that leads to the plans. Their stages have stripes in the bar and the
+  heights and a word in the list. An outing that was planned leads to its plan.
 - **The heights** (`Strip.tsx`) of the whole trail are the way around the page, below the map on a phone and at the bottom of a wide
   screen. A stage without an outing has no chapter: the map goes there, and on a phone its row in the list comes into view.
 - **What the page is about** (`Look` in `trailMap.ts`) is one state: a chapter, a stage without one, an activity that is asked about, or the whole trail.

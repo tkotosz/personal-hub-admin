@@ -6,18 +6,18 @@ import { useKept } from '../explore/useKept.ts';
 import { downloadFile } from '../files/api.ts';
 import { loadSpots, type Spot } from '../ideas/api.ts';
 import { changeTripPlan, loadTripYear, setDaysOffAllowance, tickTripTodo, type PlanPeriod, type TripPlanHead, type YearTrip } from '../plans/api.ts';
+import { moveTrip } from '../plans/move.ts';
 import { Calendar } from '../plans/year/Calendar.tsx';
 import { NewTripSheet } from '../plans/year/NewTripSheet.tsx';
 import { NextToDo } from '../plans/year/NextToDo.tsx';
 import { NextTrip, PlannedTrips } from '../plans/year/PlannedTrips.tsx';
 import { Someday } from '../plans/year/Someday.tsx';
 import '../plans/year/year.css';
-import { isOver, withHead, withTick, type Task } from '../plans/year/year.ts';
+import { withHead, withTick, type Task } from '../plans/year/year.ts';
 import { YearSum } from '../plans/year/YearSum.tsx';
 import type { PageProps } from '../shell/Shell.tsx';
-import { createTrail } from '../trails/api.ts';
+import { createTrail, loadTrailOutings } from '../trails/api.ts';
 import { NewTrailForm, putLine, type TrailWords } from '../trails/TrailForm.tsx';
-import { changeTripHead } from '../trips/api.ts';
 import { tent } from '../trips/sign.tsx';
 import { Link } from '../ui/Link.tsx';
 import { ErrorNote, PageHead, Sheet } from '../ui/parts.tsx';
@@ -40,6 +40,13 @@ export function AdventuresPage({ token, search, navigate, onSessionExpired }: Pa
   const { value, error: yearError, reload: reloadYear, keep } = useKept(`trip year ${shown}`, () => loadTripYear(token, shown), onSessionExpired);
   const { value: adventures, error, reload } = useKept('adventures', () => loadAdventures(token), onSessionExpired);
   const { value: ideas } = useKept('spots', () => loadSpots(token), onSessionExpired, hasIdeas);
+  // a finished outing stands on the page of its trail: which ones do, the trails tell
+  const mayBeOnTrail = (a: Adventure) => a.trail === null && a.isPlanned && a.state === 'FINISHED';
+  const begun = (adventures ?? []).filter((a) => a.trail !== null && a.trail.doneMeters > 0).map((a) => a.id).sort();
+  const isAsked = begun.length > 0 && adventures?.some(mayBeOnTrail) === true;
+  const { value: outings, error: outingsError } = useKept(`outings ${begun.join()}`, () => loadTrailOutings(token, begun), onSessionExpired, isAsked);
+  /** Until that is known it is not shown; when it can't be known it is. */
+  const isOnTrail = (a: Adventure) => isAsked && mayBeOnTrail(a) && (outings === undefined ? outingsError === null : outings.some(({ tripId }) => tripId === a.id));
   const { busy, error: problem, setError, run, succeeded } = useApi(onSessionExpired);
   const pictures = usePictures((fileId) => downloadFile(token, fileId));
   const [making, setMaking] = useState<'trip' | 'trail' | Spot | null>(null);
@@ -68,21 +75,16 @@ export function AdventuresPage({ token, search, navigate, onSessionExpired }: Pa
     if (isKept) keep((year) => ({ ...year, daysOffAllowance: days }));
     return isKept;
   };
-  /** The dates it had become its other ones, so it can be moved back. */
-  const move = async (trip: YearTrip, { from, to }: PlanPeriod) => {
-    const otherDates = (trip.plan?.otherDates ?? []).map((one) => (one.from === from && one.to === to ? { from: trip.from, to: trip.to, note: null } : one));
-    const isMoved = succeeded(await run(() => changeTripHead(token, trip.id, { from, to }))) && succeeded(await run(() => changeTripPlan(token, trip.id, { otherDates })));
-    // also when only the first was kept
-    await reloadYear();
-    if (isMoved) void reload();
+  const move = async (trip: YearTrip, to: PlanPeriod) => {
+    succeeded(await run(() => moveTrip(token, trip, to)));
+    // also when only the dates were kept
+    await Promise.all([reloadYear(), reload()]);
   };
 
   const year = value?.year === shown ? value : undefined;
   const trips = year?.trips ?? [];
   const planned = trips.filter((trip) => trip.from > now);
-  // a finished outing stands on the page of its trail
-  const onTrails = new Set(trips.filter((trip) => isOver(trip, now) && trip.plan?.trail != null).map((trip) => trip.id));
-  const cards = adventures?.filter((a) => (a.trail !== null || a.state !== 'PLANNED') && !onTrails.has(a.id));
+  const cards = adventures?.filter((a) => (a.trail !== null || a.state !== 'PLANNED') && !isOnTrail(a));
 
   return (
     <>

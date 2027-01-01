@@ -274,6 +274,65 @@ test('a finished trip keeps its page, with what was planned beside each day, and
   await day.waitFor();
 });
 
+test('an outing on a trail: its stages, two days on foot, and the other dates it can be moved to', async (t) => {
+  const page = await openTrip(t, '/trips/kettle-hill');
+  assert.deepEqual(await figures(page), ['21 to 22 August 2027 Planned', '44 km 2 days on foot', '890 m climbing', 'Hut no day off']);
+  await page.getByText('Stages 4 and 5 of The Lantern Way').waitFor();
+  assert.equal(await page.getByRole('link', { name: 'The Lantern Way' }).getAttribute('href'), '/trails/lantern');
+  await page.getByText('Or 4 to 5 September: Two weeks later, if it rains.').waitFor();
+  await page.getByRole('button', { name: 'Move it there' }).click();
+  await page.getByText('Or 21 to 22 August').waitFor();
+  assert.equal((await figures(page))[0], '4 to 5 September 2027 Planned');
+  await rows(page).first().getByText('Sat4').waitFor();
+  await noScreenError(page, 'an outing on foot');
+
+  await rows(page).first().click();
+  await heading(page, 'Quince to Kettle Hill').waitFor();
+  assert.match(await page.getByRole('list', { name: 'Times' }).textContent(), /Leave the first car in Copperton.*Park the second car in Quince.*Supper in the hut/);
+  const along = page.getByRole('list', { name: 'Along the way' }).getByRole('listitem');
+  assert.deepEqual(await along.allTextContents(), [
+    '0Parking at the old millFree, ten places.', '5Spring at the ford', '9Lookout over the Quince', '10The Goose Innopen We-Su 11:00-18:00 · Soup all day.',
+    '17Stamp at the Fog Hut', '17Fog HutThree walls and a bench.', '23Edge of Kettle Hill80 m off the route',
+  ]);
+  await map(page).locator('canvas.maplibregl-canvas').waitFor();
+  assert.equal(await map(page).locator('.plan-point').count(), 7);
+  await page.getByRole('button', { name: 'Views 2' }).click();
+  await page.getByRole('button', { name: 'Parking 1' }).click();
+  assert.deepEqual([await along.count(), await map(page).locator('.plan-point').count()], [4, 4]);
+  await page.getByRole('button', { name: 'GPX file for the watch' }).waitFor();
+  assert.equal(await page.getByText(/\b(rid(e|ing|den)|rode|bike)\b/i).count(), 0, 'nobody rides');
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), PHONE.width, 'nothing is wider than the phone');
+});
+
+test('dates it can not be moved to stay as they are, and say why', async (t) => {
+  const page = await openTrip(t, '/trips/kettle-hill', { fail: ['ChangeTrip'] });
+  await page.getByRole('button', { name: 'Move it there' }).click();
+  await page.getByText(/made-up failure/).waitFor();
+  await page.getByText('Or 4 to 5 September: Two weeks later, if it rains.').waitFor();
+  assert.equal((await figures(page))[0], '21 to 22 August 2027 Planned');
+});
+
+test('an outing that is part of its trail: planned beside done, and its photos and notes are on the page of the trail', async (t) => {
+  const page = await openTrip(t, '/trips/owl-rock');
+  await heading(page, 'Past Owl Rock').waitFor();
+  await page.getByText('Stages 2 and 3, 37 km of The Lantern Way').waitFor();
+  await page.getByText('Planned: stages 2 and 3.').waitFor();
+  assert.equal(await page.getByRole('link', { name: 'Photos and notes' }).first().getAttribute('href'), '/trails/lantern');
+  assert.equal(await page.getByText(/photos shown|Write something/).count(), 0, 'no second place for them');
+  await rows(page).nth(1).click();
+  await page.getByText(/^Walked 38 km/).waitFor();
+  await page.getByRole('link', { name: 'Photos and your note' }).click();
+  await page.waitForURL(/\/trails\/lantern$/);
+  await page.goto(`${APP}/trips/owl-rock?view=done`);
+  await page.getByText('Stages 2 and 3, 37 km of The Lantern Way').waitFor();
+
+  const failing = await openTrip(t, '/trips/owl-rock', { fail: ['TrailOutings'] });
+  await failing.getByText(/made-up failure/).waitFor();
+  await failing.context().addCookies([{ name: 'mock-fail', value: '', url: APP }]);
+  await failing.getByRole('button', { name: 'Retry' }).click();
+  await heading(failing, 'Past Owl Rock').waitFor();
+});
+
 test('a trip under way has its photos and notes, too', async (t) => {
   const page = await openTrip(t, '/trips/lantern-coast/day/2');
   await page.getByRole('link', { name: 'Photos and your note' }).click();

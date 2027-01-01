@@ -21,6 +21,7 @@ import { answerTrailActivity, changeTrail, chooseTrailPhotos, drawTrail, loadTra
 import { Asked, Others, type AskedTools } from './Asked.tsx';
 import { forgetNote, OutingForm } from './OutingForm.tsx';
 import { outingTools } from './outingTools.tsx';
+import { Planned } from './Planned.tsx';
 import './trail.css';
 import { putLine, TrailForm } from './TrailForm.tsx';
 import { photosShown, withDone } from './words.ts';
@@ -134,6 +135,7 @@ export default function TrailPage({ token, id, navigate, onSessionExpired }: Pag
         trail={trail}
         pictures={pictures}
         bar={bar}
+        planned={{ stages: trail.planned.flatMap((outing) => outing.stages), part: <Planned outings={trail.planned} navigate={navigate} /> }}
         tools={{
           ...outingTools({
             busy,

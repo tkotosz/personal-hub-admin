@@ -15,10 +15,10 @@ const lines = (page) => card(page).locator('p').allTextContents();
 const times = (page) => page.getByRole('list', { name: 'Times' }).locator('time').allTextContents();
 
 /** Today's page at a moment; the clocks of the trip are two hours ahead of UTC, which the browser of the tests has. */
-async function onTheRoad(t, now, options = {}) {
+async function onTheRoad(t, now, { path = TODAY, ...options } = {}) {
   const page = await openApp(t, { path: '/adventures', ...options });
   await page.clock.setFixedTime(new Date(now));
-  await page.goto(APP + TODAY);
+  await page.goto(APP + path);
   await card(page).waitFor();
   return page;
 }
@@ -89,6 +89,31 @@ test('today on the road: the kilometer, what comes next on the way, and whom to 
   assert.deepEqual(await sheet(page, 'Call').getByRole('link').allTextContents(), ['Boat to Lantern Island+33 1 99 00 12 34', 'Camping in the Dunes+33 1 99 00 44 55', 'Emergency112']);
 });
 
+test('a day on foot on the road: the supper to be there for, and water, food and a shelter ahead', async (t) => {
+  const page = await onTheRoad(t, '2027-08-21T08:00Z', { path: '/trips/kettle-hill/today' });
+  await page.getByText('Saturday 21 August, 10:00').waitFor();
+  await card(page).getByText('Supper in the hut').waitFor();
+  await slideTo(page, 12);
+  const ahead = page.getByRole('list', { name: 'Ahead of you' }).getByRole('listitem');
+  assert.deepEqual(await ahead.allTextContents(), ['Fog Hutkm 175 km']);
+  await slideTo(page, 2);
+  assert.match((await ahead.allTextContents()).join(), /^Spring at the ford.*,The Goose Inn.*open.*,Fog Hut/);
+  // the second day has nothing one has to be in time for after the morning
+  await page.clock.setFixedTime(new Date('2027-08-22T05:30Z'));
+  await page.reload();
+  await page.getByRole('heading', { name: 'Kettle Hill to Copperton' }).waitFor();
+  assert.equal(await page.getByText(/\b(rid(e|ing|den)|rode|bike)\b/i).count(), 0, 'nobody rides');
+});
+
+test('the file to take along for a day on foot', async (t) => {
+  const file = await takenAlong(t, { from: '/trips/kettle-hill/today', now: '2027-08-21T08:00Z', name: 'over-kettle-hill.html' });
+  await card(file).getByText('Supper in the hut').waitFor();
+  await file.getByRole('link', { name: 'The whole day' }).click();
+  for (const kind of ['Food', 'Views', 'Parking', 'Shelters']) await file.locator('summary').filter({ hasText: kind }).waitFor();
+  await file.getByText('Route file for the watch').waitFor();
+  assert.equal(await file.getByText(/\b(rid(e|ing|den)|rode|bike)\b/i).count(), 0, 'nobody rides');
+});
+
 test('today on the road: a road the tide closes, after midnight, and a day by other clocks', async (t) => {
   const page = await onTheRoad(t, '2027-05-08T05:30Z');
   await card(page).getByText('This road closes').waitFor();
@@ -134,10 +159,10 @@ test('today on the road: outside the trip it says when it is for, an unknown tri
 });
 
 /** Saves the file from the app and opens it as the phone does: from its storage, without a network. */
-async function takenAlong(t, { now = '2027-05-06T05:10Z', canKeep = true } = {}) {
-  const page = await openApp(t, { path: TODAY });
+async function takenAlong(t, { now = '2027-05-06T05:10Z', canKeep = true, from = TODAY, name = 'the-lantern-coast.html' } = {}) {
+  const page = await openApp(t, { path: from });
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Take it along' }).click()]);
-  assert.equal(download.suggestedFilename(), 'the-lantern-coast.html');
+  assert.equal(download.suggestedFilename(), name);
   const folder = await mkdtemp(join(tmpdir(), 'road-'));
   const path = join(folder, download.suggestedFilename());
   await download.saveAs(path);

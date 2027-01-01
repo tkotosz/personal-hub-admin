@@ -7,7 +7,7 @@ import { thumbnails } from './thumbnails.ts';
  * Made-up trips in the invented world of Explore. One has a day of every kind: a ride through many towns, a hike to a
  * summit, a day without an activity, one with two activities and a third left out, and one without photos. Another has
  * only its dates. Those of 2027 are the year of `plans.ts`, where what is planned for them is: one is over, with its activities,
- * one under way, four are to come. A day's 120 photos are what the page's picker gets from the photos service. What is changed is kept per
+ * one under way, five are to come; one of 2026 was an outing on the Lantern Way of `trails.ts`. A day's 120 photos are what the page's picker gets from the photos service. What is changed is kept per
  * session; the session `trips-none` has none.
  */
 export type Context = { session: string; origin: string };
@@ -72,6 +72,9 @@ const KETTLE: Trip = {
 const PLAIN: Trip = { id: 'plain', name: 'A weekend with the Lighthouse Keepers of the Bay of a Thousand Lanterns', from: '2025-12-31', to: '2026-01-01', timeZone: 'Europe/Paris', text: null, coverPhotoId: null, captions: {}, days: {}, share: null };
 const inYear = (id: string, name: string, from: string, to: string, days: Record<string, Day> = {}): Trip => ({ id, name, from, to, timeZone: 'Europe/Paris', text: null, coverPhotoId: null, captions: {}, days, share: null });
 const YEAR: Trip[] = [
+  inYear('owl-rock', 'Past Owl Rock', '2026-03-07', '2026-03-08', {
+    '2026-03-08': { ...quiet, activities: [activity('w3', 'hiking', 'Two stages in a day', '2026-03-08T05:40:00.000Z', 11, 38.1, 905, winding([45.2, 5.38], [45.36, 5.75], 0.02), heights(320, 410, 160))], degrees: 6, sky: 'FOG' },
+  }),
   inYear('geese', 'Three Geese Weekend', '2027-04-02', '2027-04-04', {
     '2027-04-03': { ...quiet, note: 'Wind from behind all day.', activities: [activity('g2', 'cycling', 'To the Three Geese', at('2027-04-03', 9), 4.5, 52.8, 530, winding(MILL, HARBOR, 0.03), heights(210, 40, 160))], towns: towns('Three Geese'), degrees: 12 },
     '2027-04-04': { ...quiet, activities: [activity('g3', 'cycling', 'Home before the rain', at('2027-04-04', 8.5), 5, 58.1, 610, winding(HARBOR, FERRY, 0.03), heights(40, 15, 220))], degrees: 10, sky: 'SHOWERS' },
@@ -81,6 +84,7 @@ const YEAR: Trip[] = [
     '2027-05-05': { ...quiet, note: 'The bakery was closed, the hill was not.', activities: [activity('l2', 'cycling', 'To Copperton', at('2027-05-05', 8), 5.5, 52.7, 640, winding([45.1, 5.2], MILL, 0.035), heights(210, 380, 300))], degrees: 12, sky: 'PARTLY_CLOUDY' },
   }),
   inYear('quince', 'Down the Quince River', '2027-07-31', '2027-08-08'),
+  inYear('kettle-hill', 'Over Kettle Hill', '2027-08-21', '2027-08-22'),
   inYear('marmalade', 'Marmalade Hills', '2027-10-08', '2027-10-11'),
   inYear('tin-bridge', 'To Tin Bridge and back', '2027-11-13', '2027-11-14'),
   inYear('fog', 'New Year in the Fog', '2027-12-29', '2028-01-02'),

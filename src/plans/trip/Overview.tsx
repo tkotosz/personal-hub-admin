@@ -2,11 +2,14 @@ import { ICONS } from '@tkotosz/adventure-kit/ui';
 import { count, counted, kilometers, spanOf } from '@tkotosz/adventure-kit/words';
 import { useState, type ReactNode } from 'react';
 import type { Trip } from '../../trips/api.ts';
+import type { DoneOuting } from '../../trails/api.ts';
 import { Link } from '../../ui/Link.tsx';
-import type { PlanFile, PlanTodo, TripPlan } from '../api.ts';
+import type { PlanFile, PlanPeriod, PlanTodo, TripPlan } from '../api.ts';
 import { TakeAlong } from '../road/file/TakeAlong.tsx';
 import { Rich } from '../text.tsx';
+import { spanText } from '../year/year.ts';
 import { gpxFilesOf } from './files.ts';
+import { OnTrail } from './OnTrail.tsx';
 import { Call, Fold } from './parts.tsx';
 import { DAY_SIGNS, Sign } from './signs.tsx';
 import { asChosen, climbText, dateText, datesText, isEmpty, markOf, newsOf, nightText, type DayAsChosen } from './words.ts';
@@ -15,6 +18,8 @@ type Props = {
   plan: TripPlan;
   /** The trip as it was done; null until it is there. */
   trip: Trip | null;
+  /** What was done on it and is part of its trail. */
+  outings: DoneOuting[];
   /** The day it is. */
   today: string;
   busy: boolean;
@@ -23,6 +28,8 @@ type Props = {
   navigate: (to: string) => void;
   onTick: (todo: PlanTodo, isDone: boolean) => void;
   onDaysOff: (areApproved: boolean) => void;
+  /** Makes one of its other dates the dates of the trip. */
+  onMove: (to: PlanPeriod) => void;
   onShare: () => void;
   onGpx: () => void;
   onFile: (file: PlanFile) => void;
@@ -32,7 +39,7 @@ type Props = {
 const STATES = { PLANNED: 'Planned', ONGOING: 'Under way', FINISHED: 'Finished' };
 
 /** The plan of a trip: what it is, its days, what is to be done and is not settled, and folded all else. */
-export function Overview({ plan, trip, today, busy, stage, navigate, onTick, onDaysOff, onShare, onGpx, onFile, onPointed }: Props) {
+export function Overview({ plan, trip, outings, today, busy, stage, navigate, onTick, onDaysOff, onMove, onShare, onGpx, onFile, onPointed }: Props) {
   const { trip: about, head } = plan;
   const isOver = about.state === 'FINISHED';
   const days = plan.days.map(asChosen);
@@ -42,6 +49,17 @@ export function Overview({ plan, trip, today, busy, stage, navigate, onTick, onD
       <h1>{about.name}</h1>
       {head.summary !== null && <p className="plan-lead">{head.summary}</p>}
       <Numbers plan={plan} trip={trip} />
+      {about.state === 'PLANNED' &&
+        head.otherDates.map((other) => (
+          <p key={other.from} className="plan-other">
+            Or {spanText(other.from, other.to)}
+            {other.note !== null && `: ${other.note}`}{' '}
+            <button type="button" className="btn small" disabled={busy} onClick={() => onMove(other)}>
+              Move it there
+            </button>
+          </p>
+        ))}
+      {head.trail !== null && <OnTrail trail={head.trail} stages={head.stages} outings={outings} navigate={navigate} />}
       {head.people !== null && <p className="plan-hint">{head.people}</p>}
       <div className="plan-acts">
         {about.state === 'ONGOING' && (
@@ -155,7 +173,7 @@ export function Overview({ plan, trip, today, busy, stage, navigate, onTick, onD
                 </ul>
               </Fold>
             )}
-            {(head.ideas.length > 0 || head.trail !== null || head.log.length > 0) && (
+            {(head.ideas.length > 0 || head.log.length > 0) && (
               <Fold title="Where this comes from">
                 <ul className="plan-plain">
                   {head.ideas.map(({ id, name }) => (
@@ -166,14 +184,6 @@ export function Overview({ plan, trip, today, busy, stage, navigate, onTick, onD
                       <small>An idea you saved</small>
                     </li>
                   ))}
-                  {head.trail !== null && (
-                    <li>
-                      <Link className="plan-link" to={`/trails/${encodeURIComponent(head.trail.id)}`} navigate={navigate}>
-                        {head.trail.name}
-                      </Link>
-                      <small>The trail this is an outing on</small>
-                    </li>
-                  )}
                   {head.log.map(({ day, text }, i) => (
                     <li key={i}>
                       {text}

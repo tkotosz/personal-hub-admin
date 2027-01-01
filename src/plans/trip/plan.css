@@ -15,6 +15,8 @@
 .plan-date { margin-top: 8px; color: var(--bright); font-weight: 600; }
 .plan-date + h1 { margin-top: 4px; font-size: 27px; }
 .plan-hint { margin-top: 8px; color: var(--quiet); font-size: 14px; }
+.plan-other { margin-top: 10px; color: var(--quiet); font-size: 14.5px; }
+.plan-other .btn { margin-block: 4px; }
 .plan-empty { margin-top: 24px; padding: 14px 18px; border: 1px dashed #434752; border-radius: 14px; color: var(--soft); }
 .plan-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 .plan main > .plan-acts { margin-top: 20px; }

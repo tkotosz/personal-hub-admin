@@ -21,7 +21,7 @@ export const day = (number: number, more: Partial<PlanDay> = {}): PlanDay => ({
 export const withTimes = (times: PlanTime[], more: Partial<PlanDay> = {}, choices: DayChoices = {}): RoadDay => roadDays([day(1, { versions: [version('The plan', times)], ...more })], choices)[0];
 
 const HEAD: TripPlanHead = {
-  summary: null, color: null, sleep: null, people: null, areDatesSettled: true, otherDates: [], daysOff: [], areDaysOffApproved: false, daysOffNote: null, workDays: [], todos: [], open: [], tickets: [], pack: [], weather: [], log: [], ideas: [], trail: null, leftBehind: [], files: [], isOnSite: false,
+  summary: null, color: null, sleep: null, people: null, areDatesSettled: true, otherDates: [], daysOff: [], areDaysOffApproved: false, daysOffNote: null, workDays: [], todos: [], open: [], tickets: [], pack: [], weather: [], log: [], ideas: [], trail: null, stages: [], leftBehind: [], files: [], isOnSite: false,
 };
 export const planOf = (name: string, days: PlanDay[]): TripPlan => ({
   trip: { id: 'made', name, from: days[0].day, to: days.at(-1)!.day, state: 'ONGOING', plan: HEAD, rideDayCount: 0, distanceMeters: 0, climbMeters: 0, outline: [] }, timeZone: 'Europe/Paris', head: HEAD, days,

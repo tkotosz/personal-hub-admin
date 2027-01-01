@@ -16,7 +16,9 @@ const waitForMap = (page) => map(page).locator('canvas.maplibregl-canvas').waitF
 
 test('the list has trails beside the trips, and a new one is made from a GPX file', async (t) => {
   const page = await openApp(t, { path: '/adventures', now: ON_THE_COAST });
-  assert.deepEqual(await page.locator('.trip-card b').allTextContents(), ['The Goose Round', 'The Lantern Coast', 'The Copper Kettle Way', 'The Lantern Way', 'A weekend with the Lighthouse Keepers of the Bay of a Thousand Lanterns', 'The Duck Round']);
+  // of the trips that are over, one is part of The Lantern Way; nothing of the other is part of its trail
+  await page.locator('.trip-card').getByText('Three Geese Weekend').waitFor();
+  assert.deepEqual(await page.locator('.trip-card b').allTextContents(), ['The Goose Round', 'The Lantern Coast', 'Three Geese Weekend', 'The Copper Kettle Way', 'The Lantern Way', 'A weekend with the Lighthouse Keepers of the Bay of a Thousand Lanterns', 'The Duck Round']);
   await page.getByText('52% of 125 km · 3 of 6 stages').waitFor();
   await page.getByText('0% of 134 km · 0 of 3 stages').waitFor();
   const sent = recordMutations(page);
@@ -40,7 +42,30 @@ test('the list has trails beside the trips, and a new one is made from a GPX fil
   await page.getByRole('button', { name: /^Next, stage 3/ }).waitFor();
   assert.equal(await page.locator('.trail-chapter, .trail-pace, .trail-facts, .trail-so-far').count(), 0);
   await page.getByRole('link', { name: 'Adventures' }).click();
-  await page.locator('.trip-card').nth(6).waitFor();
+  await page.locator('.trip-card').nth(7).waitFor();
+});
+
+test('what is planned on a trail: the outing leads to its plan, its stages are marked, and an outing knows what was planned', async (t) => {
+  for (const viewport of [PHONE, WIDE]) {
+    const page = await openApp(t, { path: '/trails/lantern', viewport });
+    const planned = chapter(page, 'Planned');
+    await planned.getByRole('link', { name: /^Over Kettle Hill\s*21 to 22 August 2027 · Stages 4 and 5$/ }).waitFor();
+    assert.deepEqual(await strip(page).getByRole('button', { name: /, planned$/ }).allTextContents(), ['4', '5']);
+    assert.equal(await page.locator('.trail-stages .planned').count(), 2);
+    assert.deepEqual(await page.locator('.trail-ahead button', { hasText: 'Planned' }).locator('> span:first-child').allTextContents(), ['4', '5']);
+    await noScreenError(page, 'a trail with an outing planned');
+    assert.equal(await page.getByRole('link', { name: 'What was planned' }).count(), 1);
+    await outing(page, 'Two stages in a day').getByRole('link', { name: 'What was planned' }).click();
+    await page.waitForURL(/\/trips\/owl-rock$/);
+    await page.goBack();
+    await planned.getByRole('link').click();
+    await page.waitForURL(/\/trips\/kettle-hill$/);
+    await page.getByRole('link', { name: 'The Lantern Way' }).click();
+    await page.waitForURL(/\/trails\/lantern$/);
+  }
+  const page = await openApp(t, { path: '/trails/goose' });
+  await page.getByText('0 of 3 stages').waitFor();
+  assert.equal(await page.getByText('Planned').count(), 0, 'its only plan is over');
 });
 
 test('an unknown trail says so', async (t) => {

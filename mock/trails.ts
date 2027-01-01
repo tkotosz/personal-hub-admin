@@ -74,6 +74,9 @@ const DUCK: Trail = {
   activities: [{ ...quiet, id: 'd1', sport: 'cycling', name: 'All of it at once', startedAt: '2024-06-08T05:00:00.000Z', hours: 9, distanceMeters: 108_000, climb: 760, on: [{ stage: 1, from: 0, to: 1 }, { stage: 2, from: 0, to: 0.9 }] }],
 };
 
+/** A stage of the Lantern Way, whose points are 100 meters apart: what is planned on it is cut from it. */
+export const lanternStage = (number: number): Pick<Stage, 'places' | 'heights'> => stageOf(LANTERN, number);
+
 const PHOTO = /^(\w+)-(\d+)$/;
 const takenAt = (a: Activity, i: number) => new Date(Date.parse(a.startedAt) + ((i + 0.5) / a.photoCount) * a.hours * 3_600_000).toISOString();
 

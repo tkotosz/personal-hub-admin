@@ -6,19 +6,22 @@ import { ADVENTURES, BackToAdventures } from '../../adventures/Back.tsx';
 import { useKept } from '../../explore/useKept.ts';
 import type { PageProps } from '../../shell/Shell.tsx';
 import { changeTrip, changeTripHead, loadTrip, removeTrip, shareTrip, stopSharingTrip, type Shown, type Trip, type TripChanges } from '../../trips/api.ts';
+import type { DoneOuting } from '../../trails/api.ts';
 import { ShareForm } from '../../trips/ShareForm.tsx';
 import '../../trips/trip.css';
 import { Link } from '../../ui/Link.tsx';
 import { ErrorNote, Sheet } from '../../ui/parts.tsx';
 import { useApi } from '../../useApi.ts';
-import { changeTripPlan, choosePlanVersion, tickTripTodo, type PlanPointKind, type TripPlan, type TripPlanChanges } from '../api.ts';
+import { changeTripPlan, choosePlanVersion, tickTripTodo, type PlanPeriod, type PlanPointKind, type TripPlan, type TripPlanChanges } from '../api.ts';
 import { colorOf } from '../color.ts';
+import { moveTrip } from '../move.ts';
 import { DayStory } from './DayStory.tsx';
 import { saveAllGpx, saveFile, saveGpx } from './files.ts';
+import { trailAddress } from './OnTrail.tsx';
 import { Overview } from './Overview.tsx';
 import './plan.css';
 import { PlanForm, type PlanWords } from './PlanForm.tsx';
-import { SHOWN_FIRST, Sign } from './signs.tsx';
+import { shownFirst, Sign } from './signs.tsx';
 import { Stage } from './Stage.tsx';
 import { asChosen, lighterOf } from './words.ts';
 
@@ -26,6 +29,8 @@ type Props = PageProps & {
   plan: TripPlan;
   /** The number of the day that is open; null: the trip as a whole. */
   number: number | null;
+  /** What was done on it and is part of its trail: its photos and notes are there, and not on a page of the trip. */
+  outings: DoneOuting[];
   /** Puts what a change made of the plan in its place. */
   keep: (change: (now: TripPlan) => TripPlan) => void;
   reload: () => Promise<unknown>;
@@ -36,14 +41,15 @@ type Over = 'edit' | 'share';
 const SWIPE = { across: 80, along: 50 };
 
 /** The plan of a trip (`/trips/<id>`) and each of its days (`/trips/<id>/day/<number>`), beside one map. */
-export function PlanPage({ token, plan, number, keep, reload, navigate, onSessionExpired }: Props) {
+export function PlanPage({ token, plan, number, outings, keep, reload, navigate, onSessionExpired }: Props) {
   const { id, name, state } = plan.trip;
   const isWide = useIsWide();
   const own = useKept<Trip | null>(`trip ${id}`, () => loadTrip(token, id), onSessionExpired);
   const trip = own.value ?? null;
   const { busy, error, setError, run, succeeded } = useApi(onSessionExpired);
   const [over, open, close, isOpen] = useOver<Over>();
-  const [kinds, setKinds] = useState(SHOWN_FIRST);
+  /** Of what is along the way, once the owner chose; until then what one needs on such a day. */
+  const [chosenKinds, setKinds] = useState<ReadonlySet<PlanPointKind> | null>(null);
   const [pointed, setPointed] = useState<number | null>(null);
   /** The other way that is shown, by the number of its day: another day has none yet. */
   const [other, setOther] = useState<{ number: number; place: number } | null>(null);
@@ -54,6 +60,8 @@ export function PlanPage({ token, plan, number, keep, reload, navigate, onSessio
   const [before, after] = day === null ? [] : [-1, 1].map((by) => plan.days.find((one) => one.number === day.number + by));
   const otherPlace = other !== null && other.number === day?.number ? other.place : null;
   const today = dayNow();
+  const kinds = chosenKinds ?? shownFirst(day?.kind);
+  const storyAddress = plan.head.trail !== null && outings.length > 0 ? trailAddress(plan.head.trail) : state === 'FINISHED' ? address : `${address}?view=done`;
 
   // a reader goes on where the page does
   useEffect(() => {
@@ -70,6 +78,11 @@ export function PlanPage({ token, plan, number, keep, reload, navigate, onSessio
     return true;
   };
   const changePlan = (changes: TripPlanChanges) => change(() => changeTripPlan(token, id, changes), (now, { head }) => ({ ...now, head, trip: { ...now.trip, plan: head } }));
+  const move = async (to: PlanPeriod) => {
+    succeeded(await run(() => moveTrip(token, plan.trip, to)));
+    // also when only the dates were kept
+    await Promise.all([reload(), own.reload()]);
+  };
   const turnTo = (next: Over) => {
     setError(null);
     open(next);
@@ -107,7 +120,7 @@ export function PlanPage({ token, plan, number, keep, reload, navigate, onSessio
   const remove = async () => {
     if (succeeded(await run(() => removeTrip(token, id)))) navigate(ADVENTURES);
   };
-  const showKind = (kind: PlanPointKind) => setKinds((now) => new Set(now.has(kind) ? [...now].filter((one) => one !== kind) : [...now, kind]));
+  const showKind = (kind: PlanPointKind) => setKinds(new Set(kinds.has(kind) ? [...kinds].filter((one) => one !== kind) : [...kinds, kind]));
 
   const color = colorOf(plan.head.color, id);
   const stage = <Stage plan={plan} trip={trip} color={color} lighter={lighterOf(color)} day={day} pointed={pointed} other={otherPlace} kinds={kinds} isWide={isWide} onDay={(to) => navigate(`${address}/day/${to}`)} />;
@@ -137,7 +150,7 @@ export function PlanPage({ token, plan, number, keep, reload, navigate, onSessio
           {day === null ? (
             <>
               {state !== 'PLANNED' && (
-                <Link className="btn" to={state === 'FINISHED' ? address : `${address}?view=done`} navigate={navigate}>
+                <Link className="btn" to={storyAddress} navigate={navigate}>
                   Photos and notes
                 </Link>
               )}
@@ -173,12 +186,14 @@ export function PlanPage({ token, plan, number, keep, reload, navigate, onSessio
           <Overview
             plan={plan}
             trip={trip}
+            outings={outings}
             today={today}
             busy={busy}
             stage={between}
             navigate={navigate}
             onTick={(todo, isDone) => void change(() => tickTripTodo(token, id, todo.id, isDone), (now, { head }) => ({ ...now, head: { ...now.head, ...head } }))}
             onDaysOff={(areDaysOffApproved) => void changePlan({ areDaysOffApproved })}
+            onMove={(to) => void move(to)}
             onShare={() => turnTo('share')}
             onGpx={() => void run(() => saveAllGpx(token, plan))}
             onFile={(file) => void run(() => saveFile(token, file))}
@@ -189,6 +204,7 @@ export function PlanPage({ token, plan, number, keep, reload, navigate, onSessio
             plan={plan}
             day={day}
             done={trip?.days.find((one) => one.number === day.number && one.distanceMeters > 0) ?? null}
+            storyAddress={storyAddress}
             isOver={state === 'FINISHED' || day.day < today}
             busy={busy}
             stage={between}
