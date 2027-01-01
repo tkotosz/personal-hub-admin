@@ -127,7 +127,7 @@ for (const [name, viewport] of SCREENS) {
     assert.equal(await sheet.locator('.facts').count(), 0);
     await sheet.getByRole('button', { name: 'Show my map' }).click();
     await sheet.getByRole('button', { name: 'Take it off' }).waitFor();
-    assert.match((await sheet.locator('.facts').innerText()).replace(/\s+/g, ' '), /^Routes \d\d Countries 5 Towns 7 Summits 5 Last renewed routes just now, places just now$/);
+    assert.match((await sheet.locator('.facts').innerText()).replace(/\s+/g, ' '), /^Routes \d\d Countries 5 Towns 7 Summits 5 Routes last changed just now Places last made just now$/);
     assert.ok(await fits(page), 'nothing is wider than the screen');
     await sheet.getByRole('button', { name: 'Close' }).click();
     await row.getByText('Shown', { exact: true }).waitFor();

@@ -45,20 +45,17 @@ export const problemText = (part: MapPart, isShown: boolean, message: string): s
 /** `The routes are on your site, the places are not.` */
 export const partlyText = (map: SiteMap): string => (map.routes?.isShown ? 'The routes are on your site, the places are not.' : 'The places are on your site, the routes are not.');
 
-/** How much of each is on it, and when it was made: of the halves that are shown. */
+/** How much of each is on it, and since when, of the halves that are shown: the routes say when they last were others, the places when they were last made. */
 export function numbersOf({ routes, places }: SiteMap, now?: Date): [string, string][] {
-  const renewed = [
-    ...(routes?.isShown ? [`routes ${madeAt(routes.renewedAt, now)}`] : []),
-    ...(places?.isShown ? [`places ${madeAt(places.renewedAt, now)}`] : []),
-  ];
   return [
-    ...(routes?.isShown ? [['Routes', count(routes.routeCount)] as [string, string]] : []),
+    ...(routes?.isShown ? ([['Routes', count(routes.routeCount)]] as [string, string][]) : []),
     ...(places?.isShown ? ([['Countries', count(places.countryCount)], ['Towns', count(places.townCount)], ['Summits', count(places.summitCount)]] as [string, string][]) : []),
-    ...(renewed.length === 0 ? [] : [['Last renewed', renewed.join(', ')] as [string, string]]),
+    ...(routes?.isShown ? ([['Routes last changed', at(routes.renewedAt, now)]] as [string, string][]) : []),
+    ...(places?.isShown ? ([['Places last made', at(places.renewedAt, now)]] as [string, string][]) : []),
   ];
 }
 
 /** Just turned on, a half may still be in the making. */
-const madeAt = (renewedAt: string | null, now?: Date): string => (renewedAt === null ? 'in some minutes' : when(renewedAt, now));
+const at = (renewedAt: string | null, now?: Date): string => (renewedAt === null ? 'not yet, in some minutes' : when(renewedAt, now));
 
 export const STATE_WORDS: Record<MapState, string> = { on: 'Shown', off: 'Not shown', partly: 'Partly shown', unknown: 'Not known now' };

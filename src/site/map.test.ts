@@ -37,8 +37,8 @@ test('one half that fails does not hold up the other', async () => {
 });
 
 test('how much is on it, and when it was made', () => {
-  expect(numbersOf({ routes, places }, now)).toEqual([['Routes', '1 240'], ['Countries', '5'], ['Towns', '70'], ['Summits', '12'], ['Last renewed', 'routes yesterday, places 20 min ago']]);
-  expect(numbersOf({ routes: noRoutes, places: { ...places, countryCount: 0, townCount: 0, summitCount: 0, renewedAt: null } }, now).at(-1)).toEqual(['Last renewed', 'places in some minutes']);
+  expect(numbersOf({ routes, places }, now)).toEqual([['Routes', '1 240'], ['Countries', '5'], ['Towns', '70'], ['Summits', '12'], ['Routes last changed', 'yesterday'], ['Places last made', '20 min ago']]);
+  expect(numbersOf({ routes: noRoutes, places: { ...places, countryCount: 0, townCount: 0, summitCount: 0, renewedAt: null } }, now).at(-1)).toEqual(['Places last made', 'not yet, in some minutes']);
   expect(numbersOf({ routes: noRoutes, places: noPlaces }, now)).toEqual([]);
   expect(numbersOf({ routes: null, places: null }, now)).toEqual([]);
 });

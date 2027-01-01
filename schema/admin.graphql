@@ -488,6 +488,9 @@ type SiteRoutes {
   How many routes are on it. 0 while it is not shown.
   """
   routeCount: Int!
+  """
+  When they last changed: made anew every night, and at once when the owner changes what is on it. Null while it is not shown.
+  """
   renewedAt: DateTime
 }
 
@@ -4075,13 +4078,20 @@ type RemoveSpotPayload {
 }
 
 """
-The owner's map on their site: what this service gives of it, the places.
+The owner's map on their site: what this service gives of it, the places. Nothing of the last 24 hours is on it, no
+activity that is kept off the site, and no photo taken during one, so the numbers can be lower than the hub's.
 """
 type SitePlaces {
   isShown: Boolean!
+  """
+  How many are on it, as the next two. 0 while they are not shown, and until they were made, some minutes later at most.
+  """
   countryCount: Int!
   townCount: Int!
   summitCount: Int!
+  """
+  When they were last made, also when nothing was new; null before the first time.
+  """
   renewedAt: DateTime
 }
 
