@@ -1,0 +1,71 @@
+import { graphql, type UserError } from '../api.ts';
+import type { MapPart, SitePlaces, SiteRoutes } from './map.ts';
+import { inWords } from './words.ts';
+
+/** Who made a trail, and their website: its page on the site names them. */
+export type TrailSource = { name: string; url: string };
+
+/** Where a trip or a trail is on the owner's site. `source`: null on a trip. */
+export type SitePage = { url: string; slug: string; withNotes: boolean; source: TrailSource | null };
+
+/** What a trip and a trail know of the site. */
+export type OnSite = {
+  /** Null while it is not there. */
+  site: SitePage | null;
+  /** The last part of its address: the one it has or had, else one made from its name. */
+  siteSlug: string;
+  /** Of a trail: who made it, as last named. */
+  siteSource?: TrailSource | null;
+};
+
+/** How it is to be shown. `source` only of a trail. */
+export type SiteChoice = { slug: string; withNotes: boolean; source?: TrailSource };
+
+const PAGE = 'url slug withNotes source { name url }';
+export const SITE = `site { ${PAGE} } siteSlug`;
+const ERRORS = 'userErrors { path code message }';
+
+type PageAnswer = { site: SitePage | null; userErrors: UserError[] };
+
+/** Puts a trip or a trail on the site, or changes how it is there. The photos its page shows are chosen by that. */
+export async function showOnSite(token: string, id: string, choice: SiteChoice): Promise<PageAnswer> {
+  const query = `mutation ShowOnSite($input: ShowOnSiteInput!) { showOnSite(input: $input) { site { ${PAGE} } ${ERRORS} } }`;
+  const { showOnSite: answer } = await graphql<{ showOnSite: PageAnswer }>(token, query, { input: { id, ...choice } });
+  return { ...answer, userErrors: answer.userErrors.map(inWords) };
+}
+
+export async function takeOffSite(token: string, id: string): Promise<PageAnswer> {
+  const query = `mutation TakeOffSite($id: ID!) { takeOffSite(id: $id) { site { ${PAGE} } ${ERRORS} } }`;
+  const { takeOffSite: answer } = await graphql<{ takeOffSite: PageAnswer }>(token, query, { id });
+  return { ...answer, userErrors: answer.userErrors.map(inWords) };
+}
+
+export async function keepActivityOffSite(token: string, id: string, isOff: boolean): Promise<{ activity: { isOffSite: boolean } | null; userErrors: UserError[] }> {
+  const query = `mutation KeepActivityOffSite($id: ID!, $isOff: Boolean!) { keepActivityOffSite(id: $id, isOff: $isOff) { activity { isOffSite } ${ERRORS} } }`;
+  return (await graphql<{ keepActivityOffSite: { activity: { isOffSite: boolean } | null; userErrors: UserError[] } }>(token, query, { id, isOff })).keepActivityOffSite;
+}
+
+// ---- the map: half of it is of the service activities, half of explore. Each half is asked and switched on its own, so one
+// service that fails does not hold up the other.
+
+const ROUTES = 'siteRoutes { isShown routeCount renewedAt }';
+const PLACES = 'sitePlaces { isShown countryCount townCount summitCount renewedAt }';
+
+export const loadSiteRoutes = async (token: string): Promise<SiteRoutes> => (await graphql<{ siteRoutes: SiteRoutes }>(token, `query SiteRoutes { ${ROUTES} }`)).siteRoutes;
+export const loadSitePlaces = async (token: string): Promise<SitePlaces> => (await graphql<{ sitePlaces: SitePlaces }>(token, `query SitePlaces { ${PLACES} }`)).sitePlaces;
+
+type RoutesAnswer = { siteRoutes: SiteRoutes; userErrors: UserError[] };
+type PlacesAnswer = { sitePlaces: SitePlaces; userErrors: UserError[] };
+
+export async function showSiteRoutes(token: string, isShown: boolean): Promise<RoutesAnswer> {
+  const query = `mutation ShowSiteRoutes($isShown: Boolean!) { showSiteRoutes(isShown: $isShown) { ${ROUTES} ${ERRORS} } }`;
+  return (await graphql<{ showSiteRoutes: RoutesAnswer }>(token, query, { isShown })).showSiteRoutes;
+}
+
+export async function showSitePlaces(token: string, isShown: boolean): Promise<PlacesAnswer> {
+  const query = `mutation ShowSitePlaces($isShown: Boolean!) { showSitePlaces(isShown: $isShown) { ${PLACES} ${ERRORS} } }`;
+  return (await graphql<{ showSitePlaces: PlacesAnswer }>(token, query, { isShown })).showSitePlaces;
+}
+
+/** The root field that tells whether the service of a half runs. */
+export const FIELD: Record<MapPart, string> = { routes: 'siteRoutes', places: 'sitePlaces' };

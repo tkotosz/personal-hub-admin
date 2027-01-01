@@ -55,7 +55,7 @@ export function AdventuresPage({ token, navigate, onSessionExpired }: PageProps)
             <Link key={a.id} className="trip-card" to={`${a.trail === null ? '/trips' : '/trails'}/${a.id}`} navigate={navigate}>
               <span className="trip-card-cover">{a.cover === null ? tent : <Picture photo={a.cover} isLarge alt="" />}</span>
               <b>{a.name}</b>
-              {a.trail === null ? <TripLine trip={a} /> : <TrailLine trail={a.trail} />}
+              {a.trail === null ? <TripLine trip={a} /> : <TrailLine trail={a.trail} isOnSite={a.isOnSite} />}
             </Link>
           ))}
         </div>
@@ -76,18 +76,19 @@ export function AdventuresPage({ token, navigate, onSessionExpired }: PageProps)
   );
 }
 
-function TripLine({ trip: { from, to, state, isShared } }: { trip: Adventure }) {
+function TripLine({ trip: { from, to, state, isShared, isOnSite } }: { trip: Adventure }) {
   if (from === null || to === null) return null;
   return (
     <span className="muted">
       {spanOf(from, to)} · {daysText(from, to)}
       {state === 'PLANNED' && ' · to come'}
       {isShared && ' · shared'}
+      {isOnSite && ' · on my site'}
     </span>
   );
 }
 
-function TrailLine({ trail: { kind, distanceMeters, doneMeters, stageCount, doneStageCount } }: { trail: NonNullable<Adventure['trail']> }) {
+function TrailLine({ trail: { kind, distanceMeters, doneMeters, stageCount, doneStageCount }, isOnSite }: { trail: NonNullable<Adventure['trail']>; isOnSite: boolean }) {
   return (
     <>
       <span className="trail-bar" style={{ color: TRAIL_COLORS[kind] }} aria-hidden="true">
@@ -95,6 +96,7 @@ function TrailLine({ trail: { kind, distanceMeters, doneMeters, stageCount, done
       </span>
       <span className="muted">
         {percent(doneMeters, distanceMeters)} of {kilometers(distanceMeters)} · {count(doneStageCount)} of {counted(stageCount, 'stage', 'stages')}
+        {isOnSite && ' · on my site'}
       </span>
     </>
   );

@@ -6,6 +6,8 @@ import type { UserError } from '../api.ts';
 import { useKept } from '../explore/useKept.ts';
 import { downloadFile } from '../files/api.ts';
 import type { PageProps } from '../shell/Shell.tsx';
+import { SiteButton, SiteForm } from '../site/SiteForm.tsx';
+import { useSite } from '../site/useSite.ts';
 import { PhotoPicker } from '../trips/PhotoPicker.tsx';
 import { Removal } from '../trips/Removal.tsx';
 import '../trips/trip.css';
@@ -20,7 +22,7 @@ import './trail.css';
 import { putLine, TrailForm } from './TrailForm.tsx';
 import { withDone } from './words.ts';
 
-type Over = { what: 'trail' } | { what: 'outing' | 'photos'; outing: TrailOuting };
+type Over = { what: 'trail' | 'site' } | { what: 'outing' | 'photos'; outing: TrailOuting };
 
 /** A trail for its owner (`/trails/<id>`): how far it is, and what the owner says about it. */
 export default function TrailPage({ token, id, navigate, onSessionExpired }: PageProps & { id: string }) {
@@ -40,6 +42,7 @@ export default function TrailPage({ token, id, navigate, onSessionExpired }: Pag
   /** Photos chosen for an outing while they are saved, and after that failed. */
   const [choice, setChoice] = useState<{ outing: TrailOuting; ids: string[] } | null>(null);
   const pictures = usePictures((fileId) => downloadFile(token, fileId));
+  const site = useSite({ token, id, api: own, keep, reload, error });
 
   /** Makes a change and puts what came back into the trail; whether it worked. */
   const change = async <T,>(action: () => Promise<{ trail: T | null; userErrors: UserError[] }>, merge: (now: Trail, answer: T) => Trail = (now, answer) => ({ ...now, ...answer }), api = own): Promise<boolean> => {
@@ -60,9 +63,12 @@ export default function TrailPage({ token, id, navigate, onSessionExpired }: Pag
       <BackToAdventures navigate={navigate} />
       <span className="spacer" />
       {trail && (
-        <button type="button" className="btn" onClick={() => turnTo({ what: 'trail' })}>
-          {ICONS.pen} Edit
-        </button>
+        <>
+          <SiteButton isOn={trail.site !== null} onClick={() => turnTo({ what: 'site' })} />
+          <button type="button" className="btn" onClick={() => turnTo({ what: 'trail' })}>
+            {ICONS.pen} Edit
+          </button>
+        </>
       )}
     </nav>
   );
@@ -146,12 +152,19 @@ export default function TrailPage({ token, id, navigate, onSessionExpired }: Pag
       <div className="trip-problem">
         <ErrorNote message={over === null ? problem : null} onRetry={given === null ? undefined : () => void answerHere(given.activityId, given.isPart)} />
         {choice !== null && photos.error !== null && <ErrorNote message={`The photos of ${choice.outing.activity.name} are not saved: ${photos.error}`} onRetry={() => void savePhotos(choice.outing, choice.ids)} />}
+        <ErrorNote message={site.problem} onRetry={() => void reload()} />
       </div>
       {over?.what === 'trail' && (
         <Sheet title="Edit the trail" onClose={close}>
           <TrailForm trail={trail} busy={busy} onSave={(changes, file) => void saveTrail(changes, file)}>
             <Removal what="trail" busy={busy} onRemove={() => void remove()} />
           </TrailForm>
+          <ErrorNote message={problem} />
+        </Sheet>
+      )}
+      {over?.what === 'site' && (
+        <Sheet title={trail.site === null ? 'Show on my site' : 'On my site'} onClose={close}>
+          <SiteForm what="trail" of={trail} busy={busy} onShow={site.show} onTakeOff={() => void site.takeOff()} />
           <ErrorNote message={problem} />
         </Sheet>
       )}

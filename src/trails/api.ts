@@ -1,6 +1,7 @@
 import type { StageShown, StampShown } from '@tkotosz/adventure-kit/trail';
 import type { TrailKind } from '@tkotosz/adventure-kit/words';
 import { graphql, type UserError } from '../api.ts';
+import { SITE, type OnSite, type TrailSource } from '../site/api.ts';
 import type { LeftOut, TripPhoto } from '../trips/api.ts';
 
 export type AdventureState = 'PLANNED' | 'ONGOING' | 'FINISHED';
@@ -38,7 +39,7 @@ export type Candidate = {
 
 export type Declined = LeftOut & { startedAt: string };
 
-export type Trail = {
+export type Trail = OnSite & {
   id: string;
   name: string;
   kind: TrailKind;
@@ -54,14 +55,15 @@ export type Trail = {
   outings: TrailOuting[];
   asked: Candidate[];
   declined: Declined[];
+  siteSource: TrailSource | null;
 };
 
-/** What an answer changes: all but the line, which is most of a trail. */
-export type Done = Pick<Trail, 'state' | 'doneMeters' | 'cover' | 'outings' | 'asked' | 'declined'> & {
+/** What an answer changes: all but the line, which is most of a trail. The year it began is in its address. */
+export type Done = Pick<Trail, 'siteSlug' | 'state' | 'doneMeters' | 'cover' | 'outings' | 'asked' | 'declined'> & {
   stages: Pick<StageShown, 'number' | 'isDone' | 'doneParts'>[];
   stamps: Pick<StampShown, 'stampedOn'>[];
 };
-export type TrailHead = Pick<Trail, 'name' | 'text' | 'officialMeters' | 'cover'>;
+export type TrailHead = Pick<Trail, 'siteSlug' | 'name' | 'text' | 'officialMeters' | 'cover'>;
 export type TrailAnswer<T> = { trail: T | null; userErrors: UserError[] };
 
 const PHOTO = 'photo { id takenAt isVideo caption position { latitude longitude } width height thumbnail large { id } } stage alongMeters';
@@ -72,9 +74,9 @@ const OUTINGS = `outings {
 const ANSWERS = `state doneMeters cover { id } ${OUTINGS}
   asked { id sport name day distanceMeters route share stages isLikely }
   declined { id sport name startedAt distanceMeters }`;
-const DONE = `${ANSWERS} stages { number isDone doneParts { from to } } stamps { stampedOn }`;
-const HEAD = 'name text officialMeters cover { id }';
-const TRAIL = `id kind timeZone distanceMeters ${HEAD} ${ANSWERS}
+const DONE = `siteSlug ${ANSWERS} stages { number isDone doneParts { from to } } stamps { stampedOn }`;
+const HEAD = 'siteSlug name text officialMeters cover { id }';
+const TRAIL = `id kind timeZone distanceMeters ${SITE} siteSource { name url } ${HEAD} ${ANSWERS}
   stages { number name distanceMeters climbMeters isDone doneParts { from to } route heights }
   stamps { name latitude longitude stage alongMeters stampedOn }`;
 const ERRORS = 'userErrors { path code message }';

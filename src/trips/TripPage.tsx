@@ -5,6 +5,8 @@ import type { UserError } from '../api.ts';
 import { useKept } from '../explore/useKept.ts';
 import { downloadFile } from '../files/api.ts';
 import type { PageProps } from '../shell/Shell.tsx';
+import { SiteButton, SiteForm } from '../site/SiteForm.tsx';
+import { useSite } from '../site/useSite.ts';
 import { ErrorNote, Sheet } from '../ui/parts.tsx';
 import { usePictures } from '../ui/pictures.ts';
 import { useApi } from '../useApi.ts';
@@ -19,7 +21,7 @@ import './trip.css';
 import { TripForm, type TripWords } from './TripForm.tsx';
 import { withCaption, withDayWords } from './words.ts';
 
-type Over = { what: 'trip' | 'share' } | { what: 'day' | 'photos'; day: TripDay };
+type Over = { what: 'trip' | 'share' | 'site' } | { what: 'day' | 'photos'; day: TripDay };
 
 /** A trip for its owner (`/trips/<id>`): the page a guest would see, with what the owner writes and chooses. */
 export default function TripPage({ token, id, navigate, onSessionExpired }: PageProps & { id: string }) {
@@ -37,6 +39,7 @@ export default function TripPage({ token, id, navigate, onSessionExpired }: Page
   /** Photos chosen for a day while they are saved, and after that failed. */
   const [choice, setChoice] = useState<{ day: TripDay; ids: string[] } | null>(null);
   const pictures = usePictures((fileId) => downloadFile(token, fileId));
+  const site = useSite({ token, id, api: own, keep, reload, error });
 
   /** Makes a change and puts what came back into the trip; whether it worked. */
   const change = async <T,>(action: () => Promise<{ trip?: T | null; userErrors: UserError[] }>, merge: (now: Trip, answer: T | null) => Trip, api = own): Promise<boolean> => {
@@ -60,6 +63,7 @@ export default function TripPage({ token, id, navigate, onSessionExpired }: Page
           <button type="button" className="btn" onClick={() => turnTo({ what: 'share' })}>
             {ICONS.share} {trip.share === null ? 'Share' : 'Shared'}
           </button>
+          <SiteButton isOn={trip.site !== null} onClick={() => turnTo({ what: 'site' })} />
           <button type="button" className="btn" onClick={() => turnTo({ what: 'trip' })}>
             {ICONS.pen} Edit
           </button>
@@ -134,6 +138,11 @@ export default function TripPage({ token, id, navigate, onSessionExpired }: Page
           <ErrorNote message={`The photos of day ${choice.day.number} are not saved: ${photos.error}`} onRetry={() => void savePhotos(choice.day, choice.ids)} />
         </div>
       )}
+      {site.problem !== null && (
+        <div className="trip-problem">
+          <ErrorNote message={site.problem} onRetry={() => void reload()} />
+        </div>
+      )}
       {over?.what === 'trip' && (
         <Sheet title="Edit the trip" onClose={close}>
           <TripForm first={{ ...trip, text: trip.text ?? '' }} hasText busy={busy} action="Save" onSave={(words) => void saveTrip(words)}>
@@ -145,6 +154,12 @@ export default function TripPage({ token, id, navigate, onSessionExpired }: Page
       {over?.what === 'share' && (
         <Sheet title="Share the trip" onClose={close}>
           <ShareForm name={trip.name} share={trip.share} busy={busy} onShare={(shown) => void share(shown)} onStop={() => void stopSharing()} />
+          <ErrorNote message={problem} />
+        </Sheet>
+      )}
+      {over?.what === 'site' && (
+        <Sheet title={trip.site === null ? 'Show on my site' : 'On my site'} onClose={close}>
+          <SiteForm what="trip" of={trip} busy={busy} onShow={site.show} onTakeOff={() => void site.takeOff()} />
           <ErrorNote message={problem} />
         </Sheet>
       )}
