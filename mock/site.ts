@@ -3,14 +3,14 @@ import { exploreQueries } from './explore.ts';
 import { exploreSummits } from './summits.ts';
 
 /**
- * What the owner has on their site: the trips and trails, the map, and the activities kept off it, per session. Nothing is there at
+ * What the owner has on their site: the trips, the trails and the pages of lakes, the map, and the activities kept off it, per session. Nothing is there at
  * first. The session `site-none` is a hub without a site, and in `site-waiting` the services trips asks do not answer: what is changed of a page follows. Errors are those of the services, with other words: the app has its own.
  */
 type Context = { session: string };
 type Source = { name: string; url: string };
 type Page = { slug: string; withNotes: boolean; publishedAt: string; source: Source | null };
 type Kept = {
-  /** By the id of a trip or trail; null once it was taken off. */
+  /** By the id of a trip, a trail or a lake; null once it was taken off. */
   pages: Map<string, Page | null>;
   /** Every address there ever was, and whose it is. */
   slugs: Map<string, string>;
@@ -19,8 +19,8 @@ type Kept = {
   routesSince: string | null;
   placesSince: string | null;
 };
-/** What the site needs to know of a trip or trail. `settle`: of these photos, those suggested are the chosen ones from now on. */
-export type ForSite = { id: string; isTrail: boolean; hasSomething: boolean; settle: (seen: string[]) => void };
+/** What the site needs to know of a trip, a trail or a lake. `hasPage`: only a lake may have none. `settle`: of these photos, those suggested are the chosen ones from now on. */
+export type ForSite = { id: string; kind: 'trip' | 'trail' | 'lake'; hasPage?: boolean; hasSomething: boolean; settle: (seen: string[]) => void };
 
 export const SITE_HOST = 'example.org';
 const DAY = 86_400_000;
@@ -41,31 +41,33 @@ function suggested(name: string, firstDay: string | null): string {
   return year === '' || plain.includes(year) ? plain : `${plain}-${year}`;
 }
 
-/** The fields of a trip or trail about the site. */
+/** The fields of a trip, a trail or a lake about the site. */
 export function siteFields(session: string, { id, name, firstDay }: { id: string; name: string; firstDay: string | null }) {
   const { pages, slugs } = siteOf(session);
   const last = pages.get(id)?.slug ?? [...slugs].findLast(([, of]) => of === id)?.[0];
   return { site: pageOf(pages.get(id)), siteSlug: last ?? suggested(name, firstDay) };
 }
 export const siteSource = (session: string, id: string): Source | null => siteOf(session).sources.get(id) ?? null;
+export const takeOff = (session: string, id: string): void => void siteOf(session).pages.set(id, null);
 export const isOnSite = (session: string, id: string): boolean => siteOf(session).pages.get(id) != null;
 
 const refused = (code: string, path: string) => ({ site: null, isPending: false, userErrors: [{ path: ['input', path], code, message: `Made-up ${code}` }] });
 
 type ShowInput = { input: { id: string; slug?: string; withNotes: boolean; source?: Source; photos?: string[] } };
 
-/** Needs to be told how a trip or trail is found. */
+/** Needs to be told how a trip, a trail or a lake is found. */
 export const siteMutations = (find: (session: string, id: string) => (ForSite & { suggested: string }) | null) => ({
   showOnSite: (_: unknown, { input }: ShowInput, { session }: Context) => {
     const adventure = find(session, input.id);
     const { pages, slugs, sources } = siteOf(session);
     if (session === 'site-none') return refused('NO_SITE', 'id');
     if (adventure === null) return refused('NOT_FOUND', 'id');
+    if (adventure.hasPage === false) return refused('NO_PAGE', 'id');
     const slug = input.slug ?? adventure.suggested;
     if (slug.length > 80 || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) return refused('INVALID_SLUG', 'slug');
     if ((slugs.get(slug) ?? input.id) !== input.id) return refused('SLUG_TAKEN', 'slug');
-    const source = adventure.isTrail ? (input.source ?? sources.get(input.id) ?? null) : null;
-    if (adventure.isTrail && source === null) return refused('SOURCE_NEEDED', 'source');
+    const source = adventure.kind === 'trail' ? (input.source ?? sources.get(input.id) ?? null) : null;
+    if (adventure.kind === 'trail' && source === null) return refused('SOURCE_NEEDED', 'source');
     if (source !== null && (source.name.trim() === '' || !/^https:\/\/[^/@]+(\/|$)/.test(source.url))) return refused('INVALID_SOURCE', 'source');
     if (!adventure.hasSomething) return refused('NOTHING_TO_SHOW', 'id');
     adventure.settle(input.photos ?? []);
@@ -73,23 +75,23 @@ export const siteMutations = (find: (session: string, id: string) => (ForSite & 
     slugs.delete(slug);
     slugs.set(slug, input.id);
     if (source !== null) sources.set(input.id, source);
-    const page = { slug, withNotes: input.withNotes, publishedAt: pages.get(input.id)?.publishedAt ?? NOW(), source };
+    const page = { slug, withNotes: adventure.kind === 'lake' || input.withNotes, publishedAt: pages.get(input.id)?.publishedAt ?? NOW(), source };
     pages.set(input.id, page);
     return { site: pageOf(page), isPending, userErrors: [] };
   },
   takeOffSite: (_: unknown, { id }: { id: string }, { session }: Context) => {
     if (find(session, id) === null) return refused('NOT_FOUND', 'id');
-    siteOf(session).pages.set(id, null);
+    takeOff(session, id);
     return { site: null, isPending: false, userErrors: [] };
   },
 });
 
-const isOff = ({ id }: { id: string }, session: string) => siteOf(session).offActivities.has(id);
+export const isKeptOff = (session: string, activityId: string): boolean => siteOf(session).offActivities.has(activityId);
 const endOf = (a: { startedAt: string; durationSeconds: number }) => Date.parse(a.startedAt) + a.durationSeconds * 1000;
 
 function siteRoutes(session: string) {
   const { routesSince } = siteOf(session);
-  const there = activityOverview().filter((a) => a.route.length > 0 && !a.sport.startsWith('virtual_') && !isOff(a, session) && endOf(a) < Date.now() - DAY);
+  const there = activityOverview().filter((a) => a.route.length > 0 && !a.sport.startsWith('virtual_') && !isKeptOff(session, a.id) && endOf(a) < Date.now() - DAY);
   return { isShown: routesSince !== null, routeCount: routesSince === null ? 0 : there.length, renewedAt: routesSince };
 }
 function sitePlaces(session: string) {
@@ -125,5 +127,5 @@ export const siteMapMutations = {
 };
 
 /** The fields of an activity about the site, in the list and opened. */
-export const isOffSite = (activity: { id: string }, _: unknown, { session }: Context) => isOff(activity, session);
+export const isOffSite = (activity: { id: string }, _: unknown, { session }: Context) => isKeptOff(session, activity.id);
 export const endedAt = (activity: { startedAt: string; durationSeconds: number }) => new Date(endOf(activity)).toISOString();

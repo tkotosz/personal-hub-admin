@@ -198,7 +198,7 @@ export function tripForSite(session: string, id: string): (ForSite & { suggested
   const trip = tripsOf(session).find((t) => t.id === id);
   if (trip === undefined) return null;
   return {
-    id, isTrail: false, hasSomething: Date.parse(midnight(next(trip.from))) + DAY <= Date.now(), suggested: siteFields(session, { ...trip, firstDay: trip.from }).siteSlug,
+    id, kind: 'trip', hasSomething: Date.parse(midnight(next(trip.from))) + DAY <= Date.now(), suggested: siteFields(session, { ...trip, firstDay: trip.from }).siteSlug,
     settle: (seen) => {
       const settled = (d: Day): Day => {
         const photos = d.arePhotosChosen ? [] : d.photos.filter((photo) => seen.includes(photo));

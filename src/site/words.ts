@@ -10,6 +10,7 @@ const SENTENCES: Record<string, string> = {
   SLUG_TAKEN: 'Another trip or trail has this address, or had it before. Choose another one.',
   NOTHING_TO_SHOW: 'There is nothing to show yet: a day is on your site once it has been over for 24 hours.',
   NO_SITE: 'The hub does not know your site: its address is not set (SITE_BASE_URL of the service trips).',
+  NO_PAGE: 'This lake has no page of its own.',
   SOURCE_NEEDED: 'Say who made the trail, and give their website.',
   INVALID_SOURCE: 'Who made the trail needs a name of at most 120 characters and a website that starts with https://, without a user name or a password in it.',
 };
