@@ -33,6 +33,7 @@
 .trip-activities { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 14px; }
 .trip-activities li { display: flex; align-items: center; gap: 8px; }
 .trip-activities a:hover { color: var(--accent); }
+.trip-activities a::after { content: '\00a0›'; color: var(--muted); }
 .trip-far { color: var(--muted); white-space: nowrap; }
 /* what was passed, each name whole on its line */
 .trip-places { display: grid; gap: 6px; font-size: 14px; }
