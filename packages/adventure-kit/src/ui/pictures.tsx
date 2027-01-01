@@ -20,6 +20,8 @@ export type Pictures<P> = {
   small(photo: P): string | undefined;
   /** About 1600 pixels, asked for only when it comes near the screen; null when there is none. One in a promise is taken as loaded. */
   large(photo: P): string | Promise<string> | null;
+  /** The photo itself, for the one that is looked at: it takes the large one's place until `signal` ends. Left out where there are only large ones. */
+  whole?(photo: P, signal: AbortSignal): string | Promise<string> | null;
 };
 
 /** The photos of which it is known where they were taken, for a map. */
@@ -37,9 +39,9 @@ const idOf = (photo: object): unknown => ('id' in photo ? photo.id : undefined);
 
 /**
  * A photo: the small picture at once and, when `isLarge`, the large one in its place as soon as it is there, asked for when it
- * comes near the screen.
+ * comes near the screen. With `isWhole` the whole photo follows, where the app has it.
  */
-export function Picture({ photo, alt, isLarge = false }: { photo: object; alt: string; isLarge?: boolean }) {
+export function Picture({ photo, alt, isLarge = false, isWhole = false }: { photo: object; alt: string; isLarge?: boolean; isWhole?: boolean }) {
   const pictures = useContext(Given);
   const box = useRef<HTMLImageElement>(null);
   const small = pictures.small(photo);
@@ -65,7 +67,30 @@ export function Picture({ photo, alt, isLarge = false }: { photo: object; alt: s
       near.disconnect();
     };
   }, [photo, small, isLarge, pictures]);
-  const address = isLarge && large !== null && large.id === idOf(photo) && large.small === small ? large.address : small;
+  const [whole, setWhole] = useState<string | null>(null);
+  const shown = useRef(photo);
+  shown.current = photo;
+  const id = idOf(photo);
+  useEffect(() => {
+    if (!isWhole || pictures.whole === undefined) return;
+    const stop = new AbortController();
+    const load = async () => {
+      // the large one first: it is there sooner, and they would share the line
+      const before = pictures.large(shown.current);
+      if (before !== null) await loaded(before).catch(() => undefined);
+      const address = stop.signal.aborted ? null : pictures.whole!(shown.current, stop.signal);
+      if (address === null) return;
+      const one = await loaded(address);
+      if (!stop.signal.aborted) setWhole(one);
+    };
+    // what is there stays when it can't be had
+    void load().catch(() => undefined);
+    return () => {
+      stop.abort();
+      setWhole(null);
+    };
+  }, [id, isWhole, pictures]);
+  const address = whole !== null ? whole : isLarge && large !== null && large.id === idOf(photo) && large.small === small ? large.address : small;
   return <img ref={box} src={address} alt={alt} decoding="async" />;
 }
 

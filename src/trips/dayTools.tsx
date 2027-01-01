@@ -4,8 +4,8 @@ import type { Trip, TripActivity, TripDay } from './api.ts';
 import { photosText } from './words.ts';
 
 type What = {
-  /** The day whose photos are being saved. */
-  saving: number | null;
+  /** The day whose photos are being saved, as its date. */
+  saving: string | null;
   onEdit: (day: TripDay) => void;
   onPick: (day: TripDay) => void;
   navigate: (to: string) => void;
@@ -28,8 +28,8 @@ export function dayTools({ saving, onEdit, onPick, navigate }: What): Pick<TripT
     underDay: (day) => (
       <div className="trip-tools">
         {day.photoCount > 0 ? (
-          <button type="button" disabled={saving === day.number} onClick={() => onPick(day)}>
-            {saving === day.number ? 'Saving the photos…' : photosText(day)}
+          <button type="button" disabled={saving === day.day} onClick={() => onPick(day)}>
+            {saving === day.day ? 'Saving the photos…' : photosText(day)}
           </button>
         ) : (
           <span>{photosText(day)}</span>

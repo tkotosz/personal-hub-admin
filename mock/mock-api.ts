@@ -21,7 +21,7 @@ import { readFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { addMocksToSchema } from '@graphql-tools/mock';
 import { makeExecutableSchema } from '@graphql-tools/schema';
-import { graphql, isObjectType, type GraphQLSchema } from 'graphql';
+import { graphql, isObjectType, type GraphQLResolveInfo, type GraphQLSchema } from 'graphql';
 import type { Plugin } from 'vite';
 
 import { animeMutations, animeQueries } from './anime.ts';
@@ -41,7 +41,7 @@ import { spotMutations, spotQueries } from './spots.ts';
 import { thumbnails } from './thumbnails.ts';
 import { endedAt, isOffSite, SITE_HOST, siteMapMutations, siteMapQueries, siteMutations } from './site.ts';
 import { findForSite, photosOfOuting, trailMutations, trailQueries } from './trails.ts';
-import { guestAnswer, photosOfTripDay, tripMutations, tripPicture, tripQueries } from './trips.ts';
+import { filesOfPhoto, guestAnswer, makeLarge, photosOfTripDay, tripMutations, tripPicture, tripQueries } from './trips.ts';
 import { editorActivities, trackFile } from './wornways.ts';
 import editor from '@tkotosz/wornways-embed/package.json' with { type: 'json' };
 import { activitySummits, exploreSummit, exploreSummits, ignoreSummitPhotos, peaks, summitsStatus } from './summits.ts';
@@ -210,8 +210,9 @@ function photos(_: unknown, { first, after, filter }: { first: number; after?: s
     pageInfo: { hasNextPage: offset + first < rows.length, endCursor: String(offset + first) } };
 }
 
-/** A photo of a day of Explore, whose ids are `2026-05-01-3`; the fourth of a day is gone. */
-const photo = (_: unknown, { id }: { id: string }) => {
+/** A photo of a day of Explore, whose ids are `2026-05-01-3`; the fourth of a day is gone. Or the files of one of a trip. */
+const photo = (_: unknown, { id }: { id: string }, { session }: Context, { operation }: GraphQLResolveInfo) => {
+  if (operation.name?.value === 'PhotoFiles') return { id, ...filesOfPhoto(session, id) };
   const [, day, number] = /^(\d{4}-\d\d-\d\d)-(\d+)$/.exec(id) ?? [null, '2026-05-01', '0'];
   const i = Number(number);
   return i === 3 ? null : {
@@ -614,6 +615,10 @@ function mockSchema(): GraphQLSchema {
           source: { ...(id === 'goodreads' ? goodreads() : id === 'hucinema' ? hucinema() : id === 'anime' ? animeSource() : id === 'movies' ? moviesSource() : id === 'manga' ? mangaSource() : youtube()), fetchAsked: true }, newItems: [], newExports: [], queued: true,
           announced: false, problem: null, userErrors: [],
         } : null,
+        makeLargePictures: (_: unknown, { input }: { input: { photoIds: string[] } }, { session }: Context) => {
+          makeLarge(session, input.photoIds);
+          return { photos: [], userErrors: [] };
+        },
         savePreferences: (_: unknown, { key, document }: { key: string; document: unknown }, { session }: Context) => {
           const preferences = { key, document, updatedAt: NOW() };
           saved.set(`${session}:${key}`, preferences);

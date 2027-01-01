@@ -21,6 +21,8 @@ export type TrailOuting = {
   photos: TrailPhoto[];
   /** All that were taken on it. */
   photoCount: number;
+  /** False: the hub suggests the ones that are shown. */
+  arePhotosChosen: boolean;
 };
 
 /** An activity that may be part of the trail. */
@@ -68,7 +70,7 @@ export type TrailAnswer<T> = { trail: T | null; userErrors: UserError[] };
 
 const PHOTO = 'photo { id takenAt isVideo caption position { latitude longitude } width height thumbnail large { id } } stage alongMeters';
 const OUTINGS = `outings {
-    activity { id sport name startedAt durationSeconds distanceMeters elevationGainMeters } day note stages onTrailMeters photoCount
+    activity { id sport name startedAt durationSeconds distanceMeters elevationGainMeters } day note stages onTrailMeters photoCount arePhotosChosen
     towns { name isFirst } summits { name elevationMeters } photos { ${PHOTO} }
   }`;
 const ANSWERS = `state doneMeters cover { id } ${OUTINGS}

@@ -413,7 +413,8 @@ folder (npm workspaces), the site as a packed file of a release.
 - **The owner's part stays here**: the buttons below a day (`src/trips/dayTools.tsx`) and an outing (`src/trails/outingTools.tsx`), what the hub asks
   (`src/trails/Asked.tsx`), the forms and the picker, with their styles.
 - **Pictures** are addresses to the package. `usePictures` (`src/ui/pictures.ts`) makes them of what the hub gives: Base64 for a small one,
-  a loaded file for a large one.
+  a loaded file for a large one. On the owner's pages the viewer shows the photo itself (`whole`, loaded by `src/photos/original.ts`): that file
+  tells where it was taken, so guests and the site never get it.
 
 ### Trips
 
@@ -439,7 +440,14 @@ folder (npm workspaces), the site as a packed file of a release.
 - **Changes** bring back only what they change: words without the days, other photos or dates with the whole trip. `keep` of `useKept`
   puts them into the answer the page has.
 - **What lies over the page** (the package's `useOver`: the photos, the forms) adds a step to the browser's history, so the phone's Back closes
-  it. The picker's choice is saved however it is closed (`onClosed`), and a day's words that were not saved are there when its form opens again.
+  it, and only what is on top of another. The picker's choice is saved however it is closed (`onClosed`), and a day's words that were not saved are
+  there when its form opens again.
+- **The picker** (`PhotoPicker.tsx`) shows a day's photos as a grid and as a deck (`PhotoDeck.tsx`, with Deck Kit's card): the ones nothing was said of yet,
+  or the chosen ones once more. What a swipe does is in `sorting.ts`. A photo passed over is remembered in the hub's preferences, one document
+  a day (`photo-deck.<trip>.<day>`, or `photo-deck.<activity>` on a trail), so the deck goes on on any device. The deck loads the photos themselves, the one on top before
+  all others and the next four before their turn, and lets go of those behind (`useNearPhotos.ts`). Chosen photos are saved (`useSaver.ts`, one day after the other) when the picker closes, when
+  the next day comes, and when the phone turns to another app; a day opened again before that is done starts from what is on its way (`unsaved`). A suggestion
+  that was gone through in a deck is saved as it is, or the hub would suggest others later.
 
 ### Trails
 

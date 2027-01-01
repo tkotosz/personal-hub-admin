@@ -72,7 +72,7 @@ export function Viewer({ of, slides: all, first, coverId, tools, onClose }: { of
       >
         {all.map((one, i) => (
           <div key={one.photo.id} className="trip-slide" aria-hidden={i !== at}>
-            <Picture photo={one.photo} alt={one.photo.caption ?? ''} isLarge={Math.abs(i - at) <= 1} />
+            <Picture photo={one.photo} alt={one.photo.caption ?? ''} isLarge={Math.abs(i - at) <= 1} isWhole={i === at} />
           </div>
         ))}
       </div>
