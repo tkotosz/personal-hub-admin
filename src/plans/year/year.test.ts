@@ -7,7 +7,7 @@ import { askedText, asksOf, christmasText, tripColor, datesText, daysOffIn, days
 const todo = (id: string, due: string | null, more: Partial<PlanTodo> = {}): PlanTodo => ({ id, what: id, note: null, due, dueText: null, isHard: false, phone: null, isDone: false, ...more });
 const head = (more: Partial<TripPlanHead> = {}): TripPlanHead => ({
   summary: null, color: null, sleep: null, people: null, areDatesSettled: true, otherDates: [], daysOff: [], areDaysOffApproved: false, daysOffNote: null, workDays: [], todos: [], open: [], tickets: [], pack: [],
-  weather: [], log: [], ideas: [], trail: null, leftBehind: [], isOnSite: false, ...more,
+  weather: [], log: [], ideas: [], trail: null, leftBehind: [], files: [], isOnSite: false, ...more,
 });
 const trip = (id: string, from: string, to: string, plan: Partial<TripPlanHead> | null = {}, more: Partial<YearTrip> = {}): YearTrip => ({
   id, name: id, from, to, state: 'PLANNED', plan: plan && head(plan), rideDayCount: 0, distanceMeters: 0, climbMeters: 0, outline: [], ...more,
