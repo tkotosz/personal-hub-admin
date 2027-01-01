@@ -28,6 +28,8 @@ type Props = {
   /** The address of another one's card, and the way there. */
   addressOf: (id: string) => string;
   onOpen: (address: string) => void;
+  /** Makes a trip of it. */
+  onPlan: (spot: Spot) => void;
   /** Shows this one and those near it on the map. */
   onShowNear: () => void;
 };
@@ -50,7 +52,7 @@ function downloadGpx({ name, route }: Spot): void {
 }
 
 /** A spot's card: what it is, the videos it was seen in, what is near it, the way there, and what the owner changes about it. */
-export function SpotSheet({ spot, spots, token, onSessionExpired, onClose, onChanged, onRemoved, addressOf, onOpen, onShowNear }: Props) {
+export function SpotSheet({ spot, spots, token, onSessionExpired, onClose, onChanged, onRemoved, addressOf, onOpen, onPlan, onShowNear }: Props) {
   const { busy, error, setError, run, succeeded } = useApi(onSessionExpired);
   const [doing, setDoing] = useState<'edit' | 'remove' | null>(null);
   const around = useNear(token, spot?.id ?? null, USUALLY_WITHIN, onSessionExpired);
@@ -130,7 +132,16 @@ export function SpotSheet({ spot, spots, token, onSessionExpired, onClose, onCha
         onShow={onShowNear}
       />
       <div className="opts spot-actions">
-        <button className={spot.been ? 'btn' : 'btn primary'} disabled={busy} onClick={() => void save(() => changeSpot(token, spot.id, { been: !spot.been }))}>
+        <button className={spot.been ? 'btn' : 'btn primary'} disabled={busy} onClick={() => onPlan(spot)}>
+          Plan it
+        </button>
+        <button className="btn" aria-pressed={spot.isStarred} disabled={busy} onClick={() => void save(() => changeSpot(token, spot.id, { isStarred: !spot.isStarred }))}>
+          <span className={spot.isStarred ? 'spot-star on' : 'spot-star'} aria-hidden="true">
+            {spot.isStarred ? '★' : '☆'}
+          </span>{' '}
+          Someday
+        </button>
+        <button className="btn" disabled={busy} onClick={() => void save(() => changeSpot(token, spot.id, { been: !spot.been }))}>
           {spot.been ? 'Still to visit' : "I've been here"}
         </button>
         <a className="btn" href={googleMapsLink(spot)} target="_blank" rel="noopener noreferrer">

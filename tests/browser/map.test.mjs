@@ -13,12 +13,12 @@ const isMarked = (page) => page.locator('.map-live canvas').evaluate((canvas) =>
 test('map: how much there is of each, what is new, and all of it by name', async (t) => {
   const page = await openApp(t, { path: '/map' });
   await page.getByRole('link', { name: '5 countries' }).waitFor();
-  for (const number of ['7 towns', '5 summits', '51 routes', '12 to visit']) await page.getByRole('link', { name: number }).waitFor();
+  for (const number of ['7 towns', '5 summits', '51 routes', '12 ideas']) await page.getByRole('link', { name: number }).waitFor();
   assert.match(await page.getByRole('region', { name: 'Newest summits' }).locator('.r').first().textContent(), /^Lantern Rock/);
 
   await page.getByRole('searchbox', { name: 'Find on the map' }).fill('kettle');
   await page.getByRole('region', { name: 'Summits' }).getByText('Kettle Hill').waitFor();
-  await page.getByRole('region', { name: 'To visit' }).getByText('Kettle Gorge').waitFor();
+  await page.getByRole('region', { name: 'Ideas' }).getByText('Kettle Gorge').waitFor();
   await page.getByRole('searchbox', { name: 'Find on the map' }).fill('nowhere at all');
   await page.getByText('Nothing on the map has this in its name.').waitFor();
 });
@@ -90,7 +90,8 @@ test('map: addresses from before it lead to their view, with what they say', asy
   const page = await openApp(t, { path: '/explore/FR/101?source=photos' });
   await page.waitForURL(/\/map\/places\/FR\/101\?source=photos$/);
   for (const [before, now] of [
-    ['/places?place=lanterns', /\/map\/visit\?place=lanterns$/],
+    ['/places?place=lanterns', /\/adventures\/ideas\?place=lanterns$/],
+    ['/map/visit?country=FR&place=copper', /\/adventures\/ideas\?country=FR&place=copper$/],
     ['/summits?summit=node%2F2', /\/map\/summits\?summit=node%2F2$/],
     ['/activities/map?sport=hiking', /\/map\/routes\?sport=hiking$/],
     ['/towns?town=relation%2F1101', /\/map\/places\/towns\/1101$/],

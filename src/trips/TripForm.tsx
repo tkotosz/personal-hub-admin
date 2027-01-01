@@ -4,8 +4,8 @@ export type TripWords = { name: string; from: string; to: string; timeZone: stri
 
 export const ownTimeZone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-/** The name, the days and their time zone, and for a trip that is there its text. */
-export function TripForm({ first, hasText, busy, action, onSave, children }: { first: TripWords; hasText: boolean; busy: boolean; action: string; onSave: (words: TripWords) => void; children?: ReactNode }) {
+/** The name, the days and their time zone, and for a trip that is there its text. `more` stands over the buttons, `children` beside them. */
+export function TripForm({ first, hasText, busy, action, onSave, more, children }: { first: TripWords; hasText: boolean; busy: boolean; action: string; onSave: (words: TripWords) => void; more?: ReactNode; children?: ReactNode }) {
   const [words, setWords] = useState(first);
   const set = (more: Partial<TripWords>) => setWords((now) => ({ ...now, ...more }));
   const save = (e: FormEvent) => {
@@ -36,6 +36,7 @@ export function TripForm({ first, hasText, busy, action, onSave, children }: { f
           <textarea rows={5} maxLength={5000} value={words.text} onChange={(e) => set({ text: e.target.value })} />
         </label>
       )}
+      {more}
       <div className="opts">
         <button className="btn primary" disabled={busy}>
           {action}

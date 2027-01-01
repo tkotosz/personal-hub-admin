@@ -3,7 +3,7 @@ import type { Spot } from './api.ts';
 import { focusOn, pinsOf } from './pins.ts';
 
 const spot = (id: string, more: Partial<Spot> = {}): Spot => ({
-  id, name: id, kind: 'WATERFALL', latitude: 45.5, longitude: -5.25, countryCode: 'FR', countryName: 'France', note: null, been: false, references: [], route: null, savedAt: '2026-12-01T10:00:00Z', ...more,
+  id, name: id, kind: 'WATERFALL', latitude: 45.5, longitude: -5.25, countryCode: 'FR', countryName: 'France', note: null, been: false, isStarred: false, references: [], route: null, savedAt: '2026-12-01T10:00:00Z', ...more,
 });
 /** Two lines with a gap between them, the first one from the spot itself. */
 const ride = spot('ride', { kind: 'ROUTE', latitude: 38.5, longitude: -120.2, route: { isExact: true, meters: 700_000, lines: ['_p~iF~ps|U_ulLnnqC', '_mqNvxq`@'] } });

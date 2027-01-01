@@ -7,7 +7,6 @@ import { areaPath } from '../explore/places.ts';
 import { NotFound } from '../shell/NotFound.tsx';
 import type { PageProps } from '../shell/Shell.tsx';
 import { spotPath } from '../ideas/spots.ts';
-import { SpotsPage } from '../ideas/SpotsPage.tsx';
 import { summitPath } from '../summits/api.ts';
 import { SummitsPage } from '../summits/SummitsPage.tsx';
 import { MAP_PATHS, pickedPath, viewOf, type ViewId } from './addresses.ts';
@@ -26,7 +25,6 @@ const VIEWS: { id: ViewId; label: string; field: string | null }[] = [
   { id: 'places', label: 'Places', field: 'exploreCountries' },
   { id: 'routes', label: 'Routes', field: 'activityOverview' },
   { id: 'summits', label: 'Summits', field: 'exploreSummits' },
-  { id: 'visit', label: 'To visit', field: 'spots' },
 ];
 
 const NOTHING: OnMap = {};
@@ -54,23 +52,23 @@ export function MapPage(props: PageProps) {
   }, [view, choices, queries]);
   const isOn = useCallback((layer: LayerId) => offered.some((l) => l.id === layer && l.isOn), [offered]);
   const wanted = (layer: LayerId) => (view === 'all' ? offered.some((l) => l.id === layer) : isOn(layer));
-  const around = useAround(token, { places: wanted('places'), routes: wanted('routes'), summits: wanted('summits'), visit: wanted('visit') }, onSessionExpired);
+  const around = useAround(token, { places: wanted('places'), routes: wanted('routes'), summits: wanted('summits'), ideas: wanted('ideas') }, onSessionExpired);
 
   // ---- what is on the map
   const [placed, setPlaced] = useState<{ view: ViewId | null; own: Own } | null>(null);
   const put = useCallback((own: Own) => setPlaced({ view, own }), [view]);
   // another view starts empty: what the one before had is not its own
   const own = placed !== null && placed.view === view ? placed.own : null;
-  const { places, routes, summits, visit } = around.layers;
+  const { places, routes, summits, ideas } = around.layers;
   const content = useMemo<OnMap>(
     () => ({
       ...(isOn('places') && places && { areas: places }),
       ...(isOn('routes') && routes && { routes: { ...routes, isBackground: view !== 'all' } }),
       ...(isOn('summits') && summits && { summits }),
-      ...(isOn('visit') && visit && { pins: visit }),
+      ...(isOn('ideas') && ideas && { pins: ideas }),
       ...(own?.content ?? NOTHING),
     }),
-    [isOn, places, routes, summits, visit, view, own?.content],
+    [isOn, places, routes, summits, ideas, view, own?.content],
   );
 
   const open = (tap: Tap): void => {
@@ -176,7 +174,6 @@ function pageOf(view: ViewId | null, props: PageProps) {
   if (view === 'places') return <ExplorePages {...props} />;
   if (view === 'routes') return <RoutesPage {...props} />;
   if (view === 'summits') return <SummitsPage {...props} />;
-  if (view === 'visit') return <SpotsPage {...props} />;
   return <NotFound navigate={props.navigate} />;
 }
 
