@@ -68,22 +68,6 @@ export function PhotoDeck({ name, pile, photos, timeZone, said, onSay, problem, 
   const stage = useRef<HTMLDivElement>(null);
   /** The card is on its way out. */
   const isLeaving = () => Number(getComputedStyle(stage.current?.querySelector('.swipe-card') ?? document.body).opacity) < 1;
-  /** Two fingers are on the photo: to look closer, not to decide. */
-  const [isPinched, setIsPinched] = useState(false);
-  const fingers = useRef(new Set<number>());
-  useEffect(() => {
-    // a finger may be lifted anywhere
-    const onLift = (e: PointerEvent) => {
-      // after the card was told of it
-      if (fingers.current.delete(e.pointerId) && fingers.current.size === 0) setTimeout(() => setIsPinched(false));
-    };
-    addEventListener('pointerup', onLift);
-    addEventListener('pointercancel', onLift);
-    return () => {
-      removeEventListener('pointerup', onLift);
-      removeEventListener('pointercancel', onLift);
-    };
-  }, []);
   useSwipeKeys(card, top !== null, keyDirections);
   // over the deck, so Back leads to it again
   const [closeUp, look, endLook] = useOver<string>();
@@ -183,20 +167,11 @@ export function PhotoDeck({ name, pile, photos, timeZone, said, onSay, problem, 
         </div>
       ) : (
         <>
-          <div
-            ref={stage}
-            className="photo-deck-stage"
-            onPointerDownCapture={(e) => {
-              // Deck Kit's card listens by itself: touched while it leaves, it would stop there and never tell its choice
-              if (isLeaving()) return e.stopPropagation();
-              fingers.current.add(e.pointerId);
-              if (fingers.current.size > 1) setIsPinched(true);
-            }}
-          >
+          <div ref={stage} className="photo-deck-stage">
             {coming[0] !== undefined && coming[0] !== top && (
               <div className="photo-deck-next" aria-hidden="true">{shot(coming[0])}</div>
             )}
-            <SwipeCard ref={card} key={`${deck.round}:${deck.at}:${returns}`} actions={isPinched ? [] : actions.filter((a) => a.isOn)} onAction={act}>
+            <SwipeCard ref={card} key={`${deck.round}:${deck.at}:${returns}`} actions={actions.filter((a) => a.isOn)} onAction={act}>
               {shot(top)}
             </SwipeCard>
           </div>

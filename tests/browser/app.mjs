@@ -137,3 +137,20 @@ export const homeLook = (page) =>
     };
     return [of('body'), of('.tabs a'), of('.home [data-widget]'), document.querySelector('meta[name="theme-color"]')?.content];
   });
+
+/** Real touches, with as many fingers as there are points: `await touch('touchStart', [x, y], [x, y])`. */
+export async function fingers(page) {
+  const session = await page.context().newCDPSession(page);
+  return async (type, ...points) => {
+    await session.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+    await page.waitForTimeout(40); // a card moves once a frame
+  };
+}
+
+/** Waits until a card is on its way out, and presses where it was. */
+export async function pressLeaving(page, card, [x, y]) {
+  await page.mouse.move(x, y);
+  await page.waitForFunction((selector) => Number(getComputedStyle(document.querySelector(selector)).opacity) < 1, card);
+  await page.mouse.down();
+  await page.mouse.up();
+}

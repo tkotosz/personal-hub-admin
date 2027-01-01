@@ -15,7 +15,7 @@
     "test:browser": "node --test --test-concurrency=${JOBS:-1} --test-shard=${SHARD:-1/1} 'tests/browser/*.test.mjs'"
   },
   "dependencies": {
-    "@tkotosz/deck-kit": "0.1.0",
+    "@tkotosz/deck-kit": "0.1.1",
     "@tkotosz/wornways-embed": "0.15.2",
     "bwip-js": "4.11.4",
     "graphql": "17.2.0",

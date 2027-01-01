@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
-import { APP, openApp, PHONE, recordMutations, WIDE } from './app.mjs';
+import { APP, openApp, PHONE, pressLeaving, recordMutations, WIDE } from './app.mjs';
 
 /** Opens Tálválogató; Teletál's photos are answered here, so nothing asks the real site. */
 async function openLunch(t, options = {}) {
@@ -57,6 +57,17 @@ for (const viewport of [PHONE, WIDE]) {
     assert.deepEqual(cart.lines.map(([day, , quantity]) => [day, quantity]), [[1, 1], [2, 1]]);
   });
 }
+
+test('Tálválogató: a card touched on its way out still counts', async (t) => {
+  const { page } = await openLunch(t);
+  await page.getByRole('button', { name: 'Válogatás indítása' }).click();
+  await page.locator('.tray-add').getByRole('button', { name: 'Leves', exact: true }).click();
+  await page.locator('.tray-row button', { hasText: 'Leves' }).first().click();
+  const box = await page.locator('.swipe-card').boundingBox();
+  await page.keyboard.press('ArrowRight');
+  await pressLeaving(page, '.swipe-card', [box.x + box.width / 2, box.y + box.height / 2]);
+  await page.locator('.custom-summary', { hasText: 'Leves' }).waitFor();
+});
 
 test('Tálválogató: on an Android phone the cart is filled in Firefox, by the script this app serves', async (t) => {
   const { page } = await openLunch(t);
