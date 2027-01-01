@@ -34,6 +34,8 @@ export type DayShown = {
   /** Passes, too. */
   summits: { name: string; elevationMeters: number | null; latitude: number; longitude: number }[];
   photos: PhotoShown[];
+  /** The large one, as the owner chose it. Without it the first wide one is large. */
+  mainPhotoId?: string | null;
 };
 
 export type ActivityShown = {

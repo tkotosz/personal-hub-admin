@@ -15,7 +15,7 @@ import { ErrorNote, Sheet } from '../ui/parts.tsx';
 import { usePictures } from '../ui/pictures.ts';
 import { useSaver } from '../ui/useSaver.ts';
 import { useApi } from '../useApi.ts';
-import { captionTripPhoto, changeTrip, changeTripDay, changeTripHead, chooseTripPhotos, leaveOutTripActivity, loadTrip, removeTrip, shareTrip, stopSharingTrip, type Shown, type Trip, type TripChanges, type TripDay, type TripShared } from './api.ts';
+import { captionTripPhoto, changeTrip, changeTripDay, changeTripHead, chooseMainPhoto, chooseTripPhotos, leaveOutTripActivity, loadTrip, removeTrip, shareTrip, stopSharingTrip, type Shown, type Trip, type TripChanges, type TripDay, type TripShared } from './api.ts';
 import { ADVENTURES, BackToAdventures } from '../adventures/Back.tsx';
 import { dayTools } from './dayTools.tsx';
 import { DayForm, forgetDraft, type DayChange } from './DayForm.tsx';
@@ -25,7 +25,7 @@ import { Removal } from './Removal.tsx';
 import { ShareForm } from './ShareForm.tsx';
 import './trip.css';
 import { TripForm, type TripWords } from './TripForm.tsx';
-import { photosShown, withCaption, withDayWords } from './words.ts';
+import { photosShown, withCaption, withDays } from './words.ts';
 
 type Over = { what: 'trip' | 'share' | 'site' } | { what: 'day' | 'photos'; day: TripDay };
 
@@ -126,7 +126,7 @@ export default function TripPage({ token, id, plan, navigate, onSessionExpired }
   };
   const saveDay = async (day: TripDay, { activities, ...words }: DayChange) => {
     const from = over;
-    let isDone = Object.keys(words).length === 0 || (await change(() => changeTripDay(token, id, day.day, words), (now, answer) => withDayWords(now, answer?.days ?? [])));
+    let isDone = Object.keys(words).length === 0 || (await change(() => changeTripDay(token, id, day.day, words), (now, answer) => withDays(now, answer?.days ?? [])));
     if (isDone) forgetDraft(id, day);
     for (const { id: activityId, leftOut } of activities) isDone &&= await change(() => leaveOutTripActivity(token, id, activityId, leftOut), whole);
     if (isDone) closeWhenOpen(from);
@@ -162,6 +162,10 @@ export default function TripPage({ token, id, plan, navigate, onSessionExpired }
           }),
           onCaption: (photoId, caption) => change(() => captionTripPhoto(token, id, photoId, caption), (now) => withCaption(now, photoId, caption)),
           onCover: (photoId) => change(() => changeTripHead(token, id, { coverPhotoId: photoId }), (now, head) => ({ ...now, ...head })),
+          onMain: (photoId, isMain) => {
+            const { day } = trip.days.find((d) => d.photos.some((p) => p.id === photoId))!;
+            return change(() => chooseMainPhoto(token, id, day, isMain ? photoId : null), (now, answer) => withDays(now, answer?.days ?? []));
+          },
         }}
       />
       {(photos.failed.size > 0 || passed.failed.size > 0) && (

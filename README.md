@@ -38,5 +38,5 @@ The app calls the hub's API on its own address (`docs/architecture.md`).
 |---|---|---|
 | `inventory` | 1.7.0 | the photo of a thing chosen for visitors (`chooseSitePhoto`, `Item.sitePhoto`) and `InventoryKit.privateElsewhere`: without them no thing and no kit can be opened |
 | `photos` | 1.4.0 | the file of a photo itself (`Photo.original`): without it the deck shows small pictures only, and the viewer the large ones |
-| `trips` | 0.9.0 | the year (`tripYear`) and what is planned for a trip (`tripPlan`): without them neither the page Adventures nor a trip can be opened |
+| `trips` | 0.9.0 | the year (`tripYear`) and what is planned for a trip (`tripPlan`): without them neither the page Adventures nor a trip can be opened; the main photo of a day and of an outing (`mainPhotoId`, 0.8.2): without it no trail can be opened |
 | `explore` | 0.15.0 | the star of an idea (`Spot.isStarred`): without it the ideas can't be opened |

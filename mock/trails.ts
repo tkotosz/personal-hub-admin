@@ -10,6 +10,7 @@ import { tripAdventures, tripForSite } from './trips.ts';
  * everything it does in the hub. What is changed is kept per session; the session `trips-none` has none.
  */
 type Context = { session: string };
+type Problem = { path: string[]; code: string; message: string };
 type Stage = { number: number; name: string; distanceMeters: number; climbMeters: number; places: Place[]; heights: number[] };
 /** From one share of a stage to another, 0 to 1. */
 type On = { stage: number; from: number; to: number };
@@ -17,7 +18,7 @@ type Activity = { id: string; sport: string; name: string; startedAt: string; ho
 type Stamp = { name: string; stage: number; at: number };
 type Trail = {
   id: string; name: string; kind: 'ON_FOOT' | 'BY_BIKE'; timeZone: string; text: string | null; officialMeters: number | null; coverPhotoId: string | null;
-  stages: Stage[]; stamps: Stamp[]; activities: Activity[]; parts: string[]; declined: string[]; notes: Record<string, string>; photos: Record<string, number[]>;
+  stages: Stage[]; stamps: Stamp[]; activities: Activity[]; parts: string[]; declined: string[]; notes: Record<string, string>; photos: Record<string, number[]>; mainPhotos?: Record<string, string | null>;
 };
 
 const [MILL, GEESE, FERN, QUINCE, HILL, COPPER, SEA] = [[45.1, 5.2], [45.2, 5.38], [45.32, 5.58], [45.36, 5.75], [45.46, 5.98], [45.38, 6.2], [45.3, 6.5]] as [number, number][];
@@ -123,6 +124,8 @@ function photo(trail: Trail, a: Activity, i: number) {
   };
 }
 
+const shownOf = (trail: Trail, a: Activity) => (trail.photos[a.id] ?? a.chosen).map((i) => `${a.id}-${i}`);
+
 function shown(trail: Trail, session: string) {
   const stages = trail.stages.map(({ places, ...s }) => {
     const parts = doneParts(trail, { places, ...s });
@@ -132,6 +135,7 @@ function shown(trail: Trail, session: string) {
     activity: { id: a.id, sport: a.sport, name: a.name, startedAt: a.startedAt, durationSeconds: a.hours * 3600, distanceMeters: a.distanceMeters, elevationGainMeters: a.climb },
     day: a.startedAt.slice(0, 10), note: trail.notes[a.id] ?? null, stages: a.on.map((on) => on.stage), onTrailMeters: metersOn(trail, a), towns: a.towns, summits: a.summits,
     photos: (trail.photos[a.id] ?? a.chosen).map((i) => photo(trail, a, i)), photoCount: a.photoCount, arePhotosChosen: a.id in trail.photos,
+    mainPhotoId: shownOf(trail, a).find((id) => id === trail.mainPhotos?.[a.id]) ?? null,
   }));
   const distanceMeters = trail.stages.reduce((sum, s) => sum + s.distanceMeters, 0);
   const doneMeters = stages.reduce((sum, s) => sum + (s.isDone ? s.distanceMeters : (s.doneParts.reduce((all, p) => all + p.to - p.from, 0) / (s.heights.length - 1)) * s.distanceMeters), 0);
@@ -161,10 +165,11 @@ export function trailsOf(session: string): Trail[] {
   kept.set(session, own);
   return own;
 }
-function change({ session }: Context, id: string, to: (trail: Trail) => Trail) {
+function change({ session }: Context, id: string, to: (trail: Trail) => Trail | Problem) {
   const trail = trailsOf(session).find((t) => t.id === id);
   if (trail === undefined) return { trail: null, userErrors: [{ path: ['id'], code: 'NOT_FOUND', message: 'There is no such trail.' }] };
   const changed = to(trail);
+  if (!('id' in changed)) return { trail: null, userErrors: [changed] };
   kept.set(session, trailsOf(session).map((t) => (t.id === id ? changed : t)));
   return { trail: shown(changed, session), userErrors: [] };
 }
@@ -229,6 +234,14 @@ export const trailMutations = {
     }),
   chooseTrailPhotos: (_: unknown, { input: { trailId, activityId, photoIds } }: Input<{ trailId: string; activityId: string; photoIds: string[] }>, context: Context) =>
     change(context, trailId, (trail) => ({ ...trail, photos: { ...trail.photos, [activityId]: photoIds.map((id) => Number(PHOTO.exec(id)![2])).sort((a, b) => a - b) } })),
+  /** As the main photo of a day of a trip. */
+  chooseOutingMainPhoto: (_: unknown, { input: { trailId, activityId, photoId } }: Input<{ trailId: string; activityId: string; photoId?: string | null }>, context: Context) =>
+    change(context, trailId, (trail) => {
+      const outing = trail.activities.find((a) => a.id === activityId && trail.parts.includes(a.id));
+      if (outing === undefined) return { path: ['activityId'], code: 'NOT_PART', message: 'This activity is not part of the trail.' };
+      if (photoId != null && !shownOf(trail, outing).includes(photoId)) return { path: ['photoId'], code: 'NOT_OF_OUTING', message: 'This photo is not among those shown of this outing.' };
+      return { ...trail, mainPhotos: { ...trail.mainPhotos, [activityId]: photoId ?? null } };
+    }),
   removeTrail: (_: unknown, { id }: { id: string }, { session }: Context) => {
     kept.set(session, trailsOf(session).filter((t) => t.id !== id));
     return { removedId: id, userErrors: [] };

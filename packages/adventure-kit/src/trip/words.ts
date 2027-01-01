@@ -88,5 +88,5 @@ export function profileOf(day: DayShown, { lowest, highest }: { lowest: number; 
 /** `Day 2, Sat 2 May at 09:12`, or the day only. */
 export const slidesOf = ({ days, timeZone }: TripShown, ids: string[]): Slide[] =>
   days.flatMap((day) =>
-    day.photos.filter((p) => ids.includes(p.id)).map((photo) => ({ photo, about: `Day ${day.number}, ${shortDay(day.day)}${photo.takenAt === undefined || timeZone === undefined ? '' : ` at ${clock(photo.takenAt, timeZone)}`}` })),
+    day.photos.filter((p) => ids.includes(p.id)).map((photo) => ({ photo, about: `Day ${day.number}, ${shortDay(day.day)}${photo.takenAt === undefined || timeZone === undefined ? '' : ` at ${clock(photo.takenAt, timeZone)}`}`, among: `day ${day.number}`, isMain: photo.id === day.mainPhotoId })),
   );

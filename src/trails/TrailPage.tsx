@@ -17,14 +17,14 @@ import { ErrorNote, Sheet } from '../ui/parts.tsx';
 import { usePictures } from '../ui/pictures.ts';
 import { useSaver } from '../ui/useSaver.ts';
 import { useApi } from '../useApi.ts';
-import { answerTrailActivity, changeTrail, chooseTrailPhotos, drawTrail, loadTrail, noteTrailOuting, removeTrail, type Trail, type TrailChanges, type TrailOuting } from './api.ts';
+import { answerTrailActivity, changeTrail, chooseOutingMainPhoto, chooseTrailPhotos, drawTrail, loadTrail, noteTrailOuting, removeTrail, type Trail, type TrailChanges, type TrailOuting } from './api.ts';
 import { Asked, Others, type AskedTools } from './Asked.tsx';
 import { forgetNote, OutingForm } from './OutingForm.tsx';
 import { outingTools } from './outingTools.tsx';
 import { Planned } from './Planned.tsx';
 import './trail.css';
 import { putLine, TrailForm } from './TrailForm.tsx';
-import { photosShown, withDone } from './words.ts';
+import { photosShown, withDone, withMainPhotos } from './words.ts';
 
 type Over = { what: 'trail' | 'site' } | { what: 'outing' | 'photos'; outing: TrailOuting };
 
@@ -155,6 +155,11 @@ export default function TrailPage({ token, id, navigate, onSessionExpired }: Pag
           onCover: (photoId) => {
             setGiven(null);
             return change(() => changeTrail(token, id, { coverPhotoId: photoId }));
+          },
+          onMain: (photoId, isMain) => {
+            setGiven(null);
+            const { activity } = trail.outings.find((o) => o.photos.some((p) => p.photo.id === photoId))!;
+            return change(() => chooseOutingMainPhoto(token, id, activity.id, isMain ? photoId : null), withMainPhotos);
           },
         }}
       />

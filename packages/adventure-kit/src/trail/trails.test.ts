@@ -164,7 +164,7 @@ describe('the words', () => {
   it('say where and when a photo was taken, or only the day', () => {
     const way = wayOf([stage(1), stage(2)]);
     const photo = { id: 'p', takenAt: '2026-05-01T07:12:00Z', isVideo: false, caption: null, position: null, width: null, height: null };
-    const about = (more: object, timeZone?: string) => slidesOf([{ photo, stage: 2, alongMeters: 14_000, day: '2026-05-01', ...more }], way, timeZone)[0].about;
+    const about = (more: object, timeZone?: string) => slidesOf([{ photo, stage: 2, alongMeters: 14_000, day: '2026-05-01', isMain: false, ...more }], way, timeZone)[0].about;
     expect(about({}, 'Europe/Paris')).toBe('Stage 2, km 14, Fri 1 May 2026 at 09:12');
     expect(about({})).toBe('Stage 2, km 14, Fri 1 May 2026');
     expect(about({ photo: { ...photo, takenAt: undefined }, stage: null, alongMeters: null }, 'Europe/Paris')).toBe('Fri 1 May 2026');

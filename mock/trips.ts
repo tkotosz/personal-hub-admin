@@ -16,7 +16,7 @@ type Photo = { id: string; takenAt: string; isVideo: boolean; caption: string | 
 type Activity = { id: string; sport: string; name: string; startedAt: string; durationSeconds: number; distanceMeters: number; elevationGainMeters: number; route: string[]; heights: number[]; places: Place[] };
 type Town = { name: string; country: string; isFirst: boolean };
 type Summit = { name: string; isPass: boolean; elevationMeters: number | null; latitude: number; longitude: number; isFirst: boolean };
-type Day = { ownTitle: string | null; note: string | null; activities: Activity[]; leftOut: string[]; towns: Town[]; summits: Summit[]; photoCount: number; photos: string[]; arePhotosChosen?: boolean; degrees: number; sky: string };
+type Day = { ownTitle: string | null; note: string | null; activities: Activity[]; leftOut: string[]; towns: Town[]; summits: Summit[]; photoCount: number; photos: string[]; arePhotosChosen?: boolean; mainPhotoId?: string | null; degrees: number; sky: string };
 export type Trip = { id: string; name: string; from: string; to: string; timeZone: string; text: string | null; coverPhotoId: string | null; captions: Record<string, string>; days: Record<string, Day>; share: (Shown & { address: string }) | null };
 type Problem = { path: string[]; code: string; message: string };
 
@@ -151,6 +151,7 @@ function shownDay(trip: Trip, on: string, number: number) {
     distanceMeters: sum((a) => a.distanceMeters), durationSeconds: sum((a) => a.durationSeconds), elevationGainMeters: sum((a) => a.elevationGainMeters),
     weather: longest === undefined ? null : { temperatureCelsius: kept.degrees, lowestCelsius: kept.degrees - 3, highestCelsius: kept.degrees + 3, feelsLikeCelsius: kept.degrees, sky: kept.sky, daylight: true, wind: { metersPerSecond: 3, gustsMetersPerSecond: kept.sky === 'SHOWERS' ? 13 : 6, directionDegrees: 270 } },
     towns: kept.towns, summits: kept.summits, photos: kept.photos.map((id) => photo(trip, id, kept.activities.flatMap((a) => a.places))), photoCount: kept.photoCount, arePhotosChosen: kept.arePhotosChosen ?? false,
+    mainPhotoId: kept.photos.find((id) => id === kept.mainPhotoId) ?? null,
   };
 }
 
@@ -238,6 +239,13 @@ export const tripMutations = {
     change(context, input.tripId, (trip) => changeDay(trip, input.day, (d) => ({ ...d, ownTitle: textOr(input.title, d.ownTitle), note: textOr(input.note, d.note) }))),
   chooseTripPhotos: (_: unknown, { input }: Input<{ tripId: string; day: string; photoIds: string[] }>, context: Context) =>
     change(context, input.tripId, (trip) => changeDay(trip, input.day, (d) => ({ ...d, photos: allPhotos(input.day, d).filter((id) => input.photoIds.includes(id)), arePhotosChosen: true }))),
+  /** It stays what it is while it is off the page; suggested photos stay suggestions. */
+  chooseMainPhoto: (_: unknown, { input: { tripId, day: on, photoId } }: Input<{ tripId: string; day: string; photoId?: string | null }>, context: Context) =>
+    change(context, tripId, (trip) => {
+      if (on < trip.from || on > trip.to) return { path: ['day'], code: 'NOT_IN_TRIP', message: 'The trip does not have this day.' };
+      if (photoId != null && !trip.days[on]?.photos.includes(photoId)) return { path: ['photoId'], code: 'NOT_OF_DAY', message: 'This photo is not among those shown of this day.' };
+      return changeDay(trip, on, (d) => ({ ...d, mainPhotoId: photoId }));
+    }),
   captionTripPhoto: (_: unknown, { input }: Input<{ tripId: string; photoId: string; caption: string }>, context: Context) =>
     change(context, input.tripId, (trip) => {
       const { [input.photoId]: _before, ...others } = trip.captions;
@@ -279,8 +287,8 @@ export function guestAnswer(path: string): { page: true } | { json: unknown } | 
   return {
     json: {
       ...head, text: withNotes ? head.text : null, cover: withPhotos && cover !== null ? forGuest(cover) : null,
-      days: days.map(({ startsAt: _s, endsAt: _e, ownTitle: _o, leftOut: _l, photoCount: _c, arePhotosChosen: _a, activities, photos, note, ...d }) => ({
-        ...d, note: withNotes ? note : null, photos: withPhotos ? photos.map(forGuest) : [], activities: activities.map(({ id: _i, places: _p, ...a }) => a),
+      days: days.map(({ startsAt: _s, endsAt: _e, ownTitle: _o, leftOut: _l, photoCount: _c, arePhotosChosen: _a, activities, photos, mainPhotoId, note, ...d }) => ({
+        ...d, note: withNotes ? note : null, photos: withPhotos ? photos.map(forGuest) : [], mainPhotoId: withPhotos && mainPhotoId !== null ? nameFor(address, mainPhotoId) : null, activities: activities.map(({ id: _i, places: _p, ...a }) => a),
       })),
     },
   };

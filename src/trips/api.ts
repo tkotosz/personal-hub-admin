@@ -57,6 +57,8 @@ export type TripDay = {
   photoCount: number;
   /** False: the hub suggests the ones that are shown. */
   arePhotosChosen: boolean;
+  /** The large one of the day, chosen by the owner. */
+  mainPhotoId: string | null;
 };
 
 /** What guests see besides the days: both can be left out. */
@@ -89,7 +91,7 @@ export type Answer<T> = { trip: T | null; userErrors: UserError[] };
 export const PICTURES = 'thumbnail large { id }';
 const SHARE = 'url withPhotos withNotes';
 const PHOTO = `id takenAt isVideo caption position { latitude longitude } width height ${PICTURES}`;
-const DAY = `number day startsAt endsAt title ownTitle note sport distanceMeters durationSeconds elevationGainMeters photoCount arePhotosChosen
+const DAY = `number day startsAt endsAt title ownTitle note sport distanceMeters durationSeconds elevationGainMeters photoCount arePhotosChosen mainPhotoId
   activities { id sport name startedAt durationSeconds distanceMeters route heights }
   leftOut { id sport name distanceMeters }
   weather { temperatureCelsius lowestCelsius highestCelsius sky daylight wind { metersPerSecond gustsMetersPerSecond directionDegrees } }
@@ -119,13 +121,18 @@ export const changeTripHead = (token: string, id: string, changes: TripChanges) 
 /** With other dates or another time zone the days are others. */
 export const changeTrip = (token: string, id: string, changes: TripChanges) => change<Trip>(token, 'changeTrip', { id, ...changes }, TRIP);
 
-export type DayWords = Pick<TripDay, 'number' | 'title' | 'ownTitle' | 'note'>;
+/** What changed of a day. */
+export type DayChanged = Pick<TripDay, 'number'> & Partial<TripDay>;
 export const changeTripDay = (token: string, tripId: string, day: string, words: { title?: string; note?: string }) =>
-  change<{ days: DayWords[] }>(token, 'changeTripDay', { tripId, day, ...words }, 'days { number title ownTitle note }');
+  change<{ days: DayChanged[] }>(token, 'changeTripDay', { tripId, day, ...words }, 'days { number title ownTitle note }');
 
 export const chooseTripPhotos = (token: string, tripId: string, day: string, photoIds: string[]) => change<Trip>(token, 'chooseTripPhotos', { tripId, day, photoIds }, TRIP);
 
 export const leaveOutTripActivity = (token: string, tripId: string, activityId: string, leftOut: boolean) => change<Trip>(token, 'leaveOutTripActivity', { tripId, activityId, leftOut }, TRIP);
+
+/** Null takes the choice back. */
+export const chooseMainPhoto = (token: string, tripId: string, day: string, photoId: string | null) =>
+  change<{ days: DayChanged[] }>(token, 'chooseMainPhoto', { tripId, day, photoId }, 'days { number mainPhotoId }');
 
 /** Only whether it worked: a caption changes nothing else. */
 export async function captionTripPhoto(token: string, tripId: string, photoId: string, caption: string): Promise<{ userErrors: UserError[] }> {

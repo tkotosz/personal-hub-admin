@@ -50,6 +50,8 @@ export type OutingShown = {
   towns: { name: string; isFirst: boolean }[];
   summits: { name: string; elevationMeters: number | null }[];
   photos: TrailPhotoShown[];
+  /** The large one, as the owner chose it. Without one in a chapter its first wide photo is large. */
+  mainPhotoId?: string | null;
 };
 
 /** `stage` is null when it was not taken by the trail, or nobody knows where. */

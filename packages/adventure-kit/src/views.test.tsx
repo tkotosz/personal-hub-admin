@@ -24,7 +24,7 @@ const trail: TrailShown = {
   stamps: [{ name: 'Owl Rock', latitude: 45, longitude: 5, stage: 1, alongMeters: 4_000, stampedOn: '2026-05-01' }],
   outings: [{ activity: { name: 'First steps', distanceMeters: 11_000, elevationGainMeters: 100 }, day: '2026-05-01', note: null, stages: [1], onTrailMeters: 10_000, towns: [], summits: [], photos: [{ photo, stage: 1, alongMeters: 3_000 }] }],
 };
-const photoTools = { busy: false, problem: null, onCaption: null, onCover: () => Promise.resolve(true) };
+const photoTools = { busy: false, problem: null, onCaption: null, onCover: () => Promise.resolve(true), onMain: () => Promise.resolve(true) };
 const tripTools: TripTools = { ...photoTools, noNote: () => <button>Write about the day</button>, activity: (_, name) => <a href="/activity">{name}</a>, underDay: () => <button>Edit the day</button> };
 const trailTools: TrailTools = {
   ...photoTools,
@@ -44,6 +44,23 @@ it('has nothing of the owner on a trip without tools', () => {
   expect(page).toContain('The end');
   expect(page).not.toMatch(OWNERS);
   expect(shown(<TripView trip={trip} pictures={pictures} bar={null} tools={tripTools} />)).toMatch(/Write about the day.*Edit the day/);
+});
+
+/** The photos of a page, the large one of its day or chapter first. */
+const shots = (page: string) => [...page.matchAll(/<button[^>]*class="trip-shot.*?<\/button>/g)].map(([shot]) => /pictures\/(\w+)-/.exec(shot)![1]);
+
+it('shows the main photo of a day first, and never the cover because it is the cover', () => {
+  const [q, r] = ['p2', 'p3'].map((id) => ({ ...photo, id }));
+  const first = (mainPhotoId?: string | null) => shots(shown(<TripView trip={{ ...trip, cover: q, days: [{ ...trip.days[0], photos: [photo, q, r], mainPhotoId }] }} pictures={pictures} bar={null} tools={null} />));
+  expect([first(), first(null), first('p3'), first('gone')]).toEqual([['p1', 'p2', 'p3'], ['p1', 'p2', 'p3'], ['p3', 'p1', 'p2'], ['p1', 'p2', 'p3']]);
+});
+
+it('shows the main photo of the first outing that has one as the large one of a stage', () => {
+  const ids = (...mains: (string | null | undefined)[]) => {
+    const outings = mains.map((mainPhotoId, i) => ({ ...trail.outings[0], photos: [1, 2].map((n) => ({ photo: { ...photo, id: `o${i}n${n}` }, stage: 1, alongMeters: null })), mainPhotoId }));
+    return shots(shown(<TrailView trail={{ ...trail, cover: { id: 'o1n1' }, outings }} pictures={pictures} bar={null} tools={null} />))[0];
+  };
+  expect([ids(null, undefined), ids(null, 'o1n2'), ids('o0n2', 'o1n2'), ids('gone', 'o1n2')]).toEqual(['o0n1', 'o1n2', 'o0n2', 'o1n2']);
 });
 
 it('has nothing of the owner on a trail without tools', () => {
