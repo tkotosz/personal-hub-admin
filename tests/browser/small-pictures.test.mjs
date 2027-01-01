@@ -53,9 +53,12 @@ test('a trip: its answer has no pictures, and those far down the page wait until
 test('the photos on the map have their small pictures, and one that can not be loaded is an empty pin', async (t) => {
   const page = await openApp(t, { path: '/trips/kettle', viewport: WIDE });
   const pins = page.getByRole('region', { name: 'Map of the trip' }).locator('.trip-pin');
+  const showPhotos = () => page.locator('.trip-map').getByRole('button', { name: 'Photos', exact: true }).click();
+  await showPhotos();
   await until(async () => (await pins.count()) > 1 && (await drawn(pins.locator('img'))) === (await pins.count()), 'every pin has its picture');
   await page.route(SMALL, (route) => route.fulfill({ status: 404 }));
   await page.reload();
+  await showPhotos();
   await until(async () => (await pins.count()) > 1, 'the pins are there');
   await page.waitForTimeout(500);
   assert.equal(await pins.locator('img').count(), 0);
