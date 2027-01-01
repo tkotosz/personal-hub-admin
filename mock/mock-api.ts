@@ -39,7 +39,8 @@ import { kitMutations, kitQueries } from './kits.ts';
 import { orderMutations, orderQueries } from './orders.ts';
 import { spotMutations, spotQueries } from './spots.ts';
 import { thumbnails } from './thumbnails.ts';
-import { photosOfOuting, trailMutations, trailQueries } from './trails.ts';
+import { endedAt, isOffSite, SITE_HOST, siteMapMutations, siteMapQueries, siteMutations } from './site.ts';
+import { findForSite, photosOfOuting, trailMutations, trailQueries } from './trails.ts';
 import { guestAnswer, photosOfTripDay, tripMutations, tripPicture, tripQueries } from './trips.ts';
 import { editorActivities, trackFile } from './wornways.ts';
 import editor from '@tkotosz/wornways-embed/package.json' with { type: 'json' };
@@ -468,6 +469,7 @@ function mockSchema(): GraphQLSchema {
         ...spotQueries,
         ...tripQueries,
         ...trailQueries,
+        ...siteMapQueries,
         ...orderQueries,
         ...kitQueries,
         exploreSummits,
@@ -482,11 +484,13 @@ function mockSchema(): GraphQLSchema {
         pendingTitlePushes: ({ pendingTitlePushes }: { pendingTitlePushes?: object[] }) => pendingTitlePushes ?? [],
         summits: activitySummits,
         towns: activityTowns,
+        isOffSite,
         weather: () => ({
           temperatureCelsius: 7.4, lowestCelsius: 3.8, highestCelsius: 10.9, feelsLikeCelsius: 4.1, sky: 'SHOWERS', daylight: true,
           wind: { metersPerSecond: 3.6, gustsMetersPerSecond: 8.4, directionDegrees: 325 },
         }),
       },
+      ActivityOverview: { isOffSite, endedAt },
       ...exploreTypes,
       // as the video editor in the frame, so the hub can make its videos
       Library: { wornwaysVersion: () => editor.version },
@@ -622,6 +626,8 @@ function mockSchema(): GraphQLSchema {
         ...spotMutations,
         ...tripMutations,
         ...trailMutations,
+        ...siteMutations(findForSite),
+        ...siteMapMutations,
         ...orderMutations,
         ...kitMutations,
         ...food.mutations,
@@ -945,7 +951,7 @@ export function mockApi(): Plugin {
         const url = new URL(request.url ?? '/', origin);
         switch (url.pathname) {
           case '/config.json':
-            return json(response, { authority: issuer, clientId: 'admin' });
+            return json(response, { authority: issuer, clientId: 'admin', siteHost: SITE_HOST });
           case '/mock-oidc/.well-known/openid-configuration':
             return json(response, {
               issuer,
