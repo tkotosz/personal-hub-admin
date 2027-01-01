@@ -1,10 +1,13 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { PhotoOnMap } from '../map/types.ts';
+import type { LoadVideo } from './Video.tsx';
 
 /** A photo as the views draw it. */
 export type PhotoShown = {
   id: string;
   isVideo: boolean;
+  /** False: there is nothing to play of the video yet. Left out where that is only known once it is asked for. */
+  hasClip?: boolean;
   caption: string | null;
   /** Null when nobody knows where it was taken. */
   position: { latitude: number; longitude: number } | null;
@@ -22,6 +25,8 @@ export type Pictures<P> = {
   large(photo: P): string | Promise<string> | null;
   /** The photo itself, for the one that is looked at: it takes the large one's place until `signal` ends. Left out where there are only large ones. */
   whole?(photo: P, signal: AbortSignal): string | Promise<string> | null;
+  /** What plays of a video, asked for with a tap on it in the viewer. Left out where videos are only pictures. */
+  clip?(photo: P, ...how: Parameters<LoadVideo>): ReturnType<LoadVideo>;
 };
 
 /** The photos of which it is known where they were taken, for a map. */
@@ -34,6 +39,8 @@ export function PicturesFrom<P>({ pictures, children }: { pictures: Pictures<P>;
   return <Given.Provider value={pictures as Pictures<unknown>}>{children}</Given.Provider>;
 }
 
+export const useGiven = (): Pictures<unknown> => useContext(Given);
+
 /** The photo a list was loaded with again is the same one: its large picture stays. */
 const idOf = (photo: object): unknown => ('id' in photo ? photo.id : undefined);
 
@@ -42,7 +49,7 @@ const idOf = (photo: object): unknown => ('id' in photo ? photo.id : undefined);
  * comes near the screen. With `isWhole` the whole photo follows, where the app has it.
  */
 export function Picture({ photo, alt, isLarge = false, isWhole = false }: { photo: object; alt: string; isLarge?: boolean; isWhole?: boolean }) {
-  const pictures = useContext(Given);
+  const pictures = useGiven();
   const box = useRef<HTMLImageElement>(null);
   const small = pictures.small(photo);
   /** The large one, and what it is of: another photo starts with its small one again. */

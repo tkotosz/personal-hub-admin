@@ -129,8 +129,15 @@ html:has(.trip-viewer[open]) { overflow: hidden; }
 .trip-viewer { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: #000; color: var(--text); }
 .trip-viewer[open] { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
 .trip-slides { display: flex; min-width: 0; overflow-x: auto; overscroll-behavior: contain; scroll-snap-type: x mandatory; scrollbar-width: none; outline: none; }
-.trip-slide { flex: none; width: 100%; height: 100%; scroll-snap-align: center; scroll-snap-stop: always; }
+.trip-slide { position: relative; flex: none; width: 100%; height: 100%; scroll-snap-align: center; scroll-snap-stop: always; }
 .trip-slide img { display: block; width: 100%; height: 100%; object-fit: contain; }
+/* a video: a large sign to tap, then what there is to say until it plays, over its still picture */
+.trip-play { position: absolute; inset: 0; display: grid; place-items: center; width: 84px; height: 84px; margin: auto; border-radius: 50%; background: #000a; color: #fff; }
+.trip-play svg { width: 44px; height: 44px; }
+.trip-film { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; }
+.trip-film video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; outline: none; }
+.trip-film > span { max-width: min(300px, calc(100% - 48px)); padding: 10px 16px; border-radius: 12px; background: #000c; color: #fff; font-size: 14px; line-height: 1.4; text-align: center; font-variant-numeric: tabular-nums; }
+.trip-film button { display: block; min-height: 40px; margin: 2px auto -6px; padding: 0 12px; color: var(--accent); font-weight: 600; }
 .trip-about-photo { display: grid; gap: 2px; min-height: 92px; padding: 12px 18px max(20px, env(safe-area-inset-bottom, 0px)); align-content: start; }
 .trip-about-photo b { font-weight: 600; overflow-wrap: anywhere; }
 .trip-about-photo > span { color: var(--muted); font-size: 13px; }

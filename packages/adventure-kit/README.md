@@ -11,7 +11,7 @@ knows nothing of where it comes from. React components and styles, no dependency
 | `…/map` | What the map is given (`OnMap` and its types), where someone was (`beenAreas`, `areasByZoom`), shapes, polylines with 5 or 4 decimals (`decoded`, `decoded4`), `setMapWorker` |
 | `…/engine` | The map itself: `showHubMap`, and `mapOf` for other maps. It brings MapLibre along (1 MB), so import it only with `import()` |
 | `…/words` | Days, numbers, sports and weather in words, and what a list of adventures says: pure functions |
-| `…/ui` | Parts for the pages around the views: pictures, icons, a box for a map, `useOver` |
+| `…/ui` | Parts for the pages around the views: pictures, a video (`Video`), icons, a box for a map, `useOver` |
 | `…/tokens.css`, `…/styles.css` | The colors; everything else. An app loads the tokens, its own styles, then `styles.css` |
 
 ## Using it
@@ -34,7 +34,12 @@ const pictures = { small: (photo) => photo.picture.small, large: (photo) => phot
   `timeZone` only days are told, no times.
 - **`pictures`** gives addresses. `small` is there at once (undefined: there is none), `large` is asked for when a photo comes near
   the screen: a text, or a promise for one that has to be loaded first; null: there is none, the small one stays. `whole`, which
-  can be left out, is the photo itself, for the viewer only. Keep the object (outside the component, or `useMemo`): another one asks again.
+  can be left out, is the photo itself, for the viewer only. `clip`, which can be left out too, is what plays of a video: see below. Keep the object (outside the component, or `useMemo`): another one asks again.
+- **Videos** (`isVideo`) have a ▶. With `pictures.clip` they play in the viewer, after a tap and without sound until that is turned on; nothing
+  is asked for before, and going on to another photo ends it. It gives the address of the video, or a promise for one that has to be loaded
+  or made first: `tell('Loading, 40%')` is shown meanwhile, null is the answer when it can't be played (what was told last stays), and `signal`
+  ends when nobody waits any more. An app that knows that there is nothing to play yet says `hasClip: false` on the photo. A page with a
+  security policy needs `media-src` for the addresses.
 - **`tools`** is what only the owner has: the buttons in a photo, and slots for what stands below a day or an outing. With null there
   is no button, form, link or word of theirs, and a trail's stamps are stamping points passed. With tools the app styles `.btn` and
   `.error` itself.
@@ -67,4 +72,4 @@ empty Vite app and builds that. `src/imports.test.ts` checks that it imports not
 
 A release: raise `version` in `package.json`, and once that is on `main` push the tag `kit-v<version>`. The workflow `kit.yml` runs the checks and
 makes a GitHub release with the packed file, which another app installs by its address:
-`https://github.com/tkotosz/personal-hub-admin/releases/download/kit-v0.3.0/tkotosz-adventure-kit-0.3.0.tgz`.
+`https://github.com/tkotosz/personal-hub-admin/releases/download/kit-v0.4.0/tkotosz-adventure-kit-0.4.0.tgz`.

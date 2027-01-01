@@ -6,4 +6,5 @@ export { MapBox, type LoadMap } from './MapBox.tsx';
 export { Picture, PicturesFrom, type PhotoShown, type Pictures } from './pictures.tsx';
 export { SportSign } from './SportSign.tsx';
 export { useOver } from './useOver.ts';
+export { Video, type LoadVideo } from './Video.tsx';
 export { WithLinks } from './WithLinks.tsx';
