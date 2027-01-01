@@ -1,8 +1,9 @@
-import { ICONS } from '@tkotosz/adventure-kit/ui';
+import { ICONS, WithLinks } from '@tkotosz/adventure-kit/ui';
 import { count, counted, kilometers, spanOf } from '@tkotosz/adventure-kit/words';
 import { useState, type ReactNode } from 'react';
 import type { Spot } from '../../ideas/api.ts';
 import { spotPath } from '../../ideas/spots.ts';
+import { SiteButton } from '../../site/SiteForm.tsx';
 import type { Trip } from '../../trips/api.ts';
 import type { DoneOuting } from '../../trails/api.ts';
 import { Link } from '../../ui/Link.tsx';
@@ -36,6 +37,8 @@ type Props = {
   /** Makes one of its other dates the dates of the trip. */
   onMove: (to: PlanPeriod) => void;
   onShare: () => void;
+  /** Opens the page of the trip, which is the one that can be on the owner's site. */
+  onSite: () => void;
   onGpx: () => void;
   onFile: (file: PlanFile) => void;
   onPointed: (day: number | null) => void;
@@ -44,7 +47,7 @@ type Props = {
 const STATES = { PLANNED: 'Planned', ONGOING: 'Under way', FINISHED: 'Finished' };
 
 /** The plan of a trip: what it is, its days, what is to be done and is not settled, and folded all else. */
-export function Overview({ plan, trip, outings, spots, today, busy, stage, takeAlong, navigate, onTick, onDaysOff, onMove, onShare, onGpx, onFile, onPointed }: Props) {
+export function Overview({ plan, trip, outings, spots, today, busy, stage, takeAlong, navigate, onTick, onDaysOff, onMove, onShare, onSite, onGpx, onFile, onPointed }: Props) {
   const { trip: about, head } = plan;
   const isOver = about.state === 'FINISHED';
   const days = plan.days.map(asChosen);
@@ -55,6 +58,11 @@ export function Overview({ plan, trip, outings, spots, today, busy, stage, takeA
     <>
       <h1>{about.name}</h1>
       {head.summary !== null && <p className="plan-lead">{head.summary}</p>}
+      {trip !== null && trip.text !== null && (
+        <p className="trip-text">
+          <WithLinks text={trip.text} />
+        </p>
+      )}
       <Numbers plan={plan} trip={trip} />
       {otherDatesOf(about, today).map((other) => (
         <p key={other.from} className="plan-other">
@@ -76,6 +84,7 @@ export function Overview({ plan, trip, outings, spots, today, busy, stage, takeA
         <button type="button" className="btn" disabled={trip === null} onClick={onShare}>
           {ICONS.share} {trip?.share == null ? 'Share' : 'Shared'}
         </button>
+        {trip !== null && (trip.site !== null || outings.length > 0) && <SiteButton isOn={trip.site !== null} onClick={onSite} />}
         {gpxFilesOf(plan).length > 0 && (
           <button type="button" className="btn" disabled={busy} onClick={onGpx}>
             <Sign name="down" /> GPX files

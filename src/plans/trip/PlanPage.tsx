@@ -10,6 +10,7 @@ import type { PageProps } from '../../shell/Shell.tsx';
 import { changeTrip, changeTripHead, loadTrip, removeTrip, shareTrip, stopSharingTrip, type Shown, type Trip, type TripChanges } from '../../trips/api.ts';
 import type { DoneOuting } from '../../trails/api.ts';
 import { ShareForm } from '../../trips/ShareForm.tsx';
+import { dayHasItsOwn, hasItsOwn } from '../../trips/words.ts';
 import '../../trips/trip.css';
 import { Link } from '../../ui/Link.tsx';
 import { ErrorNote, Sheet } from '../../ui/parts.tsx';
@@ -32,7 +33,7 @@ type Props = PageProps & {
   plan: TripPlan;
   /** The number of the day that is open; null: the trip as a whole. */
   number: number | null;
-  /** What was done on it and is part of its trail: its photos and notes are there, and not on a page of the trip. */
+  /** What was done on it and is part of its trail: its photos and notes are there. */
   outings: DoneOuting[];
   /** Puts what a change made of the plan in its place. */
   keep: (change: (now: TripPlan) => TripPlan) => void;
@@ -53,6 +54,8 @@ export function PlanPage({ token, plan, number, outings, keep, reload, navigate,
   const { value: spots } = useKept('spots', () => loadSpots(token), onSessionExpired, useAvailable().queries.has('spots') && plan.head.ideas.length > 0);
   const { busy, error, setError, run, succeeded } = useApi(onSessionExpired);
   const [over, open, close, isOpen] = useOver<Over>();
+  /** Set when of a change in the form only a half was saved. */
+  const [isHalfSaved, setIsHalfSaved] = useState(false);
   /** Of what is along the way, once the owner chose; until then what one needs on such a day. */
   const [chosenKinds, setKinds] = useState<ReadonlySet<PlanPointKind> | null>(null);
   const [pointed, setPointed] = useState<number | null>(null);
@@ -70,7 +73,10 @@ export function PlanPage({ token, plan, number, outings, keep, reload, navigate,
   const otherPlace = other !== null && other.number === day?.number ? other.place : null;
   const today = dayNow();
   const kinds = chosenKinds ?? shownFirst(day?.kind);
-  const storyAddress = plan.head.trail !== null && outings.length > 0 ? trailAddress(plan.head.trail) : state === 'FINISHED' ? address : `${address}?view=done`;
+  const ownAddress = `${address}?view=done`;
+  const trailPage = plan.head.trail !== null && outings.length > 0 ? trailAddress(plan.head.trail) : null;
+  const hasOwn = trip !== null && hasItsOwn(trip, outings);
+  const done = trip?.days.find((one) => one.number === number && one.distanceMeters > 0) ?? null;
 
   // a reader goes on where the page does
   useEffect(() => {
@@ -94,27 +100,31 @@ export function PlanPage({ token, plan, number, outings, keep, reload, navigate,
   };
   const turnTo = (next: Over) => {
     setError(null);
+    setIsHalfSaved(false);
     open(next);
   };
   const closeWhenOpen = (one: Over) => isOpen(one) && close();
 
-  const save = async ({ summary, areDatesSettled, isOnSite, ...words }: PlanWords) => {
-    const changes: TripChanges = {};
-    const was = { name, from: plan.trip.from, to: plan.trip.to, timeZone: plan.timeZone };
-    for (const key of ['name', 'from', 'to', 'timeZone'] as const) if (words[key] !== was[key]) changes[key] = words[key];
-    if (Object.keys(changes).length > 0) {
-      const areDaysOthers = Object.keys(changes).some((key) => key !== 'name');
-      const answer = await run<{ trip: Partial<Trip> | null; userErrors: UserError[] }>(() => (areDaysOthers ? changeTrip : changeTripHead)(token, id, changes));
-      if (!succeeded(answer)) return;
-      own.keep((now) => now && { ...now, ...answer?.trip });
-      await reload();
-    }
+  const save = async ({ summary, areDatesSettled, isOnSite, text, ...words }: PlanWords) => {
+    setIsHalfSaved(false);
     const planned: TripPlanChanges = {
       ...(summary !== plan.head.summary && { summary }),
       ...(areDatesSettled !== plan.head.areDatesSettled && { areDatesSettled }),
       ...(isOnSite !== plan.head.isOnSite && { isOnSite }),
     };
-    if (Object.keys(planned).length === 0 || (await changePlan(planned))) closeWhenOpen('edit');
+    const isPlanOther = Object.keys(planned).length > 0;
+    if (isPlanOther && !(await changePlan(planned))) return;
+    const changes: TripChanges = { ...(text !== null && text !== trip?.text && { text }) };
+    const was = { name, from: plan.trip.from, to: plan.trip.to, timeZone: plan.timeZone };
+    for (const key of ['name', 'from', 'to', 'timeZone'] as const) if (words[key] !== was[key]) changes[key] = words[key];
+    if (Object.keys(changes).length > 0) {
+      const areDaysOthers = Object.keys(changes).some((key) => key !== 'name' && key !== 'text');
+      const answer = await run<{ trip: Partial<Trip> | null; userErrors: UserError[] }>(() => (areDaysOthers ? changeTrip : changeTripHead)(token, id, changes));
+      if (!succeeded(answer)) return setIsHalfSaved(isPlanOther);
+      own.keep((now) => now && { ...now, ...answer?.trip });
+      await reload();
+    }
+    closeWhenOpen('edit');
   };
   const sharing = async (action: () => Promise<{ trip: Pick<Trip, 'share'> | null; userErrors: UserError[] }>): Promise<boolean> => {
     const answer = await run(action);
@@ -158,8 +168,8 @@ export function PlanPage({ token, plan, number, outings, keep, reload, navigate,
           <span className="spacer" />
           {day === null ? (
             <>
-              {state !== 'PLANNED' && (
-                <Link className="btn" to={storyAddress} navigate={navigate}>
+              {(state !== 'PLANNED' || hasOwn) && (
+                <Link className="btn" to={hasOwn ? ownAddress : (trailPage ?? ownAddress)} navigate={navigate}>
                   Photos and notes
                 </Link>
               )}
@@ -207,6 +217,7 @@ export function PlanPage({ token, plan, number, outings, keep, reload, navigate,
             onDaysOff={(areDaysOffApproved) => void changePlan({ areDaysOffApproved })}
             onMove={(to) => void move(to)}
             onShare={() => turnTo('share')}
+            onSite={() => navigate(ownAddress)}
             onGpx={() => void run(() => saveAllGpx(token, plan))}
             onFile={(file) => void run(() => saveFile(token, file))}
             onPointed={setPointed}
@@ -215,8 +226,8 @@ export function PlanPage({ token, plan, number, outings, keep, reload, navigate,
           <DayStory
             plan={plan}
             day={day}
-            done={trip?.days.find((one) => one.number === day.number && one.distanceMeters > 0) ?? null}
-            storyAddress={storyAddress}
+            done={done}
+            storyAddress={trailPage !== null && done !== null && !dayHasItsOwn(done, outings) ? trailPage : ownAddress}
             isOver={state === 'FINISHED' || day.day < today}
             busy={busy}
             stage={between}
@@ -233,13 +244,13 @@ export function PlanPage({ token, plan, number, outings, keep, reload, navigate,
       {isWide && <aside>{stage}</aside>}
       {over === 'edit' && (
         <Sheet title="Edit the trip" onClose={close}>
-          <PlanForm plan={plan} busy={busy} onSave={(words) => void save(words)} onRemove={() => void remove()} />
-          <ErrorNote message={error} />
+          <PlanForm plan={plan} text={trip?.text ?? null} busy={busy} onSave={(words) => void save(words)} onRemove={() => void remove()} />
+          <ErrorNote message={error !== null && isHalfSaved ? `${error} The rest is saved: only the name, the dates and the text about the trip are as they were.` : error} />
         </Sheet>
       )}
       {over === 'share' && trip !== null && (
         <Sheet title="Share the trip" onClose={close}>
-          <ShareForm name={name} share={trip.share} busy={busy} onShare={(shown) => void share(shown)} onStop={() => void stopSharing()} />
+          <ShareForm name={name} share={trip.share} hasPlan busy={busy} onShare={(shown) => void share(shown)} onStop={() => void stopSharing()} />
           <ErrorNote message={error} />
         </Sheet>
       )}

@@ -9,6 +9,8 @@ type Props = {
   hasText: boolean;
   /** What its text is. */
   textLabel?: string;
+  /** How many characters it can have. */
+  textLength?: number;
   busy: boolean;
   action: string;
   onSave: (words: TripWords) => void;
@@ -19,7 +21,7 @@ type Props = {
 };
 
 /** The name, the days and their time zone, and for a trip that is there its text. */
-export function TripForm({ first, hasText, textLabel = 'About the trip', busy, action, onSave, more, children }: Props) {
+export function TripForm({ first, hasText, textLabel = 'About the trip', textLength = 5000, busy, action, onSave, more, children }: Props) {
   const [words, setWords] = useState(first);
   const set = (more: Partial<TripWords>) => setWords((now) => ({ ...now, ...more }));
   const save = (e: FormEvent) => {
@@ -47,7 +49,7 @@ export function TripForm({ first, hasText, textLabel = 'About the trip', busy, a
       {hasText && (
         <label>
           {textLabel}
-          <textarea rows={more === undefined ? 5 : 2} maxLength={5000} value={words.text} onChange={(e) => set({ text: e.target.value })} />
+          <textarea rows={more === undefined ? 5 : 2} maxLength={textLength} value={words.text} onChange={(e) => set({ text: e.target.value })} />
         </label>
       )}
       {more}

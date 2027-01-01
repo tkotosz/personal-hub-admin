@@ -437,7 +437,7 @@ folder (npm workspaces), the site as a packed file of a release.
   page (`trip.html`, `src/guest/`) is a build of its own (`vite.guest.config.ts`), served on a port of its own: on the public address
   there is nothing of this app but the trip's view. It takes no login and knows no GraphQL; `trips` gives it the copy for guests
   (`/trip/<address>/data`), which the view draws as it is. What `src/guest/` imports ends up in public: it
-  must not bring other pages or the list of services along.
+  must not bring other pages or the list of services along. Nothing that is planned is in the copy, which the form says for a trip with a plan.
 - **Two layouts.** On a phone the map stays on top and the days go by under it; from 900 px the days are on the left and the
   map on the right. The strip with the heights has a part for each day and is the way to it.
 - **The day that is read** (`useReading.ts`) is the last one whose top is above a line in the window. The line goes to the bottom with
@@ -485,15 +485,18 @@ one. A day of the plan is `/trips/<id>/day/<number>`. What was done is always to
   are drawn here and not by the package, for the towns, the unpaved stretches and the marks along the way.
 - **A day is told as its chosen version says** (`asChosen` in `words.ts`), and as the day itself where the version says nothing. Choosing one brings back the whole
   plan, because other days can go with it.
-- **The owner changes little by hand**: the name, the dates and the sentence, whether the dates are settled, ticks, the version of a day, days off that are approved, and
+- **The owner changes little by hand**: the name, the dates and the sentence, the text about the trip when it has one, whether the dates are settled, ticks, the version of a day, days off that are approved, and
   whether the trip is on the site. Everything else is told to Claude, and an empty plan says so.
 - **An outing on a trail** (`OnTrail.tsx`) has a plan as every trip, which says which stages it is for. Once something done on its days is part of the trail
-  (`TrailOuting.tripId`, asked for with `loadTrailOutings`), its photos and notes are on the trail's page and nowhere else: then the plan stays what `/trips/<id>` shows,
-  with what was done beside it, and what would lead to the page of photos leads to the trail. When nothing of it became part, the trip has its page as any other.
+  (`TrailOuting.tripId`, asked for with `loadTrailOutings`), its photos and notes are on the trail's page: then the plan stays what `/trips/<id>` shows,
+  with what was done beside it, and what would lead to the page of photos leads to the trail. The trip keeps its page at `?view=done`, which leads to the trail from the days that
+  are part of it. The plan leads there when that page has something of its own (`hasItsOwn` in `src/trips/words.ts`): a day's title, note or chosen photos, an activity that is not on
+  the trail, a share, or a page on the owner's site, whose button is on the plan, too. When nothing of it became part, the trip has its page as any other.
 - **A day on foot** (`HIKE`) is walked: by its own rule for the time the rest takes, with its own words, and with food, shelters and views among what is shown first along the way.
 - **Other dates** are said under the numbers, here as in the year; `moveTrip` (`src/plans/move.ts`) makes them the trip's.
 - **GPX files** are those of the hub, as they were made for the bike computer or the watch; a way without one gets a file made of its line. All of them come in one
-  ZIP (`zip.ts`, files stored as they are), named by their day so they stand in order.
+  ZIP (`zip.ts`, files stored as they are), named by their day so they stand in order. One that can't be loaded is named, and the others are saved. A file of the whole trip has a
+  title, which may have no ending: it gets the one it has in the hub.
 - **What changed since the owner looked** is known by the device only (`plan.seen.<trip>` in the local storage).
 
 **The year** (`src/plans/year/`, on `/adventures`, another one with `?year=2028`) is one answer, `tripYear`. What it counts and says is in `year.ts`, without React.

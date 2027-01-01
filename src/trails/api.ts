@@ -98,12 +98,12 @@ export async function loadTrail(token: string, id: string): Promise<Trail | null
 }
 
 /** What was done on a trail, without its places and photos. */
-export type DoneOuting = Pick<TrailOuting, 'stages' | 'onTrailMeters' | 'tripId'>;
+export type DoneOuting = Pick<TrailOuting, 'stages' | 'onTrailMeters' | 'tripId'> & { activity: Pick<TrailOuting['activity'], 'id'> };
 /** The outings of these trails; of one that is gone there are none. */
 export async function loadTrailOutings(token: string, trailIds: string[]): Promise<DoneOuting[]> {
   const ids = Object.fromEntries(trailIds.map((id, i) => [`t${i}`, id]));
   const names = Object.keys(ids);
-  const query = `query TrailOutings(${names.map((name) => `$${name}: ID!`).join(', ')}) { ${names.map((name) => `${name}: trail(id: $${name}) { outings { stages onTrailMeters tripId } }`).join(' ')} }`;
+  const query = `query TrailOutings(${names.map((name) => `$${name}: ID!`).join(', ')}) { ${names.map((name) => `${name}: trail(id: $${name}) { outings { activity { id } stages onTrailMeters tripId } }`).join(' ')} }`;
   return Object.values(await graphql<Record<string, { outings: DoneOuting[] } | null>>(token, query, ids)).flatMap((trail) => trail?.outings ?? []);
 }
 

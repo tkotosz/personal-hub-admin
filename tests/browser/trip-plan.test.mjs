@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { APP, fingers, noScreenError, openApp, PHONE, recordMutations, WIDE } from './app.mjs';
+import { APP, ask, fingers, noScreenError, openApp, PHONE, recordMutations, WIDE } from './app.mjs';
 
 /** Opens a page of a trip on the day it is in the mock. */
 async function openTrip(t, path, options = {}) {
@@ -104,8 +104,8 @@ test('a name, the dates and a sentence are changed by hand, whether the dates ar
   assert.equal((await figures(page))[0], '8 to 12 October 2027 Planned');
   assert.equal(await rows(page).count(), 5);
   assert.deepEqual(sent, [
-    { name: 'ChangeTrip', variables: { input: { id: 'marmalade', name: 'Seven Mills', to: '2027-10-12' } } },
     { name: 'ChangeTripPlan', variables: { input: { tripId: 'marmalade', summary: 'Seven mills in five days.', areDatesSettled: true, isOnSite: true } } },
+    { name: 'ChangeTrip', variables: { input: { id: 'marmalade', name: 'Seven Mills', to: '2027-10-12' } } },
   ]);
   // nothing changed, nothing sent
   await page.getByRole('button', { name: 'Edit' }).click();
@@ -116,6 +116,43 @@ test('a name, the dates and a sentence are changed by hand, whether the dates ar
   await form.getByRole('button', { name: 'Remove…' }).click();
   await form.getByRole('button', { name: 'Remove', exact: true }).click();
   await page.waitForURL(/\/adventures$/);
+});
+
+test('the form says what was saved when a half of it was not, and takes no longer sentence than the hub', async (t) => {
+  const page = await openTrip(t, '/trips/marmalade', { fail: ['ChangeTrip'] });
+  const form = page.getByRole('dialog', { name: 'Edit the trip' });
+  await page.getByRole('button', { name: 'Edit' }).click();
+  assert.equal(await form.getByLabel('In one sentence').getAttribute('maxlength'), '200');
+  await form.getByLabel('In one sentence').fill('Seven mills in five days.');
+  await form.getByLabel('Last day').fill('2027-10-12');
+  await form.getByRole('button', { name: 'Save' }).click();
+  await form.getByText(/made-up failure.* The rest is saved: only the name, the dates/).waitFor();
+  const sent = recordMutations(page);
+  await page.context().addCookies([{ name: 'mock-fail', value: '', url: APP }]);
+  await form.getByRole('button', { name: 'Save' }).click();
+  await form.waitFor({ state: 'detached' });
+  await page.getByText('Seven mills in five days.').waitFor();
+  assert.deepEqual(sent, [{ name: 'ChangeTrip', variables: { input: { id: 'marmalade', to: '2027-10-12' } } }]);
+});
+
+test('the text about a trip that is still to come is on its plan, and changed there', async (t) => {
+  const page = await openTrip(t, '/trips/quince');
+  const form = page.getByRole('dialog', { name: 'Edit the trip' });
+  await page.getByRole('button', { name: 'Edit' }).click();
+  assert.equal(await form.getByLabel('About the trip').count(), 0, 'a trip without one has its sentence');
+  await ask(page, 'mutation { changeTrip(input: { id: "quince", text: "Robin brings the map." }) { trip { id } } }');
+  await page.reload();
+  await page.getByText('Robin brings the map.').waitFor();
+  await page.getByRole('button', { name: 'Edit' }).click();
+  await form.getByLabel('About the trip').fill('Alex brings the map.');
+  await form.getByRole('button', { name: 'Save' }).click();
+  await form.waitFor({ state: 'detached' });
+  await page.getByText('Alex brings the map.').waitFor();
+  await page.getByRole('button', { name: 'Edit' }).click();
+  await form.getByLabel('About the trip').fill('');
+  await form.getByRole('button', { name: 'Save' }).click();
+  await form.waitFor({ state: 'detached' });
+  assert.equal(await page.getByText('brings the map.').count(), 0);
 });
 
 test('a trip and a day nothing was planned for say so, and a day that is not in the trip, too', async (t) => {
@@ -302,9 +339,10 @@ test('the GPX files: that of a day as it is in the hub, and all of them in one Z
   const all = await download(page, page.getByRole('button', { name: 'GPX files' }));
   assert.equal(all.name, 'The Lantern Coast.zip');
   const names = [...all.bytes.toString('latin1').matchAll(/PK\x01\x02[\s\S]{42}([ -~]+\.gpx)/g)].map(([, name]) => name);
-  assert.deepEqual(names, ['00 lantern-coast.gpx', '01 lantern-1.gpx', '02 lantern-2.gpx', '02 lantern-2-quince.gpx', '02 lantern-2-road.gpx', '03 lantern-3.gpx', '03 lantern-3-quince.gpx', '05 lantern-5.gpx']);
+  assert.deepEqual(names, ['00 The coast, all six days.gpx', '01 lantern-1.gpx', '02 lantern-2.gpx', '02 lantern-2-quince.gpx', '02 lantern-2-road.gpx', '03 lantern-3.gpx', '03 lantern-3-quince.gpx', '05 lantern-5.gpx']);
   await fold(page, 'Files').click();
   assert.equal((await download(page, page.getByRole('button', { name: 'Train to Umbrella Row.pdf' }))).name, 'Train to Umbrella Row.pdf');
+  assert.equal((await download(page, page.getByRole('button', { name: 'The coast, all six days' }))).name, 'The coast, all six days.gpx');
 });
 
 test('a way without a file is downloaded as a GPX of its line', async (t) => {
@@ -314,14 +352,20 @@ test('a way without a file is downloaded as a GPX of its line', async (t) => {
   assert.ok(bytes.toString().split('<trkpt').length > 100);
 });
 
-test('a planned trip is shared as any other', async (t) => {
+test('a planned trip is shared as any other, and its form says that the plan is not in it', async (t) => {
   const page = await openTrip(t, '/trips/quince');
   const form = page.getByRole('dialog', { name: 'Share the trip' });
+  assert.equal(await page.getByRole('link', { name: 'Photos and notes' }).count(), 0);
   await page.getByRole('button', { name: 'Share', exact: true }).click();
+  await form.getByText(/^Everyone with the link will see what was done, .* Nothing of the plan is in it/).waitFor();
   await form.getByRole('button', { name: 'Make the link' }).click();
   assert.match(await form.getByRole('textbox', { name: 'The link' }).inputValue(), /\/trip\/[\w-]{22}$/);
+  await form.getByText(/^Everyone with this link sees what was done on the trip\..* Nothing of the plan is in it/).waitFor();
   await page.goBack();
   await page.getByRole('button', { name: 'Shared', exact: true }).waitFor();
+  // what its guests get
+  await page.getByRole('link', { name: 'Photos and notes' }).click();
+  await page.getByRole('region', { name: 'Day 1', exact: true }).waitFor();
 });
 
 test('a finished trip keeps its page, with what was planned beside each day, and its plan', async (t) => {
@@ -342,6 +386,21 @@ test('a finished trip keeps its page, with what was planned beside each day, and
   await rows(page).nth(1).getByText('Planned 45 km').waitFor();
   await page.getByRole('link', { name: 'Photos and notes' }).click();
   await day.waitFor();
+});
+
+test('a finished trip that gets another name and dates on its page has them in its plan, too', async (t) => {
+  const page = await openTrip(t, '/trips/geese', { viewport: WIDE });
+  const form = page.getByRole('dialog', { name: 'Edit the trip' });
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await form.getByRole('textbox', { name: 'Name' }).fill('Four Geese');
+  await form.getByLabel('Last day').fill('2027-04-05');
+  await form.getByRole('button', { name: 'Save' }).click();
+  await form.waitFor({ state: 'detached' });
+  await page.getByRole('link', { name: 'The plan' }).click();
+  await page.waitForURL(/\?view=plan$/);
+  await heading(page, 'Four Geese').waitFor();
+  await page.waitForFunction(() => document.querySelectorAll('.plan-days a').length === 4);
+  assert.equal((await figures(page))[0], '2 to 5 April 2027 Finished');
 });
 
 test('an outing on a trail: its stages, two days on foot, and the other dates it can be moved to', async (t) => {
@@ -393,14 +452,52 @@ test('an outing that is part of its trail: planned beside done, and its photos a
   await page.getByText(/^Walked 38 km/).waitFor();
   await page.getByRole('link', { name: 'Photos and your note' }).click();
   await page.waitForURL(/\/trails\/lantern$/);
-  await page.goto(`${APP}/trips/owl-rock?view=done`);
-  await page.getByText('Stages 2 and 3, 37 km of The Lantern Way').waitFor();
 
   const failing = await openTrip(t, '/trips/owl-rock', { fail: ['TrailOutings'] });
   await failing.getByText(/made-up failure/).waitFor();
   await failing.context().addCookies([{ name: 'mock-fail', value: '', url: APP }]);
   await failing.getByRole('button', { name: 'Retry' }).click();
   await heading(failing, 'Past Owl Rock').waitFor();
+});
+
+test('what a trip has besides its outing on a trail stays on its own page, and so does what is on the site', async (t) => {
+  const page = await openTrip(t, '/trips/owl-rock');
+  const day = (number) => page.getByRole('region', { name: `Day ${number}`, exact: true });
+  const own = page.getByRole('link', { name: 'Photos and notes', exact: true });
+  const form = page.getByRole('dialog');
+  // nothing of its own yet: the switch for the site leads there all the same
+  await page.getByRole('button', { name: 'Show on my site' }).click();
+  await page.waitForURL(/\/trips\/owl-rock\?view=done$/);
+  await day(2).getByRole('link', { name: 'Part of The Lantern Way, with its photos and notes' }).waitFor();
+  assert.equal(await day(1).getByRole('link', { name: /^Part of/ }).count(), 0);
+  await page.getByRole('button', { name: 'Show on my site' }).click();
+  await form.getByRole('button', { name: 'Show on my site' }).click();
+  await form.getByRole('link', { name: /^https:/ }).waitFor();
+  await page.goBack();
+  await page.getByRole('link', { name: 'The plan' }).click();
+  await page.getByRole('button', { name: 'On my site' }).waitFor();
+  assert.equal(await own.getAttribute('href'), '/trips/owl-rock?view=done');
+  await own.click();
+  await page.getByRole('button', { name: 'On my site' }).click();
+  await form.getByRole('button', { name: 'Take it off' }).click();
+  await form.getByText('Everyone can see it there').waitFor();
+  await page.goBack();
+
+  await day(1).getByRole('button', { name: 'Write something about this day' }).click();
+  await form.getByLabel('How was it?').fill('The train was late.');
+  await form.getByRole('button', { name: 'Save' }).click();
+  await form.waitFor({ state: 'detached' });
+  await page.goto(`${APP}/trips/owl-rock`);
+  await page.getByRole('button', { name: 'Show on my site' }).waitFor();
+  assert.equal(await own.getAttribute('href'), '/trips/owl-rock?view=done');
+  await rows(page).nth(1).click();
+  assert.equal(await page.getByRole('link', { name: 'Photos and your note' }).getAttribute('href'), '/trails/lantern', 'that day is on the trail alone');
+  await page.goBack();
+  await own.click();
+  await day(1).getByText('The train was late.').waitFor();
+  await noScreenError(page, 'the page of a trip with an outing on a trail');
+  await day(2).getByRole('link', { name: /^Part of/ }).click();
+  await page.waitForURL(/\/trails\/lantern$/);
 });
 
 test('a trip under way has its photos and notes, too', async (t) => {

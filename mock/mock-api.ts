@@ -427,7 +427,7 @@ function mockSchema(): GraphQLSchema {
         }),
         shares: () => { const nodes = [share({ id: 'link-page', asPage: true }), share({ id: 'link-file' })]; return { nodes, totalCount: nodes.length, pageInfo: { hasNextPage: false, endCursor: null } }; },
         // `page` is an HTML file; `moved` is a file whose link names the folder it was in before; `gone` was purged
-        file: (_: unknown, { id }: { id: string }) => id === 'gone' ? null : ({
+        file: (_: unknown, { id }: { id: string }) => id === 'gone' ? null : id.startsWith('gpx-') ? { id, name: id.slice(4), path: `trips/${id.slice(4)}`, size: 21, mediaType: 'application/gpx+xml', createdAt: NOW(), updatedAt: NOW(), deletedAt: null, restorable: true } : ({
           id, name: id === 'page' ? 'picnic.html' : 'notes.txt', path: id === 'moved' ? 'brain/note/new/notes.txt' : id === 'page' ? 'inbox/picnic.html' : 'inbox/notes.txt', size: 21, mediaType: id === 'page' ? 'text/html' : 'text/plain', updatedAt: NOW(), deletedAt: null, restorable: true }),
         brainGuidance: (_: unknown, _arguments: unknown, { session }: Context) => [...guidanceOf(session).values()],
         brainCore: (_: unknown, { mind }: { mind?: string }, { session }: Context) => coreOf(session, mind ?? 'OWNER'),
