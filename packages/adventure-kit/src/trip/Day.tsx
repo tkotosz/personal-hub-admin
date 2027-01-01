@@ -14,7 +14,7 @@ import { aboutDay, firstFew, numbersOf, summitsOf, titleOf } from './words.ts';
 export type DaySlots<D extends DayShown = DayShown, A extends ActivityShown = ActivityShown> = {
   /** Where the note would be. */
   noNote(day: D): ReactNode;
-  /** The name of one of several activities: a link to it. */
+  /** The name of an activity: a link to it. */
   activity(activity: A, name: string): ReactNode;
   underDay(day: D): ReactNode;
 };
@@ -44,7 +44,7 @@ export function Day({ trip, day, isWide, isRead, tools, onDay, onPhoto }: Props)
         )}
         {day.photos.length > 0 && (isWide ? <Mosaic photos={day.photos} mainId={day.mainPhotoId} onPhoto={onPhoto} /> : <Strip photos={day.photos} mainId={day.mainPhotoId} onPhoto={onPhoto} />)}
         {numbers.length > 0 && <Facts facts={numbers} className="trip-numbers" />}
-        {day.activities.length > 1 && <Activities day={day} tools={tools} />}
+        {day.activities.length > (tools === null ? 1 : 0) && <Activities day={day} tools={tools} />}
         {(day.towns.length > 0 || day.summits.length > 0) && (
           <div className="trip-places">
             <Places what="Towns" sign={ICONS.pin} names={day.towns.map((t) => t.name)} />
@@ -57,7 +57,7 @@ export function Day({ trip, day, isWide, isRead, tools, onDay, onPhoto }: Props)
   );
 }
 
-/** Each of several activities by name; one alone is the day itself. */
+/** Each of several activities by name. One alone is the day itself: only the owner sees it, as the link to it. */
 function Activities({ day, tools }: { day: DayShown; tools: DaySlots | null }) {
   return (
     <ul className="trip-activities" aria-label={`Activities of day ${day.number}`}>
