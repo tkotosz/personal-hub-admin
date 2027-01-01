@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react';
 import type { Trip } from '../../trips/api.ts';
 import { Link } from '../../ui/Link.tsx';
 import type { PlanFile, PlanTodo, TripPlan } from '../api.ts';
+import { TakeAlong } from '../road/file/TakeAlong.tsx';
 import { Rich } from '../text.tsx';
 import { gpxFilesOf } from './files.ts';
 import { Call, Fold } from './parts.tsx';
@@ -56,6 +57,7 @@ export function Overview({ plan, trip, today, busy, stage, navigate, onTick, onD
             <Sign name="down" /> GPX files
           </button>
         )}
+        {!isOver && !isEmpty(plan) && <TakeAlong plan={plan} />}
       </div>
       {!isOver && <News plan={plan} />}
       {isEmpty(plan) ? (

@@ -2,7 +2,7 @@ import { encoded } from '@tkotosz/adventure-kit/map';
 import { describe, expect, it } from 'vitest';
 import type { PlanTodo, TripPlanHead, YearTrip } from '../api.ts';
 import { holidaysOf } from './holidays.ts';
-import { askedText, asksOf, christmasText, colorOf, datesText, daysOffIn, daysOfMonth, drawingOf, dueText, leftText, marksOf, nextOf, roughKilometers, spanText, tasksOf, tripDays, weekdayOf, whenOf, withTick } from './year.ts';
+import { askedText, asksOf, christmasText, tripColor, datesText, daysOffIn, daysOfMonth, drawingOf, dueText, leftText, marksOf, nextOf, roughKilometers, spanText, tasksOf, tripDays, weekdayOf, whenOf, withTick } from './year.ts';
 
 const todo = (id: string, due: string | null, more: Partial<PlanTodo> = {}): PlanTodo => ({ id, what: id, note: null, due, dueText: null, isHard: false, phone: null, isDone: false, ...more });
 const head = (more: Partial<TripPlanHead> = {}): TripPlanHead => ({
@@ -58,8 +58,8 @@ describe('the next trip', () => {
     expect(nextOf([MILL], '2027-05-10')).toBeNull();
   });
   it('has the color of its plan, else always the same one', () => {
-    expect(colorOf({ id: 'a', plan: head({ color: '#123456' }) })).toBe('#123456');
-    expect(colorOf({ id: 'mill', plan: null })).toBe(colorOf(MILL));
+    expect(tripColor({ id: 'a', plan: head({ color: '#123456' }) })).toBe('#123456');
+    expect(tripColor({ id: 'mill', plan: null })).toBe(tripColor(MILL));
   });
 });
 

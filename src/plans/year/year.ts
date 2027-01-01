@@ -1,6 +1,7 @@
 import { decoded, type Coordinate } from '@tkotosz/adventure-kit/map';
 import { addDays, count, countdown, counted, daysBetween, listed, mondayOf } from '@tkotosz/adventure-kit/words';
 import type { PlanTodo, TripPlanHead, TripYear, YearTrip } from '../api.ts';
+import { colorOf } from '../color.ts';
 import { holidaysOf } from './holidays.ts';
 
 /** What the year page counts and says: without React, so unit-tested. Days are `2027-05-04`, and `today` is always given. */
@@ -50,9 +51,8 @@ export function whenOf({ from, to, plan }: YearTrip): { large: string; small: st
 
 // ---- trips ----
 
-const COLORS = ['#fb923c', '#45c4e6', '#f06cb0', '#e3c02f', '#a48bff', '#62d96f', '#4aa8ff'];
-/** The one its plan gives it, else always the same one for a trip. */
-export const colorOf = ({ id, plan }: Pick<YearTrip, 'id' | 'plan'>): string => plan?.color ?? COLORS[[...id].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % COLORS.length];
+/** A trip's color. */
+export const tripColor = ({ id, plan }: Pick<YearTrip, 'id' | 'plan'>): string => colorOf(plan?.color, id);
 
 export const isOver = ({ to }: Pick<YearTrip, 'to'>, today: string): boolean => to < today;
 

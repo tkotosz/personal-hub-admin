@@ -1,7 +1,7 @@
 import { useState, type CSSProperties } from 'react';
 import { Link } from '../../ui/Link.tsx';
 import type { YearTrip } from '../api.ts';
-import { askedText, asksOf, colorOf, datesText, daysOffOf, dueText, taskKey, tasksOf, type Task } from './year.ts';
+import { askedText, asksOf, tripColor, datesText, daysOffOf, dueText, taskKey, tasksOf, type Task } from './year.ts';
 
 type Props = {
   trips: YearTrip[];
@@ -78,7 +78,7 @@ export function NextToDo({ trips, today, onTick, onApprove, navigate }: Props) {
               />
               <div>
                 <b>{todo.what}</b>
-                <small style={{ '--trip': colorOf(trip) } as CSSProperties}>
+                <small style={{ '--trip': tripColor(trip) } as CSSProperties}>
                   {due !== null && (
                     <>
                       <span className={todo.isHard ? 'hard' : undefined}>{due}</span> ·{' '}

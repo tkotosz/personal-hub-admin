@@ -98,8 +98,5 @@ export const changesToo = ({ number, versions }: PlanDay, first: string): string
   return others.length === 0 ? null : datesText(first, others);
 };
 
-/** For a trip whose plan names no color, one that stays the same: by its id. */
-const COLORS = ['#fb923c', '#45c4e6', '#f06cb0', '#e3c02f', '#a48bff', '#62d96f', '#4aa8ff'];
-export const colorOf = (color: string | null, id: string): string => color ?? COLORS[[...id].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % COLORS.length];
 /** More than half of the way to white: every second day on the map. */
 export const lighterOf = (color: string): string => `rgb(${[1, 3, 5].map((i) => Number.parseInt(color.slice(i, i + 2), 16)).map((part) => Math.round(part + (255 - part) * 0.55)).join(', ')})`;

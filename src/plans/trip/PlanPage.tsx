@@ -12,6 +12,7 @@ import { Link } from '../../ui/Link.tsx';
 import { ErrorNote, Sheet } from '../../ui/parts.tsx';
 import { useApi } from '../../useApi.ts';
 import { changeTripPlan, choosePlanVersion, tickTripTodo, type PlanPointKind, type TripPlan, type TripPlanChanges } from '../api.ts';
+import { colorOf } from '../color.ts';
 import { DayStory } from './DayStory.tsx';
 import { saveAllGpx, saveFile, saveGpx } from './files.ts';
 import { Overview } from './Overview.tsx';
@@ -19,7 +20,7 @@ import './plan.css';
 import { PlanForm, type PlanWords } from './PlanForm.tsx';
 import { SHOWN_FIRST, Sign } from './signs.tsx';
 import { Stage } from './Stage.tsx';
-import { asChosen, colorOf, lighterOf } from './words.ts';
+import { asChosen, lighterOf } from './words.ts';
 
 type Props = PageProps & {
   plan: TripPlan;

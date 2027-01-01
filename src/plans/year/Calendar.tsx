@@ -1,7 +1,7 @@
 import { useRef, useState, type CSSProperties } from 'react';
 import type { YearTrip } from '../api.ts';
 import { holidaysOf } from './holidays.ts';
-import { colorOf, daysOfMonth, isOver, marksOf, MONTHS, tripDays, weekdayOf, type TripDay } from './year.ts';
+import { tripColor, daysOfMonth, isOver, marksOf, MONTHS, tripDays, weekdayOf, type TripDay } from './year.ts';
 
 /** On a phone this many months are shown at a time. */
 const AT_A_TIME = 4;
@@ -40,7 +40,7 @@ export function Calendar({ year, trips, today, lit, onLight, navigate }: Props) 
       <a
         key={day}
         className={className}
-        style={{ '--trip': colorOf(on.trip) } as CSSProperties}
+        style={{ '--trip': tripColor(on.trip) } as CSSProperties}
         href={to}
         title={on.trip.name}
         // the list has them all, too

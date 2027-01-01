@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { PlanDay, PlanNight, PlanTime, PlanVersion } from '../api.ts';
-import { asChosen, changesToo, climbText, clock, colorOf, datesText, doubtText, isRoof, lasting, latestLeave, lighterOf, neededText, newsOf, markOf, nightText, routeText } from './words.ts';
+import { asChosen, changesToo, climbText, clock, datesText, doubtText, isRoof, lasting, latestLeave, lighterOf, neededText, newsOf, markOf, nightText, routeText } from './words.ts';
 
 const time = (more: Partial<PlanTime>) => ({ at: 690, beThereBy: null, wayMinutes: null, leaveFrom: null, source: null, doubt: null, ...more }) as PlanTime;
 const night = (more: Partial<PlanNight>): PlanNight => ({ name: 'Camping in the Dunes', text: null, url: null, phone: null, season: null, isBooked: false, ...more });
@@ -47,5 +47,5 @@ test('what is new since the owner looked, and all of it when that is not known',
 test('a night, and the colors of a trip', () => {
   expect([nightText(night({})), nightText(night({ season: 'April to October' })), nightText(night({ season: 'all year', isBooked: true }))]).toEqual(['', 'Open April to October', 'Booked · open all year']);
   expect(['Camping in the Dunes', 'The Quince Hut', 'Room above the hall', 'Camping at the Bedrock'].map((name) => isRoof(night({ name })))).toEqual([false, true, true, false]);
-  expect([colorOf('#123456', 'any'), colorOf(null, 'quince') === colorOf(null, 'quince'), lighterOf('#000080')]).toEqual(['#123456', true, 'rgb(140, 140, 198)']);
+  expect(lighterOf('#000080')).toBe('rgb(140, 140, 198)');
 });

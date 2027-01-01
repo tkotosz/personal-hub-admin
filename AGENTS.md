@@ -72,6 +72,7 @@ takes the package from the folder. A change of what the package exports needs a 
   site shows, too. Its `README.md` says how it is used.
 - `src/adventures/`: the page Adventures; the year on it is in `src/plans/year/`, and the ideas for trips, the places to visit, in `src/ideas/`.
 - `src/mapPage/`: the page around the one map (`/map`), with its views, layers and addresses.
+- `src/plans/road/`: the page for the road (`/trips/<id>/today`), its sums, and in `file/` the file to take along, whose script is a build of its own (`vite.take-along.ts`).
 - `src/guest/`, `trip.html`: the page guests of a shared trip get, a build of its own for a public address.
 - `src/site/`: what the owner has on their public site: the switches on a trip, a trail, a kit, an activity and the map, and the photo of a thing.
 - `src/ui/`: shared parts (rows, tiles, sheets, the track line).
@@ -92,6 +93,8 @@ takes the package from the folder. A change of what the package exports needs a 
 - `packages/adventure-kit/` imports nothing from the app (a test checks it) and has nothing in it that only the owner may see: that comes
   in as `tools`. It is public: guests of a shared trip and the visitors of the owner's site get it.
 - What `src/guest/` imports is public, styles too: nothing of the owner's may come along (`src/guest/imports.test.ts` lists its files).
+- What `src/plans/road/` shows is in the file to take along, too, which has no network and no login: nothing in `RoadView.tsx`, `file/main.tsx` and
+  what they import may ask the hub, load anything or use the app's styles (`src/plans/road/file/imports.test.ts` lists the files).
 - A page or widget never fails the whole screen: a widget shows "could not load" with Retry,
   a page its own error with Retry.
 - `useEffect` callbacks never return a value: `() => { scrollTo(0, 0); }`, not

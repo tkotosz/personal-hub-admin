@@ -2,9 +2,9 @@ import { count, counted, kilometers } from '@tkotosz/adventure-kit/words';
 import type { CSSProperties } from 'react';
 import { Link } from '../../ui/Link.tsx';
 import type { PlanPeriod, YearTrip } from '../api.ts';
-import { colorOf, daysOffOf, drawingOf, dueText, nextOf, spanText, tasksOf, timeTo, whenOf } from './year.ts';
+import { tripColor, daysOffOf, drawingOf, dueText, nextOf, spanText, tasksOf, timeTo, whenOf } from './year.ts';
 
-const inColor = (trip: YearTrip) => ({ '--trip': colorOf(trip) }) as CSSProperties;
+const inColor = (trip: YearTrip) => ({ '--trip': tripColor(trip) }) as CSSProperties;
 const pathOf = (trip: YearTrip) => `/trips/${encodeURIComponent(trip.id)}`;
 const rounded = (meters: number) => count(Math.round(meters / 10) * 10);
 
