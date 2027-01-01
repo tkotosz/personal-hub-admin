@@ -27,6 +27,6 @@ HTTP on port 8081: the page guests of a shared trip get, for a public address (`
 | Setting | What it is |
 |---|---|
 | `AUTH_HOST` | The identity provider's host name; the login client is `admin` |
-| `SITE_HOST` | The host name of the owner's public site, such as `example.org`: only to show the address a trip or a trail will have there. Optional; without it that address begins with `/adventures/` |
+| `SITE_HOST` | The host name of the owner's public site, such as `example.org`: only to show the address a trip, a trail or a kit will have there. Optional; without it that address begins with `/adventures/` or `/gear/` |
 
 The app calls the hub's API on its own address (`docs/architecture.md`).
