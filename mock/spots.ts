@@ -3,8 +3,8 @@ import { encoded, type Place } from './polyline.ts';
 
 /**
  * Made-up places to visit, in the invented world of Explore: names that exist nowhere, in real countries. One was seen in two
- * videos, one has a long name, one was visited, one has no note, one is at sea and so in no country, one has no link. What
- * is changed is kept per session; the session `spots-none` has none.
+ * videos, one has a long name, one was visited, one has no note, one is at sea and so in no country, one has no link. Two are
+ * starred, one of them a route. What is changed is kept per session; the session `spots-none` has none.
  *
  * Some are routes, most of them in France: a long one, one that crosses it, one that starts near its end, a rough one that
  * crosses it too, one that was gone already; one in Japan still waits for its line. What is near is measured as the
@@ -14,19 +14,20 @@ type Route = { isExact: boolean; meters: number; lines: string[] };
 type Reference = { id: string; url: string; title: string | null; site: string; addedAt: string };
 type Spot = {
   id: string; name: string; kind: string; latitude: number; longitude: number; countryCode: string | null; countryName: string | null;
-  note: string | null; been: boolean; references: Reference[]; route: Route | null; savedAt: string; mapId: string | null;
+  note: string | null; been: boolean; isStarred: boolean; references: Reference[]; route: Route | null; savedAt: string; mapId: string | null;
 };
 type Context = { session: string };
 type Point = [latitude: number, longitude: number];
-type Change = { id: string; name?: string; kind?: string; note?: string; been?: boolean; removeReferences: string[] };
+type Change = { id: string; name?: string; kind?: string; note?: string; been?: boolean; isStarred?: boolean; removeReferences: string[] };
 
 const link = (id: string, site: string, title: string | null, day: string): Reference => ({
   id, site, title, addedAt: `${day}T18:30:00Z`,
   url: { youtube: `https://www.youtube.com/watch?v=made-up-${id}`, tiktok: `https://www.tiktok.com/@example/video/${id}`, instagram: `https://www.instagram.com/reel/made-up-${id}/` }[site] ?? `https://${site}/${id}`,
 });
 
+const STARRED = ['lanterns', 'copper'];
 const spot = (id: string, name: string, kind: string, [latitude, longitude]: [number, number], country: [string, string] | null, note: string | null, references: Reference[], savedOn: string, been = false, route: Route | null = null): Spot => ({
-  id, name, kind, latitude, longitude, countryCode: country?.[0] ?? null, countryName: country?.[1] ?? null, note, been, references, route, savedAt: `${savedOn}T18:30:00Z`, mapId: null,
+  id, name, kind, latitude, longitude, countryCode: country?.[0] ?? null, countryName: country?.[1] ?? null, note, been, references, route, savedAt: `${savedOn}T18:30:00Z`, mapId: null, isStarred: STARRED.includes(id),
 });
 
 // ---- lines, on a flat map in meters: exact enough for made-up ones ----
@@ -123,7 +124,7 @@ function nearest(one: Spot, pieces: Piece[], other: Spot) {
 }
 
 const kept = new Map<string, Spot[]>();
-function spotsOf(session: string): Spot[] {
+export function spotsOf(session: string): Spot[] {
   const own = kept.get(session) ?? (session === 'spots-none' ? [] : SPOTS);
   kept.set(session, own);
   return own;
@@ -131,8 +132,8 @@ function spotsOf(session: string): Spot[] {
 const notFound = [{ path: ['id'], code: 'NOT_FOUND', message: 'There is no such place.' }];
 
 export const spotQueries = {
-  spots: (_: unknown, { been, countryCode, kind }: { been?: boolean; countryCode?: string; kind?: string }, { session }: Context) =>
-    spotsOf(session).filter((s) => (been === undefined || s.been === been) && (!countryCode || s.countryCode === countryCode) && (!kind || s.kind === kind)),
+  spots: (_: unknown, { been, countryCode, kind, starred }: { been?: boolean; countryCode?: string; kind?: string; starred?: boolean }, { session }: Context) =>
+    spotsOf(session).filter((s) => (been === undefined || s.been === been) && (!countryCode || s.countryCode === countryCode) && (!kind || s.kind === kind) && (starred === undefined || s.isStarred === starred)),
   spot: (_: unknown, { id }: { id: string }, { session }: Context) => spotsOf(session).find((s) => s.id === id) ?? null,
   spotsNear: (_: unknown, { id, withinMeters }: { id: string; withinMeters: number }, { session }: Context) => {
     const one = spotsOf(session).find((s) => s.id === id);
