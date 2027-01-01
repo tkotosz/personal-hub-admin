@@ -163,6 +163,7 @@ export function TrailView<T extends TrailShown>({ trail, pictures, bar, tools, c
           at={at}
           stamps={stamps.get(c) ?? []}
           stampWords={stampWords}
+          isWide={isWide}
           keyOf={keyOf}
           underOuting={tools === null ? null : (outing) => tools.underOuting(outing)}
           onPhoto={(first) => view({ ids: c.outings.flatMap((o) => o.photos.map((p) => p.photo.id)), first })}

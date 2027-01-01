@@ -10,13 +10,6 @@ import { doneMetersOf, type Chapter, type Spot, type Way } from './way.ts';
 /** How a trail is written: pure, so unit-tested. */
 export const DONE_WORD: Record<TrailKind, string> = { ON_FOOT: 'walked', BY_BIKE: 'ridden' };
 
-/** How many small photos stand in each row: at most four, and every row is full, so no place looks like a photo that is missing. */
-export function rowsOf(photoCount: number): number[] {
-  const rows = Math.ceil(photoCount / 4);
-  const longer = photoCount % rows;
-  return Array.from({ length: rows }, (_, i) => Math.floor(photoCount / rows) + (i >= rows - longer ? 1 : 0));
-}
-
 const DASH = / [–-] /;
 /** `Mill – Harbor` and `Harbor – Ferry` are `Mill – Harbor – Ferry` together; names of another kind stand side by side. */
 export function titleOf({ stages }: Chapter): string {
