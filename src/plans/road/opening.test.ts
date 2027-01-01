@@ -1,0 +1,39 @@
+import { expect, it, test } from 'vitest';
+import { at } from './made.ts';
+import { openAt } from './opening.ts';
+
+const [MONDAY, WEDNESDAY, SATURDAY, SUNDAY] = [0, 2, 5, 6];
+const text = (opening: string, weekday: number, minute: number) => openAt(opening, weekday, minute)?.text ?? null;
+
+test('open, not yet and not any more', () => {
+  const hours = 'Mo-Fr 07:00-12:00,14:00-18:00; Sa 08:00-13:00';
+  expect(text(hours, MONDAY, at(7))).toBe('open until 12:00');
+  expect(text(hours, MONDAY, at(6, 59))).toBe('opens at 7:00');
+  expect(text(hours, MONDAY, at(12))).toBe('opens at 14:00');
+  expect(text(hours, MONDAY, at(18))).toBe('closed since 18:00');
+  expect(text(hours, SATURDAY, at(12))).toBe('open until 13:00');
+  expect(text(hours, SUNDAY, at(12))).toBe('closed that day');
+  expect(openAt(hours, MONDAY, at(8))!.isOpen).toBe(true);
+  expect(openAt(hours, SUNDAY, at(8))!.isOpen).toBe(false);
+});
+
+test('days: lists, ranges over the weekend, days off, and public holidays left out', () => {
+  expect([text('We-Mo 07:00-13:00', MONDAY, at(9)), text('We-Mo 07:00-13:00', 1, at(9))]).toEqual(['open until 13:00', 'closed that day']);
+  expect([text('Mo,We 09:00-17:00', WEDNESDAY, at(9)), text('Mo,We 09:00-17:00', 1, at(9))]).toEqual(['open until 17:00', 'closed that day']);
+  expect(text('07:00-20:00; We off', WEDNESDAY, at(9))).toBe('closed that day');
+  expect(text('Mo-Su 07:00-20:00; PH off', WEDNESDAY, at(9))).toBe('open until 20:00');
+  expect(text('Mo-Su 07:00-20:00; Su 08:00-12:00', SUNDAY, at(13))).toBe('closed since 12:00');
+});
+
+test('hours after midnight', () => {
+  const bar = 'Fr,Sa 18:00-02:00';
+  expect([text(bar, SATURDAY, at(23)), text(bar, SUNDAY, at(1)), text(bar, SUNDAY, at(3)), text(bar, MONDAY, at(1))]).toEqual(['open until 2:00', 'open until 2:00', 'closed that day', 'closed that day']);
+  // a minute after the midnight of Saturday is Sunday's
+  expect(text('Su 00:00-05:00', SATURDAY, at(25))).toBe('open until 5:00');
+  expect(text('24/7', SUNDAY, at(3))).toBe('always open');
+});
+
+it('says nothing of what it can not read for sure', () => {
+  for (const opening of ['sunrise-sunset', 'Mo-Fr 08:00+', 'Apr-Oct 08:00-18:00', 'Mo-Fr 08:00-12:00, Sa 09:00-11:00', 'SH 08:00-12:00', 'by appointment', 'week 1-20 08:00-12:00']) expect(openAt(opening, MONDAY, at(9)), opening).toBeNull();
+  expect(openAt(null, MONDAY, at(9))).toBeNull();
+});
