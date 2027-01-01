@@ -710,9 +710,10 @@ type Query {
   sitePlaces: SitePlaces!
   """
   The places the owner wants to visit, the one saved last first. `been`: false for those still to visit, true for the
-  others; without it, all. `text` is looked for in the names, the notes and the titles of the references.
+  others; without it, all. `starred`: true for those with a star, false for the others. `text` is looked for in the names,
+  the notes and the titles of the references.
   """
-  spots(been: Boolean, countryCode: ID, kind: SpotKind, text: String): [Spot!]!
+  spots(been: Boolean, countryCode: ID, kind: SpotKind, text: String, starred: Boolean): [Spot!]!
   """
   One spot; null when there is none with this id.
   """
@@ -1454,7 +1455,7 @@ type Mutation {
   saveSpot(input: SaveSpotInput!): SaveSpotPayload!
   changeSpot(input: ChangeSpotInput!): SpotPayload!
   """
-  Two spots that are one place: `keep` gets the references of `merge`, and what it lacks itself; `merge` is removed.
+  Two spots that are one place: `keep` gets the references of `merge`, its star, and what it lacks itself; `merge` is removed.
   """
   mergeSpots(keep: ID!, merge: ID!): SpotPayload!
   """
@@ -3909,7 +3910,7 @@ type ExploreMarkPayload {
 }
 
 """
-A place the owner wants to visit, with what made them want to: videos, posts, articles.
+A place the owner wants to visit, with what made them want to: videos, posts, articles. Other services refer to one by its id.
 """
 type Spot {
   """
@@ -3937,6 +3938,10 @@ type Spot {
   True once the owner was there: no longer a place to visit, but kept.
   """
   been: Boolean!
+  """
+  True for one the owner really dreams of.
+  """
+  isStarred: Boolean!
   """
   The latest first.
   """
@@ -10332,6 +10337,10 @@ input SaveSpotInput {
   True: it is none of the similar ones, which would be asked about otherwise.
   """
   isAnother: Boolean! = false
+  """
+  True stars it, also one that is there already. False changes nothing on that one.
+  """
+  isStarred: Boolean! = false
 }
 
 """
@@ -10351,6 +10360,7 @@ input ChangeSpotInput {
   """
   note: String
   been: Boolean
+  isStarred: Boolean
   """
   The ids of references to take away.
   """
