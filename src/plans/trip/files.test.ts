@@ -53,6 +53,12 @@ test('a file whose title has no ending gets the one it has in the hub: in the ZI
   expect(saved.slice(1).map(({ name }) => name)).toEqual(['To the mill, all of it.gpx', 'My ticket.pdf']);
 });
 
+test('a slash or a colon in a title makes no folder in the ZIP', async () => {
+  const { inZip } = hubWith({ f0: 'out.gpx', f1: 'mill.gpx' });
+  await saveAllGpx('token', planWith([['Mon/Tue: the ride out', 'f0']], [day(1, { route: gpx('f1', 'mill\\old.GPX') })]));
+  expect(await inZip()).toEqual(['00 Mon Tue the ride out.gpx', '01 mill old.gpx']);
+});
+
 test('no two files in the ZIP have one name, also when a name has a number already', async () => {
   const { inZip } = hubWith({ f1: 'day.gpx', f2: 'day (2).gpx', f3: 'day.gpx', f4: 'Day.gpx' });
   await saveAllGpx('token', planWith([], [day(1, { route: gpx('f1', 'day.gpx'), otherWays: [gpx('f2', 'day (2).gpx'), gpx('f3', 'day.gpx'), gpx('f4', 'Day.gpx')].map((one) => ({ name: 'Another', route: one })) as PlanDay['otherWays'] })]));

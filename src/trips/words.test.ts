@@ -34,7 +34,7 @@ test('once an outing is part of a trail, the trip has something of its own when 
   const outings = [{ activity: { id: 'hike' } }] as DoneOuting[];
   const trip = (more: Partial<Trip>) => ({ share: null, site: null, days: [plain(), plain('hike')], ...more }) as Trip;
   expect([isOnTrail(plain('hike', 'home'), outings), isOnTrail(plain('home'), outings), isOnTrail(plain(), outings)]).toEqual([true, false, false]);
-  expect([plain(), plain('hike'), plain('hike', 'home'), { ...plain(), note: 'By train.' }, { ...plain('hike'), arePhotosChosen: true }, { ...plain('hike'), ownTitle: 'Up' }].map((one) => dayHasItsOwn(one, outings))).toEqual([false, false, true, true, true, true]);
+  expect([plain(), plain('hike'), plain('hike', 'home'), { ...plain(), note: 'By train.' }, { ...plain('hike'), arePhotosChosen: true }, { ...plain('hike'), ownTitle: 'Up' }, { ...plain(), photoCount: 15 }, { ...plain('hike'), photoCount: 15 }].map((one) => dayHasItsOwn(one, outings))).toEqual([false, false, true, true, true, true, true, false]);
   expect(hasItsOwn(trip({}), outings)).toBe(false);
   expect([{ days: [plain('home')] }, { share: { url: 'https://share.example.com/trip/1', withPhotos: true, withNotes: true } }, { site: { url: 'https://site.example.com/adventures/1' } as Trip['site'] }].map((more) => hasItsOwn(trip(more), outings))).toEqual([true, true, true]);
 });

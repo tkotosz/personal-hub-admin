@@ -13,17 +13,20 @@ export type GpxFile = { name: string; route: Pick<PlanRoute, 'file' | 'line'> };
 export const gpxFileOf = (route: PlanRoute | null, title: string): GpxFile | null =>
   route === null || (route.file === null && route.line === '') ? null : { name: route.fileName ?? gpxFileName(title), route };
 
+/** A title can have a slash, which would make a folder of it in the ZIP. */
+const allowed = (name: string): string => gpxFileName(name.replace(/\.gpx$/i, ''));
+
 /**
  * All of them by day, those of every version and of the other ways, too. The number of the day comes first in the name, so they are
  * sorted by it on the bike computer as well. A file that several days share is there once. `files`: those of the whole trip, with their endings.
  */
 export function gpxFilesOf({ trip, head, days }: TripPlan, files: Pick<PlanFile, 'name' | 'file'>[] = head.files): GpxFile[] {
-  const whole = files.filter(({ name }) => /\.gpx$/i.test(name)).map(({ name, file }): GpxFile => ({ name: `00 ${name}`, route: { file, line: '' } }));
+  const whole = files.filter(({ name }) => /\.gpx$/i.test(name)).map(({ name, file }): GpxFile => ({ name: `00 ${allowed(name)}`, route: { file, line: '' } }));
   const ofDays = days.flatMap((day) => {
     const title = day.title ?? trip.name;
     return [gpxFileOf(day.route, title), ...day.versions.map((way) => gpxFileOf(way.route, way.title ?? `${title}, ${way.name}`)), ...day.otherWays.map((way) => gpxFileOf(way.route, `${title}, ${way.name}`))]
       .flatMap((one) => one ?? [])
-      .map(({ name, route }): GpxFile => ({ name: `${String(day.number).padStart(2, '0')} ${name}`, route }));
+      .map(({ name, route }): GpxFile => ({ name: `${String(day.number).padStart(2, '0')} ${allowed(name)}`, route }));
   });
   const taken = new Set<string>();
   return [...whole, ...ofDays].filter(({ name, route }) => {
