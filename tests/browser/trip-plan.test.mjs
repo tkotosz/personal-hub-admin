@@ -58,6 +58,7 @@ test('a trip under way: the numbers, the days with what was ridden, and what is 
   assert.deepEqual(await page.locator('.plan-weather tbody td:first-child').allTextContents(), ['Copperton, 380 m', 'Lantern Island, 5 m']);
   await page.getByText('Not taken over from the old page').click();
   await page.getByText('The number of the bike shop in Dovetail').waitFor();
+  assert.equal(await page.getByText('Without it day 3 is another one.').evaluate((bold) => getComputedStyle(bold).display), 'inline', 'bold words stay in their sentence');
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), PHONE.width, 'nothing is wider than the phone');
   await noScreenError(page, 'a plan');
 });
@@ -229,7 +230,7 @@ test('a day: its times, the night, what to know, and one list of the sights and 
 
   const along = page.getByRole('list', { name: 'Along the way' }).getByRole('listitem');
   assert.equal(await along.count(), 7, 'every kind is shown from the start');
-  assert.match(await along.nth(3).textContent(), /^39Harbor Storeopen Mo-Su 07:00-21:00$/);
+  assert.match(await along.nth(3).textContent(), /^39Harbor Storeopen 7:00–21:00$/);
   await map(page).locator('canvas.maplibregl-canvas').waitFor();
   assert.equal(await map(page).locator('.plan-point').count(), 7, 'on the map, too');
   await page.getByRole('button', { name: 'Tunnels 1' }).click();
@@ -446,7 +447,7 @@ test('along the way: points and sights in one list, a place that is both only on
   const page = await openTrip(t, '/trips/kettle-hill/day/1', { viewport: WIDE });
   const along = page.getByRole('list', { name: 'Along the way' }).getByRole('listitem');
   assert.deepEqual(await along.allTextContents(), [
-    '0Parking at the old millFree, ten places.', '5Spring at the ford', '9Lookout over the QuinceThe river makes three bends at once here. Best before ten.', '10The Goose Innopen We-Su 11:00-18:00 · Soup all day.',
+    '0Parking at the old millFree, ten places.', '5Spring at the ford', '9Lookout over the QuinceThe river makes three bends at once here. Best before ten.', '10The Goose Innopen 11:00–18:00 · Soup all day.',
     '13The Humming StoneA path to the left, behind the third gate · 250 m off the routePut an ear to it.', '17Stamp at the Fog Hut', '17Fog HutThree walls and a bench.', '23The Sea of Fog80 m off the routeOn most mornings the valley is full to the brim.',
   ]);
   const elsewhere = page.getByRole('list', { name: 'Not on the way' }).getByRole('listitem');
@@ -476,6 +477,16 @@ const covered = (page) =>
       return !sign.contains(document.elementFromPoint(left + width / 2, top + height / 2));
     }).map((sign) => sign.title));
 
+/** The names of the stops by car that a sign or another name lies on. */
+const unreadable = (page) =>
+  map(page).locator('.plan-stop').evaluateAll((names) => {
+    const all = [...document.querySelectorAll('.plan-stop, .plan-point, .plan-sight-pin')].map((one) => [one, one.getBoundingClientRect()]);
+    return names.filter((name) => {
+      const box = name.getBoundingClientRect();
+      return all.some(([one, { left, right, top, bottom }]) => one !== name && left < box.right && right > box.left && top < box.bottom && bottom > box.top);
+    }).map((name) => name.title);
+  });
+
 for (const [name, viewport] of [['a phone', PHONE], ['a wide screen', WIDE]]) {
   test(`no sign of the map lies on another one, on ${name}`, async (t) => {
     const page = await openTrip(t, '/trips/lantern-coast/day/3', { viewport });
@@ -492,6 +503,7 @@ for (const [name, viewport] of [['a phone', PHONE], ['a wide screen', WIDE]]) {
     await map(page).scrollIntoViewIfNeeded();
     await page.waitForTimeout(500);
     assert.deepEqual((await covered(page)).filter((sign) => sign !== 'The Museum of Kettles'), []);
+    assert.deepEqual(await unreadable(page), []);
     // closer they are still apart
     await page.mouse.move(...(await map(page).boundingBox().then(({ x, y, width, height }) => [x + width / 2, y + height / 2])));
     await page.keyboard.down('Control');
@@ -499,6 +511,7 @@ for (const [name, viewport] of [['a phone', PHONE], ['a wide screen', WIDE]]) {
     await page.keyboard.up('Control');
     await page.waitForTimeout(900);
     assert.deepEqual((await covered(page)).filter((sign) => sign !== 'The Museum of Kettles'), []);
+    assert.deepEqual(await unreadable(page), []);
   });
 
   test(`a tap on a sign of the map leads to its item in the list, on ${name}`, async (t) => {

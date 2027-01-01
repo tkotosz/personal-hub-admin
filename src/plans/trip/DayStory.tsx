@@ -5,6 +5,7 @@ import type { TripDay } from '../../trips/api.ts';
 import { Link } from '../../ui/Link.tsx';
 import type { PlanDay, PlanNote, PlanPointKind, PlanRoute, PlanSight, TripPlan } from '../api.ts';
 import { lossOf } from '../loss.ts';
+import { hoursOn } from '../road/opening.ts';
 import { Rich } from '../text.tsx';
 import type { Along, Place } from './along.ts';
 import { directionsAddress, stopsText } from './drives.ts';
@@ -162,7 +163,7 @@ export function DayStory({ plan, day, done, storyAddress, isOver, busy, stage, o
           {day.backup !== null && <Backup backup={day.backup} />}
         </section>
       )}
-      {along.onTheWay.length + along.elsewhere.length > 0 && <AlongTheWay along={along} shown={shown} sights={day.sights} hidden={hidden} onKind={onKind} />}
+      {along.onTheWay.length + along.elsewhere.length > 0 && <AlongTheWay along={along} shown={shown} sights={day.sights} weekday={weekdayOf(day.day)} hidden={hidden} onKind={onKind} />}
       {next !== undefined && (
         <Link className="plan-next" to={`${address}/day/${next.number}`} navigate={navigate}>
           <span>
@@ -271,7 +272,7 @@ function Resources({ day: { kind, drives, links }, gpx, busy, onFile }: { day: P
 const BESIDE = 30;
 
 /** What is along the way in its order, and what there is to see: first what is on the way, then the rest. */
-function AlongTheWay({ along: { onTheWay, elsewhere }, shown: { onTheWay: there, elsewhere: rest }, sights, hidden, onKind }: { along: Along; shown: Along; sights: PlanSight[]; hidden: Props['hidden']; onKind: Props['onKind'] }) {
+function AlongTheWay({ along: { onTheWay, elsewhere }, shown: { onTheWay: there, elsewhere: rest }, sights, weekday, hidden, onKind }: { along: Along; shown: Along; sights: PlanSight[]; weekday: number; hidden: Props['hidden']; onKind: Props['onKind'] }) {
   const all = [...onTheWay, ...elsewhere];
   const countOf = (kind: PlanPointKind) => all.filter(({ kinds }) => kinds.includes(kind)).length;
   const credits = sights.filter(({ credit }) => credit !== null);
@@ -289,11 +290,11 @@ function AlongTheWay({ along: { onTheWay, elsewhere }, shown: { onTheWay: there,
             </button>
           ))}
       </div>
-      {there.length > 0 && <Places places={there} label={title} />}
+      {there.length > 0 && <Places places={there} label={title} weekday={weekday} />}
       {rest.length > 0 && (
         <>
           {onTheWay.length > 0 && <h3 className="plan-elsewhere">Not on the way</h3>}
-          <Places places={rest} label={onTheWay.length > 0 ? 'Not on the way' : title} />
+          <Places places={rest} label={onTheWay.length > 0 ? 'Not on the way' : title} weekday={weekday} />
         </>
       )}
       {there.length + rest.length === 0 && <p className="plan-hint">Nothing chosen.</p>}
@@ -314,10 +315,14 @@ function AlongTheWay({ along: { onTheWay, elsewhere }, shown: { onTheWay: there,
 
 const colorOf = (kind: PlanPointKind) => ({ '--kind': POINT_KINDS[kind].color }) as CSSProperties;
 
-const Places = ({ places, label }: { places: Place[]; label: string }) => (
+/** Monday is 0. */
+const weekdayOf = (day: string): number => (new Date(`${day}T00:00Z`).getUTCDay() + 6) % 7;
+
+/** Opening hours are those of the day; as they came when they can't be read. */
+const Places = ({ places, label, weekday }: { places: Place[]; label: string; weekday: number }) => (
   <ul className="plan-points" aria-label={label}>
     {places.map(({ id, kinds, name, alongMeters, offMeters, opening, note, where, text, url, picture, isSight }) => {
-      const about = [where, offMeters !== null && offMeters > BESIDE && `${count(offMeters)} m off the route`, opening !== null && `open ${opening}`, note].filter(Boolean).join(' · ');
+      const about = [where, offMeters !== null && offMeters > BESIDE && `${count(offMeters)} m off the route`, opening !== null && (hoursOn(opening, weekday) ?? `open ${opening}`), note].filter(Boolean).join(' · ');
       return (
         <li key={id} id={id} tabIndex={-1} className={isSight ? 'sight' : undefined}>
           <span className="far">{alongMeters !== null && Math.round(alongMeters / 1000)}</span>

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PlanDrive, TripPlan } from '../api.ts';
 import type { Trip } from '../../trips/api.ts';
 import type { Along } from './along.ts';
-import { lineOfDrive, stopsOf } from './drives.ts';
+import { lineOfDrive, roadsOnce, stopsOf } from './drives.ts';
 import { joined, nearest } from './heights.ts';
 import { HeightsStrip } from './HeightsStrip.tsx';
 import type { DayLine, PlanMap, PlanOnMap } from './planMap.ts';
@@ -62,17 +62,18 @@ export function Stage({ plan, trip, color, lighter, day, pointed, other, along, 
   const line = (day && lines.get(day.number)) ?? NONE;
   const otherLine = useMemo(() => (other === null ? NONE : decoded(day?.otherWays[other]?.route.line ?? '')), [day, other]);
   const drives = day?.drives ?? NO_DRIVES;
+  const roads = useMemo(() => roadsOnce(drives.map(lineOfDrive)), [drives]);
   const content = useMemo((): PlanOnMap => {
     const end = line.at(-1);
     return {
       color, lighter, days, day: day?.number ?? null, pointed, other: otherLine, withPlanned,
       places: [...along.onTheWay, ...along.elsewhere].flatMap(({ id, name, kinds: [kind], alongMeters, at, isSight, picture }) => (at === null ? [] : [{ id, name, kind, alongMeters, at, isPin: isSight, picture: picture && pictureOf(picture) }])),
       withDrives,
-      drives: drives.map(lineOfDrive),
+      drives: roads,
       stops: stopsOf(drives).map(({ name, latitude, longitude }) => ({ name, at: [longitude, latitude] })),
       night: day?.night && end !== undefined ? { name: day.night.name, at: end } : null,
     };
-  }, [color, lighter, days, day, pointed, line, otherLine, along, drives, withPlanned, withDrives]);
+  }, [color, lighter, days, day, pointed, line, otherLine, along, drives, roads, withPlanned, withDrives]);
 
   // as they are when the map is there
   const latest = useRef({ content, onDay });
