@@ -14,6 +14,9 @@ export type PhotoTools = {
   onMain: (photoId: string, isMain: boolean) => Promise<boolean>;
 };
 
+/** How many photos before and after the one that is looked at have their small picture ready. */
+const AROUND = 4;
+
 /** A photo, and what there is to say of it: when and where it was taken, and whether it is the main one of its day or outing (`among`). */
 export type Slide = { photo: PhotoShown; about: string; among: string; isMain: boolean };
 
@@ -81,7 +84,7 @@ export function Viewer({ of, slides: all, first, coverId, tools, onClose }: { of
       >
         {all.map((one, i) => (
           <div key={one.photo.id} className="trip-slide" aria-hidden={i !== at}>
-            <Picture photo={one.photo} alt={one.photo.caption ?? ''} isLarge={Math.abs(i - at) <= 1} isWhole={i === at} />
+            <Picture photo={one.photo} alt={one.photo.caption ?? ''} isLarge={Math.abs(i - at) <= 1} isWhole={i === at} isNext={Math.abs(i - at) <= AROUND} />
             {one.photo.isVideo && pictures.clip !== undefined && (
               one.photo.hasClip === false ? (
                 <p className="trip-film"><span>The video is not ready to play yet.</span></p>

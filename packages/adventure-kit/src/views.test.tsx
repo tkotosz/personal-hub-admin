@@ -55,11 +55,12 @@ it('shows the main photo of a day first, and never the cover because it is the c
   expect([first(), first(null), first('p3'), first('gone')]).toEqual([['p1', 'p2', 'p3'], ['p1', 'p2', 'p3'], ['p3', 'p1', 'p2'], ['p1', 'p2', 'p3']]);
 });
 
-it('leaves the small pictures until they come near the screen, all but those of the large photos', () => {
-  const photos = ['p1', 'p2', 'p3'].map((id) => ({ ...photo, id }));
-  const page = shown(<TripView trip={{ ...trip, cover: null, days: [{ ...trip.days[0], photos }] }} pictures={pictures} bar={null} tools={null} />);
-  const isLazy = (id: string) => new RegExp(`<img[^>]*loading="lazy"[^>]*/${id}-small`).test(page);
-  expect(['p1', 'p2', 'p3'].map(isLazy)).toEqual([false, true, true]);
+it('leaves every picture of a page until it comes near the screen', () => {
+  const pages = [<TripView trip={trip} pictures={pictures} bar={null} tools={null} />, <TrailView trail={trail} pictures={pictures} bar={null} tools={null} />];
+  const images = pages.flatMap((page) => shown(page).match(/<img[^>]*>/g) ?? []);
+  expect(images.length).toBeGreaterThan(2);
+  // before the address: a browser begins with it at once
+  for (const image of images) expect(image).toMatch(/^<img loading="lazy" src=/);
 });
 
 it('shows the main photo of the first outing that has one as the large one of a stage', () => {
