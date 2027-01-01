@@ -24,7 +24,7 @@ function recordVideos(page) {
   const asked = [];
   page.on('request', (request) => {
     const { pathname } = new URL(request.url());
-    if (/\/ids\/(trip-clip|damaged)$|\/clip$/.test(pathname)) asked.push(pathname);
+    if (/\/ids\/(trip-clip|damaged|large-original)$|\/clip$/.test(pathname)) asked.push(pathname);
   });
   return asked;
 }
@@ -95,6 +95,17 @@ test('a video without a clip that this browser can not play is asked for, and pl
   assert.deepEqual(sent.map((s) => [s.name, s.variables.id]), [['MakeClip', '2026-05-04-80']]);
 });
 
+test('a look for the clip that fails is made again', async (t) => {
+  const page = await openApp(t, { path: '/trips/kettle' });
+  await openVideo(page, 4);
+  await play(page).click();
+  await viewer(page).getByText('The video is being made ready to play.').waitFor();
+  let looks = 0;
+  await page.route('**/graphql', (route) => (route.request().postData().includes('VideoFiles') && looks++ === 0 ? route.abort('connectionaborted') : route.continue()));
+  await plays(page);
+  assert.ok(looks > 1);
+});
+
 test('a video that could not be loaded is tried again', async (t) => {
   const page = await openApp(t, { path: '/trips/kettle', fail: ['VideoFiles'] });
   await openVideo(page, 2);
@@ -145,10 +156,20 @@ test('videos in the deck: a tap on the sign, View or up plays one, and what ther
   await large('09:42').waitFor({ state: 'detached' });
   await page.keyboard.press('ArrowRight');
   await says('3 of 7');
-  assert.deepEqual(sent.filter((s) => s.name === 'MakeClip'), []);
+  // the one that has only its file plays here, and is asked for all the same: others can't have the file
+  assert.deepEqual(sent.filter((s) => s.name === 'MakeClip').map((s) => s.variables.id), ['2026-05-02-17']);
 
+  await page.evaluate(() => {
+    window.letGo = 0;
+    const revoke = URL.revokeObjectURL.bind(URL);
+    URL.revokeObjectURL = (address) => {
+      window.letGo++;
+      revoke(address);
+    };
+  });
   await page.keyboard.press('ArrowUp');
   await large('11:30').getByText('The video is being made ready to play.').waitFor();
+  assert.equal(await page.evaluate(() => window.letGo), 1, 'its file is not kept while the clip is waited for');
   await large('11:30').getByText('The hub could not make this video ready to play.').waitFor();
   assert.deepEqual(asked, ['/ids/trip-clip', '/ids/trip-clip', '/ids/damaged']);
   await page.goBack();
@@ -159,7 +180,35 @@ test('videos in the deck: a tap on the sign, View or up plays one, and what ther
   await says('5 of 7');
   await page.keyboard.press('ArrowUp');
   await large('12:24').getByText('Videos longer than 15 minutes can not be played here.').waitFor();
-  assert.deepEqual(sent.filter((s) => s.name === 'MakeClip').map((s) => s.variables.id), ['2026-05-02-35']);
+  assert.deepEqual(sent.filter((s) => s.name === 'MakeClip').map((s) => s.variables.id), ['2026-05-02-17', '2026-05-02-35']);
+  assert.deepEqual(asked, ['/ids/trip-clip', '/ids/trip-clip', '/ids/damaged'], 'nothing of one that is too long');
+});
+
+test('a large file is not loaded: its clip is waited for', async (t) => {
+  const page = await openApp(t, { path: '/trips/kettle' });
+  const asked = recordVideos(page);
+  await day(page, 3).getByRole('button', { name: '1 of 120 photos shown' }).click();
+  const picker = page.getByRole('dialog', { name: 'Photos of day 3' });
+  await picker.getByRole('button', { name: 'Video at 13:18' }).click();
+  await picker.getByRole('button', { name: 'Review the chosen (2)' }).click();
+  await page.keyboard.press('ArrowRight');
+  await page.locator('.photo-deck').getByText('2 of 2').first().waitFor();
+  await page.keyboard.press('ArrowUp');
+  await page.getByText('The video is being made ready to play.').waitFor();
+  await plays(page);
+  assert.deepEqual(asked, ['/ids/trip-clip']);
+});
+
+test('a video that could not be loaded is tried again in the deck, too', async (t) => {
+  const page = await openApp(t, { path: '/trips/kettle', fail: ['VideoFiles'] });
+  await day(page, 2).getByRole('button', { name: '4 of 120 photos shown' }).click();
+  await page.getByRole('dialog', { name: 'Photos of day 2' }).getByRole('button', { name: 'Review the chosen (4)' }).click();
+  await page.locator('.photo-deck').getByRole('button', { name: 'View', exact: true }).click();
+  const closeUp = page.locator('dialog.photo-close-up');
+  await closeUp.getByText('The video could not be played.').waitFor();
+  await page.context().clearCookies({ name: 'mock-fail' });
+  await closeUp.getByRole('button', { name: 'Try again' }).click({ timeout: 5000 });
+  await plays(page);
 });
 
 test('guests play a video from its address, and read when there is none yet', async (t) => {

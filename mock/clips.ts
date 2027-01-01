@@ -5,7 +5,8 @@ import { fileURLToPath } from 'node:url';
 /**
  * The videos of the made-up trips and outings. They all play the same: a light that crosses a bay, drawn with ffmpeg (`clip.webm`, as the
  * tests' browser plays no H.264). Most have their clip. Of a day's, the eighteenth has only its file, which plays; the 27th's and the 81st's don't play
- * and get a clip 2 seconds after it was asked for, per session; the 36th's is damaged and no clip can be made of it; the 45th's is too long.
+ * and get a clip 2 seconds after it was asked for, per session, as does the 54th's, whose file is large; the 36th's is damaged and no clip
+ * can be made of it; the 45th's is too long, and large.
  */
 const BYTES = readFileSync(fileURLToPath(new URL('./clip.webm', import.meta.url)));
 const MAKING_MS = 2000;
@@ -13,6 +14,7 @@ const ONLY_FILE = 17;
 const UNPLAYABLE = [26, 80];
 const DAMAGED = 35;
 const TOO_LONG = 44;
+const LARGE = 53;
 
 /** Every ninth of a day's, and one of an outing's. */
 export function isVideo(id: string): boolean {
@@ -28,12 +30,13 @@ export const makeClips = (session: string, ids: string[]): void => ids.forEach((
 /** What the service photos says of a video. */
 export function clipOf(session: string, id: string) {
   const number = numberOf(id);
-  const file = (mediaType: string, name = 'trip-clip') => ({ id: name, mediaType });
+  const file = (mediaType: string, name = 'trip-clip', size = BYTES.length) => ({ id: name, mediaType, size });
   const askedAt = asked.get(`${session} ${id}`);
   const isMade = askedAt !== undefined && Date.now() - askedAt >= MAKING_MS;
   if (number === ONLY_FILE) return { original: file('video/webm'), clip: null, clipState: 'NONE' };
   if (number === DAMAGED) return { original: file('video/webm', 'damaged'), clip: null, clipState: isMade ? 'FAILED' : askedAt === undefined ? 'NONE' : 'WAITING' };
-  if (number === TOO_LONG) return { original: file('video/quicktime'), clip: null, clipState: 'TOO_LONG' };
+  if (number === TOO_LONG) return { original: file('video/webm', 'large-original', 4e9), clip: null, clipState: 'TOO_LONG' };
+  if (number === LARGE && !isMade) return { original: file('video/webm', 'large-original', 600e6), clip: null, clipState: askedAt === undefined ? 'NONE' : 'WAITING' };
   if (UNPLAYABLE.includes(number) && !isMade) return { original: file('video/quicktime'), clip: null, clipState: askedAt === undefined ? 'NONE' : 'WAITING' };
   return { original: file('video/quicktime'), clip: { id: 'trip-clip' }, clipState: 'READY' };
 }

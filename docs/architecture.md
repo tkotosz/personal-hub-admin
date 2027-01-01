@@ -416,10 +416,10 @@ folder (npm workspaces), the site as a packed file of a release.
   a loaded file for a large one. On the owner's pages the viewer shows the photo itself (`whole`, loaded by `src/photos/original.ts`): that file
   tells where it was taken, so guests and the site never get it.
 - **Videos** play in the viewer and in the deck (the package's `Video`) after a tap, never before. What plays is the clip the service photos makes
-  of each. The owner's (`src/photos/video.ts`): the clip, else the file itself when this browser plays it (`canPlayType`, then a real try), else
-  the hub is asked for a clip, and the page waits for it while someone looks. Bytes in the hub need the login, which a `<video>` can't
-  give, so it is loaded as a whole, with its progress, and given up when one leaves. Guests and visitors of the site play from the address, which
-  answers ranges, so only what is watched is loaded.
+  of each. The owner's (`src/photos/video.ts`): the clip, else the file itself when this browser plays it (`canPlayType`, then a real try) and it has
+  at most 100 MB, else the page waits for the clip while someone looks. One without a clip has it asked for at once in any case, as guests and
+  visitors get nothing else. Bytes in the hub need the login, which a `<video>` can't give, so it is loaded as a whole, with its progress, and
+  given up when one leaves. Guests and visitors of the site play from the address, which answers ranges, so only what is watched is loaded.
 
 ### Trips
 
