@@ -6,13 +6,15 @@ import type { PlanPoint, PlanPointKind, PlanSight } from '../api.ts';
 export type Place = Pick<PlanPoint, 'name' | 'offMeters' | 'opening' | 'note' | 'url'> & Pick<PlanSight, 'where' | 'text'> & {
   /** Where it is on the page. */
   id: string;
-  /** A sight that is a point, too, has both: it is shown as long as one of them is. */
+  /** A sight that is a point, too, has both. */
   kinds: PlanPointKind[];
   /** Null: not on the way. */
   alongMeters: number | null;
   at: Coordinate | null;
   isSight: boolean;
   picture: string | null;
+  /** The point a sight is, too: it stands there while the sights are hidden. */
+  point: Omit<Place, 'id'> | null;
 };
 export type Along = { onTheWay: Place[]; elsewhere: Place[] };
 
@@ -45,9 +47,10 @@ function pointsOf(points: PlanPoint[], sights: PlanSight[]): Map<PlanSight, Plan
   return found;
 }
 
-const ofPoint = ({ kind, latitude, longitude, ...point }: PlanPoint): Omit<Place, 'id'> => ({ ...point, kinds: [kind], at: [longitude, latitude], where: null, text: null, picture: null, isSight: false });
+const ofPoint = ({ kind, latitude, longitude, ...point }: PlanPoint): Omit<Place, 'id'> => ({ ...point, kinds: [kind], at: [longitude, latitude], where: null, text: null, picture: null, isSight: false, point: null });
 const ofSight = ({ name, where, text, url, latitude, longitude, alongMeters, offMeters, picture }: PlanSight, point: PlanPoint | undefined): Omit<Place, 'id'> => ({
   name, where, text, picture: picture ?? null, isSight: true,
+  point: point === undefined ? null : ofPoint(point),
   kinds: ['SIGHT', ...(point === undefined || point.kind === 'SIGHT' ? [] : [point.kind])],
   url: url ?? point?.url ?? null,
   alongMeters: alongMeters ?? point?.alongMeters ?? null,
@@ -62,9 +65,19 @@ export function alongTheWay(points: PlanPoint[], sights: PlanSight[]): Along {
   const same = pointsOf(points, sights);
   const isSight = new Set(same.values());
   const places = [...points.filter((point) => !isSight.has(point)).map(ofPoint), ...sights.map((sight) => ofSight(sight, same.get(sight)))];
-  const inOrder = [...places.filter((place) => place.alongMeters !== null).sort((a, b) => a.alongMeters! - b.alongMeters!), ...places.filter((place) => place.alongMeters === null)].map((place, i) => ({ ...place, id: `plan-place-${i}` }));
-  return { onTheWay: inOrder.filter(({ alongMeters }) => alongMeters !== null), elsewhere: inOrder.filter(({ alongMeters }) => alongMeters === null) };
+  const withId = (place: Omit<Place, 'id'>, i: number): Place => ({ ...place, id: `plan-place-${i}` });
+  const onTheWay = inOrder(places.filter(({ alongMeters }) => alongMeters !== null)).map(withId);
+  return { onTheWay, elsewhere: places.filter(({ alongMeters }) => alongMeters === null).map((place, i) => withId(place, onTheWay.length + i)) };
 }
+const inOrder = <T extends { alongMeters: number | null }>(places: T[]): T[] => [...places].sort((a, b) => a.alongMeters! - b.alongMeters!);
 
-/** The kinds of a place that are shown; none: it is hidden, in the list and on the map. */
-export const shownKinds = ({ kinds }: Place, hidden: ReadonlySet<PlanPointKind>): PlanPointKind[] => kinds.filter((kind) => !hidden.has(kind));
+/** What the list and the map show while some kinds are hidden. Without the sights, one that is a point, too, is only that point. */
+export function withoutKinds({ onTheWay, elsewhere }: Along, hidden: ReadonlySet<PlanPointKind>): Along {
+  const shown = (places: Place[]) =>
+    places.flatMap((place): Place[] => {
+      const kinds = place.kinds.filter((kind) => !hidden.has(kind));
+      if (kinds.length === 0) return [];
+      return [place.point !== null && hidden.has('SIGHT') ? { ...place.point, id: place.id } : { ...place, kinds }];
+    });
+  return { onTheWay: inOrder(shown(onTheWay)), elsewhere: shown(elsewhere) };
+}

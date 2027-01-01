@@ -2,9 +2,9 @@ import { decoded, type Coordinate } from '@tkotosz/adventure-kit/map';
 import { ICONS, MapBox, type LoadMap } from '@tkotosz/adventure-kit/ui';
 import { weekday } from '@tkotosz/adventure-kit/words';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { PlanDrive, PlanPointKind, TripPlan } from '../api.ts';
+import type { PlanDrive, TripPlan } from '../api.ts';
 import type { Trip } from '../../trips/api.ts';
-import { shownKinds, type Along } from './along.ts';
+import type { Along } from './along.ts';
 import { lineOfDrive, stopsOf } from './drives.ts';
 import { joined, nearest } from './heights.ts';
 import { HeightsStrip } from './HeightsStrip.tsx';
@@ -23,9 +23,8 @@ type Props = {
   pointed: number | null;
   /** The place in `otherWays` of the one that is shown. */
   other: number | null;
-  /** What is along the way of the open day, and what of it is not shown. */
+  /** What is shown of what is along the way of the open day. */
   along: Along;
-  hidden: ReadonlySet<PlanPointKind>;
   isWide: boolean;
   onDay: (number: number) => void;
 };
@@ -45,7 +44,7 @@ function showItem(id: string): void {
 }
 
 /** The map with the days or with one of them, and its heights below it. */
-export function Stage({ plan, trip, color, lighter, day, pointed, other, along, hidden, isWide, onDay }: Props) {
+export function Stage({ plan, trip, color, lighter, day, pointed, other, along, isWide, onDay }: Props) {
   const [withPlanned, setWithPlanned] = useState(true);
   const [withDrives, setWithDrives] = useState(true);
   const map = useRef<PlanMap | null>(null);
@@ -65,20 +64,15 @@ export function Stage({ plan, trip, color, lighter, day, pointed, other, along, 
   const drives = day?.drives ?? NO_DRIVES;
   const content = useMemo((): PlanOnMap => {
     const end = line.at(-1);
-    const shownDrives = withDrives ? drives : NO_DRIVES;
     return {
       color, lighter, days, day: day?.number ?? null, pointed, other: otherLine, withPlanned,
-      places: [...along.onTheWay, ...along.elsewhere].flatMap((place) => {
-        const [kind] = shownKinds(place, hidden);
-        if (kind === undefined || place.at === null) return [];
-        const isPin = place.isSight && kind === 'SIGHT';
-        return [{ id: place.id, name: place.name, kind, alongMeters: place.alongMeters, at: place.at, isPin, picture: isPin && place.picture !== null ? pictureOf(place.picture) : null }];
-      }),
-      drives: shownDrives.map(lineOfDrive),
-      stops: stopsOf(shownDrives).map(({ name, latitude, longitude }) => ({ name, at: [longitude, latitude] })),
+      places: [...along.onTheWay, ...along.elsewhere].flatMap(({ id, name, kinds: [kind], alongMeters, at, isSight, picture }) => (at === null ? [] : [{ id, name, kind, alongMeters, at, isPin: isSight, picture: picture && pictureOf(picture) }])),
+      withDrives,
+      drives: drives.map(lineOfDrive),
+      stops: stopsOf(drives).map(({ name, latitude, longitude }) => ({ name, at: [longitude, latitude] })),
       night: day?.night && end !== undefined ? { name: day.night.name, at: end } : null,
     };
-  }, [color, lighter, days, day, pointed, line, otherLine, along, hidden, drives, withPlanned, withDrives]);
+  }, [color, lighter, days, day, pointed, line, otherLine, along, drives, withPlanned, withDrives]);
 
   // as they are when the map is there
   const latest = useRef({ content, onDay });
@@ -98,16 +92,17 @@ export function Stage({ plan, trip, color, lighter, day, pointed, other, along, 
     map.current?.draw(content);
   }, [content]);
 
+  const hasMap = days.length > 0 || drives.length > 0;
   const isRidden = days.some(({ number, ridden }) => ridden.length > 0 && (day === null || day.number === number));
   return (
     <div className="plan-stage">
       <div className="plan-map">
-        {days.length === 0 ? (
+        {!hasMap ? (
           <p className="plan-no-map">No line yet.</p>
         ) : (
           <MapBox load={load} height="100%" label="Map of the trip" fallback={<p className="plan-no-map">The map can't be shown now.</p>} />
         )}
-        {days.length > 0 && (
+        {hasMap && (
           <div className="trip-map-tools">
             {isRidden && (
               <button type="button" className="trip-chip" aria-pressed={withPlanned} onClick={() => setWithPlanned(!withPlanned)}>
@@ -125,7 +120,7 @@ export function Stage({ plan, trip, color, lighter, day, pointed, other, along, 
           </div>
         )}
       </div>
-      {day === null ? isWide && <OfTrip plan={plan} onDay={onDay} /> : <OfDay day={day} along={along} hidden={hidden} onPoint={(place) => map.current?.dot(place === null ? null : line[place])} />}
+      {day === null ? isWide && <OfTrip plan={plan} onDay={onDay} /> : <OfDay day={day} along={along} onPoint={(place) => map.current?.dot(place === null ? null : line[place])} />}
     </div>
   );
 }
@@ -147,9 +142,9 @@ function OfTrip({ plan, onDay }: { plan: TripPlan; onDay: (number: number) => vo
   return <HeightsStrip {...row} onPick={(meters) => onDay(row.parts.find(({ to }) => meters <= to)!.number)} />;
 }
 
-function OfDay({ day, along, hidden, onPoint }: { day: DayAsChosen; along: Along; hidden: ReadonlySet<PlanPointKind>; onPoint: (place: number | null) => void }) {
+function OfDay({ day, along, onPoint }: { day: DayAsChosen; along: Along; onPoint: (place: number | null) => void }) {
   const { route } = day;
-  const dots = useMemo(() => along.onTheWay.flatMap((place) => shownKinds(place, hidden).slice(0, 1).map((kind) => ({ meters: place.alongMeters!, color: POINT_KINDS[kind].color }))), [along, hidden]);
+  const dots = useMemo(() => along.onTheWay.map(({ alongMeters, kinds: [kind] }) => ({ meters: alongMeters!, color: POINT_KINDS[kind].color })), [along]);
   const of = useMemo(() => ({ along: route?.alongMeters ?? [], heights: route?.heights ?? [] }), [route]);
   if (route === null || of.heights.length < 2) return null;
   return <HeightsStrip of={of} unpaved={route.unpaved} towns={route.towns} dots={dots} onPoint={(meters) => onPoint(meters === null ? null : nearest(of.along, meters))} />;

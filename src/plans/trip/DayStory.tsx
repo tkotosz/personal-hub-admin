@@ -6,7 +6,7 @@ import { Link } from '../../ui/Link.tsx';
 import type { PlanDay, PlanNote, PlanPointKind, PlanRoute, PlanSight, TripPlan } from '../api.ts';
 import { lossOf } from '../loss.ts';
 import { Rich } from '../text.tsx';
-import { shownKinds, type Along, type Place } from './along.ts';
+import type { Along, Place } from './along.ts';
 import { directionsAddress, stopsText } from './drives.ts';
 import { gpxFileOf, type Download } from './files.ts';
 import { Backup, Fold, Night, Outside, Times } from './parts.tsx';
@@ -27,7 +27,8 @@ type Props = {
   stage: ReactNode;
   other: number | null;
   along: Along;
-  /** What of it is not shown. */
+  /** What of it is shown, and the kinds that are not. */
+  shown: Along;
   hidden: ReadonlySet<PlanPointKind>;
   navigate: (to: string) => void;
   onVersion: (version: number) => void;
@@ -37,7 +38,7 @@ type Props = {
 };
 
 /** One day of a plan: when, what to look out for, how to get there, where one sleeps, what to know, the other ways it can go, and what is along the way. */
-export function DayStory({ plan, day, done, storyAddress, isOver, busy, stage, other, along, hidden, navigate, onVersion, onOther, onKind, onFile }: Props) {
+export function DayStory({ plan, day, done, storyAddress, isOver, busy, stage, other, along, shown, hidden, navigate, onVersion, onOther, onKind, onFile }: Props) {
   const { trip } = plan;
   const { route, way, number } = day;
   const title = day.title ?? untitled(isOver);
@@ -161,7 +162,7 @@ export function DayStory({ plan, day, done, storyAddress, isOver, busy, stage, o
           {day.backup !== null && <Backup backup={day.backup} />}
         </section>
       )}
-      {along.onTheWay.length + along.elsewhere.length > 0 && <AlongTheWay along={along} sights={day.sights} hidden={hidden} onKind={onKind} />}
+      {along.onTheWay.length + along.elsewhere.length > 0 && <AlongTheWay along={along} shown={shown} sights={day.sights} hidden={hidden} onKind={onKind} />}
       {next !== undefined && (
         <Link className="plan-next" to={`${address}/day/${next.number}`} navigate={navigate}>
           <span>
@@ -270,11 +271,9 @@ function Resources({ day: { kind, drives, links }, gpx, busy, onFile }: { day: P
 const BESIDE = 30;
 
 /** What is along the way in its order, and what there is to see: first what is on the way, then the rest. */
-function AlongTheWay({ along: { onTheWay, elsewhere }, sights, hidden, onKind }: { along: Along; sights: PlanSight[]; hidden: Props['hidden']; onKind: Props['onKind'] }) {
+function AlongTheWay({ along: { onTheWay, elsewhere }, shown: { onTheWay: there, elsewhere: rest }, sights, hidden, onKind }: { along: Along; shown: Along; sights: PlanSight[]; hidden: Props['hidden']; onKind: Props['onKind'] }) {
   const all = [...onTheWay, ...elsewhere];
   const countOf = (kind: PlanPointKind) => all.filter(({ kinds }) => kinds.includes(kind)).length;
-  const isShown = (place: Place) => shownKinds(place, hidden).length > 0;
-  const [there, rest] = [onTheWay.filter(isShown), elsewhere.filter(isShown)];
   const credits = sights.filter(({ credit }) => credit !== null);
   const title = onTheWay.length > 0 ? 'Along the way' : 'Sights';
   return (

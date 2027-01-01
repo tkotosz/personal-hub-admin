@@ -24,9 +24,9 @@ const when = (page) => page.locator('.trip-heading p').textContent();
 /** The totals: each number and what it counts. */
 const figures = (page) => page.locator('.trip-totals > div').evaluateAll((all) => all.map((one) => [...one.children].map((part) => part.textContent).join(' ')));
 /** The headings of the parts of the page, and where its map is, from top to bottom. */
-const parts = (page) => page.locator('main').evaluate((main) => [...main.querySelectorAll('h1, h2, summary, .trip-totals, .trip-text, .plan-weather, .plan-stage, .plan-next')]
+const parts = (page) => page.locator('main').evaluate((main) => [...main.querySelectorAll('h1, h2, summary, .trip-totals, .trip-text, main > .plan-acts, .plan-weather, .plan-stage, .plan-next')]
   .filter((one) => one.closest('.plan-map') === null)
-  .map((one) => ({ 'trip-totals': 'TOTALS', 'trip-text': 'TEXT', 'plan-stage': 'MAP', 'plan-next': 'NEXT' })[one.className] ?? (one.classList.contains('plan-weather') ? 'WEATHER' : one.firstChild.textContent)));
+  .map((one) => ({ 'trip-totals': 'TOTALS', 'trip-text': 'TEXT', 'plan-acts': 'BUTTONS', 'plan-stage': 'MAP', 'plan-next': 'NEXT' })[one.className] ?? (one.classList.contains('plan-weather') ? 'WEATHER' : one.firstChild.textContent)));
 /** What a button downloads: its name and its bytes. */
 async function download(page, button) {
   const [file] = await Promise.all([page.waitForEvent('download'), button.click()]);
@@ -39,7 +39,7 @@ test('a trip under way: the numbers, the days with what was ridden, and what is 
   assert.equal(await when(page), 'Under way: 2027 May 4–9');
   assert.deepEqual(await figures(page), ['6 days', '180 km distance', '1 480 m climb']);
   await page.getByText('From the old mill to the island with the lanterns, and home by train. With Robin, who has the stove.').waitFor();
-  assert.deepEqual(await parts(page), ['The Lantern Coast', 'TOTALS', 'TEXT', 'WEATHER', 'MAP', 'The days', 'To do', 'Done', 'Where you sleep', 'Tickets', 'Files', 'Not taken over from the old page']);
+  assert.deepEqual(await parts(page), ['The Lantern Coast', 'TOTALS', 'TEXT', 'BUTTONS', 'WEATHER', 'MAP', 'The days', 'To do', 'Done', 'Where you sleep', 'Tickets', 'Files', 'Not taken over from the old page']);
   assert.equal(await page.getByText(/Changed since|To pack|Not settled|Where this comes from|days off work/).count(), 0);
   await rows(page).first().getByText('Planned 19 km').waitFor();
   assert.equal(await rows(page).count(), 6);
@@ -412,6 +412,7 @@ test('an outing on a trail: its stages, and two days on foot', async (t) => {
   // Share and Edit stand beside each other at the right
   const [share, edit] = [await page.getByRole('button', { name: 'Share', exact: true }).boundingBox(), await page.getByRole('button', { name: 'Edit' }).boundingBox()];
   assert.ok(share.y === edit.y && edit.x - share.x - share.width < 12 && PHONE.width - edit.x - edit.width < 24);
+  for (const name of ['Share', 'Edit']) assert.ok(await page.getByRole('button', { name, exact: true }).locator('svg').isVisible(), `${name} has its sign on a phone, too`);
   await noScreenError(page, 'an outing on foot');
 
   await rows(page).first().click();
@@ -461,12 +462,45 @@ test('along the way: points and sights in one list, a place that is both only on
   await page.getByRole('button', { name: 'Parking 1' }).click();
   assert.deepEqual([await along.count(), await signs.count()], [7, all - 1]);
   await page.getByRole('button', { name: 'Sights 4' }).click();
-  assert.deepEqual([await along.count(), await elsewhere.count(), await map(page).locator('.plan-sight-pin').count()], [6, 0, 0], 'a sight that is a view, too, is still one');
+  assert.deepEqual([await along.count(), await elsewhere.count(), await map(page).locator('.plan-sight-pin').count(), await page.locator('.plan-points :is(.sight, img)').count()], [6, 0, 0, 0]);
+  assert.deepEqual([(await along.allTextContents())[1], (await along.allTextContents())[5]], ['9Lookout over the Quince', '23Edge of Kettle Hill80 m off the route'], 'a sight that is a view, too, is only the view');
   await page.getByRole('button', { name: 'Views 2' }).click();
   assert.equal(await along.count(), 4);
 });
 
+/** The names of the signs on the map that something else lies on, so a finger would not get them. */
+const covered = (page) =>
+  map(page).locator(':is(.plan-point, .plan-sight-pin)').evaluateAll((signs) =>
+    signs.filter((sign) => {
+      const { left, top, width, height } = sign.getBoundingClientRect();
+      return !sign.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+    }).map((sign) => sign.title));
+
 for (const [name, viewport] of [['a phone', PHONE], ['a wide screen', WIDE]]) {
+  test(`no sign of the map lies on another one, on ${name}`, async (t) => {
+    const page = await openTrip(t, '/trips/lantern-coast/day/3', { viewport });
+    await map(page).locator('canvas.maplibregl-canvas').waitFor();
+    await map(page).scrollIntoViewIfNeeded();
+    await page.waitForTimeout(500);
+    assert.deepEqual(await covered(page), []);
+    // the campsite is where the night is
+    await map(page).getByRole('button', { name: 'Camping in the Dunes, km 53' }).click();
+    await page.waitForFunction(() => document.activeElement.querySelector('b')?.textContent === 'Camping in the Dunes');
+    // the sights of the other trip are larger, and one of them is off the way, outside of the map
+    await page.goto(`${APP}/trips/kettle-hill/day/1`);
+    await map(page).locator('canvas.maplibregl-canvas').waitFor();
+    await map(page).scrollIntoViewIfNeeded();
+    await page.waitForTimeout(500);
+    assert.deepEqual((await covered(page)).filter((sign) => sign !== 'The Museum of Kettles'), []);
+    // closer they are still apart
+    await page.mouse.move(...(await map(page).boundingBox().then(({ x, y, width, height }) => [x + width / 2, y + height / 2])));
+    await page.keyboard.down('Control');
+    await page.mouse.wheel(0, 300);
+    await page.keyboard.up('Control');
+    await page.waitForTimeout(900);
+    assert.deepEqual((await covered(page)).filter((sign) => sign !== 'The Museum of Kettles'), []);
+  });
+
   test(`a tap on a sign of the map leads to its item in the list, on ${name}`, async (t) => {
     const page = await openTrip(t, '/trips/kettle-hill/day/1', { viewport });
     await page.waitForFunction(() => document.querySelectorAll('.plan-points img').length === 3);
@@ -520,6 +554,27 @@ test('the ways by car are on the map and can be hidden, and never make it show m
   assert.deepEqual([await stops.count(), await byCar.count()], [0, 0]);
 });
 
+test('a day that has only its way by car is on the map, too', async (t) => {
+  const page = await openTrip(t, '/trips/tin-bridge');
+  await ask(page, `mutation { saveTripPlanDay(input: { tripId: "tin-bridge", number: 1, version: 0, day: { kind: HIKE, title: "To the bridge", drives: [{ name: "To the start", line: "",
+    stops: [{ name: "Home", latitude: 44.9, longitude: 5.1 }, { name: "Tin Bridge", latitude: 45.3, longitude: 5.6 }] }] } }) { plan { trip { id } } } }`);
+  for (const viewport of [PHONE, WIDE]) {
+    await page.setViewportSize(viewport);
+    await page.goto(`${APP}/trips/tin-bridge/day/1`);
+    const stops = map(page).locator('.plan-stop');
+    await stops.first().waitFor();
+    await page.waitForTimeout(500);
+    assert.deepEqual(await stops.allTextContents(), ['Home', 'Tin Bridge']);
+    const box = await map(page).boundingBox();
+    for (const stop of await stops.all()) {
+      const { x, y, width, height } = await stop.boundingBox();
+      assert.ok(x >= box.x && y >= box.y && x + width <= box.x + box.width && y + height <= box.y + box.height, 'without a hike the map shows the whole drive');
+    }
+    await page.getByRole('button', { name: 'By car' }).click();
+    assert.equal(await stops.count(), 0);
+  }
+});
+
 test('an outing that is part of its trail: planned beside done, and its photos and notes are on the page of the trail', async (t) => {
   const page = await openTrip(t, '/trips/owl-rock');
   await heading(page, 'Past Owl Rock').waitFor();
@@ -555,6 +610,11 @@ test('what a trip has besides its outing on a trail stays on its own page, and s
   await page.goBack();
   await page.getByRole('link', { name: 'The plan' }).click();
   await page.getByRole('button', { name: 'On my site' }).waitFor();
+  // a small phone has room for the three of them, and for the sign of sharing
+  await page.setViewportSize({ width: 360, height: 740 });
+  assert.deepEqual(await page.locator('.trip-bar .btn').evaluateAll((all) => all.map((one) => `${one.textContent.trim()} ${one.querySelector('svg').checkVisibility()}`)), ['On my site false', 'Share true', 'Edit false']);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 360);
+  await page.setViewportSize(PHONE);
   assert.equal(await own.getAttribute('href'), '/trips/owl-rock?view=done');
   await own.click();
   await page.getByRole('button', { name: 'On my site' }).click();

@@ -48,6 +48,17 @@ export function Overview({ plan, trip, outings, today, busy, stage, storyAddress
       </div>
       <Totals plan={plan} trip={trip} />
       {head.trail !== null && outings.length > 0 && <DoneOnTrail trail={head.trail} stages={head.stages} outings={outings} navigate={navigate} />}
+      {(head.summary !== null || head.people !== null || (head.trail !== null && outings.length === 0)) && (
+        <p className="trip-text">
+          {[head.summary, head.people].map((text) => text !== null && `${sentence(text)} `)}
+          {head.trail !== null && outings.length === 0 && <OnTrail trail={head.trail} stages={head.stages} navigate={navigate} />}
+        </p>
+      )}
+      {trip !== null && trip.text !== null && (
+        <p className="trip-text">
+          <WithLinks text={trip.text} />
+        </p>
+      )}
       {(about.state === 'ONGOING' || storyAddress !== null) && (
         <div className="plan-acts">
           {about.state === 'ONGOING' && (
@@ -61,17 +72,6 @@ export function Overview({ plan, trip, outings, today, busy, stage, storyAddress
             </Link>
           )}
         </div>
-      )}
-      {(head.summary !== null || head.people !== null || (head.trail !== null && outings.length === 0)) && (
-        <p className="trip-text">
-          {[head.summary, head.people].map((text) => text !== null && `${sentence(text)} `)}
-          {head.trail !== null && outings.length === 0 && <OnTrail trail={head.trail} stages={head.stages} navigate={navigate} />}
-        </p>
-      )}
-      {trip !== null && trip.text !== null && (
-        <p className="trip-text">
-          <WithLinks text={trip.text} />
-        </p>
       )}
       {head.weather.length > 0 && <Weather weather={head.weather} />}
       {isEmpty(plan) ? (

@@ -486,11 +486,12 @@ one. A day of the plan is `/trips/<id>/day/<number>`. What was done is always to
   (`pack`, `log`, `ideas`, `open`), and the app does not ask for it.
 - **One map** (`Stage.tsx`, `planMap.ts`) stays while the days change: beside the page from 900 px, between its parts on a phone. Its heights (`HeightsStrip.tsx`)
   are drawn here and not by the package, for the towns, the unpaved stretches and the marks along the way.
-- **Along the way** (`along.ts`) is one list of the points of the way and the sights. A sight that is the same place as a point, by its name or within 60 m of one for sights, takes its place and keeps both kinds;
-  a sight without a kilometer stands below the others. Every sign on the map is a button that leads to its item; what is hidden in the list has no sign. `nearSame` leaves out signs that would
-  stand on each other.
+- **Along the way** (`along.ts`) is one list of the points of the way and the sights. A sight that is the same place as a point, by its name or within 60 m of one for sights, takes its place and keeps both kinds:
+  without the sights it is that point again. A sight without a kilometer stands below the others. Every sign on the map is a button that leads to its item; what is hidden in the list has no sign. `nearSame` leaves out signs of one
+  kind that are close to each other on the way; the others, and that of the night, are moved beside each other (`apart.ts`), again at every zoom, so that none covers another.
 - **The ways by car** (`drives.ts`) are lines of their own on the map, along the roads or straight from stop to stop when nobody looked them up, and a link that opens Google Maps with all their stops by their
-  coordinates. The view is that of the hike or the ride: home is often an hour away, so the drives never widen it.
+  coordinates. The view is that of the hike or the ride: home is often an hour away, so the drives never widen it. Only a trip without any line
+  shows its drives instead.
 - **A day is told as its chosen version says** (`asChosen` in `words.ts`), and as the day itself where the version says nothing. Choosing one brings back the whole
   plan, because other days can go with it.
 - **The owner changes little by hand**: the name, the dates and the sentence, the text about the trip when it has one, whether the dates are settled, ticks, the version of a day, days off that are approved, and

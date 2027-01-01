@@ -15,7 +15,7 @@ import { ErrorNote, Sheet } from '../../ui/parts.tsx';
 import { useApi } from '../../useApi.ts';
 import { changeTripPlan, choosePlanVersion, loadPlanPictures, tickTripTodo, withPictures, type PlanPointKind, type TripPlan, type TripPlanChanges } from '../api.ts';
 import { colorOf } from '../color.ts';
-import { alongTheWay } from './along.ts';
+import { alongTheWay, withoutKinds } from './along.ts';
 import { DayStory } from './DayStory.tsx';
 import { saveFile, type Download } from './files.ts';
 import { trailAddress } from './OnTrail.tsx';
@@ -66,6 +66,7 @@ export function PlanPage({ token, plan, number, outings, keep, reload, navigate,
   const pictures = useKept(`plan pictures ${id}`, () => loadPlanPictures(token, id), onSessionExpired, withSights.current);
   const day = useMemo(() => (openDay === undefined ? null : asChosen(pictures.value === undefined ? openDay : withPictures(openDay, pictures.value))), [openDay, pictures.value]);
   const along = useMemo(() => alongTheWay(day?.route?.points ?? [], day?.sights ?? []), [day]);
+  const shown = useMemo(() => withoutKinds(along, hidden), [along, hidden]);
   const [before, after] = day === null ? [] : [-1, 1].map((by) => plan.days.find((one) => one.number === day.number + by));
   const otherPlace = other !== null && other.number === day?.number ? other.place : null;
   const today = dayNow();
@@ -134,9 +135,9 @@ export function PlanPage({ token, plan, number, outings, keep, reload, navigate,
   const download = (file: Download) => void run(() => saveFile(token, file));
 
   const color = colorOf(plan.head.color, id);
-  const stage = <Stage plan={plan} trip={trip} color={color} lighter={lighterOf(color)} day={day} pointed={pointed} other={otherPlace} along={along} hidden={hidden} isWide={isWide} onDay={(to) => navigate(`${address}/day/${to}`)} />;
-  // beside the page where there is room, else between its parts; without a line there is no map to look at
-  const hasLine = plan.days.some((one) => (asChosen(one).route?.line ?? '') !== '') || trip?.days.some((one) => one.activities.some((activity) => activity.route.length > 0));
+  const stage = <Stage plan={plan} trip={trip} color={color} lighter={lighterOf(color)} day={day} pointed={pointed} other={otherPlace} along={shown} isWide={isWide} onDay={(to) => navigate(`${address}/day/${to}`)} />;
+  // beside the page where there is room, else between its parts; without a line or a way by car there is no map to look at
+  const hasLine = (day !== null && day.drives.length > 0) || plan.days.some((one) => (asChosen(one).route?.line ?? '') !== '') || trip?.days.some((one) => one.activities.some((activity) => activity.route.length > 0));
   const between = isWide || !hasLine ? null : stage;
 
   /** On a phone a swipe leads to the day before or after. */
@@ -161,7 +162,7 @@ export function PlanPage({ token, plan, number, outings, keep, reload, navigate,
           {day === null ? (
             <>
               {trip !== null && (trip.site !== null || outings.length > 0) && <SiteButton isOn={trip.site !== null} onClick={() => navigate(ownAddress)} />}
-              <button type="button" className="btn" disabled={trip === null} onClick={() => turnTo('share')}>
+              <button type="button" className="btn plan-share" disabled={trip === null} onClick={() => turnTo('share')}>
                 {ICONS.share} {trip?.share == null ? 'Share' : 'Shared'}
               </button>
               <button type="button" className="btn" onClick={() => turnTo('edit')}>
@@ -219,6 +220,7 @@ export function PlanPage({ token, plan, number, outings, keep, reload, navigate,
             stage={between}
             other={otherPlace}
             along={along}
+            shown={shown}
             hidden={hidden}
             navigate={navigate}
             onVersion={(version) => void change(() => choosePlanVersion(token, id, day.number, version), (_, made) => made)}

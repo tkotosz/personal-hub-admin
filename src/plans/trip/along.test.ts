@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { PlanPoint, PlanSight } from '../api.ts';
-import { alongTheWay, shownKinds } from './along.ts';
+import { alongTheWay, withoutKinds } from './along.ts';
 
 const point = (km: number, kind: PlanPoint['kind'], name: string, more: Partial<PlanPoint> = {}): PlanPoint => ({ alongMeters: km * 1000, kind, name, latitude: 45 + km / 100, longitude: 5, offMeters: null, opening: null, note: null, url: null, ...more });
 const sight = (name: string, more: Partial<PlanSight> = {}): PlanSight => ({ name, where: null, text: null, url: null, latitude: null, longitude: null, alongMeters: null, offMeters: null, credit: null, picture: null, ...more });
@@ -17,7 +17,7 @@ test('points and sights are one list in the order of the way, and what is not on
 test('a sight named as a point takes its place and what is known of it', () => {
   const points = [point(5, 'VIEW', 'The Lookout', { opening: 'Mo-Su', note: 'Windy.', url: 'https://point.example.com', offMeters: 90 })];
   const { onTheWay, elsewhere } = alongTheWay(points, [sight(' the lookout', { text: 'Three bends.' })]);
-  expect([onTheWay, elsewhere]).toEqual([[{ id: 'plan-place-0', name: ' the lookout', kinds: ['SIGHT', 'VIEW'], alongMeters: 5000, offMeters: 90, opening: 'Mo-Su', note: 'Windy.', url: 'https://point.example.com', where: null, text: 'Three bends.', at: [5, 45.05], picture: null, isSight: true }], []]);
+  expect([onTheWay, elsewhere]).toEqual([[{ id: 'plan-place-0', name: ' the lookout', kinds: ['SIGHT', 'VIEW'], alongMeters: 5000, offMeters: 90, opening: 'Mo-Su', note: 'Windy.', url: 'https://point.example.com', where: null, text: 'Three bends.', at: [5, 45.05], picture: null, isSight: true, point: expect.objectContaining({ name: 'The Lookout', kinds: ['VIEW'] }) }], []]);
   // what the sight says itself goes first
   expect(alongTheWay(points, [sight('The Lookout', { alongMeters: 4800, url: 'https://sight.example.com' })]).onTheWay).toMatchObject([{ alongMeters: 4800, url: 'https://sight.example.com' }]);
 });
@@ -35,7 +35,13 @@ test('no two sights are the same point: the one with its name has it, then the n
   expect(told(alongTheWay(points, [sight('Chapel', north(5, 2)), sight('Tower', north(5, 0))]))).toEqual([['5 Tower: SIGHT VIEW', '5.3 Chapel: SIGHT VIEW'], []]);
 });
 
-test('a place is shown as long as one of its kinds is', () => {
-  const [place] = alongTheWay([point(5, 'VIEW', 'Tower')], [sight('Tower')]).onTheWay;
-  expect([new Set<never>(), new Set(['SIGHT'] as const), new Set(['SIGHT', 'VIEW'] as const)].map((hidden) => shownKinds(place, hidden))).toEqual([['SIGHT', 'VIEW'], ['VIEW'], []]);
+test('a kind that is hidden is not shown, and without the sights one that is a point, too, is only that point', () => {
+  const along = alongTheWay([point(5, 'VIEW', 'Edge'), point(4.9, 'WATER', 'Ford'), point(8, 'SIGHT', 'Chapel')], [sight('The Sea of Fog', { ...north(5, 20), alongMeters: 4800, text: 'White.' }), sight('Museum')]);
+  const without = (...kinds: PlanPoint['kind'][]) => told(withoutKinds(along, new Set(kinds)));
+  expect(without()).toEqual([['4.8 The Sea of Fog: SIGHT VIEW', '4.9 Ford: WATER', '8 Chapel: SIGHT'], ['Museum: SIGHT']]);
+  expect(without('VIEW')).toEqual([['4.8 The Sea of Fog: SIGHT', '4.9 Ford: WATER', '8 Chapel: SIGHT'], ['Museum: SIGHT']]);
+  expect(without('SIGHT')).toEqual([['4.9 Ford: WATER', '5 Edge: VIEW'], []]);
+  expect(without('SIGHT', 'VIEW')).toEqual([['4.9 Ford: WATER'], []]);
+  // it is the same item on the page, and says nothing of the sight
+  expect(withoutKinds(along, new Set(['SIGHT'])).onTheWay[1]).toMatchObject({ id: along.onTheWay[0].id, text: null, isSight: false });
 });

@@ -16,8 +16,8 @@
 .site-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 6px; }
 .trip-bar .btn { white-space: nowrap; }
 .site-button svg { width: 16px; height: 16px; }
-/* a phone's bar has room for "Shared", "On my site" and "Edit" only without their icons */
 @media (max-width: 480px) {
   .trip-bar .btn { padding: 7px 10px; }
-  .trip-bar .btn svg { display: none; }
+  /* a phone's bar has room for "Shared", "On my site" and "Edit" only without their icons */
+  .trip-bar:has(> button:nth-of-type(3)) .btn svg { display: none; }
 }
