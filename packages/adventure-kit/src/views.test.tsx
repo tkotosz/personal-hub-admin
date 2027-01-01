@@ -55,6 +55,13 @@ it('shows the main photo of a day first, and never the cover because it is the c
   expect([first(), first(null), first('p3'), first('gone')]).toEqual([['p1', 'p2', 'p3'], ['p1', 'p2', 'p3'], ['p3', 'p1', 'p2'], ['p1', 'p2', 'p3']]);
 });
 
+it('leaves the small pictures until they come near the screen, all but those of the large photos', () => {
+  const photos = ['p1', 'p2', 'p3'].map((id) => ({ ...photo, id }));
+  const page = shown(<TripView trip={{ ...trip, cover: null, days: [{ ...trip.days[0], photos }] }} pictures={pictures} bar={null} tools={null} />);
+  const isLazy = (id: string) => new RegExp(`<img[^>]*loading="lazy"[^>]*/${id}-small`).test(page);
+  expect(['p1', 'p2', 'p3'].map(isLazy)).toEqual([false, true, true]);
+});
+
 it('shows the main photo of the first outing that has one as the large one of a stage', () => {
   const ids = (...mains: (string | null | undefined)[]) => {
     const outings = mains.map((mainPhotoId, i) => ({ ...trail.outings[0], photos: [1, 2].map((n) => ({ photo: { ...photo, id: `o${i}n${n}` }, stage: 1, alongMeters: null })), mainPhotoId }));

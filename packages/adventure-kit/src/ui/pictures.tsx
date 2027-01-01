@@ -45,8 +45,8 @@ export const useGiven = (): Pictures<unknown> => useContext(Given);
 const idOf = (photo: object): unknown => ('id' in photo ? photo.id : undefined);
 
 /**
- * A photo: the small picture at once and, when `isLarge`, the large one in its place as soon as it is there, asked for when it
- * comes near the screen. With `isWhole` the whole photo follows, where the app has it.
+ * A photo: the small picture and, when `isLarge`, the large one in its place as soon as it is there, asked for when it
+ * comes near the screen. The small one of a large one is asked for at once, the others near the screen too: a long trip has hundreds. With `isWhole` the whole photo follows, where the app has it.
  */
 export function Picture({ photo, alt, isLarge = false, isWhole = false }: { photo: object; alt: string; isLarge?: boolean; isWhole?: boolean }) {
   const pictures = useGiven();
@@ -98,7 +98,7 @@ export function Picture({ photo, alt, isLarge = false, isWhole = false }: { phot
     };
   }, [id, isWhole, pictures]);
   const address = whole !== null ? whole : isLarge && large !== null && large.id === idOf(photo) && large.small === small ? large.address : small;
-  return <img ref={box} src={address} alt={alt} decoding="async" />;
+  return <img ref={box} loading={isLarge ? undefined : 'lazy'} src={address} alt={alt} decoding="async" />;
 }
 
 /** The address once its picture is there: put into the page before, it would take the small one's place even if it can't be loaded. */
