@@ -88,6 +88,46 @@ export function mapOf(container: HTMLElement, coordinates: Coordinate[], onFaile
   return map;
 }
 
+/**
+ * Keeps a map fitted to what it shows: `fit` moves it there, and again when its box gets another size (the box gets its size
+ * after the map was made, and a phone is turned). Once someone moved the map by hand it stays where they put it, until the
+ * page moves it with `show`: photos over the page take its scrollbar away, which makes the map a little wider.
+ */
+export function keptFitted(map: LiveMap, fit: (isAnimated: boolean) => void): { show: () => void; stop: () => void } {
+  const container = map.getContainer();
+  const isStill = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const sizeNow = () => `${container.clientWidth} ${container.clientHeight}`;
+  let size = sizeNow();
+  let isMovedByHand = false;
+  let isFitting = false;
+  const move = (isAnimated: boolean) => {
+    isFitting = true;
+    fit(isAnimated);
+    isFitting = false;
+  };
+  map.on('movestart', ({ originalEvent }) => {
+    if (originalEvent !== undefined) isMovedByHand = true;
+  });
+  // one turn of the wheel comes without its event; another size of the box is a move, too, but no zoom
+  map.on('zoomstart', () => {
+    if (!isFitting) isMovedByHand = true;
+  });
+  const resized = new ResizeObserver(() => {
+    if (sizeNow() === size) return;
+    size = sizeNow();
+    map.resize();
+    if (!isMovedByHand) move(false);
+  });
+  resized.observe(container);
+  return {
+    show: () => {
+      isMovedByHand = false;
+      move(!isStill);
+    },
+    stop: () => resized.disconnect(),
+  };
+}
+
 /** The flat map's style a little lighter: in a small map, or behind photos, its roads and water can hardly be told apart. */
 export function lighten(map: LiveMap): void {
   for (const { id, type } of map.getStyle().layers) {

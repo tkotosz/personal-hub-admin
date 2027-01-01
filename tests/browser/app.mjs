@@ -36,9 +36,9 @@ async function serverUp() {
 }
 
 let browser;
-async function theBrowser(t) {
+async function theBrowser(t, hasScrollbars) {
   await serverUp();
-  browser ??= chromium.launch(); // the promise: a test may open the app twice at once
+  browser ??= chromium.launch(hasScrollbars ? { ignoreDefaultArgs: ['--hide-scrollbars'] } : {}); // the promise: a test may open the app twice at once
   t.after(async () => {
     const running = browser;
     browser = undefined;
@@ -51,8 +51,8 @@ async function theBrowser(t) {
  * A page in a new browser context with the given cookies. Fails the test on any error in the browser console, except the
  * made-up failures a test asks for, the answers it loses (`connectionaborted`) and the pictures the frame of an email refuses.
  */
-async function newPage(t, viewport, cookies) {
-  const context = await (await theBrowser(t)).newContext({ viewport, hasTouch: viewport === PHONE });
+async function newPage(t, viewport, cookies, hasScrollbars = false) {
+  const context = await (await theBrowser(t, hasScrollbars)).newContext({ viewport, hasTouch: viewport === PHONE });
   await context.addCookies(cookies.map((c) => ({ ...c, url: APP })));
   await context.route(TILES, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: EMPTY_STYLE }));
   const page = await context.newPage();
@@ -71,12 +71,12 @@ async function newPage(t, viewport, cookies) {
 /** The day on which the made-up year of trips is: The Lantern Coast is under way. */
 export const ON_THE_COAST = '2027-05-06T08:10:00';
 
-/** Opens the app logged in, in a browser context of its own. `now` is the time its clock stays at. */
-export async function openApp(t, { viewport = PHONE, session = randomUUID(), fail = [], missing = [], path = '/', now } = {}) {
+/** Opens the app logged in, in a browser context of its own. `now` is the time its clock stays at; `hasScrollbars`: they take their room, as on a computer. */
+export async function openApp(t, { viewport = PHONE, session = randomUUID(), fail = [], missing = [], path = '/', now, hasScrollbars = false } = {}) {
   const cookies = [{ name: 'mock-session', value: session }];
   if (fail.length > 0) cookies.push({ name: 'mock-fail', value: fail.join(',') });
   if (missing.length > 0) cookies.push({ name: 'mock-missing', value: missing.join(',') });
-  const page = await newPage(t, viewport, cookies);
+  const page = await newPage(t, viewport, cookies, hasScrollbars);
   if (now !== undefined) await page.clock.setFixedTime(new Date(now));
   await page.goto(APP + path);
   const [address] = path.split('?');

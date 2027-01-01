@@ -286,6 +286,30 @@ test('another version of a day is chosen, with the day that goes with it', async
   assert.deepEqual(sent, [{ name: 'ChoosePlanVersion', variables: { tripId: 'lantern-coast', number: 3, version: 1 } }]);
 });
 
+test('the map of a plan stays where it was moved to when the window gets another size, until all of it is asked for', async (t) => {
+  const page = await openTrip(t, '/trips/lantern-coast', { viewport: WIDE });
+  await map(page).locator('canvas.maplibregl-canvas').waitFor();
+  const pins = map(page).locator('.plan-date-pin');
+  const apart = async () => {
+    const [a, b] = [await pins.first().boundingBox(), await pins.last().boundingBox()];
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  };
+  await page.waitForTimeout(500);
+  const whole = await apart();
+  const box = await map(page).boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + 30);
+  await page.mouse.wheel(0, -300);
+  await page.waitForTimeout(900);
+  const close = await apart();
+  assert.ok(close > whole * 1.2, 'it was moved closer');
+  await page.setViewportSize({ width: WIDE.width - 60, height: WIDE.height - 40 });
+  await page.waitForTimeout(600);
+  assert.ok(Math.abs((await apart()) - close) < 6);
+  await page.getByRole('button', { name: 'The whole trip' }).click();
+  await page.waitForTimeout(1500);
+  assert.ok((await apart()) < close * 0.9);
+});
+
 test('on a wide screen the map stays beside the days, and another way is shown on it', async (t) => {
   const page = await openTrip(t, '/trips/lantern-coast', { viewport: WIDE });
   await map(page).locator('canvas.maplibregl-canvas').waitFor();

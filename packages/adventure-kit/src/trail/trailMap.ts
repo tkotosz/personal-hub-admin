@@ -1,5 +1,5 @@
 import { Marker, type ExpressionSpecification, type GeoJSONSource, type PaddingOptions } from 'maplibre-gl';
-import { boundsOf, lighten, mapOf } from '../map/base.ts';
+import { boundsOf, keptFitted, lighten, mapOf } from '../map/base.ts';
 import { button, element, photoPins } from '../map/elements.ts';
 import { FONT, hasFonts } from '../map/layer.ts';
 import type { Coordinate, PhotoOnMap } from '../map/types.ts';
@@ -62,7 +62,6 @@ const askedData = ({ asked }: OnTrailMap, look: Look) => ({
 export function showTrail(container: HTMLElement, start: Start, { onStage, onPhotos }: Taps, onFailed: () => void): TrailOnMap {
   let { content, look, withPhotos } = start;
   let markers: Marker[] = [];
-  const isStill = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const fit = { padding: start.padding as Required<PaddingOptions>, maxZoom: 13 };
   const chapter = (now: Look) => (now?.what === 'chapter' ? content.chapters.find((c) => c.outings.includes(now.outing)) : undefined);
   const litNumbers = (): number[] => (look?.what === 'stage' ? [look.number] : (chapter(look)?.numbers ?? []));
@@ -143,17 +142,8 @@ export function showTrail(container: HTMLElement, start: Start, { onStage, onPho
   map.on('mousemove', ({ point }) => {
     map.getCanvas().style.cursor = stageNear(point, 6) === null ? '' : 'pointer';
   });
-  const move = (isAnimated: boolean) => map.fitBounds(boundsOf(around()), { ...fit, duration: isAnimated && !isStill ? 1000 : 0 });
-  // The box gets its size, or another one, after the map was made.
-  let size = `${container.clientWidth} ${container.clientHeight}`;
-  const resized = new ResizeObserver(() => {
-    const now = `${container.clientWidth} ${container.clientHeight}`;
-    if (now === size) return;
-    size = now;
-    map.resize();
-    move(false);
-  });
-  resized.observe(container);
+  const move = (isAnimated: boolean) => map.fitBounds(boundsOf(around()), { ...fit, duration: isAnimated ? 1000 : 0 });
+  const view = keptFitted(map, move);
   let dot: Marker | null = null;
 
   return {
@@ -168,7 +158,7 @@ export function showTrail(container: HTMLElement, start: Start, { onStage, onPho
       look = next;
       paint();
       placeMarkers();
-      move(true);
+      view.show();
     },
     dot: (at) => {
       if (at === null) {
@@ -184,7 +174,7 @@ export function showTrail(container: HTMLElement, start: Start, { onStage, onPho
       placeMarkers();
     },
     remove: () => {
-      resized.disconnect();
+      view.stop();
       map.remove();
     },
   };

@@ -100,6 +100,54 @@ test('a trip on the map: its days, summits and photos, which can be hidden', asy
   await viewer(page).getByText(/^1 of \d+$/).waitFor();
 });
 
+test('the map stays where it was moved to while a photo is looked at, and when the window gets another size', async (t) => {
+  const page = await openApp(t, { path: '/trips/kettle', viewport: WIDE, hasScrollbars: true });
+  await map(page).locator('canvas.maplibregl-canvas').waitFor();
+  await page.waitForTimeout(500);
+  /** How far apart two days start, in pixels: twice as far is one step closer. */
+  const apart = async () => {
+    const [a, b] = [await map(page).getByRole('button', { name: 'Day 1' }).boundingBox(), await map(page).getByRole('button', { name: 'Day 4' }).boundingBox()];
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  };
+  const isStill = (before, after) => assert.ok(Math.abs(after - before) < 6, `${Math.round(before)} pixels apart, then ${Math.round(after)}`);
+  const width = () => page.evaluate(() => document.documentElement.clientWidth);
+  const whole = await apart();
+  for (const where of ['the whole trip', 'a day']) {
+    if (where === 'a day') {
+      await map(page).getByRole('button', { name: 'Day 2' }).dispatchEvent('click');
+      await waitForDay(page, 2);
+      await page.waitForTimeout(1500);
+    }
+    const pin = await map(page).locator('.trip-pin').first().boundingBox();
+    await page.mouse.move(pin.x + pin.width / 2, pin.y + pin.height + 12);
+    await page.mouse.wheel(0, -300);
+    await page.waitForTimeout(900);
+    const close = await apart();
+    assert.ok(close > whole * 1.3, `${where}: it was moved closer`);
+    const before = await width();
+    await map(page).locator('.trip-pin').first().dispatchEvent('click');
+    await viewer(page).getByText(/^1 of \d+$/).waitFor();
+    assert.ok((await width()) > before, 'the scrollbar is gone');
+    await page.waitForTimeout(300);
+    await viewer(page).getByRole('button', { name: 'Close' }).click();
+    await viewer(page).waitFor({ state: 'detached' });
+    await page.waitForTimeout(1200);
+    isStill(close, await apart());
+  }
+  const close = await apart();
+  await page.setViewportSize({ width: WIDE.width - 60, height: WIDE.height - 40 });
+  await page.waitForTimeout(600);
+  isStill(close, await apart());
+  // the page moves it again, and then it follows the size again
+  await page.getByRole('button', { name: 'The whole trip' }).click();
+  await page.waitForTimeout(1600);
+  const fitted = await apart();
+  assert.ok(fitted < close, 'the whole trip is shown');
+  await page.setViewportSize({ width: WIDE.width - 260, height: WIDE.height - 200 });
+  await page.waitForTimeout(600);
+  assert.ok((await apart()) < fitted * 0.95, 'all of it in the smaller window, too');
+});
+
 test('the routes on the map: a color for each day, one stands out under the mouse, and a click beside them shows the whole trip', async (t) => {
   const page = await openApp(t, { path: '/trips/kettle', viewport: WIDE });
   await map(page).locator('canvas.maplibregl-canvas').waitFor();

@@ -1,4 +1,4 @@
-import { boundsOf, firstName, lighten, mapOf } from '@tkotosz/adventure-kit/engine';
+import { boundsOf, firstName, keptFitted, lighten, mapOf } from '@tkotosz/adventure-kit/engine';
 import type { Coordinate } from '@tkotosz/adventure-kit/map';
 import { Marker, type ExpressionSpecification, type GeoJSONSource } from 'maplibre-gl';
 import type { PlanPoint } from '../api.ts';
@@ -66,14 +66,13 @@ export function showPlan(container: HTMLElement, start: PlanOnMap, isWide: boole
   let content = start;
   let marks: Marker[] = [];
   let dot: Marker | null = null;
-  const isStill = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const fit = { padding: isWide ? { top: 70, right: 70, bottom: 70, left: 70 } : { top: 40, right: 36, bottom: 40, left: 36 }, maxZoom: 13 };
   const map = mapOf(container, around(content), onFailed, { fillsPage: isWide, fit });
   if (map === null) return { draw: () => {}, dot: () => {}, fit: () => {}, remove: () => {} };
   map.touchZoomRotate.disableRotation();
   map.dragRotate.disable();
 
-  const move = (isAnimated: boolean) => map.fitBounds(boundsOf(around(content)), { ...fit, duration: isAnimated && !isStill ? 900 : 0 });
+  const move = (isAnimated: boolean) => map.fitBounds(boundsOf(around(content)), { ...fit, duration: isAnimated ? 900 : 0 });
 
   function put(at: Coordinate, className: string, label: string, inside: (Node | string)[], onTap?: () => void): HTMLElement {
     const made = document.createElement(onTap === undefined ? 'span' : 'button');
@@ -150,16 +149,7 @@ export function showPlan(container: HTMLElement, start: PlanOnMap, isWide: boole
   map.on('mousemove', ({ point }) => {
     map.getCanvas().style.cursor = dayNear(point, 6) === null ? '' : 'pointer';
   });
-  // the box gets its size, or another one, after the map was made
-  let size = `${container.clientWidth} ${container.clientHeight}`;
-  const resized = new ResizeObserver(() => {
-    const now = `${container.clientWidth} ${container.clientHeight}`;
-    if (now === size) return;
-    size = now;
-    map.resize();
-    move(false);
-  });
-  resized.observe(container);
+  const view = keptFitted(map, move);
 
   return {
     draw: (next) => {
@@ -167,7 +157,7 @@ export function showPlan(container: HTMLElement, start: PlanOnMap, isWide: boole
       content = next;
       paint();
       placeMarks();
-      if (before.day !== next.day || before.other !== next.other) move(true);
+      if (before.day !== next.day || before.other !== next.other) view.show();
     },
     dot: (at) => {
       if (at === null) {
@@ -181,9 +171,9 @@ export function showPlan(container: HTMLElement, start: PlanOnMap, isWide: boole
         dot = new Marker({ element }).setLngLat(at).addTo(map);
       } else dot.setLngLat(at);
     },
-    fit: () => move(true),
+    fit: view.show,
     remove: () => {
-      resized.disconnect();
+      view.stop();
       map.remove();
     },
   };
