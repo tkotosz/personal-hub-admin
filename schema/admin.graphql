@@ -1810,6 +1810,9 @@ type Mutation {
   A trip needs a name and its days. The hub finds the activities and suggests photos.
   """
   createTrip(input: CreateTripInput!): TripPayload!
+  """
+  With another first or last day its days off are no longer approved.
+  """
   changeTrip(input: ChangeTripInput!): TripPayload!
   """
   The title or the note of a day.
@@ -8009,6 +8012,9 @@ type TripPlanHead {
   Numbers of the days of the trip that need a day off work.
   """
   daysOff: [Int!]!
+  """
+  For the dates the trip has: on others they have to be asked for again.
+  """
   areDaysOffApproved: Boolean!
   """
   What to know before asking for them.
@@ -8223,6 +8229,9 @@ type PlanRoute {
   unpaved: [PlanStretch!]!
   facts: [PlanFact!]!
   towns: [PlanTown!]!
+  """
+  The first one along the way first.
+  """
   points: [PlanPoint!]!
   """
   The name of its file for the bike computer.
@@ -8398,6 +8407,9 @@ type PlanLeg {
   to: String
   ferry: String
   everyMinutes: Int
+  """
+  The first one of the day first.
+  """
   departures: [Int!]!
 }
 
@@ -12258,6 +12270,9 @@ input ChangeTripPlanInput {
   Numbers of days of the trip.
   """
   daysOff: [Int!]
+  """
+  Taken back when the trip gets other dates (`changeTrip`).
+  """
   areDaysOffApproved: Boolean
   daysOffNote: String
   """
@@ -12441,7 +12456,7 @@ input PlanRouteInput {
   facts: [PlanFactInput!]! = []
   towns: [PlanTownInput!]! = []
   """
-  At most 400.
+  At most 400, in any order: they are kept in that of the way.
   """
   points: [PlanPointInput!]! = []
   """
@@ -12565,6 +12580,9 @@ input PlanLegInput {
   to: String
   ferry: String
   everyMinutes: Int
+  """
+  In any order.
+  """
   departures: [Int!]! = []
 }
 
