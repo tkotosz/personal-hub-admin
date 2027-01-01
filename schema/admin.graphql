@@ -710,9 +710,10 @@ type Query {
   sitePlaces: SitePlaces!
   """
   The places the owner wants to visit, the one saved last first. `been`: false for those still to visit, true for the
-  others; without it, all. `text` is looked for in the names, the notes and the titles of the references.
+  others; without it, all. `text` is looked for in the names, the notes and the titles of the references. `starred`: true
+  for those with a star.
   """
-  spots(been: Boolean, countryCode: ID, kind: SpotKind, text: String): [Spot!]!
+  spots(been: Boolean, countryCode: ID, kind: SpotKind, text: String, starred: Boolean): [Spot!]!
   """
   One spot; null when there is none with this id.
   """
@@ -1092,6 +1093,11 @@ type Query {
   """
   adventures: [Adventure!]!
   trail(id: ID!): Trail
+  tripYear(year: Int!): TripYear!
+  """
+  Null when there is no such trip.
+  """
+  tripPlan(id: ID!): TripPlan
   """
   The followed places in the owner's order, each with its forecast.
   """
@@ -1824,6 +1830,21 @@ type Mutation {
   Removes a trip with all that was written about it. Activities and photos stay where they are.
   """
   removeTrip(id: ID!): RemoveTripPayload!
+  """
+  Changes what is given; what is left out stays. Lists are given whole. Null empties a text.
+  """
+  changeTripPlan(input: ChangeTripPlanInput!): TripPlanPayload!
+  """
+  The whole day. `version` is the one that was read: another one gives the code CHANGED. A route without `line` keeps the line, heights and distances of the one that is there; a sight without `picture` keeps the one of that name.
+  """
+  saveTripPlanDay(input: SaveTripPlanDayInput!): TripPlanPayload!
+  """
+  The way of a day, or of one of its versions, from a GPX file in the hub's files.
+  """
+  drawTripPlanDay(input: DrawTripPlanDayInput!): TripPlanPayload!
+  choosePlanVersion(tripId: ID!, number: Int!, version: Int!): TripPlanPayload!
+  tickTripTodo(tripId: ID!, todoId: ID!, isDone: Boolean!): TripPlanPayload!
+  setDaysOffAllowance(year: Int!, days: Int!): DaysOffPayload!
   """
   A trail needs a name and the file with its line. The hub finds the activities that may be part of it.
   """
@@ -3929,6 +3950,10 @@ type Spot {
   True once the owner was there: no longer a place to visit, but kept.
   """
   been: Boolean!
+  """
+  One the owner really dreams of.
+  """
+  isStarred: Boolean!
   """
   The latest first.
   """
@@ -7590,6 +7615,747 @@ type RemoveTripPayload {
 }
 
 """
+The owner's trips of a year, planned, under way and finished.
+"""
+type TripYear {
+  year: Int!
+  """
+  Days off work the owner has in it. Null until they said so.
+  """
+  daysOffAllowance: Int
+  """
+  Those with a day in it, the first one first.
+  """
+  trips: [YearTrip!]!
+}
+
+type YearTrip {
+  id: ID!
+  name: String!
+  from: String!
+  to: String!
+  state: AdventureState!
+  """
+  Null for a trip nothing was planned for.
+  """
+  plan: TripPlanHead
+  rideDayCount: Int!
+  distanceMeters: Float!
+  climbMeters: Int!
+  """
+  The ways of its days, each simplified to a small outline (encoded polylines).
+  """
+  outline: [String!]!
+}
+
+"""
+What was planned for the trip as a whole.
+"""
+type TripPlanHead {
+  """
+  One sentence: why, or from where to where.
+  """
+  summary: String
+  """
+  Such as #45c4e6. Null: the app gives it one.
+  """
+  color: String
+  """
+  How the nights are spent, such as Tent or Rooms.
+  """
+  sleep: String
+  """
+  Who rides along, in words.
+  """
+  people: String
+  """
+  False while the dates are only a possibility.
+  """
+  areDatesSettled: Boolean!
+  """
+  Numbers of the days of the trip that need a day off work.
+  """
+  daysOff: [Int!]!
+  areDaysOffApproved: Boolean!
+  """
+  What to know before asking for them.
+  """
+  daysOffNote: String
+  """
+  Days of the trip the owner works from there.
+  """
+  workDays: [Int!]!
+  todos: [PlanTodo!]!
+  """
+  What is not settled yet.
+  """
+  open: [PlanNote!]!
+  tickets: [PlanTicket!]!
+  """
+  What to take besides the usual things.
+  """
+  pack: [String!]!
+  weather: [PlanWeather!]!
+  """
+  What changed in it, the latest first.
+  """
+  log: [PlanLogEntry!]!
+  """
+  The ideas it came from.
+  """
+  ideas: [Spot!]!
+  """
+  The trail it is an outing on. Null for none.
+  """
+  trail: PlanTrail
+  """
+  Found in the itinerary it was brought over from, and not taken over.
+  """
+  leftBehind: [String!]!
+  """
+  Whether its name, sentence, month and length are on the owner's site.
+  """
+  isOnSite: Boolean!
+}
+
+type PlanTodo {
+  id: ID!
+  what: String!
+  """
+  Rich.
+  """
+  note: String
+  """
+  The day it is due, such as 2027-01-15.
+  """
+  due: String
+  """
+  How that day is said, such as After 15 March. Null: the day itself.
+  """
+  dueText: String
+  """
+  Missing it breaks the plan.
+  """
+  isHard: Boolean!
+  phone: String
+  isDone: Boolean!
+}
+
+"""
+Both rich.
+"""
+type PlanNote {
+  what: String!
+  note: String
+}
+
+"""
+note and state are rich.
+"""
+type PlanTicket {
+  what: String!
+  note: String
+  state: String
+}
+
+type PlanWeather {
+  place: String!
+  heightMeters: Int
+  """
+  Averages, such as 22 / 10 °C.
+  """
+  dayAndNight: String
+  coldestNight: String
+  dryDays: String
+}
+
+type PlanLogEntry {
+  day: String!
+  text: String!
+}
+
+type PlanTrail {
+  id: ID!
+  name: String!
+}
+
+"""
+A trip with everything that is planned for it.
+"""
+type TripPlan {
+  trip: YearTrip!
+  timeZone: String!
+  """
+  The plan of the trip as a whole, empty when nothing was planned.
+  """
+  head: TripPlanHead!
+  """
+  One for each day of the trip, an empty one where nothing was planned.
+  """
+  days: [PlanDay!]!
+}
+
+enum PlanDayKind {
+  RIDE
+  HIKE
+  TRAVEL
+  REST
+  WORK
+}
+
+type PlanDay {
+  number: Int!
+  day: String!
+  """
+  Counted up with each change; 0 while nothing was planned. Sent back with a change.
+  """
+  version: Int!
+  kind: PlanDayKind!
+  """
+  Null: nothing was planned.
+  """
+  title: String
+  """
+  A few words for the list of days: the one thing to know.
+  """
+  brief: String
+  """
+  Rich.
+  """
+  lead: String
+  """
+  Such as Stages 11 and 12.
+  """
+  label: String
+  """
+  The one its times are in, when it is not the trip's.
+  """
+  timeZone: String
+  route: PlanRoute
+  """
+  The ways the day can go; the first is the plan unless `chosen` says otherwise. Empty without times.
+  """
+  versions: [PlanVersion!]!
+  chosen: Int!
+  """
+  Rich.
+  """
+  timesNote: String
+  night: PlanNight
+  """
+  Good to know: title and rich text.
+  """
+  notes: [PlanNote!]!
+  """
+  Plain.
+  """
+  open: [String!]!
+  otherWays: [PlanOtherWay!]!
+  backup: PlanBackup
+  sights: [PlanSight!]!
+}
+
+"""
+`line`, `alongMeters` and `heights` have as many points each, at most 600, or are empty: a way without a line yet.
+"""
+type PlanRoute {
+  distanceMeters: Float!
+  climbMeters: Int!
+  """
+  Encoded polyline (5 decimals, latitude first). Empty without one.
+  """
+  line: String!
+  """
+  How far each point is, ferries not counted.
+  """
+  alongMeters: [Int!]!
+  heights: [Int!]!
+  """
+  From, to.
+  """
+  unpaved: [PlanStretch!]!
+  facts: [PlanFact!]!
+  towns: [PlanTown!]!
+  points: [PlanPoint!]!
+  """
+  The name of its file for the bike computer.
+  """
+  fileName: String
+}
+
+type PlanStretch {
+  fromMeters: Int!
+  toMeters: Int!
+}
+
+type PlanFact {
+  name: String!
+  value: String!
+}
+
+type PlanTown {
+  alongMeters: Int!
+  name: String!
+}
+
+enum PlanPointKind {
+  WATER
+  BAKERY
+  SHOP
+  CAMP
+  SIGHT
+  SWIM
+  BIKE
+  FERRY
+  TUNNEL
+  STAMP
+  SHELTER
+  WARNING
+}
+
+"""
+`opening` is in OpenStreetMap's words: Mo-Fr 07:00-19:00; Sa 08:00-13:00.
+"""
+type PlanPoint {
+  alongMeters: Int!
+  kind: PlanPointKind!
+  name: String!
+  latitude: Float!
+  longitude: Float!
+  offMeters: Int
+  opening: String
+  note: String
+  url: String
+}
+
+"""
+One way the day can go. What is null is as on the day.
+"""
+type PlanVersion {
+  name: String!
+  times: [PlanTime!]!
+  """
+  Whether the last time is the arrival at the place for the night.
+  """
+  endsThere: Boolean!
+  title: String
+  timesNote: String
+  route: PlanRoute
+  night: PlanNight
+  """
+  Choosing it chooses these on other days.
+  """
+  goesWith: [PlanPairing!]!
+}
+
+type PlanPairing {
+  day: Int!
+  version: Int!
+}
+
+enum PlanTimeKind {
+  """
+  Moves when the day runs late.
+  """
+  MOVING
+  """
+  A ferry, a train: does not wait.
+  """
+  FIXED
+  """
+  A road or a place that closes, or opens.
+  """
+  CLOSES
+  OPENS
+  """
+  Something to aim for, such as over the top by noon.
+  """
+  AIM
+}
+
+type PlanTime {
+  at: Int!
+  kind: PlanTimeKind!
+  what: String!
+  note: String
+  """
+  How long one stays, such as 2.5 h.
+  """
+  stay: String
+  alongMeters: Int
+  """
+  The rest is for a fixed one. Be there by.
+  """
+  beThereBy: Int
+  """
+  How long the way there is, in minutes.
+  """
+  wayMinutes: Int
+  """
+  The place in `times` one leaves from, counted from 0.
+  """
+  leaveFrom: Int
+  """
+  When one is ready to go, when that is no place in `times`.
+  """
+  readyAt: Int
+  """
+  The way there is the rest of the ride: worked out from where one is.
+  """
+  isRestOfRide: Boolean!
+  arrivesAt: Int
+  """
+  Why one has to be there that early.
+  """
+  why: String
+  """
+  What to do when it was missed.
+  """
+  ifMissed: String
+  phone: String
+  """
+  Where the time is from, while it is not confirmed.
+  """
+  source: String
+  """
+  What speaks against it.
+  """
+  doubt: String
+  """
+  For OPENS: when it does.
+  """
+  opensAt: Int
+}
+
+"""
+text is rich; season such as late March to 1 November.
+"""
+type PlanNight {
+  name: String!
+  text: String
+  url: String
+  phone: String
+  season: String
+  isBooked: Boolean!
+}
+
+type PlanOtherWay {
+  name: String!
+  when: String
+  minutes: Int
+  route: PlanRoute!
+}
+
+"""
+What to do when the plan falls through, step by step, and worked out from the minute it does.
+"""
+type PlanBackup {
+  title: String!
+  text: String
+  steps: [PlanStep!]!
+  legs: [PlanLeg!]!
+  note: String
+  tooLate: String
+}
+
+type PlanStep {
+  what: String!
+  note: String
+  length: String
+}
+
+"""
+A ride (rideMeters, to) or a ferry (ferry, with its times, or about every so many minutes).
+"""
+type PlanLeg {
+  minutes: Int!
+  rideMeters: Int
+  to: String
+  ferry: String
+  everyMinutes: Int
+  departures: [Int!]!
+}
+
+type PlanSight {
+  name: String!
+  where: String
+  text: String
+  url: String
+  latitude: Float
+  longitude: Float
+  """
+  Rich: who took it.
+  """
+  credit: String
+  """
+  WebP in Base64, at most 100 KB. Null without one.
+  """
+  picture: String
+}
+
+type TripPlanPayload {
+  """
+  As it is now. Null when there is a user error: then nothing changed.
+  """
+  plan: TripPlan
+  """
+  Codes: NOT_FOUND, INVALID, CHANGED, UNAVAILABLE.
+  """
+  userErrors: [UserError!]!
+}
+
+type DaysOffPayload {
+  year: TripYear
+  userErrors: [UserError!]!
+}
+
+"""
+What is left out stays as it is. Lists are given whole. Null empties a text.
+"""
+input ChangeTripPlanInput {
+  tripId: ID!
+  summary: String
+  color: String
+  sleep: String
+  people: String
+  areDatesSettled: Boolean
+  daysOff: [Int!]
+  areDaysOffApproved: Boolean
+  daysOffNote: String
+  workDays: [Int!]
+  todos: [PlanTodoInput!]
+  open: [PlanNoteInput!]
+  tickets: [PlanTicketInput!]
+  pack: [String!]
+  weather: [PlanWeatherInput!]
+  log: [PlanLogEntryInput!]
+  """
+  Saved places and routes, in the service explore.
+  """
+  ideaIds: [ID!]
+  trailId: ID
+  leftBehind: [String!]
+  isOnSite: Boolean
+}
+
+input PlanTodoInput {
+  """
+  Left out for a new one.
+  """
+  id: ID
+  what: String!
+  note: String
+  due: String
+  dueText: String
+  isHard: Boolean! = false
+  phone: String
+  isDone: Boolean! = false
+}
+
+input PlanNoteInput {
+  what: String!
+  note: String
+}
+
+input PlanTicketInput {
+  what: String!
+  note: String
+  state: String
+}
+
+input PlanWeatherInput {
+  place: String!
+  heightMeters: Int
+  dayAndNight: String
+  coldestNight: String
+  dryDays: String
+}
+
+input PlanLogEntryInput {
+  day: String!
+  text: String!
+}
+
+input SaveTripPlanDayInput {
+  tripId: ID!
+  number: Int!
+  """
+  The one that was read.
+  """
+  version: Int!
+  day: PlanDayInput!
+}
+
+"""
+Exactly one day, or one of its versions.
+"""
+input DrawTripPlanDayInput {
+  tripId: ID!
+  number: Int!
+  """
+  The place in `versions`, counted from 0. Null: the way of the day itself.
+  """
+  version: Int
+  """
+  A GPX file in the hub's files that this service may read (its own folder, trips/).
+  """
+  fileId: ID!
+}
+
+input PlanDayInput {
+  kind: PlanDayKind!
+  title: String
+  brief: String
+  lead: String
+  label: String
+  timeZone: String
+  route: PlanRouteInput
+  versions: [PlanVersionInput!]! = []
+  chosen: Int! = 0
+  timesNote: String
+  night: PlanNightInput
+  notes: [PlanNoteInput!]! = []
+  open: [String!]! = []
+  otherWays: [PlanOtherWayInput!]! = []
+  backup: PlanBackupInput
+  sights: [PlanSightInput!]! = []
+}
+
+"""
+Without `line` it keeps the line, heights and distances of the one that is there.
+"""
+input PlanRouteInput {
+  distanceMeters: Float!
+  climbMeters: Int!
+  line: String
+  alongMeters: [Int!]
+  heights: [Int!]
+  unpaved: [PlanStretchInput!]! = []
+  facts: [PlanFactInput!]! = []
+  towns: [PlanTownInput!]! = []
+  points: [PlanPointInput!]! = []
+  fileName: String
+}
+
+input PlanStretchInput {
+  fromMeters: Int!
+  toMeters: Int!
+}
+
+input PlanFactInput {
+  name: String!
+  value: String!
+}
+
+input PlanTownInput {
+  alongMeters: Int!
+  name: String!
+}
+
+input PlanPointInput {
+  alongMeters: Int!
+  kind: PlanPointKind!
+  name: String!
+  latitude: Float!
+  longitude: Float!
+  offMeters: Int
+  opening: String
+  note: String
+  url: String
+}
+
+input PlanVersionInput {
+  name: String!
+  times: [PlanTimeInput!]! = []
+  endsThere: Boolean! = false
+  title: String
+  timesNote: String
+  route: PlanRouteInput
+  night: PlanNightInput
+  goesWith: [PlanPairingInput!]! = []
+}
+
+input PlanPairingInput {
+  day: Int!
+  version: Int!
+}
+
+input PlanTimeInput {
+  at: Int!
+  kind: PlanTimeKind! = MOVING
+  what: String!
+  note: String
+  stay: String
+  alongMeters: Int
+  beThereBy: Int
+  wayMinutes: Int
+  leaveFrom: Int
+  readyAt: Int
+  isRestOfRide: Boolean! = false
+  arrivesAt: Int
+  why: String
+  ifMissed: String
+  phone: String
+  source: String
+  doubt: String
+  opensAt: Int
+}
+
+input PlanNightInput {
+  name: String!
+  text: String
+  url: String
+  phone: String
+  season: String
+  isBooked: Boolean! = false
+}
+
+input PlanOtherWayInput {
+  name: String!
+  when: String
+  minutes: Int
+  route: PlanRouteInput!
+}
+
+input PlanBackupInput {
+  title: String!
+  text: String
+  steps: [PlanStepInput!]! = []
+  legs: [PlanLegInput!]! = []
+  note: String
+  tooLate: String
+}
+
+input PlanStepInput {
+  what: String!
+  note: String
+  length: String
+}
+
+input PlanLegInput {
+  minutes: Int!
+  rideMeters: Int
+  to: String
+  ferry: String
+  everyMinutes: Int
+  departures: [Int!]! = []
+}
+
+"""
+Without `picture` it keeps the one of the sight with this name.
+"""
+input PlanSightInput {
+  name: String!
+  where: String
+  text: String
+  url: String
+  latitude: Float
+  longitude: Float
+  credit: String
+  picture: String
+}
+
+"""
 A trip or a trail in the list of them: `trip` or `trail` gives the rest of it.
 """
 type Adventure {
@@ -7617,6 +8383,10 @@ type Adventure {
   """
   isShared: Boolean!
   isOnSite: Boolean!
+  """
+  A trip with a plan.
+  """
+  isPlanned: Boolean!
 }
 
 type AdventureTrail {
@@ -10316,6 +11086,10 @@ input SaveSpotInput {
   True: it is none of the similar ones, which would be asked about otherwise.
   """
   isAnother: Boolean! = false
+  """
+  Of a spot that is there already, true gives it the star and false changes nothing.
+  """
+  isStarred: Boolean! = false
 }
 
 """
@@ -10335,6 +11109,7 @@ input ChangeSpotInput {
   """
   note: String
   been: Boolean
+  isStarred: Boolean
   """
   The ids of references to take away.
   """
@@ -11425,6 +12200,14 @@ input CreateTripInput {
   The one its days are in, such as Europe/London.
   """
   timeZone: String!
+  """
+  The ideas it comes from, in the service explore.
+  """
+  ideaIds: [ID!]! = []
+  """
+  False while the dates are only a possibility.
+  """
+  areDatesSettled: Boolean! = true
 }
 
 """
