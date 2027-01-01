@@ -449,6 +449,12 @@ folder (npm workspaces), the site as a packed file of a release.
   each other stand side by side, and photos close together are one with their number.
 - **How far down** a trip and each day went (`elevationLossMeters`) stands beside the climb, and below it on a phone, where a row of numbers has no room for
   both. The hub works it out. While it does not know it nothing is said.
+- **The buttons of a map** (the package's `MapFrame`, for a trip, a trail and a plan). One leads back to the whole trip, trail or day, and is there only while a part is
+  read or the map was moved by hand. The last one lets the map fill the window: the map is in a `<dialog>` that stands in its place in the page until it is opened, so it stays the same map,
+  lies over everything and keeps the focus. The page keeps the map's place and goes to the day that is tapped there. Back closes it as it closes the photos, which come over it. Whether it is
+  open is known by the page (`useFullScreen`), as its map can be made again meanwhile: on a phone a day of a plan is another page with its own. That day takes the place of the step
+  in the history, which is then added again. While it is open the layout stays, so a phone that is turned keeps its map as it was moved.
+  A page that moves behind the map keeps the browser from scrolling it back (`history.scrollRestoration`), for that one step only.
 - **Pictures.** The small ones (400 pixels) come with the trip. A large one is a file of its own, loaded when it comes near the
   screen and kept while the page is open. Until the hub has it the small one stays.
 - **The cover and the main photos** are two choices, made below a photo in the viewer. The cover is at the top of the page and changes no day. Each day can
@@ -536,12 +542,16 @@ It is black on white with large text in any theme, for a phone in the sun, and h
 - **The way begins** after the last train before it. Which trains those are is what the plan says (kilometers, the rest of the ride, home, the names of the towns at both ends, the way to the train, leaving, the
   arrival) and only then the clock: the way is on the side of the train where there is time for it. Without any of it a day starts at 8:30, or in time for its first kilometer when that is less than an hour away.
 - **A plan with an arrival** (`endsThere`) ends its way there: a train or ferry before it may be in the middle of the ride, unless its name or the way to it says that it goes from the end.
+- **The slider** sets the kilometer whenever it is let go, also where it stood: for the browser that is no change.
 - **A delay** moves everything but trains and ferries, the start of the way too. It is said as long as it moves something. A train at the end of the ride counts as missed only with a kilometer of the last
   half hour, or one from which nobody could reach it.
 - **Opening hours** are green only when it is surely open. The country of a day is not known (its time zone does not tell: trips to Hungary's neighbors keep Budapest's), so what a rule says of public holidays is
   written out, and on a holiday of Hungary the page says so on days by the clocks of Budapest, and no shop is green unless its hours say it is open on holidays.
-- **Phone numbers** (`callable` in `src/plans/text.tsx`) are called only when it is sure that they are whole: with a country or a 0 in front, or short as 112, and as long as numbers of that country are where that is known. Two in one field are two calls.
-  Hours behind one in a note are left out. What can't be read for sure is shown as it is written, never a part of it.
+  Easter Sunday and Whit Sunday count as such here (`shopHolidaysOf`), not in the year.
+- **Phone numbers** (`callable` in `src/plans/text.tsx`) are called only when they can be read in one way: with a country or a 0 in front, or short as 112, and as long as numbers of that country are where that is known (`NATIONAL`).
+  A 0 behind a country is a mistake, but not on Italy's landlines. Any white space or hyphen is one separator. Several whole ones in one field are as many calls, and so are two short ones.
+  In a note (`numbersOf` in `src/plans/road/words.ts`) a number begins only with a + and its country, or is the whole 06 of Hungary. One separator at a time may stand in it; a slash or a dash with spaces ends it.
+  Where it is known how long it is, it ends there. Elsewhere it is called only when nothing behind it can be the rest of it, or a count. Else it is shown as it is written, never a part of it. An amount (+2050, +10 000 Ft) is no number.
 - **The plan** is loaded again each time the page is seen again, and for the file to take along; without a network the one that is there stays. Points come sorted by kilometer and departures by time
   (`src/plans/api.ts`): the hub keeps them as they were given.
 - **What is chosen** (version, delay, kilometer) stays in the browser, one document a trip (`keeping.ts`), by the day. A version is kept by its name, and only until the plan itself chooses another one.

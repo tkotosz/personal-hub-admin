@@ -11,7 +11,7 @@ knows nothing of where it comes from. React components and styles, no dependency
 | `…/map` | What the map is given (`OnMap` and its types), where someone was (`beenAreas`, `areasByZoom`), shapes, polylines with 5 or 4 decimals (`decoded`, `decoded4`), `setMapWorker` |
 | `…/engine` | The map itself: `showHubMap`, and `mapOf` for other maps. It brings MapLibre along (1 MB), so import it only with `import()` |
 | `…/words` | Days, numbers, sports and weather in words, and what a list of adventures says: pure functions |
-| `…/ui` | Parts for the pages around the views: pictures, a video (`Video`), how far up and down (`UpDown`), icons, a box for a map, `useOver`, `useIsWide` |
+| `…/ui` | Parts for the pages around the views: pictures, a video (`Video`), how far up and down (`UpDown`), icons, a box for a map (`MapBox`), one with buttons that can fill the window (`MapFrame`, `useFullScreen`), `useOver`, `useIsWide` |
 | `…/tokens.css`, `…/styles.css` | The colors; everything else. An app loads the tokens, its own styles, then `styles.css` |
 
 ## Using it
@@ -54,6 +54,9 @@ const pictures = { small: (photo) => photo.picture.small, large: (photo) => phot
 - **`color`** of a `TrailView`: its color where the app shows the trail elsewhere, too, as on a map of all. Without it, trails on foot
   have one and trails by bike another.
 - The photos over the page add a step to the browser's history, so Back closes them (`useOver`).
+- **Full screen:** the last button of a map lets it fill the window; it, Escape and Back lead back. Once a map was moved by hand, a button fits it to the whole again. It is done with a `<dialog>` and CSS, because iPhones have the
+  browser's own full screen for videos only. In a page that asks for it (`viewport-fit=cover`) the buttons stay clear of the phone's edges. Another
+  map gets it with `MapFrame`, in an element with a size and a `position`, and `useFullScreen` in the page around it.
 
 ## The map
 

@@ -1,7 +1,7 @@
 import { decoded, type Coordinate } from '@tkotosz/adventure-kit/map';
-import { ICONS, MapBox, type LoadMap } from '@tkotosz/adventure-kit/ui';
+import { MapFrame, type FullScreen, type LoadMap } from '@tkotosz/adventure-kit/ui';
 import { weekday } from '@tkotosz/adventure-kit/words';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { PlanPointKind, TripPlan } from '../api.ts';
 import type { Trip } from '../../trips/api.ts';
 import { joined, nearest } from './heights.ts';
@@ -23,6 +23,7 @@ type Props = {
   other: number | null;
   kinds: ReadonlySet<PlanPointKind>;
   isWide: boolean;
+  full: FullScreen;
   onDay: (number: number) => void;
 };
 
@@ -33,8 +34,10 @@ export const sightId = (place: number): string => `plan-sight-${place}`;
 export const pictureOf = (webp: string): string => `data:image/webp;base64,${webp}`;
 
 /** The map with the days or with one of them, and its heights below it. */
-export function Stage({ plan, trip, color, lighter, day, pointed, other, kinds, isWide, onDay }: Props) {
+export function Stage({ plan, trip, color, lighter, day, pointed, other, kinds, isWide, full, onDay }: Props) {
   const [withPlanned, setWithPlanned] = useState(true);
+  /** Whether the map was moved by hand: then there is a way back to the whole, too. */
+  const [isMoved, setIsMoved] = useState(false);
   const map = useRef<PlanMap | null>(null);
   const lines = useMemo(() => new Map(plan.days.map((one) => [one.number, decoded(asChosen(one).route?.line ?? '')])), [plan.days]);
   const days = useMemo(
@@ -52,29 +55,35 @@ export function Stage({ plan, trip, color, lighter, day, pointed, other, kinds, 
   const content = useMemo((): PlanOnMap => {
     const end = line.at(-1);
     return {
-      color, lighter, days, day: day?.number ?? null, pointed, other: otherLine, withPlanned,
+      isFull: full.isFull, color, lighter, days, day: day?.number ?? null, pointed, other: otherLine, withPlanned,
       points: (day?.route?.points ?? []).filter(({ kind }) => kinds.has(kind)),
       sights: (day?.sights ?? []).flatMap(({ name, latitude, longitude, picture }, place) => (latitude === null || longitude === null ? [] : [{ name, at: [longitude, latitude] as Coordinate, picture: picture == null ? null : pictureOf(picture), place }])),
       night: day?.night && end !== undefined ? { name: day.night.name, at: end } : null,
     };
-  }, [color, lighter, days, day, pointed, line, otherLine, kinds, withPlanned]);
+  }, [full.isFull, color, lighter, days, day, pointed, line, otherLine, kinds, withPlanned]);
 
   // as they are when the map is there
-  const latest = useRef({ content, onDay });
-  latest.current = { content, onDay };
+  const latest = useRef({ content, onDay, full });
+  latest.current = { content, onDay, full };
   const load = useCallback<LoadMap>(async () => {
     const { showPlan } = await import('./planMap.ts');
     return (container, onFailed) => {
-      const onSight = (place: number) => document.getElementById(sightId(place))?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-      const shown = showPlan(container, latest.current.content, isWide, { onDay: (number) => latest.current.onDay(number), onSight }, onFailed);
+      const onSight = (place: number) => {
+        // what it leads to is on the page
+        if (latest.current.full.isFull) latest.current.full.close();
+        document.getElementById(sightId(place))?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      };
+      const shown = showPlan(container, latest.current.content, isWide, { onDay: (number) => latest.current.onDay(number), onSight, onMoved: setIsMoved }, onFailed);
       map.current = shown;
       return () => {
         map.current = null;
+        setIsMoved(false);
         shown.remove();
       };
     };
   }, [isWide]);
-  useEffect(() => {
+  // before the map tells its new size
+  useLayoutEffect(() => {
     map.current?.draw(content);
   }, [content]);
 
@@ -85,19 +94,18 @@ export function Stage({ plan, trip, color, lighter, day, pointed, other, kinds, 
         {days.length === 0 ? (
           <p className="plan-no-map">No line yet.</p>
         ) : (
-          <MapBox load={load} height="100%" label="Map of the trip" fallback={<p className="plan-no-map">The map can't be shown now.</p>} />
-        )}
-        {days.length > 0 && (
-          <div className="trip-map-tools">
+          <MapFrame full={full} load={load} label="Map of the trip" fallback={<p className="plan-no-map">The map can't be shown now.</p>}>
+            {(day !== null || isMoved) && (
+              <button type="button" className="trip-chip" onClick={() => map.current?.fit()}>
+                {day === null ? 'Whole trip' : 'Whole day'}
+              </button>
+            )}
             {isRidden && (
               <button type="button" className="trip-chip" aria-pressed={withPlanned} onClick={() => setWithPlanned(!withPlanned)}>
                 Planned
               </button>
             )}
-            <button type="button" className="trip-chip icon" aria-label={day === null ? 'The whole trip' : 'The whole day'} onClick={() => map.current?.fit()}>
-              {ICONS.whole}
-            </button>
-          </div>
+          </MapFrame>
         )}
       </div>
       {day === null ? isWide && <OfTrip plan={plan} onDay={onDay} /> : <OfDay day={day} kinds={kinds} onPoint={(place) => map.current?.dot(place === null ? null : line[place])} />}

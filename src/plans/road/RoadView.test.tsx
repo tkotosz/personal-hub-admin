@@ -45,13 +45,18 @@ it('late is not said when it changes nothing', () => {
 });
 
 it('a shop is green only when it is surely open', () => {
-  const shop = (planned: Partial<PlanDay>, opening: string) => page(day(1, { route: route(80, { points: [point(70, 'SHOP', 'Goose & Sons', opening)] }), ...planned }), '08:00');
+  // the days of these tests begin on Whit Sunday of 2031
+  const shop = (planned: Partial<PlanDay>, opening: string) => page(day(1, { day: '2031-06-08', route: route(80, { points: [point(70, 'SHOP', 'Goose & Sons', opening)] }), ...planned }), '08:00');
   expect(shop({}, 'Mo-Su 06:00-20:00')).toContain('<span class="open">open until 20:00</span>');
   expect(shop({}, 'Mo-Su 06:00-20:00; PH off')).toContain('<span>open until 20:00, not on public holidays</span>');
-  // Whit Monday of 2031
+  // Whit Monday
   const holiday = shop({ day: '2031-06-02' }, 'Mo-Sa 06:00-20:00');
   expect(holiday).toContain('<span>open until 20:00</span>');
   expect(holiday).toContain('It is a public holiday in Hungary');
+  // the Sunday before it is none by law, but the shops are closed
+  const sunday = shop({ day: '2031-06-01' }, 'Mo-Sa 06:00-20:00; Su 06:00-14:00');
+  expect(sunday).toContain('<span>open until 14:00</span>');
+  expect(sunday).toContain('It is a public holiday in Hungary');
   expect(shop({ day: '2031-06-02', timeZone: 'Europe/London' }, 'Mo-Sa 06:00-20:00')).toContain('class="open"');
 });
 
