@@ -23,7 +23,7 @@ afterAll(() => vi.unstubAllGlobals());
 const planOf = async (session: string, id = 'lantern-coast') => (await loadTripPlan(session, id))!;
 /** As the page would send it back: without what the day says of itself, its lines and its pictures. */
 function inputOf({ number: _n, day: _d, version: _v, ...day }: PlanDay): PlanDayInput {
-  const bare = ({ line: _l, alongMeters: _a, heights: _h, ...route }: PlanRoute) => route;
+  const bare = ({ line: _l, alongMeters: _a, heights: _h, file: _f, ...route }: PlanRoute) => route;
   return {
     ...day, route: day.route && bare(day.route), versions: day.versions.map((v) => ({ ...v, route: v.route && bare(v.route) })),
     otherWays: day.otherWays.map((o) => ({ ...o, route: bare(o.route) })), sights: day.sights.map(({ picture: _p, ...sight }) => sight),

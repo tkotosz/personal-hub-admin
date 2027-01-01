@@ -7712,6 +7712,7 @@ type TripPlanHead {
   Found in the itinerary it was brought over from, and not taken over.
   """
   leftBehind: [String!]!
+  files: [PlanFile!]!
   """
   Whether its name, sentence, month and length are on the owner's site.
   """
@@ -7881,6 +7882,19 @@ type PlanRoute {
   The name of its file for the bike computer.
   """
   fileName: String
+  """
+  The GPX file itself, as it was planned: every point and waypoint, for the bike computer. `line` is only for showing. Null without one.
+  """
+  file: File
+}
+
+"""
+A file that belongs to the plan: the line of the whole trip, a ticket as PDF, the old itinerary.
+"""
+type PlanFile {
+  name: String!
+  note: String
+  file: File!
 }
 
 type PlanStretch {
@@ -7911,6 +7925,9 @@ enum PlanPointKind {
   STAMP
   SHELTER
   WARNING
+  PARKING
+  FOOD
+  VIEW
 }
 
 """

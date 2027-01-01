@@ -76,7 +76,10 @@ const YEAR: Trip[] = [
     '2027-04-03': { ...quiet, note: 'Wind from behind all day.', activities: [activity('g2', 'cycling', 'To the Three Geese', at('2027-04-03', 9), 4.5, 52.8, 530, winding(MILL, HARBOR, 0.03), heights(210, 40, 160))], towns: towns('Three Geese'), degrees: 12 },
     '2027-04-04': { ...quiet, activities: [activity('g3', 'cycling', 'Home before the rain', at('2027-04-04', 8.5), 5, 58.1, 610, winding(HARBOR, FERRY, 0.03), heights(40, 15, 220))], degrees: 10, sky: 'SHOWERS' },
   }),
-  inYear('lantern-coast', 'The Lantern Coast', '2027-05-04', '2027-05-09'),
+  inYear('lantern-coast', 'The Lantern Coast', '2027-05-04', '2027-05-09', {
+    '2027-05-04': { ...quiet, activities: [activity('l1', 'cycling', 'Along the canal', at('2027-05-04', 16), 1.25, 19.4, 30, winding([45.02, 5.02], [45.1, 5.2], 0.012), heights(205, 208, 10))], degrees: 15 },
+    '2027-05-05': { ...quiet, note: 'The bakery was closed, the hill was not.', activities: [activity('l2', 'cycling', 'To Copperton', at('2027-05-05', 8), 5.5, 52.7, 640, winding([45.1, 5.2], MILL, 0.035), heights(210, 380, 300))], degrees: 12, sky: 'PARTLY_CLOUDY' },
+  }),
   inYear('quince', 'Down the Quince River', '2027-07-31', '2027-08-08'),
   inYear('marmalade', 'Marmalade Hills', '2027-10-08', '2027-10-11'),
   inYear('tin-bridge', 'To Tin Bridge and back', '2027-11-13', '2027-11-14'),

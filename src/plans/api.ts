@@ -16,6 +16,8 @@ export type PlanNote = { what: string; note: string | null };
 export type PlanTicket = { what: string; note: string | null; state: string | null };
 export type PlanWeather = { place: string; heightMeters: number | null; dayAndNight: string | null; coldestNight: string | null; dryDays: string | null };
 export type PlanLogEntry = { day: string; text: string };
+/** A file that belongs to the plan: the line of the whole trip, a ticket, the old itinerary. */
+export type PlanFile = { name: string; note: string | null; file: { id: string } };
 export type PlanTrail = { id: string; name: string };
 export type PlanIdea = Pick<Spot, 'id' | 'name' | 'kind'>;
 
@@ -52,6 +54,7 @@ export type TripPlanHead = {
   trail: PlanTrail | null;
   /** Found in the itinerary it was brought over from, and not taken over. */
   leftBehind: string[];
+  files: PlanFile[];
   isOnSite: boolean;
 };
 
@@ -77,7 +80,7 @@ export type PlanDayKind = 'RIDE' | 'HIKE' | 'TRAVEL' | 'REST' | 'WORK';
 export type PlanStretch = { fromMeters: number; toMeters: number };
 export type PlanFact = { name: string; value: string };
 export type PlanTown = { alongMeters: number; name: string };
-export type PlanPointKind = 'WATER' | 'BAKERY' | 'SHOP' | 'CAMP' | 'SIGHT' | 'SWIM' | 'BIKE' | 'FERRY' | 'TUNNEL' | 'STAMP' | 'SHELTER' | 'WARNING';
+export type PlanPointKind = 'WATER' | 'BAKERY' | 'SHOP' | 'CAMP' | 'SIGHT' | 'SWIM' | 'BIKE' | 'FERRY' | 'TUNNEL' | 'STAMP' | 'SHELTER' | 'WARNING' | 'PARKING' | 'FOOD' | 'VIEW';
 export type PlanPoint = {
   alongMeters: number;
   kind: PlanPointKind;
@@ -107,6 +110,8 @@ export type PlanRoute = {
   points: PlanPoint[];
   /** The name of its file for the bike computer. */
   fileName: string | null;
+  /** That file as it was planned, with every point: `line` is only for showing. */
+  file: { id: string } | null;
 };
 
 /**
@@ -221,9 +226,9 @@ export type PlanDay = {
 export type TripPlan = { trip: YearTrip; timeZone: string; head: TripPlanHead; days: PlanDay[] };
 
 /** What is left out stays as it is. Lists are given whole, and null empties a text. A todo without an id is a new one. */
-export type TripPlanChanges = Partial<Omit<TripPlanHead, 'ideas' | 'trail' | 'todos'>> & { todos?: (Omit<PlanTodo, 'id'> & { id?: string })[]; ideaIds?: string[]; trailId?: string | null };
-/** Without a line it keeps the line, the heights and the distances it has. */
-export type PlanRouteInput = Omit<PlanRoute, 'line' | 'alongMeters' | 'heights'> & Partial<Pick<PlanRoute, 'line' | 'alongMeters' | 'heights'>>;
+export type TripPlanChanges = Partial<Omit<TripPlanHead, 'ideas' | 'trail' | 'todos' | 'files'>> & { todos?: (Omit<PlanTodo, 'id'> & { id?: string })[]; ideaIds?: string[]; trailId?: string | null };
+/** Without a line it keeps the line, the heights and the distances it has. Its file stays, too. */
+export type PlanRouteInput = Omit<PlanRoute, 'line' | 'alongMeters' | 'heights' | 'file'> & Partial<Pick<PlanRoute, 'line' | 'alongMeters' | 'heights'>>;
 /** A whole day. A sight without a picture keeps the one of that name. */
 export type PlanDayInput = Omit<PlanDay, 'number' | 'day' | 'version' | 'route' | 'versions' | 'otherWays' | 'sights'> & {
   route: PlanRouteInput | null;
@@ -238,9 +243,9 @@ export type PlanAnswer<T> = { plan: T | null; userErrors: UserError[] };
 const TODO = 'id what note due dueText isHard phone isDone';
 const HEAD = `summary color sleep people areDatesSettled daysOff areDaysOffApproved daysOffNote workDays pack leftBehind isOnSite
   todos { ${TODO} } open { what note } tickets { what note state }
-  weather { place heightMeters dayAndNight coldestNight dryDays } log { day text } ideas { id name kind } trail { id name }`;
+  weather { place heightMeters dayAndNight coldestNight dryDays } log { day text } files { name note file { id } } ideas { id name kind } trail { id name }`;
 const YEAR_TRIP = `id name from to state rideDayCount distanceMeters climbMeters outline plan { ${HEAD} }`;
-const ROUTE = `distanceMeters climbMeters line alongMeters heights fileName unpaved { fromMeters toMeters } facts { name value } towns { alongMeters name }
+const ROUTE = `distanceMeters climbMeters line alongMeters heights fileName file { id } unpaved { fromMeters toMeters } facts { name value } towns { alongMeters name }
   points { alongMeters kind name latitude longitude offMeters opening note url }`;
 const NIGHT = 'name text url phone season isBooked';
 const TIME = 'at kind what note stay alongMeters beThereBy wayMinutes leaveFrom readyAt isRestOfRide arrivesAt why ifMissed phone source doubt opensAt';

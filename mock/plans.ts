@@ -22,12 +22,12 @@ const at = (hour: number, minute = 0) => hour * 60 + minute;
 
 const NO_HEAD: Head = {
   summary: null, color: null, sleep: null, people: null, areDatesSettled: true, daysOff: [], areDaysOffApproved: false, daysOffNote: null, workDays: [], todos: [], open: [], tickets: [], pack: [],
-  weather: [], log: [], ideaIds: [], trail: null, leftBehind: [], isOnSite: false,
+  weather: [], log: [], ideaIds: [], trail: null, leftBehind: [], files: [], isOnSite: false,
 };
 const NO_DAY: Day = {
   version: 0, kind: 'RIDE', title: null, brief: null, lead: null, label: null, timeZone: null, route: null, versions: [], chosen: 0, timesNote: null, night: null, notes: [], open: [], otherWays: [], backup: null, sights: [],
 };
-const NO_ROUTE: PlanRoute = { distanceMeters: 0, climbMeters: 0, line: '', alongMeters: [], heights: [], unpaved: [], facts: [], towns: [], points: [], fileName: null };
+const NO_ROUTE: PlanRoute = { distanceMeters: 0, climbMeters: 0, line: '', alongMeters: [], heights: [], unpaved: [], facts: [], towns: [], points: [], fileName: null, file: null };
 
 const todo = (id: string, what: string, more: Partial<PlanTodo> = {}): PlanTodo => ({ id, what, note: null, due: null, dueText: null, isHard: false, phone: null, isDone: false, ...more });
 const time = (when: number, what: string, more: Partial<PlanTime> = {}): PlanTime => ({
@@ -74,7 +74,7 @@ function way({ from, legs, ups, towns = [], points = [], unpaved = [], facts = [
   };
   return {
     distanceMeters: Math.round(length), climbMeters: heights.reduce((sum, height, i) => sum + Math.max(0, height - (heights[i - 1] ?? height)), 0),
-    line: encoded(places), alongMeters: along.map(Math.round), heights, fileName: fileName ?? null,
+    line: encoded(places), alongMeters: along.map(Math.round), heights, fileName: fileName ?? null, file: fileName === undefined ? null : { id: `gpx-${fileName}` },
     unpaved: unpaved.map(([a, b]) => ({ fromMeters: a * 1000, toMeters: b * 1000 })), facts: facts.map(([name, value]) => ({ name, value })),
     towns: towns.map(([km, name]) => ({ alongMeters: Math.round(km * 1000), name })), points: points.map(pointAt),
   };
@@ -107,6 +107,7 @@ const COAST: Plan = {
     weather: [{ place: 'Copperton', heightMeters: 380, dayAndNight: '18 / 7 °C', coldestNight: '1 °C', dryDays: '19 of 31' }, { place: 'Lantern Island', heightMeters: 5, dayAndNight: '17 / 11 °C', coldestNight: null, dryDays: '22 of 31' }],
     log: [{ day: '2027-04-18', text: 'Day 5 goes over the causeway instead of the second ferry.' }, { day: '2027-03-16', text: 'The room in Marmalade is booked.' }, { day: '2027-01-20', text: 'The first plan.' }],
     ideaIds: ['copper', 'canal'], leftBehind: ['A list of campsites that are closed in May', 'The number of the bike shop in Dovetail'],
+    files: [{ name: 'lantern-coast.gpx', note: 'The whole trip in one line.', file: { id: 'gpx-lantern-coast.gpx' } }, { name: 'Train to Umbrella Row.pdf', note: 'Both [tickets](https://trains.example.com/tickets).', file: { id: 'ticket' } }],
   },
   days: {
     1: {
@@ -330,7 +331,7 @@ const noVersion = refused('INVALID', 'The day has no such version.', 'version');
 
 const withLine = (route: PlanRouteInput, before: PlanRoute | null | undefined): PlanRoute => {
   const { line, alongMeters, heights } = route.line == null ? (before ?? NO_ROUTE) : route;
-  return { ...NO_ROUTE, ...route, line: line ?? '', alongMeters: alongMeters ?? [], heights: heights ?? [] };
+  return { ...NO_ROUTE, ...route, file: before?.file ?? null, line: line ?? '', alongMeters: alongMeters ?? [], heights: heights ?? [] };
 };
 const named = <T extends { name: string }>(all: T[], name: string) => all.find((one) => one.name === name);
 /** The day that was sent, with the lines and pictures it left out. */
