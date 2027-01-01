@@ -457,6 +457,23 @@ whole with the `version` that was read; the code `CHANGED` says that somebody el
 it can go, and `chosen` is the place of the one that is the plan. Texts called rich are shown by `Rich` (`src/plans/text.tsx`), which lets only pages of the web
 and calls to +digits become links.
 
+### On the road
+
+`/trips/<id>/today` (`src/plans/road/`) is the plan on the day itself: the one thing to know now, the times as late as they are, and what comes next on the way.
+It is black on white with large text in any theme, for a phone in the sun, and has styles of its own (`usePageStyles`).
+
+- **The sums are pure functions** of the day, the minute and what was chosen: `moment.ts` (which day and minute it is, sunset), `times.ts` (the times moved by the
+  delay, what was missed), `way.ts` (the rest of the way, where one is by the plan, the way around), `opening.ts` and `card.ts` (what the card says). They know no clock of their own.
+- **A time that does not wait never moves.** The latest time to leave for it is when one has to be there minus the way. Until then it takes up the delay, after that
+  it is missed, with everything behind it. Without a known way the page claims nothing and asks. A road that closes is not missed: one waits, or takes another version of the day.
+- **The clocks are those of the day's time zone**, whatever the phone shows; the page names the zone when it is not the trip's or not the phone's. A day goes on after
+  midnight while it has times then, until 5:00 at most.
+- **Where one is** the page does not know: by the plan, until the kilometer is set by hand. A train at the end of the ride counts as missed only with a kilometer of the last half hour.
+- **What is chosen** (version, delay, kilometer) stays in the browser, one document a trip (`keeping.ts`), by the day. A version is kept by its name, and only until the plan itself chooses another one.
+- **The file to take along** (`file/`) is one HTML page with the plan in it as JSON, the script and the styles. The button `TakeAlong` makes it in the browser from `/take-along.js`, which
+  `vite.take-along.ts` builds as one script (the development server builds it when it is asked for). It has the page for the road, an overview and every day with its pictures, a drawn line in place of
+  the map, and its pages behind the `#` of its address. A policy in it forbids loading anything. Where the phone gives a file no storage, what is chosen is kept in the address.
+
 ### Trails
 
 `/trails/<id>` (`src/trails/`, and the package's `src/trail/`) is a long way done in many outings, in stages: how much of it is done, what comes next, and what was
