@@ -539,8 +539,8 @@ It is black on white with large text in any theme, for a phone in the sun, and h
   Easter Sunday and Whit Sunday count as such here (`shopHolidaysOf`), not in the year.
 - **Phone numbers** (`callable` in `src/plans/text.tsx`) are called only when they can be read in one way: with a country or a 0 in front, or short as 112, and as long as numbers of that country are where that is known (`NATIONAL`).
   A 0 behind a country is a mistake, but not on Italy's landlines. Any white space or hyphen is one separator. Several whole ones in one field are as many calls, and so are two short ones.
-  In a note (`readable` in `words.ts`) hours behind a number are left out, and a count when the number would be too long with it. Where it is not known how long numbers are, one or two digits at the end may be
-  a count, so it is not called. What can't be read for sure is shown as it is written, never a part of it; an amount of money is no number.
+  In a note (`numbersOf` in `src/plans/road/words.ts`) a number begins only with a + and its country, or is the whole 06 of Hungary. One separator at a time may stand in it; a slash or a dash with spaces ends it.
+  Where it is known how long it is, it ends there. Elsewhere it is called only when nothing behind it can be the rest of it, or a count. Else it is shown as it is written, never a part of it. An amount (+2050, +10 000 Ft) is no number.
 - **The plan** is loaded again each time the page is seen again, and for the file to take along; without a network the one that is there stays. Points come sorted by kilometer and departures by time
   (`src/plans/api.ts`): the hub keeps them as they were given.
 - **What is chosen** (version, delay, kilometer) stays in the browser, one document a trip (`keeping.ts`), by the day. A version is kept by its name, and only until the plan itself chooses another one.

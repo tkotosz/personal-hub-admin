@@ -16,7 +16,7 @@ const NUMBER = /^(\+?\d{1,4}[ -]?)?(\(\d{1,4}\)[ -]?)?\d+([ /-]\d+)*$/;
 const PAIRS = /\d{2,3}-\d{2}-\d{2}$/;
 
 /** The codes of countries: those of one and two digits, and all others have three. None begins with a 0. */
-const COUNTRY = '1|7|2[07]|3[0-469]|4[013-9]|5[1-8]|6[0-6]|8[1246]|9[0-58]|[1-9]\\d\\d';
+export const COUNTRY = '1|7|2[07]|3[0-469]|4[013-9]|5[1-8]|6[0-6]|8[1246]|9[0-58]|[1-9]\\d\\d';
 const ABROAD = new RegExp(`^(?:\\+|00)(${COUNTRY})(\\d+)$`);
 /** The 0 that is only dialed within the country: +33 (0)1. Italy has none. */
 const INNER_0 = new RegExp(`^(\\+(?!39)(?:${COUNTRY})[ -]?)\\(0\\)[ -]?`);

@@ -1,5 +1,5 @@
 import type { RoadDay } from './choices.ts';
-import { callable, isOfKnownLength, plain, telAddress } from '../text.tsx';
+import { callable, COUNTRY, isOfKnownLength, plain, telAddress, type Callable } from '../text.tsx';
 
 /** How the page for the road writes times, lengths and days. */
 
@@ -38,33 +38,48 @@ export function sourceText({ source, doubt }: { source: string | null; doubt: st
 /** `address` is null for one that can't be called, only read. */
 export type PhoneNumber = { name: string; phone: string; address: string | null };
 
-/** A number without its country that follows a slash is the next one. */
-const NEXT = String.raw`0(?:[ /-]*\d){8}`;
-/** All that stands together with the first digits of a number, readable or not: 34–35, 34x5, 1.99.00, (123), and the hours behind it. */
-const MORE = String.raw`(?:(?: ?[-–—] ?| ?/ ?(?!${NEXT})|[ .:])?(?:\d[\d\p{L}]*|\(\d{1,4}\)))*`;
-/** In a note: a link that calls, a number with its country, or one without it that follows another number. */
-const IN_NOTE = new RegExp(String.raw`\[([^[\]]+)\]\(tel:((?:[^()\s]|\([^()\s]*\))+)\)|(?:\(\+[\d ]{2,8}\)|\+\d[\d\p{L}]*)${MORE}|(?<=\d ?(?:/ ?|(?:,|or|and) ))0\d(?![:.h])${MORE}`, 'gu');
+/** A + with a country, alone or with more digits than an amount has: +2050 is a climb. */
+const ABROAD = String.raw`\+(?:(?=(?<country>${COUNTRY}))\k<country>(?!\d)|\d{5})`;
+/** The 06 of Hungary. 06-12-2027 is a date (no area begins with a 1), and so may be 06.21-08.31: with a dot behind the 06 there are only dots. */
+const HUNGARY = String.raw`(?<![\d\p{L}]|\d[.:-])06(?![ .-]1\d[ .-]|\.[\d.]*\d[ -]\d)`;
+/** In a note: a link that calls, the address of a page, and where a number begins. */
+const IN_NOTE = new RegExp(String.raw`\[([^[\]]+)\]\(tel:((?:[^()\s]|\([^()\s]*\))+)\)|https?://[^\s)]+|(?:\((?=\+[\d ]{2,8}\)))?${ABROAD}|${HUNGARY}`, 'gu');
+/** A number as it may be written: one separator at a time, and brackets only around its area. 8:00 and 34x5 are not of it. */
+const NUMBER = /^(?:\+\d+(?![\d\p{L}]|:\d)|06)(?:[ -]?\(\d{1,4}\))?(?:[ .-]?\d+(?![\d\p{L}]|:\d)){0,14}/u;
+/** All that stands together with a number that can't be read. */
+const ALL = /^(?:\(\+[\d ]{2,8}\)|\+\d[\d\p{L}]*)(?:(?: ?[-–—/] ?|[ .:])?(?:\d[\d\p{L}]*|\(\d{1,4}\)))*/u;
 
-/** Hours or a date behind a number: no number is written so. */
-const HOURS = / (?:[-–—] )?(?:24\/7|(?:1?\d|2[0-4])(?::\d\d|h).*|(?:19|20)\d\d-\d\d-\d\d)$/;
-/** Perhaps a count, a year or hours, perhaps the end of the number: 8, 2nd, - 12, 9-17, 8.00-16.00, (2027). */
-const PERHAPS_BEHIND = / (?:\(\d{1,4}\)|(?:[-–—] )?\d\d?\.\d\d.*|(?:\d|[-–—] \d+)\p{L}*(?: ?[-–] ?\d\d?)?)$/u;
+/** Where it is not known how long a number is: its last digits may be a count, or it is two amounts, +20 500-30 500. */
+const MAY_BE_MORE = /\D\d\d?$|^\+\d{1,3}[ .]?\d{3}-\d{1,3}[ .]?\d{3}$/;
+/** And what stands behind it may be the rest of it, if it is no hour and no whole number with a 0 in front. */
+const MAY_GO_ON = /^ ?(?:[-–—/]|\((?=\d+\)))? ?(?!0(?:[ .-]?\d){8})\d(?!\d?(?::\d\d|h))/;
 
-/** +10 000-12 000 with what it is of behind it. */
-const AMOUNT = /^\+\d{1,3}(?:[ .]\d{3})+(?: ?[-–/] ?\d{1,3}(?:[ .]\d{3})+)?$/;
-const UNIT = /^ ?(?:Ft|HUF|forint|EUR|euro|€|CHF|Kč|zł|£|k?m\b)/i;
+/** +10 000-12 000, with what it is of behind it. */
+const AMOUNT = /^\+\d{1,3}(?:[ .]?\d{3}){1,2}(?: ?[-–—/] ?\d{1,3}(?:[ .]?\d{3}){1,2})?$/;
+const UNIT = /^ ?(?:[Ff]t|HUF|forint|EUR|euro|CHF|Kč|zł|k?m|[€£])(?!\p{L}| ?\d)/u;
 
-/** What to call in what was found, or all of it to read when that is not sure. Nothing for what is too short for a number. */
-function readable(found: string): Omit<PhoneNumber, 'name'>[] {
-  const asWritten = found.replace(/\D/g, '').length < 8 ? [] : [{ phone: found, address: null }];
-  const text = found.replace(HOURS, '');
-  const behind = PERHAPS_BEHIND.exec(text)?.[0] ?? '';
-  const before = text.slice(0, text.length - behind.length);
-  // whole without it: then it must be no number any more with it
-  if (behind !== '' && callable(before).length > 0) return callable(before + /\d+/.exec(behind)![0]).length > 0 ? asWritten : callable(before);
-  const numbers = callable(text);
-  // one or two digits at the end may be a count
-  return numbers.length === 0 || (/\D\d\d?$/.test(text) && !numbers.every(isOfKnownLength)) ? asWritten : numbers;
+/** The number a text begins with when nothing else can be meant. */
+function numberAt(text: string): Callable | null {
+  const written = NUMBER.exec(text)?.[0] ?? '';
+  const isHungarian = written.startsWith('06');
+  // where it is known how long it is, it ends there, whatever follows
+  const whole = [...written.matchAll(/\d(?!\d)/g)].flatMap(({ index }) => {
+    const phone = written.slice(0, index + 1);
+    return callable(phone.replace(/^06/, '+36').replace(/[.-]/g, ' ')).filter(isOfKnownLength).map(({ address }) => ({ phone, address: isHungarian ? address.replace('+36', '06') : address }));
+  });
+  if (whole.length === 1) return whole[0];
+  const behind = text.slice(written.length);
+  if (isHungarian || MAY_BE_MORE.test(written) || MAY_GO_ON.test(behind) || UNIT.test(behind)) return null;
+  return callable(written.replaceAll('.', ' ')).map(({ address }) => ({ phone: written, address }))[0] ?? null;
+}
+
+/** What begins with a + and can't be called, to be read. Null for what is too short, and for an amount. */
+function unreadAt(text: string): string | null {
+  const all = ALL.exec(text)?.[0];
+  if (all === undefined) return null;
+  // a dash with a space beside it stands between two things
+  const isLong = all.split(/ [-–—]|[-–—] /)[0].replace(/\D/g, '').length >= 8;
+  return isLong && !(AMOUNT.test(all) && UNIT.test(text.slice(all.length))) ? all : null;
 }
 
 /** Whose number it is, by what stands before it on its line: all of it, or up to the first colon. Null when that is no name. */
@@ -92,13 +107,22 @@ export function numbersOf(day: RoadDay): PhoneNumber[] {
   if (day.night !== null) addAll(day.night.phone, day.night.name);
   for (const { what, note } of day.notes) {
     for (const line of (note ?? '').split('\n').map(plain)) {
-      for (const { 0: number, 1: words, 2: called, index } of line.matchAll(IN_NOTE)) {
+      let end = 0;
+      for (const { 0: begin, 1: words, 2: called, index } of line.matchAll(IN_NOTE)) {
+        if (index < end || begin.startsWith('http')) continue;
         const name = nameBefore(line.slice(0, index)) ?? what;
         if (called !== undefined) {
           // as it is written, when that is the number it calls
           const address = telAddress(words);
           addAll(address !== null && address === telAddress(called) ? words : called, /\p{L}/u.test(words) ? words : name);
-        } else if (!AMOUNT.test(number) || !UNIT.test(line.slice(index + number.length))) add(readable(number), name);
+          continue;
+        }
+        const text = line.slice(index);
+        const number = numberAt(text);
+        const phone = number?.phone ?? unreadAt(text);
+        if (phone === null) continue;
+        add([{ phone, address: number?.address ?? null }], name);
+        end = index + phone.length;
       }
     }
   }
