@@ -21,7 +21,7 @@ file of the GitHub release `kit-vX.Y.Z`; its `README.md` says what is in it.
 
 `tkotosz/personal-hub-admin:X.Y.Z`, published by the release `vX.Y.Z`. HTTP on port 8080: the app.
 HTTP on port 8081: the page guests of a shared trip get, for a public address (`/trip/<address>` and its files below
-`/trip-page/assets/`). It asks `/trip/<address>/data` and `/trip/<address>/photos/<name>` on the same address, which the service
+`/trip-page/assets/`). It asks `/trip/<address>/data`, `/trip/<address>/photos/<name>` and, for a video, `/trip/<address>/photos/<name>/clip` on the same address, which the service
 `trips` answers.
 
 | Setting | What it is |
@@ -37,5 +37,5 @@ The app calls the hub's API on its own address (`docs/architecture.md`).
 | Service | From | For |
 |---|---|---|
 | `inventory` | 1.7.0 | the photo of a thing chosen for visitors (`chooseSitePhoto`, `Item.sitePhoto`) and `InventoryKit.privateElsewhere`: without them no thing and no kit can be opened |
-| `photos` | 1.4.0 | the file of a photo itself (`Photo.original`): without it the deck shows small pictures only, and the viewer the large ones |
-| `trips` | 0.8.0 | `photos` of `showOnSite` and `isPending` of its answer: without them no trip or trail can be put on the site or changed there |
+| `photos` | 1.5.0 | the file of a photo itself (`Photo.original`, from 1.4.0): without it the deck shows small pictures only, and the viewer the large ones; `Photo.clip`, `Photo.clipState` and `makeClips`: without them no video plays |
+| `trips` | 0.10.0 | `photos` of `showOnSite` and `isPending` of its answer (from 0.8.0): without them no trip or trail can be put on the site or changed there; `hasClip` and the clips of a shared trip: without them no video plays for guests |

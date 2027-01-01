@@ -415,6 +415,11 @@ folder (npm workspaces), the site as a packed file of a release.
 - **Pictures** are addresses to the package. `usePictures` (`src/ui/pictures.ts`) makes them of what the hub gives: Base64 for a small one,
   a loaded file for a large one. On the owner's pages the viewer shows the photo itself (`whole`, loaded by `src/photos/original.ts`): that file
   tells where it was taken, so guests and the site never get it.
+- **Videos** play in the viewer and in the deck (the package's `Video`) after a tap, never before. What plays is the clip the service photos makes
+  of each. The owner's (`src/photos/video.ts`): the clip, else the file itself when this browser plays it (`canPlayType`, then a real try), else
+  the hub is asked for a clip, and the page waits for it while someone looks. Bytes in the hub need the login, which a `<video>` can't
+  give, so it is loaded as a whole, with its progress, and given up when one leaves. Guests and visitors of the site play from the address, which
+  answers ranges, so only what is watched is loaded.
 
 ### Trips
 
@@ -443,7 +448,7 @@ folder (npm workspaces), the site as a packed file of a release.
   it, and only what is on top of another. The picker's choice is saved however it is closed (`onClosed`), and a day's words that were not saved are
   there when its form opens again.
 - **The picker** (`PhotoPicker.tsx`) shows a day's photos as a grid and as a deck (`PhotoDeck.tsx`, with Deck Kit's card): the ones nothing was said of yet,
-  or the chosen ones once more. What a swipe does is in `sorting.ts`; up shows the photo large (`PhotoCloseUp.tsx`, `src/ui/zoom.ts`), and each choice offers its Undo for a moment. A photo passed over is remembered in the hub's preferences, one document
+  or the chosen ones once more, videos among them. What a swipe does is in `sorting.ts`; up shows the photo large (`PhotoCloseUp.tsx`, `src/ui/zoom.ts`) or plays the video (`VideoCloseUp.tsx`), and each choice offers its Undo for a moment. A photo passed over is remembered in the hub's preferences, one document
   a day (`photo-deck.<trip>.<day>`, or `photo-deck.<activity>` on a trail), so the deck goes on on any device. The deck loads the photos themselves, the one on top before
   all others and the next four before their turn, and lets go of those behind (`useNearPhotos.ts`). Chosen photos are saved (`useSaver.ts`, one day after the other) when the picker closes, when
   the next day comes, and when the phone turns to another app; a day opened again before that is done starts from what is on its way (`unsaved`). A suggestion
