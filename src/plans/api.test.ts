@@ -64,6 +64,18 @@ test('a plan has every day, and its ways hold together', async () => {
   expect((await planOf('read', 'geese')).trip).toMatchObject({ state: 'FINISHED', rideDayCount: 2, outline: [expect.any(String), expect.any(String)] });
 });
 
+test('points and departures come in the order of the way and of the day, however they were given', async () => {
+  const before = await planOf('order');
+  const day = before.days[2];
+  const input = inputOf(day);
+  const turned = { ...input, route: input.route && { ...input.route, points: input.route.points.toReversed() }, backup: day.backup && { ...day.backup, legs: day.backup.legs.map((leg) => ({ ...leg, departures: leg.departures.toReversed() })) } };
+  expect(day.route!.points.length).toBeGreaterThan(2);
+  expect(day.backup!.legs.some(({ departures }) => departures.length > 1)).toBe(true);
+  const { plan, userErrors } = await saveTripPlanDay('order', 'lantern-coast', day, turned);
+  expect(userErrors).toEqual([]);
+  for (const { days } of [plan!, await planOf('order')]) expect([days[2].route!.points, days[2].backup]).toEqual([day.route!.points, day.backup]);
+});
+
 test('an idea that was removed is still an id of the plan, and nothing fails', async () => {
   expect((await removeSpot('removed', 'copper')).userErrors).toEqual([]);
   expect((await planOf('removed')).head.ideas).toEqual([{ id: 'copper' }, { id: 'canal' }]);

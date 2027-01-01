@@ -20,6 +20,6 @@ it('the file to take along has only what works without the hub', () => {
   const files = [...broughtBy(join(plans, 'road/file/main.tsx'))].map((file) => relative(plans, file)).sort();
   expect(files).toEqual([
     'color.ts', 'road/DrawnLine.tsx', 'road/Heights.tsx', 'road/RoadView.tsx', 'road/card.ts', 'road/choices.ts', 'road/file/DayPage.tsx', 'road/file/FilePages.tsx', 'road/file/Overview.tsx', 'road/file/file.css', 'road/file/main.tsx',
-    'road/file/makeFile.ts', 'road/keeping.ts', 'road/moment.ts', 'road/opening.ts', 'road/parts.tsx', 'road/road.css', 'road/signs.tsx', 'road/times.ts', 'road/way.ts', 'road/words.ts', 'text.tsx',
+    'road/file/makeFile.ts', 'road/keeping.ts', 'road/moment.ts', 'road/opening.ts', 'road/parts.tsx', 'road/road.css', 'road/signs.tsx', 'road/times.ts', 'road/way.ts', 'road/words.ts', 'text.tsx', 'year/holidays.ts',
   ]);
 });

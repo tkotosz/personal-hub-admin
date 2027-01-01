@@ -17,12 +17,24 @@ test('open, not yet and not any more', () => {
   expect(openAt(hours, SUNDAY, at(8))!.isOpen).toBe(false);
 });
 
-test('days: lists, ranges over the weekend, days off, and public holidays left out', () => {
+test('days: lists, ranges over the weekend, days off', () => {
   expect([text('We-Mo 07:00-13:00', MONDAY, at(9)), text('We-Mo 07:00-13:00', 1, at(9))]).toEqual(['open until 13:00', 'closed that day']);
   expect([text('Mo,We 09:00-17:00', WEDNESDAY, at(9)), text('Mo,We 09:00-17:00', 1, at(9))]).toEqual(['open until 17:00', 'closed that day']);
   expect(text('07:00-20:00; We off', WEDNESDAY, at(9))).toBe('closed that day');
-  expect(text('Mo-Su 07:00-20:00; PH off', WEDNESDAY, at(9))).toBe('open until 20:00');
   expect(text('Mo-Su 07:00-20:00; Su 08:00-12:00', SUNDAY, at(13))).toBe('closed since 12:00');
+});
+
+test('a public holiday is not known, so what depends on it is said and never sure', () => {
+  const open = (opening: string, weekday: number, minute: number, isPerhapsHoliday = false) => openAt(opening, weekday, minute, isPerhapsHoliday);
+  for (const opening of ['Mo-Su 07:00-20:00; PH off', 'PH off; Mo-Su 07:00-20:00', 'Mo-Sa 07:00-20:00; Su,PH off']) expect(open(opening, WEDNESDAY, at(9)), opening).toEqual({ isOpen: null, text: 'open until 20:00, not on public holidays' });
+  expect(open('Mo-Fr 07:00-20:00; PH 08:00-12:00', WEDNESDAY, at(13))).toEqual({ isOpen: null, text: 'open until 20:00, on public holidays closed since 12:00' });
+  expect(open('Mo-Fr 07:00-20:00; PH 08:00-12:00', SUNDAY, at(9))).toEqual({ isOpen: null, text: 'closed that day, on public holidays open until 12:00' });
+  // the same on both, or closed either way
+  expect(open('Mo-Su,PH 07:00-20:00', WEDNESDAY, at(9))).toEqual({ isOpen: true, text: 'open until 20:00' });
+  expect(open('Mo-Sa 07:00-20:00; PH off', WEDNESDAY, at(21))).toEqual({ isOpen: false, text: 'closed since 20:00' });
+  // on a day that is one in a country it may be in, only what says so is open
+  expect(open('Mo-Sa 07:00-20:00', WEDNESDAY, at(9), true)).toEqual({ isOpen: null, text: 'open until 20:00' });
+  expect([open('Mo-Su,PH 07:00-20:00', WEDNESDAY, at(9), true)!.isOpen, open('24/7', WEDNESDAY, at(9), true)!.isOpen, open('Mo-Sa 07:00-20:00', WEDNESDAY, at(21), true)!.isOpen]).toEqual([true, true, false]);
 });
 
 test('hours after midnight', () => {

@@ -43,13 +43,27 @@ describe('where one is when', () => {
     expect(along(day)).toEqual([[0, at(9)], [20, at(11)], [20, at(12)], [30, at(13)]]);
     expect(placeAt(anchorsOf(day).anchors, at(11, 30))).toBe(20_000);
   });
+  it('without a kilometer in the times it starts when the last train arrives, or one leaves after it', () => {
+    const train = (when: number, arrivesAt: number) => time(when, 'Train', { kind: 'FIXED', arrivesAt });
+    const start = (...times: Parameters<typeof withTimes>[0]) => along(withTimes(times, { route: route(50), versions: [version('The plan', times, { endsThere: false })] }))[0];
+    expect(start(train(at(6), at(11, 20)))).toEqual([0, at(11, 20)]);
+    expect(start(time(at(5, 30), 'Leave home'), train(at(6), at(8)), train(at(8, 20), at(11)))).toEqual([0, at(11)]);
+    expect(start(train(at(6), at(8)), time(at(10, 25), 'Umbrella Row'))).toEqual([0, at(10, 25)]);
+    expect(start(train(at(6), at(8)), time(at(8, 30), 'Coffee'), time(at(9), 'Start at the station'), time(at(12), 'Lunch'))).toEqual([0, at(9)]);
+    // two hours and more before the train home: it is for after the ride
+    expect(start(time(at(10), 'The old harbor'), time(at(14), 'Leave for the port'), train(at(17), at(20)))).toEqual([0, at(14)]);
+    expect(start(time(at(8), 'Leave'), time(at(11), 'Mill'), time(at(12), 'Leave the mill'))).toEqual([0, at(8)]);
+    const ride = withTimes([train(at(6), at(11, 20))], { route: route(50) });
+    expect([placeAt(anchorsOf(ride).anchors, at(10)), anchorsOf(ride).isGuess, anchorsOf(ride).isEndGuess]).toEqual([0, false, true]);
+  });
   it('is at the end when the rest of the ride has to be done', () => {
     const day = withTimes([time(at(8), 'Leave'), time(at(18), 'Train', { kind: 'FIXED', isRestOfRide: true, beThereBy: at(17, 45) })], { route: route(60) });
     expect(along(day)).toEqual([[0, at(8)], [60, at(17, 45)]]);
   });
   it('works out from the pace what the times do not say', () => {
     expect(along(withTimes([], { route: route(40) }))).toEqual([[0, at(8, 30)], [40, at(10, 25)]]);
-    expect(anchorsOf(withTimes([], { route: route(40) })).isGuess).toBe(true);
+    expect(anchorsOf(withTimes([], { route: route(40) }))).toMatchObject({ isGuess: true, isEndGuess: true });
+    expect(anchorsOf(withTimes([], { route: route(40) }), 60).anchors).toEqual([{ along: 0, at: at(9, 30) }, { along: 40_000, at: at(11, 25) }]);
     const noStart = withTimes([time(at(12), 'Over the top', { kind: 'AIM', alongMeters: 20_000 })], { route: route(40), versions: [version('The plan', [time(at(12), 'Over the top', { kind: 'AIM', alongMeters: 20_000 })], { endsThere: false })] });
     expect(along(noStart)).toEqual([[0, at(11, 5)], [20, at(12)], [40, at(13)]]);
   });

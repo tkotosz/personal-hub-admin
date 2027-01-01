@@ -20,8 +20,11 @@ export type RoadTime = PlanTime & {
   unsure: number | null;
 };
 
-/** Where one is: `km` as chosen, or by the plan. `isFresh`: chosen just now, so it can be reckoned with. */
-export type Position = { km: number; isSet: boolean; isFresh: boolean; anchors: Anchor[]; isGuess: boolean };
+/**
+ * Where one is: `km` as chosen, or by the plan. `isFresh`: chosen just now, so it can be reckoned with. `isUnknown`: one could be at
+ * the end by now, and no time says so; the whole way counts as ahead then, until the kilometer is set.
+ */
+export type Position = { km: number; isSet: boolean; isFresh: boolean; anchors: Anchor[]; isGuess: boolean; isUnknown: boolean };
 const FRESH_FOR = 30;
 
 /** When to leave at the latest, in steps of 5 minutes for a longer way. Null when the way is not known. */
@@ -33,11 +36,13 @@ export function latestFor({ beThereBy, wayMinutes, at }: PlanTime): number | nul
 
 export function positionOf(day: RoadDay, choice: DayChoice, minute: number): Position {
   // late as they are, so one is not further than that
-  const { anchors, isGuess } = anchorsOf({ ...day, times: moved(day, choice, minute, null).times });
+  const { anchors, isGuess, isEndGuess } = anchorsOf({ ...day, times: moved(day, choice, minute, null).times }, choice.late);
   const length = (day.route?.distanceMeters ?? 0) / 1000;
   const { km, kmAt } = choice;
   const at = km ?? placeAt(anchors, minute) / 1000;
-  return { km: Math.round(Math.max(0, Math.min(length, at))), isSet: km !== undefined, isFresh: km !== undefined && minute - (kmAt ?? 0) <= FRESH_FOR, anchors, isGuess };
+  const near = Math.round(Math.max(0, Math.min(length, at)));
+  const isUnknown = km === undefined && isEndGuess && at > 0 && length - near < 1;
+  return { km: isUnknown ? 0 : near, isSet: km !== undefined, isFresh: km !== undefined && minute - (kmAt ?? 0) <= FRESH_FOR, anchors, isGuess, isUnknown };
 }
 
 export type Moved = {
@@ -50,7 +55,6 @@ export type Moved = {
   next: RoadTime | null;
   /** The train or ferry one is on. */
   aboard: RoadTime | null;
-  isThere: boolean;
 };
 
 /**
@@ -110,6 +114,5 @@ export function moved(day: RoadDay, choice: DayChoice, minute: number, position:
     times, lost, shut: shut !== null && !times[(shut as RoadTime).place].isPast ? shut : null,
     next: coming.find((time) => !countsLess(time)) ?? coming[0] ?? null,
     aboard: times.findLast((time) => time.kind === 'FIXED' && time.isPast && time.arrivesAt !== null && time.arrivesAt > minute) ?? null,
-    isThere: times.length > 0 && day.endsThere && coming.length === 0,
   };
 }

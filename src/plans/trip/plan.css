@@ -70,6 +70,7 @@
 .plan-todos .plan-call { grid-column: 2; justify-self: start; margin-top: 6px; }
 .plan .plan-call { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 5px 10px; border-radius: 9px; background: var(--card2); font-size: 14.5px; white-space: nowrap; text-decoration: none; font-variant-numeric: tabular-nums; }
 .plan-call svg { width: 15px; height: 15px; }
+.plan span.plan-call { padding: 0; background: none; }
 .plan-plain li { padding: 9px 0; border-top: 1px solid var(--line); }
 .plan-plain li:first-child { border: 0; padding-top: 0; }
 .plan-plain :is(small, button) { display: block; }

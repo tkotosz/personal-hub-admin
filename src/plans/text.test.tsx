@@ -16,16 +16,18 @@ test('links and bold words, in each other too, and the rest as it is', () => {
 
 test('HTML stays text, and no other address becomes a link', () => {
   expect(html('<img src=x onerror=alert(1)>')).toBe('&lt;img src=x onerror=alert(1)&gt;');
-  for (const address of ['javascript:alert(1)', 'JavaScript:alert(1)', 'data:text/html,x', '//example.com', '/trips', 'https:', 'https://', 'mailto:a@example.com', 'tel:112', 'tel:+1;ext=2', 'tel:+33199001234,5']) {
+  for (const address of ['javascript:alert(1)', 'JavaScript:alert(1)', 'data:text/html,x', '//example.com', '/trips', 'https:', 'https://', 'mailto:a@example.com', 'tel:+1;ext=2', 'tel:+33199001234,5']) {
     expect(html(`[words](${address})`), address).toBe('<span>words</span>');
   }
   expect(html('[words](https://example.com/"onclick="x)')).toBe(link('https://example.com/&quot;onclick=&quot;x', 'words'));
 });
 
-test('a phone number is called only when it is + and digits', () => {
+test('a phone number is called when nothing but digits is left of it', () => {
   expect(html('[Call](tel:+33199001234)')).toBe('<a href="tel:+33199001234">Call</a>');
   expect(telAddress('+33 1 99 00 12 34')).toBe('tel:+33199001234');
-  for (const phone of ['', '+', '112', '01 99 00 12 34', '+33 (0)1 99 00 12 34', '+33199001234;wait=1', '*21#', '+33 1 99 00 12 34 or 35']) expect(telAddress(phone), phone).toBeNull();
+  for (const phone of ['+33 (0)1 99 00 12 34', '+33 (1) 99/001-234', '+33 1 99 00 1-234']) expect(telAddress(phone), phone).toBe('tel:+33199001234');
+  expect(['112', '1818', '01 99 00 12 34', '(01) 99-001234'].map(telAddress)).toEqual(['tel:112', 'tel:1818', 'tel:0199001234', 'tel:0199001234']);
+  for (const phone of ['', '+', '12', '+112', '+33199001234;wait=1', '+33 1 99 00 12 34/35', '01 99 00 12 34-36', '*21#', '+33 1 99 00 12 34 or 35']) expect(telAddress(phone), phone).toBeNull();
 });
 
 test('a long text with half of a mark is read at once', () => {

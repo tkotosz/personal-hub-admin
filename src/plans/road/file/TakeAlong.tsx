@@ -1,7 +1,7 @@
 import { today } from '@tkotosz/adventure-kit/words';
 import { ErrorNote } from '../../../ui/parts.tsx';
 import { useApi } from '../../../useApi.ts';
-import { loadPlanPictures, withPictures, type TripPlan } from '../../api.ts';
+import { loadPlanPictures, loadTripPlan, withPictures, type TripPlan } from '../../api.ts';
 import { fileName, takeAlongFile } from './makeFile.ts';
 
 /** Its script, built with the app (`vite.take-along.ts`). */
@@ -14,12 +14,14 @@ async function loadScript(): Promise<string> {
   return answer.text();
 }
 
-/** Saves the plan as one file that opens without a network: all its days, the pictures and the page for the road. */
-export function TakeAlong({ plan, token, onSessionExpired }: { plan: TripPlan; token: string; onSessionExpired: () => void }) {
+/** Saves the plan, as it is by now, as one file that opens without a network: all its days, the pictures and the page for the road. */
+export function TakeAlong({ plan: { trip }, token, onSessionExpired }: { plan: TripPlan; token: string; onSessionExpired: () => void }) {
   const { busy, error, run } = useApi(onSessionExpired);
   const save = () =>
     run(async () => {
-      const [script, pictures] = await Promise.all([loadScript(), loadPlanPictures(token, plan.trip.id)]);
+      // the page may have been open since before Claude changed it
+      const [script, plan, pictures] = await Promise.all([loadScript(), loadTripPlan(token, trip.id), loadPlanPictures(token, trip.id)]);
+      if (plan === null) throw new Error('This trip is gone.');
       const whole = { ...plan, days: plan.days.map((day) => withPictures(day, pictures)) };
       const address = URL.createObjectURL(new Blob([takeAlongFile(whole, script, today())], { type: 'text/html' }));
       const link = document.createElement('a');

@@ -14,10 +14,11 @@ export const Section = ({ title, children }: { title: ReactNode; children: React
   </section>
 );
 
-/** Nothing for a number that can't be called. */
+/** One that can't be called is there to read. */
 export function Call({ phone, label, className = 'call' }: { phone: string | null; label?: string; className?: string }) {
-  const address = phone === null ? null : telAddress(phone);
-  if (phone === null || address === null) return null;
+  if (phone === null) return null;
+  const address = telAddress(phone);
+  if (address === null) return <span className="num">{phone}</span>;
   return (
     <a className={className} href={address}>
       <Sign of="phone" />

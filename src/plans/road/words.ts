@@ -35,17 +35,38 @@ export function sourceText({ source, doubt }: { source: string | null; doubt: st
   return doubt === null ? `For ${year} not confirmed: ${source}.` : `Not confirmed: ${source}. ${doubt}`;
 }
 
-export type PhoneNumber = { name: string; phone: string; address: string };
+/** `address` is null for one that can't be called, only read. */
+export type PhoneNumber = { name: string; phone: string; address: string | null };
+
+/** In a note: a link that calls, or a number with its country. */
+const IN_NOTE = /\[([^[\]]+)\]\(tel:([^)\s]*)\)|\+\d[\d ()/-]{7,}\d/g;
+
+/** Whose number it is, by what stands before it on its line: all of it, or up to the first colon. Null when that is no name. */
+function nameBefore(text: string): string | null {
+  const bare = (words: string) => words.replace(/[\s:,(–-]+$/, '');
+  const words = bare(bare(text.replace(/\[([^[\]]+)\]\(\S*\)/g, '$1').replaceAll('**', '')).replace(/(?<!\p{L})(call|phone|tel\.?|or)$/iu, ''));
+  return [words, words.split(':')[0]].find((name) => /^\p{Lu}.{1,39}$/u.test(name) && !/^(Call|Phone)\b|[.!?] |\+\d|\d{5}/.test(name)) ?? null;
+}
 
 /** Everybody who may be called on a day, each number once: those of its times, of the night and in the notes, and the emergency number at the end. */
 export function numbersOf(day: RoadDay): PhoneNumber[] {
   const found = new Map<string, PhoneNumber>();
   const add = (phone: string | null, name: string) => {
-    const address = phone === null ? null : telAddress(phone);
-    if (phone !== null && address !== null && !found.has(address)) found.set(address, { name, phone, address });
+    if (phone === null) return;
+    const address = telAddress(phone);
+    if (!found.has(address ?? phone)) found.set(address ?? phone, { name, phone, address });
   };
   for (const time of [...day.times, ...day.versions.flatMap((version) => version.times)]) add(time.phone, time.what);
   if (day.night !== null) add(day.night.phone, day.night.name);
-  for (const { what, note } of day.notes) for (const [phone] of (note ?? '').matchAll(/\+\d[\d ]{8,}\d/g)) add(phone, what);
+  for (const { what, note } of day.notes) {
+    for (const line of (note ?? '').split('\n')) {
+      for (const { 0: number, 1: words, 2: called, index } of line.matchAll(IN_NOTE)) {
+        const isNamed = words !== undefined && /\p{L}/u.test(words);
+        // as it is written, when that is the number it calls
+        const isNumber = called !== undefined && telAddress(words) === telAddress(called);
+        add(isNumber ? words : (called ?? number), isNamed ? words : (nameBefore(line.slice(0, index)) ?? what));
+      }
+    }
+  }
   return [...found.values(), { name: 'Emergency', phone: '112', address: 'tel:112' }];
 }

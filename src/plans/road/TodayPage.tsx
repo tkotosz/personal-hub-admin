@@ -23,6 +23,15 @@ export default function TodayPage({ token, id, navigate, onSessionExpired }: Pag
   const now = useNow();
   const trip = `/trips/${encodeURIComponent(id)}`;
 
+  // what Claude changed meanwhile; without a network, or when it fails, the plan that is there stays
+  useEffect(() => {
+    const onSeen = () => {
+      if (document.visibilityState === 'visible' && navigator.onLine) void reload();
+    };
+    document.addEventListener('visibilitychange', onSeen);
+    return () => document.removeEventListener('visibilitychange', onSeen);
+  }, [reload]);
+
   // the links of the page are plain ones: within the app they lead on without loading it again
   useEffect(() => {
     const onClick = (event: MouseEvent) => {

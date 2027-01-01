@@ -125,7 +125,9 @@ export function DayPage({ plan, days, day, choose, links, today }: Props) {
               <details>
                 <summary>{day.backup.title}</summary>
                 <Backup backup={day.backup} />
-                <p>{[day.backup.note, day.backup.tooLate].filter((part) => part !== null).join(' ')}</p>
+                <p>
+                  <Rich text={[day.backup.note, day.backup.tooLate].filter((part) => part !== null).join(' ')} />
+                </p>
               </details>
             )}
           </Section>

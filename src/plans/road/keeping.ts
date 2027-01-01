@@ -18,7 +18,7 @@ export const pageInAddress = (): string => location.hash.slice(1).split('~')[0];
 
 type Keeper = { read: () => Kept; write: (kept: Kept) => void };
 /** In the browser, or in the address where a page may keep nothing: a file opened from the phone's Downloads. */
-function keeperOf(tripId: string): Keeper {
+export function keeperOf(tripId: string): Keeper {
   const key = `plan-road.${tripId}`;
   try {
     localStorage.setItem(`${key}.try`, '1');
@@ -28,7 +28,8 @@ function keeperOf(tripId: string): Keeper {
     return {
       read: () => {
         try {
-          return read(decodeURIComponent(location.hash.split('~')[1] ?? '{}'));
+          // what is kept may have a ~ in it, which stays as it is in an address
+          return read(decodeURIComponent(location.hash.slice(location.hash.indexOf('~') + 1)));
         } catch {
           return NOTHING;
         }

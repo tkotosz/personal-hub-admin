@@ -4,10 +4,15 @@ type Piece = string | { bold: Piece[] } | { href: string | null; words: Piece[] 
 /** `**words**`, or `[words](address)`, in whose address a pair of brackets may be. */
 const MARKED = /\*\*([^*]+)\*\*|\[([^[\]]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)/g;
 
-/** The address of a call to a phone number: only + and digits, which may have spaces between them. Null for anything else. */
+/**
+ * The address of a call to a phone number: a whole one, one of the country, or a short one. What stands between its digits is left
+ * out, and so is the (0) that is not dialed after a +. Null for anything else, also for two numbers in one: +33 1 99 00 12 34/35.
+ */
 export function telAddress(phone: string): string | null {
-  const number = phone.replaceAll(' ', '');
-  return /^\+\d{5,15}$/.test(number) ? `tel:${number}` : null;
+  const bare = phone.replaceAll(' ', '');
+  if (/[/-]\d{1,2}$/.test(bare)) return null;
+  const number = bare.replace(/^(\+\d+)\(0\)/, '$1').replace(/[()/-]/g, '');
+  return /^(\+\d{5,15}|\d{3,15})$/.test(number) ? `tel:${number}` : null;
 }
 
 /** What may be a link: a page of the web or a phone number. */

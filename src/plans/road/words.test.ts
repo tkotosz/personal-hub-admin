@@ -20,9 +20,22 @@ it('says what nobody confirmed', () => {
 });
 
 it('lists everybody to call once, and the emergency number', () => {
-  const day = withTimes([time(at(9), 'Boat', { phone: '+33 1 99 00 11 22' }), time(at(12), 'Boat back', { phone: '+33199001122' }), time(at(13), 'Taxi', { phone: 'ask there' })], {
+  const day = withTimes([time(at(9), 'Boat', { phone: '+33 1 99 00 11 22' }), time(at(12), 'Boat back', { phone: '+33199001122' }), time(at(13), 'Taxi', { phone: '+33 1 99 00 12 34/35' })], {
     night: { name: 'Camping', text: null, url: null, phone: '+33 1 99 00 33 44', season: null, isBooked: false },
     notes: [{ what: 'Keys', note: 'Call [the office](tel:+33199005566) or +33 1 99 00 77 88 before 18:00.' }],
   });
-  expect(numbersOf(day).map(({ name, address }) => [name, address])).toEqual([['Boat', 'tel:+33199001122'], ['Camping', 'tel:+33199003344'], ['Keys', 'tel:+33199005566'], ['Keys', 'tel:+33199007788'], ['Emergency', 'tel:112']]);
+  expect(numbersOf(day).map(({ name, address }) => [name, address])).toEqual([['Boat', 'tel:+33199001122'], ['Taxi', null], ['Camping', 'tel:+33199003344'], ['the office', 'tel:+33199005566'], ['Keys', 'tel:+33199007788'], ['Emergency', 'tel:112']]);
+});
+
+it('names a number of a note by what stands before it on its line', () => {
+  const names = (...lines: string[]) => numbersOf(withTimes([], { notes: [{ what: 'Phone numbers', note: lines.join('\n') }] })).slice(0, -1).map(({ name, phone }) => [name, phone]);
+  expect(names('The Goose Inn, Millő: [+33 1 99 00 11 22](tel:+33199001122)', 'Shop of the abbey: +33 1 99 00 33 44', 'Hunting, all week: call +33 (0)1 99 00 55 66.')).toEqual([
+    ['The Goose Inn, Millő', '+33 1 99 00 11 22'], ['Shop of the abbey', '+33 1 99 00 33 44'], ['Hunting, all week', '+33 (0)1 99 00 55 66'],
+  ]);
+  // more about it in between, a link before it, a second number, and **bold** words
+  expect(names('[Owl Café](https://owl.example.com/a_(b)): Fridays and Saturdays from 12 to 20. Good after the walk. +33 1 99 00 11 22', '**The lock**: +33 1 99 00 33 44 or +33 1 99 00 55 66')).toEqual([
+    ['Owl Café', '+33 1 99 00 11 22'], ['The lock', '+33 1 99 00 33 44'], ['The lock', '+33 1 99 00 55 66'],
+  ]);
+  // no name there
+  expect(names('It has few places for bikes, so ask some days before you go: +33 1 99 00 11 22', 'Call +33 1 99 00 33 44')).toEqual([['Phone numbers', '+33 1 99 00 11 22'], ['Phone numbers', '+33 1 99 00 33 44']]);
 });

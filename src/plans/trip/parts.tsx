@@ -6,10 +6,11 @@ import { clock, doubtText, isRoof, neededText, nightText } from './words.ts';
 
 /** What the page of a plan and that of a day are both made of. */
 
-/** A call to a number; nothing for one that can't be called. */
+/** A call to a number; one that can't be called is there to read. */
 export function Call({ phone, label = phone }: { phone: string | null; label?: string | null }) {
-  const address = phone === null ? null : telAddress(phone);
-  if (address === null) return null;
+  if (phone === null) return null;
+  const address = telAddress(phone);
+  if (address === null) return <span className="plan-call">{phone}</span>;
   return (
     <a className="plan-call" href={address}>
       <Sign name="phone" />

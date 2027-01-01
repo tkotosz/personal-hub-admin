@@ -518,7 +518,13 @@ It is black on white with large text in any theme, for a phone in the sun, and h
   it is missed, with everything behind it. Without a known way the page claims nothing and asks. A road that closes is not missed: one waits, or takes another version of the day.
 - **The clocks are those of the day's time zone**, whatever the phone shows; the page names the zone when it is not the trip's or not the phone's. A day goes on after
   midnight while it has times then, until 5:00 at most.
-- **Where one is** the page does not know: by the plan, until the kilometer is set by hand. A train at the end of the ride counts as missed only with a kilometer of the last half hour.
+- **Where one is** the page does not know: by the plan, until the kilometer is set by hand. The way begins when the last train before it arrives, or at the leaving after that; on a day without times
+  at 8:30, which a delay moves. Where no time says when one arrives the page never says that one is there: past the end it worked out, it asks for the kilometer and counts the whole way as ahead.
+  A train at the end of the ride counts as missed only with a kilometer of the last half hour.
+- **Opening hours** are green only when it is surely open. The country of a day is not known (its time zone does not tell: trips to Hungary's neighbors keep Budapest's), so a rule for public holidays is
+  written out, and on a holiday of Hungary the page says so on days by the clocks of Budapest, and no shop is green unless its hours say it is open on holidays.
+- **The plan** is loaded again each time the page is seen again, and for the file to take along; without a network the one that is there stays. Points come sorted by kilometer and departures by time
+  (`src/plans/api.ts`): the hub keeps them as they were given.
 - **What is chosen** (version, delay, kilometer) stays in the browser, one document a trip (`keeping.ts`), by the day. A version is kept by its name, and only until the plan itself chooses another one.
 - **The file to take along** (`file/`) is one HTML page with the plan in it as JSON, the script and the styles. The button `TakeAlong` makes it in the browser from `/take-along.js`, which
   `vite.take-along.ts` builds as one script (the development server builds it when it is asked for). It has the page for the road, an overview and every day with its pictures, a drawn line in place of

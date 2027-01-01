@@ -121,10 +121,14 @@ export function cardOf({ day, tomorrow, minute, choice, position, moved, sunset 
   }
 
   const then = tomorrow === undefined || (tomorrow.brief ?? tomorrow.title) === null ? null : `Tomorrow: ${tomorrow.brief ?? tomorrow.title}`;
-  const isOnTheMove = (day.kind === 'RIDE' || day.kind === 'HIKE') && (day.route?.distanceMeters ?? 0) > 0;
+  // on a day of travel only while something of its way is surely left
+  const isOnTheMove = day.route !== null && day.route.distanceMeters > 0 && (day.kind === 'RIDE' || day.kind === 'HIKE' || (day.kind === 'TRAVEL' && moved.times.length > 0 && !position.isUnknown && left >= 1));
   if (!isOnTheMove) return card(null, null, moved.times.length > 0 ? 'You are there.' : 'Nothing fixed today.', [then]);
-  if (moved.isThere || left < 1) return card(null, null, 'You are there. Nothing else today.', [then]);
   const moving = day.kind === 'HIKE' ? 'walking' : 'riding';
+  if (position.isUnknown) {
+    return card('By the plan', null, 'By now you could be there', [`Are you? Slide to where you are, below. The whole way is ${count(left)} km, about ${duration(rest)} of ${moving}.`, day.night === null ? null : `Tonight: ${day.night.name}`], call(day.night?.phone ?? null));
+  }
+  if (left < 1) return card(null, null, 'You are there. Nothing else today.', [then]);
   return card(
     position.isSet ? 'To go' : 'By the plan', `${count(left)} km`, day.night === null ? 'No fixed time today' : `Tonight: ${day.night.name}`,
     [`About ${duration(rest)} of ${moving} left, without long stops: there at ${clock(minute + rest)} at the earliest.${sunset === null ? '' : ` Sunset ${clock(sunset)}.`}`],

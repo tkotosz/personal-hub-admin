@@ -39,13 +39,35 @@ export type Anchor = { along: number; at: number };
 const USUAL_START = 510;
 const ARRIVAL = /\b(camp|hut\b|hotel|hostel|room|home)/i;
 
+const LEAVE = /^(leave|start)\b/i;
+type Times = RoadDay['times'];
+const isPlace = ({ kind }: Times[number]) => kind === 'MOVING' || kind === 'FIXED';
+
+/**
+ * When the way begins on a day whose times have no kilometer: when the last train or boat before it arrives, at the place after
+ * that, or when one leaves. One that goes when there was time for the whole way (`whole`, in minutes) is for after it.
+ */
+function startOf(times: Times, whole: number): number | null {
+  let last: Times[number] | null = null;
+  const start = () => (last === null ? null : (last.arrivesAt ?? last.at));
+  for (const time of times.filter(isPlace)) {
+    if (last === null) last = time;
+    else if (time.kind === 'FIXED') {
+      if (time.at >= start()! + whole) break;
+      last = time;
+    } else if (LEAVE.test(time.what) ? !LEAVE.test(last.what) : last.kind === 'FIXED' && !ARRIVAL.test(time.what)) last = time;
+  }
+  return start();
+}
+
 /**
  * Where one is when, by the times of the day: those at a kilometer, the start before them and the arrival after them. What is not
- * in the times is worked out from the pace. `isGuess`: no time says when the day starts.
+ * in the times is worked out from the pace. `isGuess`: no time says when the day starts, so it is the usual start, moved by how
+ * `late` it is. `isEndGuess`: no time says when one arrives.
  */
-export function anchorsOf(day: Pick<RoadDay, 'kind' | 'route' | 'times' | 'endsThere'>): { anchors: Anchor[]; isGuess: boolean } {
+export function anchorsOf(day: Pick<RoadDay, 'kind' | 'route' | 'times' | 'endsThere'>, late = 0): { anchors: Anchor[]; isGuess: boolean; isEndGuess: boolean } {
   const { kind, route, times, endsThere } = day;
-  if (route === null) return { anchors: [{ along: 0, at: USUAL_START }], isGuess: true };
+  if (route === null) return { anchors: [{ along: 0, at: USUAL_START + late }], isGuess: true, isEndGuess: true };
   const pace = (from: number, to: number) => restOfWay(kind, route, from) - restOfWay(kind, route, to);
   const anchors: Anchor[] = [];
   let [first, last] = [times.length, -1];
@@ -57,20 +79,24 @@ export function anchorsOf(day: Pick<RoadDay, 'kind' | 'route' | 'times' | 'endsT
     if (time.arrivesAt !== null && !time.isRestOfRide) anchors.push({ along, at: time.arrivesAt });
     [first, last] = [Math.min(first, i), i];
   });
-  const isGuess = times.length === 0;
-  if (anchors.length === 0 || anchors[0].along > 0) {
-    const isPlace = (time: RoadDay['times'][number]) => time.kind === 'MOVING' || time.kind === 'FIXED';
-    const before = anchors.length === 0 ? times.find(isPlace) : times.slice(0, first).findLast(isPlace);
-    const start = before === undefined ? (anchors.length === 0 ? USUAL_START : anchors[0].at - pace(0, anchors[0].along)) : anchors.length === 0 ? before.at : (before.arrivesAt ?? before.at);
-    anchors.unshift({ along: 0, at: start });
+  let isGuess = false;
+  if (anchors.length === 0) {
+    const start = startOf(times, pace(0, route.distanceMeters));
+    isGuess = start === null;
+    anchors.push({ along: 0, at: start ?? USUAL_START + late });
+  } else if (anchors[0].along > 0) {
+    const before = times.slice(0, first).findLast(isPlace);
+    anchors.unshift({ along: 0, at: before === undefined ? anchors[0].at - pace(0, anchors[0].along) : (before.arrivesAt ?? before.at) });
   }
+  let isEndGuess = false;
   const end = anchors.at(-1)!;
   if (route.distanceMeters > end.along + 500) {
     const after = times.slice(last + 1).filter((time) => time.at > end.at);
-    const arrival = endsThere ? (after.find((time) => ARRIVAL.test(time.what) && !/^leave/i.test(time.what)) ?? after.at(-1)) : undefined;
+    const arrival = endsThere ? (after.find((time) => ARRIVAL.test(time.what) && !LEAVE.test(time.what)) ?? after.at(-1)) : undefined;
+    isEndGuess = arrival === undefined;
     anchors.push({ along: route.distanceMeters, at: arrival?.at ?? end.at + pace(end.along, route.distanceMeters) });
   }
-  return { anchors, isGuess };
+  return { anchors, isGuess, isEndGuess };
 }
 
 function between(anchors: Anchor[], value: number, by: 'along' | 'at', wanted: 'along' | 'at'): number {
