@@ -3,14 +3,14 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useDragSort } from '../ui/dragSort.ts';
 import { move, remove } from '../ui/list.ts';
 import { ErrorNote, PageHead, Sheet } from '../ui/parts.tsx';
-import type { Kit, KitInput } from './api.ts';
+import type { KitInput, WholeKit } from './api.ts';
 import { draftOf, inputOfDraft, isGroup, moveGroup, newKey, type DraftBag, type DraftFact, type KitDraft, type Named } from './draft.ts';
 import { ItemPicker } from './LineSheets.tsx';
 
-type Props = { kit: Kit; token: string; busy: boolean; error: string | null; onSessionExpired: () => void; onCancel: () => void; onSave: (from: Kit, input: KitInput) => Promise<boolean> };
+type Props = { kit: WholeKit; token: string; busy: boolean; error: string | null; onSessionExpired: () => void; onCancel: () => void; onSave: (from: WholeKit, input: KitInput) => Promise<boolean> };
 
 /** What was changed and not saved when the page was left, by the kit's id: Edit goes on with it, for as long as the app is open. */
-const unsaved = new Map<string, { from: Kit; draft: KitDraft }>();
+const unsaved = new Map<string, { from: WholeKit; draft: KitDraft }>();
 
 /** For an input's `pattern`: not only spaces. */
 const A_NAME = String.raw`.*\S.*`;
@@ -30,7 +30,7 @@ export function KitEdit({ kit, token, busy, error, onSessionExpired, onCancel, o
   const [picking, pick, closePicker] = useOver<'kit' | { bag: string }>();
   const isTouched = JSON.stringify(draft) !== JSON.stringify(draftOf(from));
   const isOld = kit.version !== from.version;
-  const startFrom = (now: Kit) => {
+  const startFrom = (now: WholeKit) => {
     setFrom(now);
     setDraft(draftOf(now));
   };
@@ -125,7 +125,7 @@ export function KitEdit({ kit, token, busy, error, onSessionExpired, onCancel, o
         />
         <NamedList<DraftBag>
           title="Bags"
-          about="What it is packed in. A bag that is in the inventory can be named, so that its own weight is shown. That weight counts only when the bag is one of the things of the kit too, such as in a group Bags."
+          about={`What it is packed in. A bag that is in the inventory can be named, so that its own weight is shown. That weight counts only when the bag is one of the things of the kit too, such as in a group Bags.${draft.photos.some(({ outlines }) => outlines.length > 0) ? ' The outline of a bag on a photo goes with the bag.' : ''}`}
           one="bag"
           all={draft.bags}
           make={() => ({ key: newKey(), name: '', liters: '', itemId: null, itemName: null })}

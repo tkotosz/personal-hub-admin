@@ -1,5 +1,5 @@
 import { graphql, type UserError } from '../api.ts';
-import { AlreadyThere, directoryOf, nameOf, uploadFile, type UploadedFile } from '../files/api.ts';
+import { cleanName, directoryOf, nameOf, uploadBeside } from '../files/api.ts';
 import { adminRoute } from '../search/api.ts';
 import type { Mind } from './makers.ts';
 
@@ -154,31 +154,12 @@ export const bookmarked = ({ kind, references }: Pick<Memory, 'kind' | 'referenc
 
 /** Where a memory's file is kept: `brain/<kind>/<memory uuid>/<name>`, the brain's own convention. */
 export function filePath(memory: Pick<Memory, 'id' | 'kind'>, name: string): string {
-  const clean = name.replace(/[/\\]/g, '-').replace(/^\.+/, '').trim() || 'file';
-  return `brain/${memory.kind.toLowerCase()}/${uuid(memory.id)}/${clean}`;
+  return `brain/${memory.kind.toLowerCase()}/${uuid(memory.id)}/${cleanName(name)}`;
 }
-
-/** `scan.pdf` → `scan (2).pdf` */
-export function numbered(path: string, n: number): string {
-  if (n === 1) return path;
-  const dot = path.lastIndexOf('.');
-  const end = dot > path.lastIndexOf('/') + 1 ? dot : path.length;
-  return `${path.slice(0, end)} (${n})${path.slice(end)}`;
-}
-
-const MOST_OF_ONE_NAME = 20;
 
 /** Uploads a file and attaches it to the memory; one with a name already taken gets a number, and replaces nothing. */
 export async function attachFile(token: string, memory: Pick<Memory, 'id' | 'kind'>, file: File, onProgress: (fraction: number) => void): Promise<Changed> {
-  const upload = async (n: number): Promise<UploadedFile> => {
-    try {
-      return await uploadFile(token, numbered(filePath(memory, file.name), n), file, onProgress, false);
-    } catch (error) {
-      if (error instanceof AlreadyThere && n < MOST_OF_ONE_NAME) return upload(n + 1);
-      throw error;
-    }
-  };
-  const { id, path, mediaType, size } = await upload(1);
+  const { id, path, mediaType, size } = await uploadBeside(token, filePath(memory, file.name), file, onProgress);
   return change(token, 'AttachMemoryFile', 'attachBrainFile', 'AttachBrainFileInput', { memoryId: memory.id, fileId: id, path, name: nameOf(path), mediaType, size });
 }
 

@@ -53,10 +53,10 @@ takes the package from the folder. A change of what the package exports needs a 
 - `mock/spots.ts`: invented places to visit, some of them routes (long, crossing, rough, one without its line); what is near is measured as the service does. Changes are kept per session, and the session `spots-none` has none.
 - `mock/trips.ts`: an invented trip with a day of every kind (new towns, a new summit, no activity, two activities and one left out, no photos) and an empty one; its days have 120 photos for the picker. Changes are kept per session, and the session `trips-none` has none. A shared one is at `/trip/<address>` for every session, as guests get it (`mock-fail=guest`: it can't be loaded).
 - `mock/trails.ts`: an invented trail with a chapter of every kind, an activity the hub asks about, one that only came by and one that was not part of it, a trail nothing was done of, and a finished one by bike. What is done is measured from the outings, so an answer changes it. Changes are kept per session, and the session `trips-none` has none.
-- `mock/site.ts`: what is on the owner's site, per session: nothing at first. It refuses as the service trips does; the session `site-none` is a hub without a site.
+- `mock/site.ts`: what is on the owner's site but the kits, per session: nothing at first. It refuses as the service trips does; the session `site-none` is a hub without a site.
 - `mock/orders.ts`: invented orders, one of every kind, changed per session; the session `orders-none` has none.
-- `mock/kits.ts`: the invented things of the inventory and kits of them (one with bags, variants and a thing that is gone, one that describes a bike, an empty one), changed per session; the session `kits-none` has no kits.
-- `/files/…`, `/ids/…`: uploads accepted, downloads answer a made-up file; an activity's (`mock/wornways.ts`) a made-up track.
+- `mock/kits.ts`: the invented things of the inventory and kits of them (one with bags, variants, a drawn photo with outlines and a thing that is gone, one that describes a bike, an empty one), and what of them is on the owner's site, changed per session; the session `kits-none` has no kits, `site-none` no site.
+- `/files/…`, `/ids/…`: uploads accepted, downloads answer a made-up file, a picture that was uploaded itself; an activity's (`mock/wornways.ts`) a made-up track.
 
 ## Layout
 
@@ -71,7 +71,7 @@ takes the package from the folder. A change of what the package exports needs a 
   site shows, too. Its `README.md` says how it is used.
 - `src/mapPage/`: the page around the one map (`/map`), with its views, layers and addresses.
 - `src/guest/`, `trip.html`: the page guests of a shared trip get, a build of its own for a public address.
-- `src/site/`: what the owner has on their public site: the switches on a trip, a trail, an activity and the map.
+- `src/site/`: what the owner has on their public site: the switches on a trip, a trail, a kit, an activity and the map.
 - `src/ui/`: shared parts (rows, tiles, sheets, the track line).
 - `public/`, `nginx/`: the manifest, the service worker (Web Push, the share target), security headers.
 

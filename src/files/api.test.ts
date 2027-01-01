@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { breadcrumbs, childPath, cleanPath, directoryOf, encodePath, formatSize, previewKind } from './api.ts';
+import { breadcrumbs, childPath, cleanPath, directoryOf, encodePath, formatSize, numbered, previewKind } from './api.ts';
 
 describe('files', () => {
   it('encodes each path segment and keeps the slashes', () => {
@@ -23,6 +23,12 @@ describe('files', () => {
       { name: 'june', path: 'photos/2026/june' },
     ]);
     expect(breadcrumbs('')).toEqual([]);
+  });
+  it('numbers a name already taken, before its ending', () => {
+    expect(numbered('brain/note/m1/scan.pdf', 1)).toBe('brain/note/m1/scan.pdf');
+    expect(numbered('brain/note/m1/scan.pdf', 2)).toBe('brain/note/m1/scan (2).pdf');
+    expect(numbered('brain/v1.2/m1/scan', 3)).toBe('brain/v1.2/m1/scan (3)');
+    expect(numbered('brain/note/m1/.scan', 2)).toBe('brain/note/m1/.scan (2)');
   });
   it('finds the directory of a file', () => {
     expect(directoryOf('photos/2026/a.jpg')).toBe('photos/2026');

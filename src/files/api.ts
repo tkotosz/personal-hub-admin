@@ -216,6 +216,29 @@ export function uploadFile(token: string, path: string, file: File, onProgress: 
   });
 }
 
+/** A file's own name as one part of a path: without slashes, and not hidden. */
+export const cleanName = (name: string): string => name.replace(/[/\\]/g, '-').replace(/^\.+/, '').trim() || 'file';
+
+/** `scan.pdf` → `scan (2).pdf` */
+export function numbered(path: string, n: number): string {
+  if (n === 1) return path;
+  const dot = path.lastIndexOf('.');
+  const end = dot > path.lastIndexOf('/') + 1 ? dot : path.length;
+  return `${path.slice(0, end)} (${n})${path.slice(end)}`;
+}
+
+const MOST_OF_ONE_NAME = 20;
+
+/** Uploads a file beside those that are there: one with a name already taken gets a number, and replaces nothing. */
+export async function uploadBeside(token: string, path: string, file: File, onProgress: (fraction: number) => void, n = 1): Promise<UploadedFile> {
+  try {
+    return await uploadFile(token, numbered(path, n), file, onProgress, false);
+  } catch (error) {
+    if (error instanceof AlreadyThere && n < MOST_OF_ONE_NAME) return uploadBeside(token, path, file, onProgress, n + 1);
+    throw error;
+  }
+}
+
 /** The file's bytes, through the file route, as a blob (to play, show or save). */
 export const downloadFile = (token: string, id: string): Promise<Blob> => download(token, `/ids/${encodeURIComponent(id)}`);
 

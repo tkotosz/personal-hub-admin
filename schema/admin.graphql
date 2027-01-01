@@ -1594,7 +1594,19 @@ type Mutation {
   """
   addToKit(input: AddToKitInput!): InventoryKitPayload!
   """
-  Deletes a kit for good; its items stay.
+  Puts these photos in place of those the kit has, with the version it was read with (KIT_CHANGED). The rest of it stays.
+  """
+  setKitPhotos(id: ID!, version: Int!, photos: [InventoryKitPhotoInput!]!): InventoryKitPayload!
+  """
+  Puts a kit on the owner's site, or gives it another address there. Codes: NOT_FOUND, NO_SITE, NOTHING_TO_SHOW, INVALID_SLUG, SLUG_TAKEN.
+  """
+  showKitOnSite(input: ShowKitOnSiteInput!): InventoryKitPayload!
+  """
+  Takes a kit off the owner's site at once, with its pictures. Its address stays kept for it.
+  """
+  takeKitOffSite(id: ID!): InventoryKitPayload!
+  """
+  Deletes a kit for good; its items stay. It is gone from the owner's site too.
   """
   deleteKit(id: ID!): DeleteInventoryKitPayload!
   createItemCategory(input: CreateItemCategoryInput!): ItemCategoryPayload!
@@ -5191,6 +5203,18 @@ type InventoryKit {
   What the things are packed in.
   """
   bags: [InventoryKitBag!]!
+  """
+  One or two photos of it all packed.
+  """
+  photos: [InventoryKitPhoto!]!
+  """
+  Where it is on the owner's site. Null while it is not on it.
+  """
+  site: InventoryKitSite
+  """
+  What its address on the site would be called: the one it has or had, else one made from its name.
+  """
+  siteSlug: String!
   createdAt: DateTime!
   updatedAt: DateTime!
 }
@@ -5223,6 +5247,57 @@ type InventoryKitBag {
   What is in it weighs, without the bag.
   """
   sums: [InventoryKitSum!]!
+}
+
+"""
+A file kept by the files service (open it at /ids/<fileId>): a photo of a kit, with the outlines of its bags.
+"""
+type InventoryKitPhoto {
+  fileId: ID!
+  path: String!
+  name: String!
+  mediaType: String
+  size: Int
+  """
+  From the left.
+  """
+  title: String
+  """
+  The photo as it is shown, in pixels: what the outlines are measured in.
+  """
+  width: Int!
+  height: Int!
+  outlines: [InventoryKitOutline!]!
+}
+
+"""
+Where a bag is on a photo.
+"""
+type InventoryKitOutline {
+  """
+  One of the kit's bags, by name.
+  """
+  bag: String!
+  """
+  A closed path as SVG writes one, of absolute points: M376 342C369 342 359 349 354 354Z.
+  """
+  path: String!
+}
+
+"""
+A kit on the owner's site. Visitors get a copy without prices, places, notes and private things, made anew with every change of the kit and its items.
+"""
+type InventoryKitSite {
+  """
+  Such as https://example.org/gear/weekend-by-bike.
+  """
+  url: String!
+  slug: String!
+  publishedAt: DateTime!
+  """
+  False while visitors do not see it: there are only private things in it, or the item it describes is gone.
+  """
+  isShown: Boolean!
 }
 
 """
@@ -10680,6 +10755,50 @@ input InventoryKitInput {
   At most 30, each name once, with at most 300 lines in all.
   """
   groups: [InventoryKitGroupInput!]
+  """
+  One or two. Left out: they stay as they are (BAG_ON_PHOTO: one has the outline of a bag that is not in the kit any more).
+  """
+  photos: [InventoryKitPhotoInput!]
+}
+
+"""
+A photo in the files service, in the folder inventory (`inventory/kits/<kit id>/<name>`).
+"""
+input InventoryKitPhotoInput {
+  fileId: ID!
+  path: String!
+  name: String!
+  mediaType: String
+  size: Int
+  """
+  From the left. At most 100 characters.
+  """
+  title: String
+  """
+  The photo as it is shown, in pixels; or any measure of the same shape that the outlines are drawn in.
+  """
+  width: Int!
+  height: Int!
+  outlines: [InventoryKitOutlineInput!]
+}
+
+input InventoryKitOutlineInput {
+  """
+  One of the kit's bags, by name; each once on a photo.
+  """
+  bag: String!
+  """
+  A closed path of absolute points, with M, C, L and Z only, at most 10000 characters.
+  """
+  path: String!
+}
+
+input ShowKitOnSiteInput {
+  kitId: ID!
+  """
+  Small letters, digits and single hyphens between them, at most 80. Left out: the one it has or had, else one made from its name.
+  """
+  slug: String
 }
 
 input InventoryKitFactInput {

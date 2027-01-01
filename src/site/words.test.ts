@@ -1,23 +1,28 @@
 import { expect, test } from 'vitest';
 import { readFileSync } from 'node:fs';
 import type { OnSite, SitePage } from './api.ts';
-import { addressBefore, inWords, notesText, whatIsShown, withoutAnswer, withSite } from './words.ts';
+import { addressBefore, inWords, kitInWords, notesText, whatIsShown, whyNotShown, withoutAnswer, withSite } from './words.ts';
 
 const source = { name: 'The Lantern Society', url: 'https://lanterns.example.org/' };
 const page: SitePage = { url: 'https://example.org/adventures/lantern-way-2026', slug: 'lantern-way-2026', withNotes: true, source: null };
 
 test('every error the service can give has a sentence', () => {
   const schema = readFileSync(new URL('../../schema/admin.graphql', import.meta.url), 'utf8');
-  const codes = /Codes: ([A-Z_, ]+)\.\s+"""\s+showOnSite/.exec(schema)![1].split(', ');
-  expect(codes).toContain('SLUG_TAKEN');
-  for (const code of codes) expect(inWords({ path: null, code, message: 'as it came' }).message, code).toMatch(/^[A-Z].{10,}\.$/);
-  expect(inWords({ path: null, code: 'NEWER', message: 'as it came' }).message).toBe('as it came');
+  const codesOf = (mutation: string) => new RegExp(String.raw`Codes: ([A-Z_, ]+)\.\s+"""\s+${mutation}\(`).exec(schema)![1].split(', ');
+  for (const [mutation, words] of [['showOnSite', inWords], ['showKitOnSite', kitInWords]] as const) {
+    const codes = codesOf(mutation);
+    expect(codes).toContain('SLUG_TAKEN');
+    for (const code of codes) expect(words({ path: null, code, message: 'as it came' }).message, code).toMatch(/^[A-Z].{10,}\.$/);
+    expect(words({ path: null, code: 'NEWER', message: 'as it came' }).message).toBe('as it came');
+  }
+  expect(kitInWords({ path: null, code: 'SLUG_TAKEN', message: '' }).message).toMatch(/^Another kit /);
 });
 
 test('the address is shown in full, before and while it is on the site', () => {
-  expect(addressBefore(page, 'elsewhere.example')).toBe('https://example.org/adventures/');
-  expect(addressBefore(null, 'example.org')).toBe('https://example.org/adventures/');
-  expect(addressBefore(null, '')).toBe('/adventures/');
+  expect(addressBefore(page, 'elsewhere.example', 'adventures')).toBe('https://example.org/adventures/');
+  expect(addressBefore(null, 'example.org', 'adventures')).toBe('https://example.org/adventures/');
+  expect(addressBefore(null, 'example.org', 'gear')).toBe('https://example.org/gear/');
+  expect(addressBefore(null, '', 'adventures')).toBe('/adventures/');
 });
 
 test('what the service says comes into the trip or the trail', () => {
@@ -55,4 +60,10 @@ test('without a clear answer it is said what the page found when it was loaded a
   expect(withoutAnswer('Bad gateway', 'takeOff', null)).toBe('There was no clear answer: Bad gateway. It is not on your site any more.');
   // the page's own notice says that nobody knows
   expect(withoutAnswer('Bad gateway', 'show', undefined)).toBe('There was no clear answer: Bad gateway.');
+});
+
+test('it is said why visitors do not see a kit', () => {
+  const bike = { id: 'bike', name: 'Gravel bike', brand: null, model: null, status: 'SOLD', weight: null } as const;
+  expect(whyNotShown({ describes: bike })).toContain('it is about Gravel bike, which you no longer have');
+  expect(whyNotShown({ describes: null })).toContain('only for you');
 });

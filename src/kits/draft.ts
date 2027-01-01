@@ -1,6 +1,6 @@
 import { move } from '../ui/list.ts';
 import { typedNumber } from '../food/words.ts';
-import type { Kit, KitInput, KitLineInput } from './api.ts';
+import type { KitInput, KitLineInput, KitOutline, KitPhoto, WholeKit } from './api.ts';
 import { inputOf, lineName } from './kits.ts';
 
 /**
@@ -15,14 +15,16 @@ export type DraftBag = Named & { liters: string; itemId: string | null; itemName
 type DraftGroup = { key: string; group: string };
 type DraftLine = { key: string; line: KitLineInput; label: string; bag: string | null; variant: string | null };
 export type DraftRow = DraftGroup | DraftLine;
+/** A photo whose outlines point at their bag by key, too. */
+type DraftPhoto = Omit<KitPhoto, 'outlines'> & { outlines: { bag: string | null; path: string }[] };
 type Block = { group: DraftGroup; lines: DraftLine[] };
-export type KitDraft = { name: string; text: string; describes: { id: string; name: string } | null; facts: DraftFact[]; variants: Named[]; bags: DraftBag[]; rows: DraftRow[] };
+export type KitDraft = { name: string; text: string; describes: { id: string; name: string } | null; facts: DraftFact[]; variants: Named[]; bags: DraftBag[]; photos: DraftPhoto[]; rows: DraftRow[] };
 
 let keys = 0;
 export const newKey = (): string => `new-${++keys}`;
 export const isGroup = (row: DraftRow): row is DraftGroup => 'group' in row;
 
-export function draftOf(kit: Kit): KitDraft {
+export function draftOf(kit: WholeKit): KitDraft {
   const { groups } = inputOf(kit);
   const keyed = (kind: string, names: string[]): Named[] => names.map((name, i) => ({ key: `${kind}-${i}`, name }));
   const variants = keyed('variant', kit.variants);
@@ -35,6 +37,7 @@ export function draftOf(kit: Kit): KitDraft {
     facts: kit.facts.map(({ name, value }, i) => ({ key: `fact-${i}`, name, value })),
     variants,
     bags,
+    photos: kit.photos.map((photo) => ({ ...photo, outlines: photo.outlines.map(({ bag, path }) => ({ bag: keyOf(bags, bag), path })) })),
     rows: groups.flatMap((group, g): DraftRow[] => [
       { key: `group-${g}`, group: group.name },
       ...group.lines.map((line, l) => ({ key: `line-${g}-${l}`, line, label: lineName(kit.groups[g].lines[l]), bag: keyOf(bags, line.bag), variant: keyOf(variants, line.variant) })),
@@ -60,6 +63,15 @@ export function moveGroup(rows: DraftRow[], key: string, by: -1 | 1): DraftRow[]
   return move(blocks, from, from + by).flatMap(({ group, lines }) => [group, ...lines]);
 }
 
+/** The photos with each outline under the name its bag has now; that of a bag that was removed goes with it. */
+function photosOf(photos: DraftPhoto[], nameNow: (bag: string | null) => string | null): KitPhoto[] {
+  const outlineOf = ({ bag, path }: DraftPhoto['outlines'][number]): KitOutline[] => {
+    const name = nameNow(bag);
+    return name === null ? [] : [{ bag: name, path }];
+  };
+  return photos.map((photo) => ({ ...photo, outlines: photo.outlines.flatMap(outlineOf) }));
+}
+
 /** The draft as it is saved. A fact, variant, bag or group without a name is left out, the things of such a group join the one above. */
 export function inputOfDraft(draft: KitDraft): KitInput {
   const named = <T extends Named>(all: T[]): T[] => all.map((one) => ({ ...one, name: one.name.trim() })).filter(({ name }) => name !== '');
@@ -76,5 +88,6 @@ export function inputOfDraft(draft: KitDraft): KitInput {
       name: group.group.trim(),
       lines: lines.map(({ line, bag, variant }) => ({ ...line, bag: nameOf(bags, bag), variant: nameOf(variants, variant) })),
     })),
+    ...(draft.photos.length > 0 && { photos: photosOf(draft.photos, (bag) => nameOf(bags, bag)) }),
   };
 }

@@ -1,8 +1,11 @@
 /**
  * Made-up things and kits: one with bags and two variants, some of whose things have no weight, are private or are gone; the parts
- * of a bike; and an empty one. The sums are made as the service makes them. What is changed is kept per session; the session
- * `kits-none` has none.
+ * of a bike; and an empty one. The first has a drawn photo with outlines of three of its bags, two of which touch. The sums are made as the service makes
+ * them, and so is what it says of the owner's site. What is changed is kept per session; the session `kits-none` has none, and
+ * `site-none` is a hub without a site.
  */
+import { SITE_HOST } from './site.ts';
+
 type Context = { session: string };
 type Weight = { grams: number; from: string };
 type Item = { id: string; name: string; brand: string | null; model: string | null; status: string; weight: Weight | null; quantity: number; category: { id: string; name: string } };
@@ -10,12 +13,23 @@ type LineInput = {
   itemId?: string | null; name?: string | null; brand?: string | null; model?: string | null; weight?: Weight | null; quantity?: number | null; bag?: string | null; part?: string | null; variant?: string | null;
   isWorn?: boolean | null; isPrivate?: boolean | null; note?: string | null;
 };
+type Photo = { fileId: string; path: string; name: string; mediaType?: string | null; size?: number | null; title?: string | null; width: number; height: number; outlines?: { bag: string; path: string }[] | null };
 type KitInput = {
   name: string; text?: string | null; describesItemId?: string | null; facts?: { name: string; value: string }[]; variants?: string[]; bags?: { name: string; liters?: number | null; itemId?: string | null }[];
-  groups?: { name: string; lines?: LineInput[] }[];
+  groups?: { name: string; lines?: LineInput[] }[]; photos?: Photo[] | null;
 };
-type Kit = { id: string; version: number; input: KitInput };
-type State = { items: Item[]; kits: Kit[] };
+/** `slug`: of its page on the site, also once it was taken off. */
+type Kit = { id: string; version: number; input: KitInput; photos: Photo[]; slug?: string; publishedAt?: string | null };
+/** `slugs`: every address a kit ever had, and whose it is. */
+type State = { items: Item[]; kits: Kit[]; slugs: Record<string, string> };
+
+/** What is on the drawn photo, in its own pixels. */
+const ROLL = 'M1010 318C1010 292 1030 276 1060 276L1180 276C1212 276 1230 294 1230 322L1230 380C1230 408 1212 424 1180 424L1060 424C1030 424 1010 408 1010 380Z';
+const SIDE = 'M250 520C250 500 264 488 284 488L420 488C442 488 456 500 456 522L446 742C445 764 430 778 408 778L296 778C274 778 260 764 259 742Z';
+const TOP = 'M880 346C880 338 886 332 894 332L996 332C1004 332 1010 338 1010 346L1010 388L880 388Z';
+const KIT_PHOTO = `<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="1000" viewBox="0 0 1500 1000"><rect width="1500" height="1000" fill="#cfd8d3"/><path d="M0 760H1500V1000H0Z" fill="#8fa08c"/><g fill="none" stroke="#2b3138" stroke-width="18"><circle cx="390" cy="720" r="190"/><circle cx="1110" cy="720" r="190"/></g><g fill="none" stroke="#b4532a" stroke-width="24" stroke-linejoin="round"><path d="M390 720 560 400 980 400 700 720ZM700 720 540 340M1110 720 970 340"/></g><path d="M480 336H610M960 336H1060" stroke="#2b3138" stroke-width="22" stroke-linecap="round"/><path d="${ROLL}" fill="#35586c"/><path d="${SIDE}" fill="#d1a23c"/><path d="${TOP}" fill="#7a4b6a"/></svg>`;
+/** The picture at an address of the file route: the drawn one, else null. */
+export const kitPicture = (path: string): string | null => (path === '/ids/kit-photo-left' ? KIT_PHOTO : null);
 
 const item = (id: string, name: string, make: [string, string] | null, category: string, grams: number | null, more: Partial<Item> = {}): Item => ({
   id, name, brand: make?.[0] ?? null, model: make?.[1] ?? null, status: 'IN_USE', quantity: 1, category: { id: category, name: category }, weight: grams === null ? null : { grams, from: 'MAKER' }, ...more,
@@ -36,9 +50,11 @@ const made = (): State => ({
     item('bike', 'Gravel bike', ['Example Bikes', 'Pebble 3'], 'Bikes', 9800),
   ],
   kits: [
-    { id: 'camp', version: 1, input: {
+    { id: 'camp', version: 1, photos: [
+      { fileId: 'kit-photo-left', path: 'inventory/kits/camp/left.svg', name: 'left.svg', mediaType: 'image/svg+xml', size: 1200, title: 'From the left', width: 1500, height: 1000, outlines: [{ bag: 'Handlebar', path: ROLL }, { bag: 'Left side', path: SIDE }, { bag: 'Top tube bag', path: TOP }] },
+    ], input: {
       name: 'Camping by bike', text: 'Two nights in a tent, with coffee in the morning.', facts: [{ name: 'Nights', value: '2' }], variants: ['Summer', 'Winter'],
-      bags: [{ name: 'Handlebar', liters: 14, itemId: 'roll' }, { name: 'Left side', liters: 6 }, { name: 'Pockets' }],
+      bags: [{ name: 'Handlebar', liters: 14, itemId: 'roll' }, { name: 'Left side', liters: 6 }, { name: 'Pockets' }, { name: 'Top tube bag', liters: 1 }],
       groups: [
         { name: 'Sleeping', lines: [
           { itemId: 'tent', part: 'poles', weight: { grams: 290, from: 'MAKER' }, bag: 'Left side' }, { itemId: 'tent', part: 'fly and inner', weight: { grams: 890, from: 'MAKER' }, bag: 'Handlebar' },
@@ -49,12 +65,13 @@ const made = (): State => ({
         { name: 'Tools', lines: [{ itemId: 'lamp', bag: 'Pockets' }, { itemId: 'pump', bag: 'Pockets' }, { name: 'Cash', isPrivate: true, bag: 'Pockets', note: 'for the campsite' }] },
       ],
     } },
-    { id: 'gravel', version: 1, input: {
+    { id: 'gravel', version: 1, photos: [], input: {
       name: 'The gravel bike', describesItemId: 'bike', facts: [{ name: 'Gears', value: '2x10' }, { name: 'Frame', value: 'Steel' }],
       groups: [{ name: 'Wheels', lines: [{ name: 'Tires', brand: 'Example Bikes', model: 'Dust 40', quantity: 2, weight: { grams: 480, from: 'MAKER' } }] }],
     } },
-    { id: 'empty', version: 1, input: { name: 'Hiking' } },
+    { id: 'empty', version: 1, photos: [], input: { name: 'Hiking' } },
   ],
+  slugs: {},
 });
 
 const kept = new Map<string, State>();
@@ -82,13 +99,22 @@ function sumsOf(lines: ReturnType<typeof lineOf>[], variants: string[]) {
     return { variant, things: taken.length, carriedGrams: grams(false), wornGrams: grams(true), carriedNotWeighed: missing(false), wornNotWeighed: missing(true) };
   });
 }
-function shown(state: State, { id, version, input }: Kit): object {
+const suggested = (name: string) => name.normalize('NFD').replace(/[\p{Mn}'’]/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 74).replace(/^-|-$/g, '');
+/** Whether there is anything of it that visitors may see. */
+function hasAny(state: State, { input }: Kit): boolean {
+  if (input.describesItemId != null) return itemOf(state, input.describesItemId)?.status === 'IN_USE';
+  return (input.groups ?? []).flatMap((group) => group.lines ?? []).map((line) => lineOf(state, line)).some((line) => line.isTaken && !line.isPrivate);
+}
+function shown(state: State, kit: Kit): object {
+  const { id, version, input, photos, slug, publishedAt = null } = kit;
   const variants = input.variants ?? [];
   const groups = (input.groups ?? []).map((group) => ({ name: group.name, lines: (group.lines ?? []).map((line) => lineOf(state, line)) }));
   const lines = groups.flatMap((group) => group.lines);
   const describes = itemOf(state, input.describesItemId);
   return {
-    id, version, name: input.name, text: input.text ?? null, describes, facts: input.facts ?? [], variants,
+    id, version, photos: photos.map((photo) => ({ mediaType: null, size: null, title: null, ...photo, outlines: photo.outlines ?? [] })),
+    site: publishedAt === null ? null : { url: `https://${SITE_HOST}/gear/${slug}`, slug, publishedAt, isShown: hasAny(state, kit) }, siteSlug: slug ?? suggested(input.name),
+    name: input.name, text: input.text ?? null, describes, facts: input.facts ?? [], variants,
     sums: describes === null ? sumsOf(lines, variants) : [{ variant: null, things: 1, carriedGrams: describes.weight?.grams ?? 0, wornGrams: 0, carriedNotWeighed: describes.weight === null ? 1 : 0, wornNotWeighed: 0 }],
     groups: groups.map((group) => ({ ...group, sums: sumsOf(group.lines, variants) })),
     bags: (input.bags ?? []).map((bag) => ({ name: bag.name, liters: bag.liters ?? null, item: itemOf(state, bag.itemId), sums: sumsOf(lines.filter((l) => l.bag === bag.name), variants) })),
@@ -105,7 +131,14 @@ function keep(session: string, kit: Kit): object {
   const lines = (kit.input.groups ?? []).flatMap((g) => g.lines ?? []);
   const isTwice = (a: LineInput, b: LineInput) => a.itemId != null && a.itemId === b.itemId && (a.part == null || b.part == null || a.part === b.part) && (a.variant == null || b.variant == null || a.variant === b.variant);
   if (lines.some((line, i) => lines.slice(0, i).some((before) => isTwice(line, before)))) return refused(['input'], 'ALREADY_IN_KIT', 'The item is in the kit already: more of it is the quantity, a part of it needs a name.');
-  const next = { ...state, kits: [...state.kits.filter(({ id }) => id !== kit.id), kit] };
+  const outlined = (kit.input.photos ?? kit.photos).flatMap((photo) => photo.outlines ?? []);
+  if (outlined.some(({ bag }) => !(kit.input.bags ?? []).some(({ name }) => name === bag))) return refused(['input', 'bags'], kit.input.photos == null ? 'BAG_ON_PHOTO' : 'NO_SUCH_BAG', 'An outline is of a bag that is not in the kit.');
+  const { photos, ...input } = kit.input;
+  return put(session, { ...kit, input, photos: photos ?? kit.photos });
+}
+function put(session: string, kit: Kit, slugs: State['slugs'] = {}): object {
+  const state = stateOf(session);
+  const next = { ...state, kits: [...state.kits.filter(({ id }) => id !== kit.id), kit], slugs: { ...state.slugs, ...slugs } };
   kept.set(session, next);
   return { kit: shown(next, kit), userErrors: [] };
 }
@@ -135,11 +168,36 @@ export const kitQueries = {
 
 export const kitMutations = {
   saveKit: (_: unknown, { id, version, input }: { id?: string; version?: number; input: KitInput }, { session }: Context) => {
-    if (id === undefined) return keep(session, { id: crypto.randomUUID(), version: 1, input });
+    if (id === undefined) return keep(session, { id: crypto.randomUUID(), version: 1, photos: [], input });
     const before = stateOf(session).kits.find((kit) => kit.id === id);
     if (before === undefined) return refused(['id'], 'NOT_FOUND', 'There is no such kit.');
     if (before.version !== version) return refused(['version'], 'KIT_CHANGED', 'The kit was changed since it was read: read it again.');
-    return keep(session, { id, version: version + 1, input });
+    return keep(session, { ...before, version: version + 1, input });
+  },
+  setKitPhotos: (_: unknown, { id, version, photos }: { id: string; version: number; photos: Photo[] }, { session }: Context) => {
+    const before = stateOf(session).kits.find((kit) => kit.id === id);
+    if (before === undefined) return refused(['id'], 'NOT_FOUND', 'There is no such kit.');
+    if (before.version !== version) return refused(['version'], 'KIT_CHANGED', 'Made-up KIT_CHANGED');
+    if (photos.length > 2) return refused(['photos'], 'TOO_MANY', 'Made-up TOO_MANY');
+    const wrong = photos.findIndex(({ path }) => !path.startsWith(`inventory/kits/${id}/`));
+    if (wrong >= 0) return refused(['photos', String(wrong), 'path'], 'INVALID_FILE', 'Made-up INVALID_FILE');
+    return put(session, { ...before, version: version + 1, photos });
+  },
+  showKitOnSite: (_: unknown, { input: { kitId, slug: given } }: { input: { kitId: string; slug?: string } }, { session }: Context) => {
+    const state = stateOf(session);
+    const kit = state.kits.find(({ id }) => id === kitId);
+    const no = (code: string, path = 'slug') => refused(['input', path], code, `Made-up ${code}`);
+    if (session === 'site-none') return no('NO_SITE', 'kitId');
+    if (kit === undefined) return no('NOT_FOUND', 'kitId');
+    const slug = given ?? kit.slug ?? suggested(kit.input.name);
+    if (slug.length > 80 || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) return no('INVALID_SLUG');
+    if (!hasAny(state, kit)) return no('NOTHING_TO_SHOW', 'kitId');
+    if ((state.slugs[slug] ?? kitId) !== kitId) return no('SLUG_TAKEN');
+    return put(session, { ...kit, slug, publishedAt: kit.publishedAt ?? new Date().toISOString() }, { [slug]: kitId });
+  },
+  takeKitOffSite: (_: unknown, { id }: { id: string }, { session }: Context) => {
+    const kit = stateOf(session).kits.find((one) => one.id === id);
+    return kit === undefined ? refused(['id'], 'NOT_FOUND', 'Made-up NOT_FOUND') : put(session, { ...kit, publishedAt: null });
   },
   addToKit: (_: unknown, { input: { kitId, group, line } }: { input: { kitId: string; group: string; line: LineInput } }, { session }: Context) => {
     const kit = stateOf(session).kits.find(({ id }) => id === kitId)!;
