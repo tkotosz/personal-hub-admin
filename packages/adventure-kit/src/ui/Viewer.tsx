@@ -8,10 +8,12 @@ export type PhotoTools = {
   /** Null where photos have no captions. */
   onCaption: ((photoId: string, caption: string) => Promise<boolean>) | null;
   onCover: (photoId: string) => Promise<boolean>;
+  /** Makes it the large one of its day or outing; false takes that back. */
+  onMain: (photoId: string, isMain: boolean) => Promise<boolean>;
 };
 
-/** A photo, and what there is to say of it: when and where it was taken. */
-export type Slide = { photo: PhotoShown; about: string };
+/** A photo, and what there is to say of it: when and where it was taken, and whether it is the main one of its day or outing (`among`). */
+export type Slide = { photo: PhotoShown; about: string; among: string; isMain: boolean };
 
 /** Photos of a trip or a trail (`of`) over the whole window, one after the other: with a finger, the arrows or the keys. */
 export function Viewer({ of, slides: all, first, coverId, tools, onClose }: { of: 'trip' | 'trail'; slides: Slide[]; first: string; coverId: string | null; tools: PhotoTools | null; onClose: () => void }) {
@@ -40,7 +42,7 @@ export function Viewer({ of, slides: all, first, coverId, tools, onClose }: { of
   };
   const shown = all[at];
   if (shown === undefined) return null;
-  const { photo, about } = shown;
+  const { photo, about, among, isMain } = shown;
 
   return (
     <dialog
@@ -101,6 +103,10 @@ export function Viewer({ of, slides: all, first, coverId, tools, onClose }: { of
                 ) : (
                   <button type="button" disabled={tools.busy} onClick={() => void tools.onCover(photo.id)}>Make it the cover</button>
                 )}
+                <span className="trip-main">
+                  {isMain && <span>The main photo of {among}</span>}
+                  <button type="button" disabled={tools.busy} onClick={() => void tools.onMain(photo.id, !isMain)}>{isMain ? 'Undo' : `Main photo of ${among}`}</button>
+                </span>
               </span>
             )}
           </>

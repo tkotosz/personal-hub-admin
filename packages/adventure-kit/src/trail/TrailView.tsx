@@ -133,7 +133,7 @@ export function TrailView<T extends TrailShown>({ trail, pictures, bar, tools, c
   const stampWords = tools === null ? POINTS_PASSED : STAMPS;
   const facts = factsOf(trail, stampWords);
   const pace = paceOf(trail, today());
-  const allPhotos = chapters.flatMap((c) => c.outings.flatMap((o) => o.photos.map((p) => ({ ...p, day: o.day }))));
+  const allPhotos = chapters.flatMap((c) => c.outings.flatMap((o) => o.photos.map((p) => ({ ...p, day: o.day, isMain: p.photo.id === o.mainPhotoId }))));
 
   const map = <TrailMap content={content} look={look} isWide={isWide} onMap={onMap} onStage={openFromMap} onWhole={showWhole} onPhotos={(ids) => view({ ids, first: ids[0] })} />;
   const strip = <Strip way={way} color={color} lit={lit} doneMeters={trail.doneMeters} doneWord={DONE_WORD[trail.kind]} onMap={onMap} onStage={openStage} />;
@@ -157,7 +157,6 @@ export function TrailView<T extends TrailShown>({ trail, pictures, bar, tools, c
           at={at}
           stamps={stamps.get(c) ?? []}
           stampWords={stampWords}
-          coverId={trail.cover?.id ?? null}
           keyOf={keyOf}
           underOuting={tools === null ? null : (outing) => tools.underOuting(outing)}
           onPhoto={(first) => view({ ids: c.outings.flatMap((o) => o.photos.map((p) => p.photo.id)), first })}

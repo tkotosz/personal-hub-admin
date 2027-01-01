@@ -11,7 +11,7 @@ test('the line that says which day is read goes to the bottom with the end of th
   expect(readingLine(300, 900, 0, 0)).toBeNull();
 });
 
-test('the large photo of a day is the cover, else a wide one', () => {
+test('the large photo of a day is its main one, else the first wide one, else the first', () => {
   const photo = (id: string, width = 1600, height = 1067) => ({ id, width, height });
   const upright = photo('u', 1067, 1600);
   const all = [upright, ...['a', 'b', 'c', 'd', 'e', 'f'].map((id) => photo(id))];
@@ -20,4 +20,5 @@ test('the large photo of a day is the cover, else a wide one', () => {
   const mosaic = mosaicOf(all, null)!;
   expect([mosaic.large.id, mosaic.beside.map((p) => p.id).join(''), mosaic.more]).toEqual(['a', 'ubcd', 2]);
   expect(mosaicOf(all, 'u')?.large.id).toBe('u');
+  expect([mosaicOf(all, 'gone')?.large.id, mosaicOf(all, undefined)?.large.id]).toEqual(['a', 'a']);
 });

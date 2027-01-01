@@ -128,6 +128,9 @@ export function recordMutations(page) {
   return sent;
 }
 
+/** What the mock answers to a query, past the page. */
+export const ask = (page, query) => page.evaluate(async (query) => (await (await fetch('/graphql', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ query }) })).json()).data, query);
+
 /** How Home is styled: the same before and after a page with styles of its own. */
 export const homeLook = (page) =>
   page.evaluate(() => {

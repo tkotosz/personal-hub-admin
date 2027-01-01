@@ -209,7 +209,7 @@ test('the photos of an outing: looked at with their place on the trail, one as t
   assert.equal(await shots.count(), 6);
   const rightEdge = async (shot) => { const box = await shot.boundingBox(); return Math.round(box.x + box.width); };
   assert.equal(await rightEdge(shots.last()), await rightEdge(shots.first())); // no empty place at the end of the last row
-  await shots.nth(1).click();
+  await shots.nth(0).click();
   await viewer.getByText('1 of 6').waitFor();
   await viewer.getByText(/^Stage 2, km \d+, Sun 8 Mar 2026 at 07:\d\d$/).waitFor();
   assert.equal(await viewer.getByRole('button', { name: /caption/ }).count(), 0);
@@ -229,6 +229,37 @@ test('the photos of an outing: looked at with their place on the trail, one as t
   assert.equal(await shots.count(), 7);
   assert.deepEqual(sent[0], { name: 'ChangeTrail', variables: { input: { id: 'lantern', coverPhotoId: 'w3-4' } } });
   assert.deepEqual([sent[1].name, sent[1].variables.input.photoIds.length], ['ChooseTrailPhotos', 7]);
+});
+
+test('an outing has a main photo: the large one of its stage, whatever the cover is', async (t) => {
+  const page = await openApp(t, { path: '/trails/lantern', viewport: WIDE });
+  const sent = recordMutations(page);
+  const viewer = page.getByRole('dialog', { name: 'Photos of the trail' });
+  const shots = chapter(page, 'Stages 2 and 3').locator('.trail-shots button');
+  const large = async () => {
+    await shots.first().click();
+    const nth = await viewer.locator('.trip-nth').textContent();
+    await page.keyboard.press('Escape');
+    await viewer.waitFor({ state: 'detached' });
+    return nth;
+  };
+  assert.equal(await large(), '1 of 6', 'the cover is the second');
+  await shots.nth(3).click();
+  await viewer.getByText('4 of 6').waitFor();
+  await viewer.getByRole('button', { name: 'Main photo of the outing' }).click();
+  await viewer.getByText('The main photo of the outing').waitFor();
+  await viewer.getByRole('button', { name: 'Make it the cover' }).waitFor();
+  await page.keyboard.press('Escape');
+  await viewer.waitFor({ state: 'detached' });
+  assert.equal(await large(), '4 of 6');
+  await shots.first().click();
+  await viewer.getByRole('button', { name: 'Undo' }).click();
+  await viewer.getByRole('button', { name: 'Main photo of the outing' }).waitFor();
+  await page.keyboard.press('Escape');
+  await viewer.waitFor({ state: 'detached' });
+  assert.equal(await large(), '1 of 6');
+  const main = (photoId) => ({ name: 'ChooseOutingMainPhoto', variables: { input: { trailId: 'lantern', activityId: 'w3', photoId } } });
+  assert.deepEqual(sent, [main('w3-55'), main(null)]);
 });
 
 test('a trail gets another name, text and length, a file without a way is refused, and it is removed', async (t) => {

@@ -38,4 +38,4 @@ The app calls the hub's API on its own address (`docs/architecture.md`).
 |---|---|---|
 | `inventory` | 1.7.0 | the photo of a thing chosen for visitors (`chooseSitePhoto`, `Item.sitePhoto`) and `InventoryKit.privateElsewhere`: without them no thing and no kit can be opened |
 | `photos` | 1.4.0 | the file of a photo itself (`Photo.original`): without it the deck shows small pictures only, and the viewer the large ones |
-| `trips` | 0.8.1 | `photos` of `showOnSite` and `isPending` of its answer: without them no trip or trail can be put on the site or changed there; an older one refuses more than 50 photos of a day |
+| `trips` | 0.8.2 | the main photo of a day and of an outing (`mainPhotoId`, `chooseMainPhoto`, `chooseOutingMainPhoto`): without them no trip and no trail can be opened; `photos` of `showOnSite` and `isPending` of its answer: without them no trip or trail can be put on the site or changed there; before 0.8.1 it refuses more than 50 photos of a day |

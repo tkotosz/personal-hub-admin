@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { Trip, TripDay, TripPhoto } from './api.ts';
-import { photosShown, photosText, withCaption, withDayWords } from './words.ts';
+import { photosShown, photosText, withCaption, withDays } from './words.ts';
 
 const photo = (id: string) => ({ id, caption: null }) as TripPhoto;
 const day = (more: Partial<TripDay> = {}) => ({ number: 1, title: null, photos: [], photoCount: 0, ...more }) as TripDay;
@@ -15,12 +15,14 @@ test('a change comes into the trip where it belongs', () => {
   const captioned = withCaption(before, 'p', ' At the lake ');
   expect([captioned.cover?.caption, captioned.days[0].photos.map((p) => p.caption)]).toEqual(['At the lake', ['At the lake', null]]);
   expect(withCaption(captioned, 'p', ' ').cover?.caption).toBeNull();
-  const written = withDayWords(before, [{ number: 2, title: 'Rest', ownTitle: 'Rest', note: null }]);
+  const written = withDays(before, [{ number: 2, title: 'Rest', ownTitle: 'Rest', note: null }]);
   expect(written.days.map((d) => d.title)).toEqual([null, 'Rest']);
+  const chosen = withDays(before, [{ number: 1, mainPhotoId: 'q' }, { number: 2, mainPhotoId: null }]);
+  expect([chosen.days.map((d) => d.mainPhotoId), chosen.days[0].photos.length, chosen.cover?.id]).toEqual([['q', null], 2, 'p']);
 });
 
 test('the photos the page shows are those of its days as they are now', () => {
   const trip = { days: [day({ photos: [photo('p'), photo('q')], photoCount: 90 }), day({ number: 2, photoCount: 12 }), day({ number: 3, photos: [photo('r')] })], cover: photo('p') } as Trip;
   expect(photosShown(trip)).toEqual(['p', 'q', 'r']);
-  expect(photosShown(withCaption(withDayWords(trip, [{ number: 1, title: 'Rest', ownTitle: 'Rest', note: null }]), 'p', 'At the lake'))).toEqual(['p', 'q', 'r']);
+  expect(photosShown(withCaption(withDays(trip, [{ number: 1, title: 'Rest', ownTitle: 'Rest', note: null }]), 'p', 'At the lake'))).toEqual(['p', 'q', 'r']);
 });

@@ -1,7 +1,7 @@
 // Trips: a new one, a trip on a phone and on a wide screen, its photos, and what the owner writes and chooses.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { APP, noScreenError, openApp, openGuest, PHONE, recordMutations, WIDE } from './app.mjs';
+import { APP, ask, noScreenError, openApp, openGuest, PHONE, recordMutations, WIDE } from './app.mjs';
 
 const day = (page, number) => page.getByRole('region', { name: `Day ${number}`, exact: true });
 const ribbon = (page) => page.getByRole('group', { name: 'Days' });
@@ -176,6 +176,76 @@ test('the photos of a day: one after the other, a caption and the cover, and Bac
   await day(page, 1).getByRole('button', { name: 'The heron again' }).waitFor();
 });
 
+/** The photos of a day as they stand on the page: on a wide screen the large one first. */
+const shots = (page, number) => day(page, number).locator('.trip-shot').evaluateAll((all) => all.map((b) => b.getAttribute('aria-label')));
+
+test('a day has a main photo of its own: the cover changes no day, one photo can be both, and the choice is taken back', async (t) => {
+  const page = await openApp(t, { path: '/trips/kettle', viewport: WIDE });
+  const sent = recordMutations(page);
+  const before = await shots(page, 2);
+  assert.equal(before[0], 'Video', 'the first wide one, though the cover is of this day');
+  await day(page, 2).getByRole('button', { name: 'Fog below, sun above' }).click();
+  await viewer(page).getByText('The cover of the trip').waitFor();
+  await viewer(page).getByRole('button', { name: 'Main photo of day 2' }).click();
+  await viewer(page).getByText('The main photo of day 2').waitFor();
+  await viewer(page).getByText('The cover of the trip').waitFor();
+  await page.keyboard.press('Escape');
+  assert.equal((await shots(page, 2))[0], 'Fog below, sun above');
+  await day(page, 1).getByRole('button', { name: 'The kettle at the crossroads' }).click();
+  const first = (await shots(page, 1))[0];
+  await viewer(page).getByRole('button', { name: 'Make it the cover' }).click();
+  await viewer(page).getByText('The cover of the trip').waitFor();
+  await viewer(page).getByRole('button', { name: 'Main photo of day 1' }).waitFor();
+  await page.keyboard.press('Escape');
+  assert.deepEqual([(await shots(page, 1))[0], (await shots(page, 2))[0]], [first, 'Fog below, sun above'], 'another cover changes no day');
+  await page.reload();
+  await day(page, 2).getByRole('button', { name: 'Fog below, sun above' }).click();
+  await viewer(page).getByRole('button', { name: 'Undo' }).click();
+  await viewer(page).getByRole('button', { name: 'Main photo of day 2' }).waitFor();
+  await page.keyboard.press('Escape');
+  assert.deepEqual(await shots(page, 2), before);
+  const main = (photoId) => ({ name: 'ChooseMainPhoto', variables: { input: { tripId: 'kettle', day: '2026-05-02', photoId } } });
+  assert.deepEqual(sent, [main('2026-05-02-40'), { name: 'ChangeTrip', variables: { input: { id: 'kettle', coverPhotoId: '2026-05-01-12' } } }, main(null)]);
+});
+
+test('on a phone the main photo comes first in its day, and a guest sees it so', async (t) => {
+  const page = await openApp(t, { path: '/trips/kettle' });
+  assert.equal((await shots(page, 2)).indexOf('Fog below, sun above'), 1);
+  await day(page, 2).locator('.trip-strip').evaluate((row) => row.scrollTo(200, 0));
+  await day(page, 2).getByRole('button', { name: 'Fog below, sun above' }).click();
+  await viewer(page).getByText('2 of 4').waitFor();
+  await viewer(page).getByRole('button', { name: 'Main photo of day 2' }).click();
+  await viewer(page).getByText('The main photo of day 2').waitFor();
+  await viewer(page).getByText('2 of 4').waitFor(); // looked at one after the other they stay in the order of time
+  await page.goBack();
+  await viewer(page).waitFor({ state: 'detached' });
+  assert.equal((await shots(page, 2))[0], 'Fog below, sun above');
+  assert.equal(await day(page, 2).locator('.trip-strip').evaluate((row) => row.scrollLeft), 0, 'it is in sight');
+  const url = await shareIt(page);
+  for (const viewport of [PHONE, WIDE]) {
+    const { page: guest } = await openGuest(t, url, { viewport });
+    await day(guest, 2).locator('.trip-shot').first().waitFor();
+    assert.equal((await shots(guest, 2))[0], 'Fog below, sun above');
+    await day(guest, 2).locator('.trip-shot').first().click();
+    await viewer(guest).getByText('2 of 4').waitFor();
+    assert.equal(await viewer(guest).locator('.trip-tools').count(), 0);
+  }
+});
+
+test('a main photo taken off the page waits until it is back, and suggested photos stay suggestions', async (t) => {
+  const page = await openApp(t, { path: '/trips/kettle' });
+  const choose = async (photoId) => (await ask(page, `mutation { chooseMainPhoto(input: { tripId: "kettle", day: "2026-05-02", photoId: "${photoId}" }) { userErrors { path code } } }`)).chooseMainPhoto.userErrors;
+  const show = (...ids) => ask(page, `mutation { chooseTripPhotos(input: { tripId: "kettle", day: "2026-05-02", photoIds: ${JSON.stringify(ids)} }) { userErrors { code } } }`);
+  const now = async () => { const [, { mainPhotoId, arePhotosChosen }] = (await ask(page, 'query { trip(id: "kettle") { days { mainPhotoId arePhotosChosen } } }')).trip.days; return [mainPhotoId, arePhotosChosen]; };
+  assert.deepEqual(await choose('2026-05-01-12'), [{ path: ['photoId'], code: 'NOT_OF_DAY' }]);
+  assert.deepEqual(await choose('2026-05-02-66'), []);
+  assert.deepEqual(await now(), ['2026-05-02-66', false]);
+  await show('2026-05-02-8');
+  assert.deepEqual(await now(), [null, true]);
+  await show('2026-05-02-8', '2026-05-02-66');
+  assert.deepEqual(await now(), ['2026-05-02-66', true]);
+});
+
 test('choosing the photos of a day, and trying again when it could not be saved', async (t) => {
   const page = await openApp(t, { path: '/trips/kettle' });
   const sent = recordMutations(page);
@@ -310,7 +380,7 @@ for (const [name, viewport] of [['a phone', PHONE], ['a wide screen', WIDE]]) {
     assert.equal(await page.getByRole('link', { name: /^(Adventures|Open the activity|Down to the harbor)$/ }).count(), 0);
     await day(page, 1).getByRole('button', { name: 'The kettle at the crossroads' }).click();
     await page.waitForFunction(() => [...document.querySelectorAll('.trip-slide img')].some((i) => i.naturalWidth === 1600));
-    assert.equal(await viewer(page).getByRole('button', { name: /caption|cover/ }).count(), 0);
+    assert.equal(await viewer(page).getByRole('button', { name: /caption|cover|main photo|undo/i }).count(), 0);
     await page.goBack();
     await viewer(page).waitFor({ state: 'detached' });
     await ribbon(page).getByRole('button', { name: 'Day 4, Down to the harbor' }).click();

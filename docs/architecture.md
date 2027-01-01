@@ -437,6 +437,10 @@ folder (npm workspaces), the site as a packed file of a release.
   each other stand side by side, and photos close together are one with their number.
 - **Pictures.** The small ones (400 pixels) come with the trip. A large one is a file of its own, loaded when it comes near the
   screen and kept while the page is open. Until the hub has it the small one stays.
+- **The cover and the main photos** are two choices, made below a photo in the viewer. The cover is at the top of the page and changes no day. Each day can
+  have a main photo (`mainPhotoId`): the large one on a wide screen, the first one of the row on a phone, where none is large. Without one the first
+  landscape photo is large, else the first, and on a phone the order is that of time. An outing of a trail has one, too; the large photo of a chapter is that of the first of its
+  outings with one. Neither choice makes the hub's suggestions chosen photos: while the photo is not among those shown, the choice waits.
 - **Changes** bring back only what they change: words without the days, other photos or dates with the whole trip. `keep` of `useKept`
   puts them into the answer the page has.
 - **What lies over the page** (the package's `useOver`: the photos, the forms) adds a step to the browser's history, so the phone's Back closes

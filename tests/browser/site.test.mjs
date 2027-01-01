@@ -1,7 +1,7 @@
 // The owner's site: a trip and a trail put on it, changed and taken off, an activity kept off its map, and the switch for the map.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { APP, noScreenError, openApp, openGuest, PHONE, recordMutations, WIDE } from './app.mjs';
+import { APP, ask, noScreenError, openApp, openGuest, PHONE, recordMutations, WIDE } from './app.mjs';
 
 const SCREENS = [['a phone', PHONE], ['a wide screen', WIDE]];
 const dialog = (page) => page.getByRole('dialog', { name: /^(Show on|On) my site$/ });
@@ -16,7 +16,6 @@ const loseAnswer = (page, operation) =>
     await route.fetch();
     await route.fulfill({ status: 502, contentType: 'text/plain', body: 'Bad gateway' });
   });
-const ask = (page, query) => page.evaluate(async (query) => (await (await fetch('/graphql', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ query }) })).json()).data, query);
 /** How often the page asked for an operation. */
 function countOf(page, operation) {
   const asked = { times: 0 };
