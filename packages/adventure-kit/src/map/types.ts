@@ -63,9 +63,11 @@ export type OnMap = {
   pins?: { pins: Pin[]; marked?: string | null };
   /**
    * `lit`: this one stands out, the others step back. `hasLabels: false`: their names are not there yet, as while the map flies to
-   * them. `onPoint`: the one under the mouse or with the focus, or null, so that the page can light up what it has of it.
+   * them. `unlit`: these are not lit yet, as dim as the others are beside a `lit` one; one that is taken off the list comes up
+   * softly. It counts only while none is lit or under the mouse. `onDrawn`: their lines are there, told once. `onPoint`: the one
+   * under the mouse or with the focus, or null, so that the page can light up what it has of it.
    */
-  adventures?: { adventures: AdventureOnMap[]; lit?: string | null; hasLabels?: boolean; onOpen: (id: string) => void; onPoint?: (id: string | null) => void };
+  adventures?: { adventures: AdventureOnMap[]; lit?: string | null; unlit?: string[]; hasLabels?: boolean; onOpen: (id: string) => void; onDrawn?: () => void; onPoint?: (id: string | null) => void };
   /** Those close together are one pin, with their number. */
   photos?: { photos: PhotoOnMap[]; onOpen: (ids: string[]) => void };
 };

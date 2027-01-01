@@ -12,6 +12,8 @@ export const ADVENTURE_LINES = ['adventures-done', 'adventures-ahead'];
 const GLOW = 'adventures-glow';
 /** Points of the lines names are kept clear of: more would only take longer. */
 const MOST = 400;
+/** How long one that was not lit yet takes to come up; its name does the same (map.css). */
+const RISE_MS = 600;
 
 export type AdventuresLayer = Layer<Adventures> & {
   /** The one under the mouse, or null: it is lit as long as it is there. */
@@ -24,13 +26,22 @@ export type AdventuresLayer = Layer<Adventures> & {
 /**
  * The adventures as bright lines with a glow, what is ahead of them dashed, each with its name beside it: a link where it has an
  * address, else a button. One can be lit, and the others step back: the one that is asked for, or the one under the mouse or with
- * the focus. `roomOf`: what of the map is free for the names.
+ * the focus. Those that are not lit yet are as dim as the others are then, and come up softly. `roomOf`: what of the map is free
+ * for the names.
  */
 export function adventuresLayer(map: LiveMap, roomOf: () => Rect): AdventuresLayer {
   let shown: Adventures | undefined;
   let drawn: AdventureOnMap[] = [];
   let pointed: string | null = null;
   let labels: { of: AdventureOnMap; marker: Marker; at: HTMLElement }[] = [];
+  /** Those that are not lit yet, as they were drawn last. */
+  let dim = new Set<string>();
+  /** Those that come up, and since when. */
+  const rising = new Map<string, number>();
+  /** Some were not lit at a time: from then on each line has its own light, as to go back would only make all lines anew. */
+  let hasLights = false;
+  let isDrawn = false;
+  const isStill = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const isAdded = () => map.getLayer(GLOW) !== undefined;
 
   const data = (adventures: AdventureOnMap[]) =>
@@ -41,14 +52,45 @@ export function adventuresLayer(map: LiveMap, roomOf: () => Rect): AdventuresLay
         ),
       ),
     );
+  /** From 0, dim, to 1. As a state of the line MapLibre only changes its numbers; for another paint property it makes all lines anew. */
+  const setLight = (id: string, light: number) => map.setFeatureState({ source: 'adventures', id }, { light });
   function light() {
     if (!isAdded()) return;
     const lit = pointed ?? shown?.lit ?? null;
-    const opacity = (whole: number, on: number, off: number): number | ExpressionSpecification => (lit === null ? whole : ['case', ['==', ['get', 'id'], lit], on, off]);
+    const unlit = new Set(lit === null ? shown?.unlit : []);
+    for (const id of unlit) {
+      rising.delete(id);
+      if (!dim.has(id)) setLight(id, 0);
+    }
+    for (const id of dim) if (!unlit.has(id)) rising.set(id, performance.now());
+    dim = unlit;
+    hasLights ||= dim.size > 0;
+    if (lit !== null) {
+      // at once: the one that is lit is what counts
+      for (const id of rising.keys()) setLight(id, 1);
+      rising.clear();
+    }
+    if (rising.size > 0) map.triggerRepaint();
+    const opacity = (whole: number, on: number, off: number): number | ExpressionSpecification => {
+      if (lit !== null) return ['case', ['==', ['get', 'id'], lit], on, off];
+      return hasLights ? ['interpolate', ['linear'], ['coalesce', ['feature-state', 'light'], 1], 0, off, 1, whole] : whole;
+    };
     map.setPaintProperty(GLOW, 'line-opacity', opacity(0.32, 0.55, 0.05));
     map.setPaintProperty('adventures-ahead', 'line-opacity', opacity(0.75, 1, 0.2));
     map.setPaintProperty('adventures-done', 'line-opacity', opacity(1, 1, 0.25));
-    for (const { of, at } of labels) at.classList.toggle('on', of.id === lit);
+    for (const { of, at } of labels) {
+      at.classList.toggle('on', of.id === lit);
+      at.classList.toggle('unlit', dim.has(of.id));
+    }
+  }
+  /** With each picture the map draws: MapLibre fades no opacity that is not the same for all lines. */
+  function rise() {
+    for (const [id, since] of rising) {
+      const part = isStill ? 1 : Math.min(1, (performance.now() - since) / RISE_MS);
+      // as CSS does it (ease), so that the line and its name come up together
+      setLight(id, 1 - (1 - part) ** 2);
+      if (part === 1) rising.delete(id);
+    }
   }
   const point = (id: string | null) => {
     if (id === pointed) return;
@@ -86,6 +128,8 @@ export function adventuresLayer(map: LiveMap, roomOf: () => Rect): AdventuresLay
       if (known !== undefined) return known;
       const at = labelOf(of);
       at.hidden = true;
+      // from the start, or it would fade to it
+      at.classList.toggle('unlit', shown?.unlit?.includes(of.id) === true);
       return { of, at, marker: new Marker({ element: at, anchor: 'center' }).setLngLat((of.done[0] ?? of.ahead[0])?.[0] ?? [0, 0]).addTo(map) };
     });
     place();
@@ -127,13 +171,19 @@ export function adventuresLayer(map: LiveMap, roomOf: () => Rect): AdventuresLay
   }
   return {
     add: (under) => {
-      map.addSource('adventures', { type: 'geojson', data: collection([]) });
+      map.addSource('adventures', { type: 'geojson', data: collection([]), promoteId: 'id' });
       const width = (k: number) => byZoom(2, 1.2 * k, 6, 3 * k, 9, 5 * k);
       const color: ExpressionSpecification = ['get', 'color'];
       map.addLayer({ id: GLOW, type: 'line', source: 'adventures', filter: ['get', 'isDone'], layout: LINE, paint: { 'line-color': color, 'line-width': width(4), 'line-blur': width(4) } }, under);
       // round ends would fill the gaps between the dashes
       map.addLayer({ id: 'adventures-ahead', type: 'line', source: 'adventures', filter: ['!', ['get', 'isDone']], paint: { 'line-color': color, 'line-width': width(0.62), 'line-dasharray': [2.2, 1.7] } }, under);
       map.addLayer({ id: 'adventures-done', type: 'line', source: 'adventures', filter: ['get', 'isDone'], layout: LINE, paint: { 'line-color': color, 'line-width': width(1) } }, under);
+      map.on('render', () => {
+        rise();
+        if (isDrawn || drawn.length === 0 || !map.isSourceLoaded('adventures')) return;
+        isDrawn = true;
+        shown?.onDrawn?.();
+      });
       paint();
     },
     draw: (content) => {

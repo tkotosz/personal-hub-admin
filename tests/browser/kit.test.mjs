@@ -65,6 +65,66 @@ test('kit: the app is told which adventure the mouse or the focus is on', async 
   assert.equal(await page.evaluate(() => window.pointed[0]), 'kettle');
 });
 
+/** How many points of the map have each line's own color: none while it is dim. */
+const bright = async (page) => {
+  const picture = (await page.locator('canvas').screenshot()).toString('base64');
+  return page.evaluate(async (picture) => {
+    const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${picture}`)).blob());
+    const drawing = new OffscreenCanvas(image.width, image.height).getContext('2d');
+    drawing.drawImage(image, 0, 0);
+    const { data } = drawing.getImageData(0, 0, image.width, image.height);
+    const count = (color) => {
+      let points = 0;
+      for (let i = 0; i < data.length; i += 4) if (color.every((c, k) => Math.abs(data[i + k] - c) < 24)) points += 1;
+      return points;
+    };
+    return { lantern: count([0x4a, 0xa8, 0xff]), kettle: count([0xfb, 0x92, 0x3c]) };
+  }, picture);
+};
+/** Waits until the map has drawn it so. */
+const brightUntil = async (page, isSo) => {
+  for (let tries = 0; ; tries++) {
+    const now = await bright(page);
+    if (isSo(now)) return now;
+    assert.ok(tries < 50, JSON.stringify(now));
+    await page.waitForTimeout(100);
+  }
+};
+
+test('kit: adventures that are not lit yet are dim with their names, and come up one by one', async (t) => {
+  const page = await openKit(t, WIDE, '?dim');
+  await page.waitForFunction(() => window.drawn.length > 0);
+  await page.mouse.move(5, 700);
+  const opacity = (label) => label.evaluate((e) => Number(getComputedStyle(e).opacity));
+  // its name is a little of its color, too
+  const isDim = (points) => points < 60;
+  const isLit = (points) => points > 400;
+  await link(page).waitFor();
+  const dim = await bright(page);
+  assert.ok(isDim(dim.lantern) && isDim(dim.kettle), JSON.stringify(dim));
+  assert.deepEqual([await opacity(link(page)), await opacity(button(page))], [0.25, 0.25]);
+
+  await page.evaluate(() => window.unlit(['kettle']));
+  await brightUntil(page, ({ lantern, kettle }) => isLit(lantern) && isDim(kettle));
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('a.adventure-label')).opacity === '1');
+  assert.equal(await opacity(button(page)), 0.25);
+
+  // the mouse lights one at once, as ever
+  await button(page).hover();
+  await brightUntil(page, ({ lantern, kettle }) => isDim(lantern) && isLit(kettle));
+  assert.equal(await opacity(button(page)), 1);
+  await page.evaluate(() => window.unlit([]));
+  await page.mouse.move(5, 700);
+  await brightUntil(page, ({ lantern, kettle }) => isLit(lantern) && isLit(kettle));
+  assert.equal(await page.evaluate(() => window.drawn.length), 1);
+
+  // the last ones together, without a mouse
+  await page.evaluate(() => window.unlit(['lantern', 'kettle']));
+  await brightUntil(page, ({ lantern, kettle }) => isDim(lantern) && isDim(kettle));
+  await page.evaluate(() => window.unlit([]));
+  await brightUntil(page, ({ lantern, kettle }) => isLit(lantern) && isLit(kettle));
+});
+
 test('kit: areas that are only the background are not tapped', async (t) => {
   const page = await openKit(t, WIDE);
   await button(page).waitFor();
