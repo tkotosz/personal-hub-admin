@@ -70,6 +70,7 @@ takes the package from the folder. A change of what the package exports needs a 
 - `src/<service>/`: a service's pages and its API calls (`api.ts`).
 - `packages/adventure-kit/`: the pages of a trip and a trail, the engine of the one map, and how days, numbers and weather are written: what the owner's
   site shows, too. Its `README.md` says how it is used.
+- `src/adventures/`: the page Adventures; the year on it is in `src/plans/year/`, and the ideas for trips, the places to visit, in `src/ideas/`.
 - `src/mapPage/`: the page around the one map (`/map`), with its views, layers and addresses.
 - `src/guest/`, `trip.html`: the page guests of a shared trip get, a build of its own for a public address.
 - `src/site/`: what the owner has on their public site: the switches on a trip, a trail, a kit, an activity and the map, and the photo of a thing.
@@ -85,7 +86,7 @@ takes the package from the folder. A change of what the package exports needs a 
   its own; the card follows it (a list or visual card is not one link, a tile is).
 - Every page has a tile in Apps: a new one that is not its service's main page goes into
   `MORE_PAGES` in `src/services.ts` (`src/services.test.ts` checks the shell's routes).
-- Page addresses are stable (`/reminders`, `/map/visit?place=<id>`, `/activities?activity=<id>`, `/activities?from=YYYY-MM-DD`,
+- Page addresses are stable (`/reminders`, `/adventures/ideas?place=<id>`, `/activities?activity=<id>`, `/activities?from=YYYY-MM-DD`,
   `/browse?path=…`): notification and search links point at them. One that has to change leads to its new address for good
   (`src/mapPage/moved.ts`).
 - `packages/adventure-kit/` imports nothing from the app (a test checks it) and has nothing in it that only the owner may see: that comes
