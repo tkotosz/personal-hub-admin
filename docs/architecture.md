@@ -614,7 +614,7 @@ the laps in the rides, each time it is asked; these pages find and measure nothi
 - **"Mark as been"** is there when a lake was ridden around and its place to visit is still an idea. It changes the place in explore: trips tells explore nothing.
 - **Not here:** a new lake, its outline and its way, a lap the hub did not find, a lap's title and the reason why it does not count as the fastest. The
   owner tells an agent, which has tools for that.
-- **On the site** the list and the page of a lake are two switches. The list has its title and second line in the same sheet (`ListSiteForm.tsx`). A lake has only its address
+- **On the site** the list and the page of a lake are two switches. The list has its title and second line in the same sheet (`ListSiteForm.tsx`), which says its address, always the same, before it is on the site. A lake has only its address
   to choose (`SiteForm`, `what: 'lake'`), and only with `hasPage`. Both say that a lap that starts at the owner's door shows where that is.
 
 ## The owner's site
