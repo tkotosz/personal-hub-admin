@@ -40,7 +40,7 @@ import { activityTowns, exploreMutations, exploreQueries, exploreTypes } from '.
 import { lakeForSite, lakeMutations, lakeQueries, photosOfLap } from './lakes.ts';
 import { kitMutations, kitPicture, kitQueries } from './kits.ts';
 import { orderMutations, orderQueries } from './orders.ts';
-import { planMutations, planQueries, planTypes } from './plans.ts';
+import { planForGuests, planMutations, planQueries, planTypes } from './plans.ts';
 import { spotMutations, spotQueries } from './spots.ts';
 import { thumbnailAt, thumbnailPathOf } from './thumbnails.ts';
 import { endedAt, isOffSite, SITE_HOST, siteMapMutations, siteMapQueries, siteMutations } from './site.ts';
@@ -1035,9 +1035,13 @@ export function mockApi(): Plugin {
           response.writeHead(200, { 'content-type': uploaded.mediaType }).end(uploaded.bytes);
           return;
         }
-        const guest = guestAnswer(url.pathname);
+        const guest = guestAnswer(url.pathname, planForGuests);
         if (guest !== null) {
           if (guest === 'clip') return sendClip(request, response);
+          if (guest === 'file') {
+            response.writeHead(200, { 'content-type': 'application/gpx+xml' }).end('A made-up file body.\n');
+            return;
+          }
           if (guest === 'none') return json(response, { error: 'not_found' }, 404);
           if ('json' in guest) return cookieList(request, 'mock-fail').includes('guest') ? json(response, { error: 'made-up failure' }, 500) : json(response, guest.json);
           if ('picture' in guest) {

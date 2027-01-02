@@ -14,10 +14,10 @@ const TrailLink = ({ trail, text, navigate }: Omit<Props, 'stages'> & { text: st
   </Link>
 );
 
-/** Which trail an outing is on and for which stages, as a sentence. */
-export const OnTrail = ({ trail, stages, navigate }: Props) => (
+/** Which trail an outing is on and for which stages, as a sentence. Without `navigate`, for guests, it leads nowhere. */
+export const OnTrail = ({ trail, stages, navigate }: Omit<Props, 'navigate'> & { navigate: Props['navigate'] | null }) => (
   <>
-    {stages.length === 0 ? 'An outing on' : `${stagesText(stages)} of`} <TrailLink trail={trail} text={trail.name} navigate={navigate} />.
+    {stages.length === 0 ? 'An outing on' : `${stagesText(stages)} of`} {navigate === null ? trail.name : <TrailLink trail={trail} text={trail.name} navigate={navigate} />}.
   </>
 );
 

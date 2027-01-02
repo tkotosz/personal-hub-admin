@@ -1,5 +1,6 @@
 import { count, counted } from '@tkotosz/adventure-kit/words';
 import type { DoneOuting } from '../trails/api.ts';
+import type { TripPlan } from '../plans/api.ts';
 import type { DayChanged, Trip, TripDay } from './api.ts';
 
 /** What only the owner's page of a trip says, and what a change makes of the trip: pure, so unit-tested. */
@@ -40,3 +41,7 @@ export const dayHasItsOwn = (day: TripDay, outings: DoneOuting[]): boolean =>
   day.note !== null || day.ownTitle !== null || day.arePhotosChosen || (day.activities.length === 0 ? day.photoCount > 0 : !day.activities.every(isOneOf(outings)));
 /** Whether the page of the trip has something that is nowhere else, or others see it. */
 export const hasItsOwn = ({ share, site, days }: Pick<Trip, 'share' | 'site' | 'days'>, outings: DoneOuting[]): boolean => share !== null || site !== null || days.some((day) => dayHasItsOwn(day, outings));
+
+/** Whether guests of the trip see its plan: until it is over and something was done on it, as the service `trips` has it. */
+export const guestsSeePlan = (plan: Pick<TripPlan, 'trip'> | null, { days }: { days: Pick<TripDay, 'activities'>[] }): boolean =>
+  plan !== null && plan.trip.plan !== null && !(plan.trip.state === 'FINISHED' && days.some((day) => day.activities.length > 0));

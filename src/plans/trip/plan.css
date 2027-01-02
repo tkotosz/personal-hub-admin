@@ -74,8 +74,9 @@ button.plan-chip:hover, .plan-resources :is(a, button):hover .plan-chip { backgr
 /* to do, and plain lists */
 .plan-todos li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 0 13px; padding: 10px 0; border-top: 1px solid var(--line); }
 .plan-todos li:first-child { border: 0; }
-.plan-todos input { appearance: none; width: 22px; height: 22px; margin: 1px 0 0; padding: 0; border: 1.5px solid #565b66; border-radius: 7px; background: none; cursor: pointer; }
-.plan-todos input:checked { border-color: var(--ok); background: var(--ok) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3'%3E%3Cpath d='m6 12.5 4 4 8-9'/%3E%3C/svg%3E"); }
+.plan-todos :is(input, li > i) { appearance: none; width: 22px; height: 22px; margin: 1px 0 0; padding: 0; border: 1.5px solid #565b66; border-radius: 7px; background: none; }
+.plan-todos input { cursor: pointer; }
+.plan-todos :is(input:checked, .done) { border-color: var(--ok); background: var(--ok) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3'%3E%3Cpath d='m6 12.5 4 4 8-9'/%3E%3C/svg%3E"); }
 .plan-todos div > b { display: block; font-weight: 550; line-height: 1.35; }
 .plan-todos p { color: var(--soft); font-size: 14.5px; line-height: 1.4; }
 .plan-todos .hard { color: var(--not-sure); }

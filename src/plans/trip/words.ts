@@ -1,6 +1,7 @@
 import type { Fact } from '@tkotosz/adventure-kit/ui';
 import { addDays, count, listed, weekday } from '@tkotosz/adventure-kit/words';
 import type { PlanDay, PlanNight, PlanRoute, PlanTime, PlanVersion, TripPlan, YearTrip } from '../api.ts';
+import type { Trip, TripActivity, TripDay } from '../../trips/api.ts';
 import { lossOf } from '../loss.ts';
 
 /** How a plan is told, and what follows from what was chosen in it: pure, so unit-tested. */
@@ -11,6 +12,10 @@ export function asChosen(day: PlanDay): DayAsChosen {
   const way = day.versions[day.chosen] ?? null;
   return { ...day, way, title: way?.title ?? day.title, route: way?.route ?? day.route, night: way?.night ?? day.night, timesNote: way?.timesNote ?? day.timesNote };
 }
+
+/** What was done, as far as a plan shows it: the owner's trip, and what guests get of it. */
+export type DoneDay = Pick<TripDay, 'number' | 'distanceMeters' | 'elevationGainMeters' | 'elevationLossMeters'> & { activities: Pick<TripActivity, 'route'>[] };
+export type Done = Pick<Trip, 'text' | 'distanceMeters' | 'elevationGainMeters' | 'elevationLossMeters'> & { days: DoneDay[] };
 
 /** Whether anything is planned for it at all. */
 export const isEmpty = ({ trip, days }: TripPlan): boolean => trip.plan === null && days.every((day) => day.version === 0);

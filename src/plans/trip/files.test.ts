@@ -1,6 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import type { PlanDay, PlanRoute, TripPlan } from '../api.ts';
-import { filesOf, gpxFileOf, saveFile } from './files.ts';
+import { filesOf, gpxFileOf } from './files.ts';
+import { saveFile } from './hubFiles.ts';
 
 const route = (more: Partial<PlanRoute>) => ({ line: 'line', fileName: null, file: null, ...more }) as PlanRoute;
 const day = (number: number, more: Partial<PlanDay>) => ({ number, day: `2031-06-${String(number).padStart(2, '0')}`, title: null, route: null, versions: [], otherWays: [], ...more }) as unknown as PlanDay;

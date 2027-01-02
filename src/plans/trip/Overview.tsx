@@ -1,8 +1,6 @@
 import { Facts, UpDown, WithLinks, type Fact } from '@tkotosz/adventure-kit/ui';
 import { count, counted, kilometers } from '@tkotosz/adventure-kit/words';
 import type { ReactNode } from 'react';
-import type { Trip } from '../../trips/api.ts';
-import type { DoneOuting } from '../../trails/api.ts';
 import { Link } from '../../ui/Link.tsx';
 import type { PlanTodo, TripPlan } from '../api.ts';
 import { lossOf, lossOfAll } from '../loss.ts';
@@ -11,35 +9,37 @@ import { filesOf, type Download, type ListedFile } from './files.ts';
 import { DoneOnTrail, OnTrail } from './OnTrail.tsx';
 import { Call, Fold } from './parts.tsx';
 import { DAY_SIGNS, Sign } from './signs.tsx';
-import { asChosen, climbFacts, climbText, dateText, datesText, downText, isEmpty, lengthText, nightText, sentence, untitled, whenText, type DayAsChosen } from './words.ts';
+import { asChosen, climbFacts, climbText, dateText, datesText, downText, isEmpty, lengthText, nightText, sentence, untitled, whenText, type DayAsChosen, type Done } from './words.ts';
+import type { OwnersTools } from './PlanView.tsx';
 
 type Props = {
   plan: TripPlan;
   /** The trip as it was done; null until it is there. */
-  trip: Trip | null;
-  /** What was done on it and is part of its trail. */
-  outings: DoneOuting[];
+  trip: Done | null;
+  /** The page of the trip: its days are below it. */
+  address: string;
+  /** What only the owner can do and see; null for a guest. */
+  owner: OwnersTools | null;
   /** The day it is. */
   today: string;
   busy: boolean;
   /** The map, where the page has one between its parts. */
   stage: ReactNode;
-  /** The page with its photos and notes; null while there is none. */
-  storyAddress: string | null;
   navigate: (to: string) => void;
-  onTick: (todo: PlanTodo, isDone: boolean) => void;
-  onDaysOff: (areApproved: boolean) => void;
   onFile: (file: Download) => void;
   onPointed: (day: number | null) => void;
 };
 
 /** The plan of a trip: what it is, its days, what is to be done, and its files. */
-export function Overview({ plan, trip, outings, today, busy, stage, storyAddress, navigate, onTick, onDaysOff, onFile, onPointed }: Props) {
+export function Overview({ plan, trip, address, owner, today, busy, stage, navigate, onFile, onPointed }: Props) {
   const { trip: about, head } = plan;
   const isOver = about.state === 'FINISHED';
   const days = plan.days.map(asChosen);
   const nights = days.filter((day) => day.night !== null);
   const files = filesOf(plan);
+  const outings = owner?.outings ?? [];
+  const storyAddress = owner?.storyAddress ?? null;
+  const isOnNow = owner !== null && about.state === 'ONGOING';
   return (
     <>
       <div className="trip-heading">
@@ -51,7 +51,7 @@ export function Overview({ plan, trip, outings, today, busy, stage, storyAddress
       {(head.summary !== null || head.people !== null || (head.trail !== null && outings.length === 0)) && (
         <p className="trip-text">
           {[head.summary, head.people].map((text) => text !== null && `${sentence(text)} `)}
-          {head.trail !== null && outings.length === 0 && <OnTrail trail={head.trail} stages={head.stages} navigate={navigate} />}
+          {head.trail !== null && outings.length === 0 && <OnTrail trail={head.trail} stages={head.stages} navigate={owner === null ? null : navigate} />}
         </p>
       )}
       {trip !== null && trip.text !== null && (
@@ -59,10 +59,10 @@ export function Overview({ plan, trip, outings, today, busy, stage, storyAddress
           <WithLinks text={trip.text} />
         </p>
       )}
-      {(about.state === 'ONGOING' || storyAddress !== null) && (
+      {(isOnNow || storyAddress !== null) && (
         <div className="plan-acts">
-          {about.state === 'ONGOING' && (
-            <Link className="btn main" to={`/trips/${encodeURIComponent(about.id)}/today`} navigate={navigate}>
+          {isOnNow && (
+            <Link className="btn main" to={`${address}/today`} navigate={navigate}>
               Today
             </Link>
           )}
@@ -75,7 +75,7 @@ export function Overview({ plan, trip, outings, today, busy, stage, storyAddress
       )}
       {head.weather.length > 0 && <Weather weather={head.weather} />}
       {isEmpty(plan) ? (
-        <p className="plan-empty">{isOver ? 'Nothing was planned for this trip.' : 'Nothing is planned yet. Tell Claude where you want to go and what matters to you: the days, their times and nights, and what is to be done then stand here.'}</p>
+        <p className="plan-empty">{isOver ? 'Nothing was planned for this trip.' : owner === null ? 'Nothing is planned yet.' : 'Nothing is planned yet. Tell Claude where you want to go and what matters to you: the days, their times and nights, and what is to be done then stand here.'}</p>
       ) : (
         <>
           {stage}
@@ -84,12 +84,12 @@ export function Overview({ plan, trip, outings, today, busy, stage, storyAddress
             <ol className="plan-days" onPointerLeave={() => onPointed(null)}>
               {days.map((day) => (
                 <li key={day.number} onPointerEnter={(e) => e.pointerType === 'mouse' && onPointed(day.number)}>
-                  <DayRow day={day} ridden={trip?.days.find(({ number }) => number === day.number)?.distanceMeters ?? 0} isOver={isOver || day.day < today} isToday={day.day === today} to={`/trips/${encodeURIComponent(about.id)}/day/${day.number}`} navigate={navigate} />
+                  <DayRow day={day} ridden={trip?.days.find(({ number }) => number === day.number)?.distanceMeters ?? 0} isOver={isOver || day.day < today} isToday={day.day === today} to={`${address}/day/${day.number}`} navigate={navigate} />
                 </li>
               ))}
             </ol>
           </section>
-          {!isOver && <Todos plan={plan} busy={busy} onTick={onTick} onDaysOff={onDaysOff} />}
+          {!isOver && <Todos plan={plan} busy={busy} owner={owner} />}
           {(nights.length > 0 || head.tickets.length > 0) && (
             <section>
               {nights.length > 0 && (
@@ -140,7 +140,7 @@ export function Overview({ plan, trip, outings, today, busy, stage, storyAddress
 }
 
 /** How long, how far and how high. Once something was done, that stands here and what was planned below it. */
-function Totals({ plan: { trip: about, days }, trip }: { plan: TripPlan; trip: Trip | null }) {
+function Totals({ plan: { trip: about, days }, trip }: { plan: TripPlan; trip: Done | null }) {
   const plannedLoss = lossOfAll(days.map((day) => asChosen(day).route));
   const isDone = about.state === 'FINISHED' && trip !== null && trip.distanceMeters > 0;
   const { distanceMeters, climb, loss } = isDone ? { distanceMeters: trip.distanceMeters, climb: trip.elevationGainMeters, loss: trip.elevationLossMeters } : { distanceMeters: about.distanceMeters, climb: about.climbMeters, loss: plannedLoss };
@@ -186,11 +186,11 @@ function DayRow({ day, ridden, isOver, isToday, to, navigate }: { day: DayAsChos
   );
 }
 
-/** What is to be done: the days off first, as long as they are not approved. What is done is folded, to be taken back. */
-function Todos({ plan: { trip, head }, busy, onTick, onDaysOff }: { plan: TripPlan; busy: boolean; onTick: Props['onTick']; onDaysOff: Props['onDaysOff'] }) {
+/** What is to be done: the days off first, as long as they are not approved. What is done is folded, to be taken back. A guest only reads it. */
+function Todos({ plan: { trip, head }, busy, owner }: { plan: TripPlan; busy: boolean; owner: OwnersTools | null }) {
   const row = (todo: Omit<PlanTodo, 'id'>, key: string, onChange: (isDone: boolean) => void) => (
     <li key={key}>
-      <input type="checkbox" aria-label={todo.what} checked={todo.isDone} disabled={busy} onChange={(e) => onChange(e.target.checked)} />
+      {owner === null ? <i className={todo.isDone ? 'done' : undefined} role="img" aria-label={todo.isDone ? 'Done' : 'Still to do'} /> : <input type="checkbox" aria-label={todo.what} checked={todo.isDone} disabled={busy} onChange={(e) => onChange(e.target.checked)} />}
       <div>
         <b>{todo.what}</b>
         {todo.note !== null && (
@@ -203,8 +203,8 @@ function Todos({ plan: { trip, head }, busy, onTick, onDaysOff }: { plan: TripPl
       <Call phone={todo.phone} />
     </li>
   );
-  const off = head.daysOff.length === 0 ? null : row({ what: `Days off approved: ${datesText(trip.from, head.daysOff)}`, note: head.daysOffNote, due: null, dueText: null, isHard: false, phone: null, isDone: head.areDaysOffApproved }, 'days off', onDaysOff);
-  const rows = (isDone: boolean) => [...(head.areDaysOffApproved === isDone && off !== null ? [off] : []), ...head.todos.filter((todo) => todo.isDone === isDone).map((todo) => row(todo, todo.id, (is) => onTick(todo, is)))];
+  const off = head.daysOff.length === 0 ? null : row({ what: `Days off approved: ${datesText(trip.from, head.daysOff)}`, note: head.daysOffNote, due: null, dueText: null, isHard: false, phone: null, isDone: head.areDaysOffApproved }, 'days off', (areApproved) => owner?.onDaysOff(areApproved));
+  const rows = (isDone: boolean) => [...(head.areDaysOffApproved === isDone && off !== null ? [off] : []), ...head.todos.filter((todo) => todo.isDone === isDone).map((todo) => row(todo, todo.id, (is) => owner?.onTick(todo, is)))];
   const [todo, done] = [rows(false), rows(true)];
   if (todo.length + done.length === 0) return null;
   return (
