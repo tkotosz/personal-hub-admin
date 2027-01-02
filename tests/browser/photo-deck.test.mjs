@@ -7,6 +7,8 @@ const day = (page, number) => page.getByRole('region', { name: `Day ${number}`, 
 const picker = (page, number) => page.getByRole('dialog', { name: `Photos of day ${number}` });
 const deck = (page) => page.locator('.photo-deck');
 const top = (page) => deck(page).locator('.swipe-card img');
+/** A picture has its words once its address is there. */
+const isOnTop = (page, alt) => deck(page).locator(`.swipe-card img[alt="${alt}"]`).waitFor();
 const says = (page, text) => deck(page).getByRole('status').filter({ hasText: text }).first().waitFor();
 const press = (page, name) => deck(page).getByRole('button', { name, exact: true }).click();
 const openPicker = async (page, number, text) => {
@@ -35,7 +37,7 @@ test('sorting the photos of a day: swiped and with the keys, taken back, and rem
   await picker(page, 3).getByRole('button', { name: 'Sort the rest (119)' }).click();
   await says(page, '1 of 119 · 1 chosen');
   await isLoaded(page);
-  assert.equal(await top(page).getAttribute('alt'), 'Photo at 08:00');
+  await isOnTop(page, 'Photo at 08:00');
   await swipe(page, [160, 10]);
   await says(page, '2 of 119 · 2 chosen');
   await says(page, 'Added');
@@ -86,7 +88,7 @@ test('reviewing what is chosen, the maybes at the end, and on to the next day', 
   await openPicker(page, 2, '4 of 120 photos shown');
   await picker(page, 2).getByRole('button', { name: 'Review the chosen (4)' }).click();
   await says(page, '1 of 4 · 4 chosen');
-  assert.equal(await top(page).getAttribute('alt'), 'Video at 08:48');
+  await isOnTop(page, 'Video at 08:48');
   await press(page, 'Keep');
   await says(page, '2 of 4 · 4 chosen');
   await press(page, 'Maybe');
@@ -149,7 +151,7 @@ test('the photos themselves: in the deck and the viewer, a large picture of one 
     await says(page, `${i} of 119`);
   }
   await isLoaded(page);
-  assert.equal(await top(page).getAttribute('alt'), 'Photo at 09:00');
+  await isOnTop(page, 'Photo at 09:00');
   // asked for before its turn, and the next ones did not wait for it
   assert.deepEqual(sent.filter((s) => s.name === 'MakeLargePicture').map((s) => s.variables.id), ['2026-05-03-10']);
   await page.keyboard.press('ArrowLeft');
