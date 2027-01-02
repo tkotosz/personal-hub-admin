@@ -56,10 +56,12 @@ const pictures = { small: (photo) => photo.picture.small, large: (photo) => phot
   part that tells about it. The owner's only: a page for others leaves it out, and nothing of it is drawn then, whatever the trail it is given holds.
 - **`color`** of a `TrailView`: its color where the app shows the trail elsewhere, too, as on a map of all. Without it, trails on foot
   have one and trails by bike another.
-- **Lakes:** `LakesView` gets the list, `LakeView` one lake and its `title`, as an app may call the page other than the lake. Both take a `color`, and `tools` as above.
-  `hrefOf(lake)` of the list is the address of a lake's page, or null; `onGo(href)` is called for a plain click on it. `LakeDrawing` draws the water and the way in kilometers:
-  lakes seen together get the same `perKilometer`, in pixels or as a length of CSS, so a page can go by its width without a script. While `sums.count` is 0 the way is
-  dashed. Outlines come from OpenStreetMap: the two views name its contributors, and a page with a drawing of its own has to.
+- **Lakes:** `LakesView` gets the list: how many were ridden around, all of them at one scale, and below each other those that were and those still to ride, in the
+  order they are given. `LakeView` gets one lake and its `title`, as an app may call the page other than the lake: a bar for each lap, and their photos. Both have the map,
+  which goes to what is read or touched, and take a `color`, and `tools` as above (`underLap` is for the lap that is touched). `hrefOf(lake)` of the list is the address of a lake's page, or null;
+  `onGo(href)` is called for a plain click on it. `LakeDrawing` draws the water and the way in kilometers: lakes seen together get the same `perKilometer`, in pixels or as
+  a length of CSS, so a page can go by its width without a script. While `sums.count` is 0 the way is dashed, in the drawing and on the map. Outlines come from OpenStreetMap: the two views name its contributors, and a page with a
+  drawing of its own has to. Their elements are `.trail.lakes` and `.trail.lake`, with the styles of a trail's page: an app keeps its own classes clear of these.
 - The photos over the page add a step to the browser's history, so Back closes them (`useOver`).
 - **Full screen:** the last button of a map lets it fill the window; it, Escape and Back lead back. Once a map was moved by hand, a button fits it to the whole again. It is done with a `<dialog>` and CSS, because iPhones have the
   browser's own full screen for videos only. In a page that asks for it (`viewport-fit=cover`) the buttons stay clear of the phone's edges. Another

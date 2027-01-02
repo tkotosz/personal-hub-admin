@@ -31,11 +31,11 @@ type Props = {
 export function LakeDrawing({ lake, color, perKilometer }: Props) {
   const { outline, way, sums } = lake;
   const drawn = useMemo(() => drawnLake({ outline, way }), [outline, way]);
-  const length = (kilometers: number) => (typeof perKilometer === 'number' ? kilometers * perKilometer : `calc(${kilometers.toFixed(3)} * ${perKilometer})`);
+  const length = (kilometers: number) => (typeof perKilometer === 'number' ? `${kilometers * perKilometer}px` : `calc(${kilometers.toFixed(3)} * ${perKilometer})`);
   return (
     <svg
       className={sums.count > 0 ? 'lake-drawing' : 'lake-drawing ahead'} viewBox={`0 0 ${drawn.width.toFixed(3)} ${drawn.height.toFixed(3)}`}
-      style={{ width: length(drawn.width), height: length(drawn.height), '--lake': color } as CSSProperties} aria-hidden="true"
+      style={{ '--wide': length(drawn.width), height: length(drawn.height), '--lake': color } as CSSProperties} aria-hidden="true"
     >
       <path className="water" d={drawn.water} />
       <path className="way" d={drawn.way} vectorEffect="non-scaling-stroke" />

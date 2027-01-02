@@ -416,8 +416,9 @@ folder (npm workspaces), the site as a packed file of a release.
   owner has, null for everyone else. Their types name what is drawn and nothing more, so what only the owner may see can't be
   drawn by mistake; the app's own types have more and are given as they are. What is planned on a trail is such a thing: it is drawn only when
   the page gives it on its own (`planned`), as only the owner's does.
-- **Lakes** (`…/lakes`) are drawn in kilometers, all at one scale and not as a map would: that makes lakes in the north larger. The list has a
-  color and a lake's page another, and the site gives both its own.
+- **Lakes** (`…/lakes`) are drawn in kilometers, all at one scale and not as a map would: that makes lakes in the north larger. Both pages are a trail's page
+  without its heights (`LakePage.tsx`), and their map is the one map (`LakesMap.tsx`): the ways around are its adventures, so an open one is dashed, and a lap that is touched
+  is one more, in white, over the way that steps back. The list has a color and a lake's page another, and the site gives both its own.
 - **The owner's part stays here**: the buttons below a day (`src/trips/dayTools.tsx`) and an outing (`src/trails/outingTools.tsx`), what the hub asks
   (`src/trails/Asked.tsx`), the forms and the picker, with their styles.
 - **Pictures** are addresses to the package. `usePictures` (`src/ui/pictures.ts`) makes them of what the hub gives, a loaded file for a large one. On the owner's pages the viewer shows the photo itself (`whole`, loaded by `src/photos/original.ts`): that file
