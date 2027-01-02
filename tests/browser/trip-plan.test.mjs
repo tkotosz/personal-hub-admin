@@ -438,18 +438,19 @@ test('a way without a file is downloaded as a GPX of its line', async (t) => {
   assert.ok(bytes.toString().split('<trkpt').length > 100);
 });
 
-test('a planned trip is shared as any other, and its form says that the plan is not in it', async (t) => {
+test('a planned trip is shared as any other, and its form says what guests see now and after the trip', async (t) => {
   const page = await openTrip(t, '/trips/quince');
   const form = page.getByRole('dialog', { name: 'Share the trip' });
   assert.equal(await page.getByRole('link', { name: 'Photos and notes' }).count(), 0);
   await page.getByRole('button', { name: 'Share', exact: true }).click();
-  await form.getByText(/^Everyone with the link will see what was done, .* Nothing of the plan is in it/).waitFor();
+  await form.getByText(/^Everyone with the link will see the plan as you do, without a login: .* Days off, and whether the trip is on your site, stay with you\.$/).waitFor();
+  await form.getByText('After the trip the same link shows what was done instead, with:').waitFor();
   await form.getByRole('button', { name: 'Make the link' }).click();
   assert.match(await form.getByRole('textbox', { name: 'The link' }).inputValue(), /\/trip\/[\w-]{22}$/);
-  await form.getByText(/^Everyone with this link sees what was done on the trip\..* Nothing of the plan is in it/).waitFor();
+  await form.getByText(/^Everyone with this link sees the plan as you do\. What you change in it reaches them a few seconds later\./).waitFor();
   await page.goBack();
   await page.getByRole('button', { name: 'Shared', exact: true }).waitFor();
-  // what its guests get
+  // what its guests get after the trip
   await page.getByRole('link', { name: 'Photos and notes' }).click();
   await page.getByRole('region', { name: 'Day 1', exact: true }).waitFor();
 });

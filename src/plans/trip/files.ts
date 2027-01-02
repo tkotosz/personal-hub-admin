@@ -1,10 +1,9 @@
 import { decoded } from '@tkotosz/adventure-kit/map';
-import { downloadFile, getFile } from '../../files/api.ts';
 import { gpxFileName, gpxOf } from '../../ideas/gpx.ts';
 import type { PlanRoute, TripPlan } from '../api.ts';
 import { dayText } from './words.ts';
 
-/** The files of a plan: the one in the hub as it is, and for a way without one a GPX made of its line. */
+/** The files of a plan: those that were given, and for a way without one a GPX made of its line. */
 
 export type Download = { name: string; file: { id: string } | null; /** Encoded: of a way without a file. */ line: string };
 
@@ -37,23 +36,10 @@ export function filesOf({ trip, head, days }: TripPlan): ListedFile[] {
   ];
 }
 
-const ENDING = /\.[a-z][a-z0-9]{1,4}$/i;
-/** In the plan a file has a title, which may have no ending: then it gets the one the file has in the hub. */
-async function withEnding(token: string, name: string, id: string): Promise<string> {
-  if (ENDING.test(name)) return name;
-  const inHub = await getFile(token, id);
-  if (inHub === null) throw new Error(`${name} is no longer in the hub.`);
-  return name + (ENDING.exec(inHub.name)?.[0] ?? '');
-}
+/** A way without a file: a GPX made of its line. */
+export const saveLine = ({ name, line }: Download): void => save(new Blob([gpxOf(name.replace(/\.gpx$/i, ''), [decoded(line)])], { type: 'application/gpx+xml' }), name);
 
-/** A file of the hub to the last byte. */
-export async function saveFile(token: string, { name, file, line }: Download): Promise<void> {
-  if (file === null) return save(new Blob([gpxOf(name.replace(/\.gpx$/i, ''), [decoded(line)])], { type: 'application/gpx+xml' }), name);
-  const whole = await withEnding(token, name, file.id);
-  save(await downloadFile(token, file.id), whole);
-}
-
-function save(bytes: Blob, name: string): void {
+export function save(bytes: Blob, name: string): void {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(bytes);
   a.download = name;

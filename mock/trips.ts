@@ -311,17 +311,23 @@ export const tripMutations = {
 };
 
 const newAddress = () => Buffer.from(crypto.getRandomValues(new Uint8Array(17))).toString('base64url').slice(0, 22);
-const GUESTS = /^\/trip\/([\w-]{22})(?:\/(data)|\/photos\/([0-9a-f]{32})(\/clip)?)?$/;
+const GUESTS = /^\/trip\/([\w-]{22})(?:\/day\/\d{1,3}|\/(data|sights)|\/photos\/([0-9a-f]{32})(\/clip)?|\/files\/([0-9a-f]{32}))?$/;
 /** A photo's name for guests is not its id. */
 const nameFor = (address: string, id: string) => createHash('sha256').update(address + id).digest('hex').slice(0, 32);
 
+/** What guests get of a plan (`plans.ts`): null when it has none, or what was done took its place. `files`: their names there. */
+export type PlanForGuests = (session: string, trip: Trip, nameOf: (id: string) => string) => { content: unknown; files: string[]; sights: unknown } | null;
+
 /** What a guest without a login is given at an address below /trip/, whoever's session the trip is in; null: another address. */
-export function guestAnswer(path: string): { page: true } | { json: unknown } | { picture: string } | 'clip' | 'none' | null {
-  const [, address, isData, name, isClip] = GUESTS.exec(path) ?? [];
+export function guestAnswer(path: string, planFor: PlanForGuests): { page: true } | { json: unknown } | { picture: string } | 'clip' | 'file' | 'none' | null {
+  const [, address, data, name, isClip, file] = GUESTS.exec(path) ?? [];
   if (address === undefined) return null;
-  if (isData === undefined && name === undefined) return { page: true };
-  const trip = [...kept.values()].flat().find((t) => t.share?.address === address);
-  if (!trip?.share) return 'none';
+  if (data === undefined && name === undefined && file === undefined) return { page: true };
+  const [session, trip] = [...kept].flatMap(([of, trips]) => trips.map((t) => [of, t] as const)).find(([, t]) => t.share?.address === address) ?? [];
+  if (session === undefined || !trip?.share) return 'none';
+  const plan = planFor(session, trip, (id) => nameFor(address, id));
+  if (file !== undefined) return plan?.files.includes(file) ? 'file' : 'none';
+  if (data === 'sights') return plan === null ? 'none' : { json: plan.sights };
   const { withPhotos, withNotes } = trip.share;
   const { days, cover, id: _id, isShared: _isShared, share: _share, site: _site, siteSlug: _slug, durationSeconds: _seconds, ...head } = shown(trip, { session: '', origin: '' });
   const hasClip = (id: string) => isVideo(id) && clipOf('', id).clip !== null;
@@ -334,7 +340,7 @@ export function guestAnswer(path: string): { page: true } | { json: unknown } | 
   }
   return {
     json: {
-      ...head, text: withNotes ? head.text : null, cover: withPhotos && cover !== null ? forGuest(cover) : null,
+      ...head, plan: plan?.content ?? null, text: withNotes ? head.text : null, cover: withPhotos && cover !== null ? forGuest(cover) : null,
       days: days.map(({ startsAt: _s, endsAt: _e, ownTitle: _o, leftOut: _l, photoCount: _c, arePhotosChosen: _a, activities, photos, mainPhotoId, note, ...d }) => ({
         ...d, note: withNotes ? note : null, photos: withPhotos ? photos.map(forGuest) : [], mainPhotoId: withPhotos && mainPhotoId !== null ? nameFor(address, mainPhotoId) : null, activities: activities.map(({ id: _i, places: _p, endedAt, ...a }) => ({ ...a, ...(isOneDay && { endedAt }) })),
       })),

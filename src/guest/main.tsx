@@ -8,15 +8,19 @@ import '@tkotosz/adventure-kit/styles.css';
 import '../trips/trip.css';
 import { usePictures } from '../ui/pictures.ts';
 import { loadPicture, loadShared, type GuestTrip } from './copy.ts';
+import { GuestPlanPage } from './GuestPlanPage.tsx';
 
 setMapWorker(workerUrl);
 
-const address = location.pathname.replace(/\/$/, '');
+/** `/trip/<address>`, and of a planned day `/trip/<address>/day/<number>`. */
+const partsOf = (path: string) => /^(\/trip\/[^/]+)(?:\/day\/(\d+))?/.exec(path);
+const address = partsOf(location.pathname)?.[1] ?? '';
+const dayOf = (path: string): number | null => (partsOf(path)?.[2] === undefined ? null : Number(partsOf(path)![2]));
 const load = (name: string) => loadPicture(address, name);
 /** It plays from there, and only as much as is watched is loaded. */
 const clipOf = (name: string) => `${address}/photos/${name}/clip`;
 
-/** A shared trip for everyone with its address: the owner's page without anything to change. */
+/** A shared trip for everyone with its address, its plan or what was done: the owner's page without anything to change. */
 function GuestPage() {
   /** Null when it is not shared. */
   const [trip, setTrip] = useState<GuestTrip | null | undefined>(undefined);
@@ -34,6 +38,31 @@ function GuestPage() {
   }, []);
   useEffect(() => open(), [open]);
 
+  const [number, setNumber] = useState(() => dayOf(location.pathname));
+  const navigate = useCallback((to: string) => {
+    // from what lies over a page (useOver): its step would lead back to the page without it
+    history[history.state?.isOver ? 'replaceState' : 'pushState']({ from: location.pathname }, '', to);
+    setNumber(dayOf(to));
+    scrollTo(0, 0);
+  }, []);
+  useEffect(() => {
+    const onBack = () => setNumber(dayOf(location.pathname));
+    addEventListener('popstate', onBack);
+    return () => removeEventListener('popstate', onBack);
+  }, []);
+
+  const isPlan = trip != null && trip.plan !== null;
+  // a page that stayed open shows the plan as it is now, when somebody comes back to it
+  useEffect(() => {
+    if (!isPlan) return;
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void loadShared(address).then(setTrip, () => undefined);
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [isPlan]);
+
+  if (isPlan) return <GuestPlanPage trip={trip} address={address} number={number} navigate={navigate} />;
   if (trip) return <TripView trip={trip} pictures={pictures} bar={null} tools={null} />;
   return (
     <main className="trip-none trip-closed">

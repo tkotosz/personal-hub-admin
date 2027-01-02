@@ -3,19 +3,18 @@ import { MapFrame, type FullScreen, type LoadMap } from '@tkotosz/adventure-kit/
 import { weekday } from '@tkotosz/adventure-kit/words';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { PlanDrive, TripPlan } from '../api.ts';
-import type { Trip } from '../../trips/api.ts';
 import type { Along } from './along.ts';
 import { homeOf, legsOf, stopsOf } from './drives.ts';
 import { joined, nearest } from './heights.ts';
 import { HeightsStrip } from './HeightsStrip.tsx';
 import type { DayLine, PlanMap, PlanOnMap } from './planMap.ts';
 import { POINT_KINDS, Sign } from './signs.tsx';
-import { asChosen, type DayAsChosen } from './words.ts';
+import { asChosen, type DayAsChosen, type Done } from './words.ts';
 
 type Props = {
   plan: TripPlan;
   /** What was ridden, once the trip began and it is known. */
-  trip: Trip | null;
+  trip: Done | null;
   color: string;
   lighter: string;
   day: DayAsChosen | null;

@@ -1,7 +1,6 @@
 import { Facts, type Fact } from '@tkotosz/adventure-kit/ui';
 import { count, kilometers } from '@tkotosz/adventure-kit/words';
 import type { CSSProperties, ReactNode } from 'react';
-import type { TripDay } from '../../trips/api.ts';
 import { Link } from '../../ui/Link.tsx';
 import type { PlanDay, PlanNote, PlanPointKind, PlanRoute, PlanSight, PlanStop, TripPlan } from '../api.ts';
 import { lossOf } from '../loss.ts';
@@ -13,15 +12,20 @@ import { gpxFileOf, type Download } from './files.ts';
 import { Backup, Fold, Night, Outside, Times } from './parts.tsx';
 import { POINT_KINDS, Sign } from './signs.tsx';
 import { pictureOf } from './Stage.tsx';
-import { asChosen, changesToo, climbFacts, climbText, dayText, downText, lasting, routeText, untitled, type DayAsChosen } from './words.ts';
+import { asChosen, changesToo, climbFacts, climbText, dayText, downText, lasting, routeText, untitled, type DayAsChosen, type DoneDay } from './words.ts';
+import type { OwnersTools } from './PlanView.tsx';
 
 type Props = {
   plan: TripPlan;
   day: DayAsChosen;
   /** The day as it was done, when something was. */
-  done: TripDay | null;
-  /** Where its photos and notes are. */
-  storyAddress: string;
+  done: DoneDay | null;
+  /** The page of the trip: its days are below it. */
+  address: string;
+  /** What only the owner can do and see; null for a guest. */
+  owner: OwnersTools | null;
+  /** The version that is the plan: a guest can look at another one. */
+  planned: number;
   isOver: boolean;
   busy: boolean;
   /** The map, where the page has one between its parts. */
@@ -39,11 +43,10 @@ type Props = {
 };
 
 /** One day of a plan: when, what to look out for, how to get there, where one sleeps, what to know, the other ways it can go, and what is along the way. */
-export function DayStory({ plan, day, done, storyAddress, isOver, busy, stage, other, along, shown, hidden, navigate, onVersion, onOther, onKind, onFile }: Props) {
+export function DayStory({ plan, day, done, address, owner, planned, isOver, busy, stage, other, along, shown, hidden, navigate, onVersion, onOther, onKind, onFile }: Props) {
   const { trip } = plan;
   const { route, way, number } = day;
   const title = day.title ?? untitled(isOver);
-  const address = `/trips/${encodeURIComponent(trip.id)}`;
   const next = plan.days.find((one) => one.number === number + 1);
   const changed = changesToo(day, trip);
   const wentDown = done === null ? null : downText(done.elevationLossMeters);
@@ -56,7 +59,7 @@ export function DayStory({ plan, day, done, storyAddress, isOver, busy, stage, o
           {day.label !== null && ` · ${day.label}`}
         </p>
       </div>
-      {day.version === 0 && <p className="plan-empty">{isOver ? 'Nothing was planned for this day.' : 'Nothing is planned for this day yet. Tell Claude what you have in mind for it.'}</p>}
+      {day.version === 0 && <p className="plan-empty">{isOver ? 'Nothing was planned for this day.' : owner === null ? 'Nothing is planned for this day yet.' : 'Nothing is planned for this day yet. Tell Claude what you have in mind for it.'}</p>}
       {route !== null && route.distanceMeters > 0 && <Facts facts={factsOf(route)} className="trip-totals" />}
       {done !== null && (
         <div className="plan-done">
@@ -65,9 +68,11 @@ export function DayStory({ plan, day, done, storyAddress, isOver, busy, stage, o
           </b>
           <small>
             {route !== null && route.distanceMeters > 0 && `Planned ${routeText(route)}. `}
-            <Link className="plan-link" to={storyAddress} navigate={navigate}>
-              Photos and your note
-            </Link>
+            {owner !== null && (
+              <Link className="plan-link" to={owner.storyAddressOf(day.number)} navigate={navigate}>
+                Photos and your note
+              </Link>
+            )}
           </small>
         </div>
       )}
@@ -98,7 +103,12 @@ export function DayStory({ plan, day, done, storyAddress, isOver, busy, stage, o
             </p>
           )}
           {day.timeZone !== null && day.timeZone !== plan.timeZone && <p className="plan-hint">In the time of {day.timeZone.split('/').at(-1)!.replaceAll('_', ' ')}.</p>}
-          {changed !== null && <p className="plan-hint">Choosing another one changes {changed}, too.</p>}
+          {owner !== null && changed !== null && <p className="plan-hint">Choosing another one changes {changed}, too.</p>}
+          {day.chosen !== planned && (
+            <p className="plan-hint" role="status">
+              The plan is “{day.versions[planned]?.name}”. This is the other way it could go.
+            </p>
+          )}
         </section>
       )}
       {day.night !== null && (

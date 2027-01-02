@@ -3,7 +3,7 @@ import type { PlanDay, PlanDayInput, PlanDrive, PlanFile, PlanNight, PlanPoint, 
 import { encoded, type Place } from './polyline.ts';
 import { sightPictures } from './thumbnails.ts';
 import { lanternStage, trailsOf } from './trails.ts';
-import { next, stateOf, tripMutations, tripsOf, winding, type Context, type NewTrip, type Trip } from './trips.ts';
+import { next, stateOf, tripMutations, tripsOf, winding, type Context, type NewTrip, type PlanForGuests, type Trip } from './trips.ts';
 
 /**
  * What is planned for the made-up trips of 2027, in the invented world of Explore. The Lantern Coast is under way and has all a plan
@@ -402,6 +402,31 @@ export const planTypes = {
     outings: ({ id, outings }: { id: string; outings: { day: string }[] }, _arguments: unknown, { session }: Context) =>
       outings.map((outing) => ({ ...outing, tripId: onTrail(session, id).find(({ from, to }) => from <= outing.day && outing.day <= to)?.id ?? null })),
   },
+};
+
+// ---- for guests ----
+
+/** As the service `trips`: nothing that is only the owner's, and of the files those that are GPX. */
+export const planForGuests: PlanForGuests = (session, trip, nameOf) => {
+  const { trip: about, head, days } = shown(session, trip);
+  const isDone = Object.values(trip.days).some(({ activities }) => activities.length > 0);
+  if (about.plan === null || (about.state === 'FINISHED' && isDone)) return null;
+  const files: string[] = [];
+  const fileOf = ({ id }: { id: string }) => {
+    files.push(nameOf(id));
+    return { id: nameOf(id) };
+  };
+  const routeFor = <T extends PlanRoute | null>(route: T): T => route && { ...route, file: route.file && fileOf(route.file) };
+  const { summary, color, sleep, people, areDatesSettled, tickets, weather, trail, stages, todos } = head;
+  const content = {
+    state: about.state, distanceMeters: about.distanceMeters, climbMeters: about.climbMeters, rideDayCount: about.rideDayCount, summary, color, sleep, people, areDatesSettled, tickets, weather, trail: trail?.name ?? null, stages,
+    todos: todos.map(({ id: _id, ...one }) => one), files: head.files.filter(({ file }) => file.id.endsWith('.gpx')).map((one) => ({ ...one, file: fileOf(one.file) })),
+    days: days.map(({ version: read, route, versions, otherWays, drives, sights, ...day }) => ({
+      ...day, isPlanned: read > 0, route: routeFor(route), versions: versions.map((one) => ({ ...one, route: routeFor(one.route) })), otherWays: otherWays.map((one) => ({ ...one, route: routeFor(one.route) })),
+      drives: drives.map(({ line: _line, ...drive }) => drive), sights: sights.map(({ picture: _picture, ...one }) => one),
+    })),
+  };
+  return { content, files, sights: days.map(({ number, sights }) => ({ number, sights: sights.map(({ name, picture }) => ({ name, picture: picture ?? null })) })) };
 };
 
 // ---- changes ----

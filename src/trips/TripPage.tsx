@@ -26,7 +26,7 @@ import { Removal } from './Removal.tsx';
 import { ShareForm } from './ShareForm.tsx';
 import './trip.css';
 import { TripForm, type TripWords } from './TripForm.tsx';
-import { dayName, isOnTrail, photosShown, withCaption, withDays } from './words.ts';
+import { dayName, guestsSeePlan, isOnTrail, photosShown, withCaption, withDays } from './words.ts';
 
 type Over = { what: 'trip' | 'share' | 'site' } | { what: 'day' | 'photos'; day: TripDay };
 
@@ -197,7 +197,7 @@ export default function TripPage({ token, id, plan, outings, onChanged, navigate
       )}
       {over?.what === 'share' && (
         <Sheet title="Share the trip" onClose={close}>
-          <ShareForm name={trip.name} share={trip.share} hasPlan={plan !== null} busy={busy} onShare={(shown) => void share(shown)} onStop={() => void stopSharing()} />
+          <ShareForm name={trip.name} share={trip.share} isPlanShown={guestsSeePlan(plan, trip)} busy={busy} onShare={(shown) => void share(shown)} onStop={() => void stopSharing()} />
           <ErrorNote message={problem} />
         </Sheet>
       )}

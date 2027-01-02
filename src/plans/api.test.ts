@@ -10,7 +10,8 @@ import { trailQueries } from '../../mock/trails.ts';
 import { tripMutations } from '../../mock/trips.ts';
 import { loadTrail, loadTrailOutings } from '../trails/api.ts';
 import { changeTripHead, createTrip, removeTrip } from '../trips/api.ts';
-import { changeTripPlan, choosePlanVersion, drawTripPlanDay, loadPlanPictures, loadTripPlan, loadTripYear, saveTripPlanDay, setDaysOffAllowance, tickTripTodo, withPictures, type PlanDay, type PlanDayInput, type PlanRoute } from './api.ts';
+import { withPictures } from './shape.ts';
+import { changeTripPlan, choosePlanVersion, drawTripPlanDay, loadPlanPictures, loadTripPlan, loadTripYear, saveTripPlanDay, setDaysOffAllowance, tickTripTodo, type PlanDay, type PlanDayInput, type PlanRoute } from './api.ts';
 import { moveTrip } from './move.ts';
 
 const schema = makeExecutableSchema({ typeDefs: readFileSync(new URL('../../schema/admin.graphql', import.meta.url), 'utf8'), resolvers: { Query: { ...trailQueries, ...planQueries }, Mutation: { ...tripMutations, ...planMutations }, ...planTypes } });

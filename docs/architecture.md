@@ -449,7 +449,10 @@ folder (npm workspaces), the site as a packed file of a release.
   page (`trip.html`, `src/guest/`) is a build of its own (`vite.guest.config.ts`), served on a port of its own: on the public address
   there is nothing of this app but the trip's view. It takes no login and knows no GraphQL; `trips` gives it the copy for guests
   (`/trip/<address>/data`), which the view draws as it is. What `src/guest/` imports ends up in public: it
-  must not bring other pages or the list of services along. Nothing that is planned is in the copy, which the form says for a trip with a plan.
+  must not bring other pages or the list of services along.
+- **A guest of a planned trip sees its plan** (`GuestPlanPage.tsx`), also the page of each day (`/trip/<address>/day/<number>`), until the trip is over and something was done on it
+  (`guestsSeePlan` in `src/trips/words.ts` says so in the form; the service decides). `planOf` in `copy.ts` makes the plan the page draws out of the copy: what a guest is not told, such as days off, is empty there.
+  The pictures of the sights (`/sights`) and the GPX files (`/files/<name>`) are asked for when they are needed. A page that stayed open loads the plan again when somebody comes back to it.
 - **Two layouts.** On a phone the map stays on top and the days go by under it; from 900 px the days are on the left and the
   map on the right. The strip with the heights has a part for each day and is the way to it.
 - **A trip of one day is laid out as a trail** (`OneDay.tsx`, with the styles of `trail/trail.css`; `isOneDay` in `way.ts` says which one is). Nobody chooses it: the same trip with
@@ -507,6 +510,8 @@ and calls to +digits become links.
 `/trips/<id>` shows the plan until the trip is over, and what was done from then on (`src/plans/trip/TripPages.tsx`); `?view=done` and `?view=plan` show the other
 one. A day of the plan is `/trips/<id>/day/<number>`. What was done is always told beside what was planned.
 
+- **The page of a plan is `PlanView`**, for the owner and for guests. `PlanPage` gives it the owner's tools (`OwnersTools`) and the bar, and saves; without tools the to-dos are there to read, nothing leads into the hub, and
+  another version of a day is only looked at until the next day is opened. So `PlanView` and what it imports ask the hub nothing: what does is in `PlanPage` and `hubFiles.ts`.
 - **Both pages begin as a finished trip's** (`TripView` in the package): the title, when it is, the totals, the text. What is not settled is a to-do of the trip; the service keeps more than is shown here
   (`pack`, `log`, `ideas`, `open`), and the app does not ask for it.
 - **One map** (`Stage.tsx`, `planMap.ts`) stays while the days change: beside the page from 900 px, between its parts on a phone. Its heights (`HeightsStrip.tsx`)

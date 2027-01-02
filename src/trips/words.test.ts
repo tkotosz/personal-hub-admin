@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import type { DoneOuting } from '../trails/api.ts';
 import type { Trip, TripDay, TripPhoto } from './api.ts';
-import { dayHasItsOwn, dayName, hasItsOwn, isOnTrail, photosShown, photosText, withCaption, withDays } from './words.ts';
+import { dayHasItsOwn, dayName, guestsSeePlan, hasItsOwn, isOnTrail, photosShown, photosText, withCaption, withDays } from './words.ts';
 
 const photo = (id: string) => ({ id, caption: null }) as TripPhoto;
 const day = (more: Partial<TripDay> = {}) => ({ number: 1, day: '2026-05-01', title: null, photos: [], photoCount: 0, ...more }) as TripDay;
@@ -42,4 +42,12 @@ test('once an outing is part of a trail, the trip has something of its own when 
   expect([plain(), plain('hike'), plain('hike', 'home'), { ...plain(), note: 'By train.' }, { ...plain('hike'), arePhotosChosen: true }, { ...plain('hike'), ownTitle: 'Up' }, { ...plain(), photoCount: 15 }, { ...plain('hike'), photoCount: 15 }].map((one) => dayHasItsOwn(one, outings))).toEqual([false, false, true, true, true, true, true, false]);
   expect(hasItsOwn(trip({}), outings)).toBe(false);
   expect([{ days: [plain('home')] }, { share: { url: 'https://share.example.com/trip/1', withPhotos: true, withNotes: true } }, { site: { url: 'https://site.example.com/adventures/1' } as Trip['site'] }].map((more) => hasItsOwn(trip(more), outings))).toEqual([true, true, true]);
+});
+
+test('guests see the plan until the trip is over and something was done on it', () => {
+  const planned = (state: string, plan: object | null = {}) => ({ trip: { state, plan } }) as unknown as Parameters<typeof guestsSeePlan>[0];
+  const done = { days: [{ activities: [] }, { activities: [{}] }] } as unknown as Parameters<typeof guestsSeePlan>[1];
+  const nothing = { days: [{ activities: [] }] };
+  expect([guestsSeePlan(planned('PLANNED'), nothing), guestsSeePlan(planned('ONGOING'), done), guestsSeePlan(planned('FINISHED'), nothing)]).toEqual([true, true, true]);
+  expect([guestsSeePlan(planned('FINISHED'), done), guestsSeePlan(planned('PLANNED', null), nothing), guestsSeePlan(null, done)]).toEqual([false, false, false]);
 });

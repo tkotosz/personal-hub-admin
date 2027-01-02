@@ -1,5 +1,6 @@
 import { graphql, type UserError } from '../api.ts';
 import type { AdventureState } from '../trails/api.ts';
+import { inOrder } from './shape.ts';
 
 /**
  * What is planned for a trip. Texts marked rich may have links and bold words in them: `Rich` in `text.tsx` shows them. Times are
@@ -274,15 +275,6 @@ export async function loadTripYear(token: string, year: number): Promise<TripYea
   return (await graphql<{ tripYear: TripYear }>(token, `query TripYear($year: Int!) { tripYear(year: $year) { year daysOffAllowance trips { ${YEAR_TRIP} } } }`, { year })).tripYear;
 }
 
-const rising = (of: PlanRoute | null): PlanRoute | null => of && { ...of, points: of.points.toSorted((a, b) => a.alongMeters - b.alongMeters) };
-/** The hub keeps points and departures as they were given, so one added later stands at the end: here they come by kilometer and by time. */
-const inOrder = (plan: TripPlan): TripPlan => ({
-  ...plan,
-  days: plan.days.map((day) => ({
-    ...day, route: rising(day.route), versions: day.versions.map((version) => ({ ...version, route: rising(version.route) })), otherWays: day.otherWays.map((way) => ({ ...way, route: rising(way.route)! })),
-    backup: day.backup && { ...day.backup, legs: day.backup.legs.map((leg) => ({ ...leg, departures: leg.departures.toSorted((a, b) => a - b) })) },
-  })),
-});
 const answerInOrder = ({ plan, userErrors }: PlanAnswer<TripPlan>): PlanAnswer<TripPlan> => ({ plan: plan && inOrder(plan), userErrors });
 
 /** Null when there is no such trip. Without the pictures of its sights, which are most of a long plan: several megabytes. */
@@ -296,12 +288,6 @@ export type PlanPictures = { number: number; sights: Required<Pick<PlanSight, 'n
 export async function loadPlanPictures(token: string, id: string): Promise<PlanPictures> {
   return (await graphql<{ tripPlan: { days: PlanPictures } | null }>(token, 'query PlanPictures($id: ID!) { tripPlan(id: $id) { days { number sights { name picture } } } }', { id })).tripPlan?.days ?? [];
 }
-/** No two sights of a day have the same name. */
-export function withPictures<T extends Pick<PlanDay, 'number' | 'sights'>>(day: T, pictures: PlanPictures): T {
-  const own = pictures.find(({ number }) => number === day.number)?.sights;
-  return { ...day, sights: day.sights.map((sight) => ({ ...sight, picture: own?.find(({ name }) => name === sight.name)?.picture ?? null })) };
-}
-
 /** One mutation with an input; `asks` is what of the plan comes back. */
 async function change<T>(token: string, field: string, input: object, asks: string): Promise<PlanAnswer<T>> {
   const type = field.charAt(0).toUpperCase() + field.slice(1);

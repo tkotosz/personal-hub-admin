@@ -5,8 +5,8 @@ import type { Shown, TripShare } from './api.ts';
 type Props = {
   name: string;
   share: TripShare | null;
-  /** Whether the owner sees a plan of it, which guests don't. */
-  hasPlan: boolean;
+  /** Whether guests see its plan now, and what was done only later. */
+  isPlanShown: boolean;
   busy: boolean;
   /** Shares the trip, or changes what guests of a shared one see. */
   onShare: (shown: Shown) => void;
@@ -14,7 +14,7 @@ type Props = {
 };
 
 /** How a trip is shared: what guests see, its link, and the end of it. */
-export function ShareForm({ name, share, hasPlan, busy, onShare, onStop }: Props) {
+export function ShareForm({ name, share, isPlanShown, busy, onShare, onStop }: Props) {
   /** What was chosen last: not shared yet, or on its way. */
   const [chosen, setChosen] = useState<Shown>({ withPhotos: true, withNotes: true });
   const [isAsked, setIsAsked] = useState(false);
@@ -28,11 +28,12 @@ export function ShareForm({ name, share, hasPlan, busy, onShare, onStop }: Props
     <div className="form">
       <p className="muted">
         {share === null
-          ? `Everyone with the link will see ${hasPlan ? 'what was done' : 'this page'}, without a login: the days with their routes, numbers, weather, towns and summits. They can’t change anything.`
-          : `Everyone with this link sees ${hasPlan ? 'what was done on the trip' : 'the trip'}. What you change here reaches them a few seconds later.`}
-        {hasPlan && ' Nothing of the plan is in it: a day is empty until something was done on it.'}
+          ? `Everyone with the link will see ${isPlanShown ? 'the plan as you do, without a login: the days with their map, times, warnings, travel and nights, the to-dos, and the GPX files' : 'this page, without a login: the days with their routes, numbers, weather, towns and summits'}. They can’t change anything.`
+          : `Everyone with this link sees ${isPlanShown ? 'the plan as you do. What you change in it' : 'the trip. What you change here'} reaches them a few seconds later.`}
+        {isPlanShown && ' Days off, and whether the trip is on your site, stay with you.'}
       </p>
       {share !== null && <TripLink name={name} url={share.url} />}
+      {isPlanShown && <p className="muted">After the trip the same link shows what was done instead, with:</p>}
       <fieldset className="trip-parts" disabled={busy}>
         <label>
           <input type="checkbox" checked={shown.withPhotos} onChange={(e) => change({ withPhotos: e.target.checked })} /> The photos, their captions and where they were taken
