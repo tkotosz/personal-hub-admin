@@ -1,4 +1,4 @@
-import { decoded, type Coordinate } from '@tkotosz/adventure-kit/map';
+import type { Coordinate } from '@tkotosz/adventure-kit/map';
 import type { PlanDrive, PlanStop } from '../api.ts';
 
 /** The ways by car around a day: pure, so unit-tested. */
@@ -15,62 +15,72 @@ export function directionsAddress({ stops }: PlanDrive): string {
   return `https://www.google.com/maps/dir/?${new URLSearchParams({ api: '1', origin, destination: rest.at(-1)!, ...(waypoints !== '' && { waypoints }), travelmode: 'driving' })}`;
 }
 
-/** Along the roads, or straight from stop to stop when nobody looked them up. */
-export const lineOfDrive = ({ line, stops }: PlanDrive): Coordinate[] => (line === '' ? stops.map(({ latitude, longitude }): Coordinate => [longitude, latitude]) : decoded(line));
-
 /** Where the drives stop, each place once: the way home ends where the one to the start began. */
 export const stopsOf = (drives: PlanDrive[]): PlanStop[] =>
   drives.flatMap(({ stops }) => stops).filter((stop, i, all) => all.findIndex((other) => placeOf(other) === placeOf(stop)) === i);
 
-const DEGREE = 111_195;
-/** Two lines nearer to each other than this go along the same road, in meters. */
-const SAME_ROAD = 45;
-/** How far apart the places are that are compared. */
-const STEP = 40;
-/** A bend is not the same road again: only what comes this much later on a line is. */
-const LATER = 600;
+/** A leg between two stops, drawn as a curve. `isBack`: on a way back. `turn`: of its arrow in the middle, in degrees from the east, clockwise. */
+export type Leg = { line: Coordinate[]; isBack: boolean; middle: Coordinate; turn: number };
 
-/** A place about every `STEP` of a line, its corners included. */
-function inSteps(line: Coordinate[]): { at: Coordinate; along: number }[] {
-  let along = 0;
-  return line.flatMap((to, i) => {
-    if (i === 0) return [{ at: to, along }];
-    const from = line[i - 1];
-    const length = Math.hypot((to[0] - from[0]) * Math.cos((to[1] * Math.PI) / 180), to[1] - from[1]) * DEGREE;
-    const parts = Math.max(1, Math.ceil(length / STEP));
-    const places = Array.from({ length: parts }, (_, k) => {
-      const share = (k + 1) / parts;
-      return { at: [from[0] + (to[0] - from[0]) * share, from[1] + (to[1] - from[1]) * share] as Coordinate, along: along + length * share };
-    });
-    along += length;
-    return places;
-  });
+/** How far a curve bends off the straight line, as a share of it; above 0 to the left. The first one is taken unless another one is in nobody's way. */
+const BENDS = [0.18, -0.18, 0.34, -0.34];
+const PIECES = 40;
+/** Of the hike, for the question what crosses it. */
+const CORNERS = 150;
+
+/** Where the trip begins: where its first drive does. */
+export const homeOf = (days: { drives: PlanDrive[] }[]): PlanStop | null => days.flatMap(({ drives }) => drives)[0]?.stops[0] ?? null;
+/** Whether a drive of a day is a way back: it ends at home or where the first one of the day began, and began elsewhere. */
+export function isBack(drives: PlanDrive[], index: number, home: PlanStop | null): boolean {
+  const [begin, end] = [placeOf(drives[index].stops[0]), placeOf(drives[index].stops.at(-1)!)];
+  return begin !== end && [home, drives[0].stops[0]].some((one) => one !== null && placeOf(one) === end);
+}
+
+function curve(from: PlanStop, to: PlanStop, bend: number): Omit<Leg, 'isBack'> {
+  // a degree of longitude is shorter than one of latitude
+  const wide = Math.cos((((from.latitude + to.latitude) / 2) * Math.PI) / 180);
+  const [east, north] = [(to.longitude - from.longitude) * wide, to.latitude - from.latitude];
+  /** Pulls the curve to twice as far as it gets. */
+  const pull = [from.longitude + (east / 2 - north * 2 * bend) / wide, from.latitude + north / 2 + east * 2 * bend];
+  const at = (share: number): Coordinate => {
+    const [a, b, c] = [(1 - share) ** 2, 2 * share * (1 - share), share ** 2];
+    return [a * from.longitude + b * pull[0] + c * to.longitude, a * from.latitude + b * pull[1] + c * to.latitude];
+  };
+  return { line: Array.from({ length: PIECES + 1 }, (_, i) => at(i / PIECES)), middle: at(0.5), turn: (Math.atan2(-north, east) * 180) / Math.PI };
+}
+
+/** On which side of the line from a to b a place is. */
+const sideOf = ([ax, ay]: Coordinate, [bx, by]: Coordinate, [x, y]: Coordinate): number => Math.sign((bx - ax) * (y - ay) - (by - ay) * (x - ax));
+function crossings(one: Coordinate[], other: Coordinate[]): number {
+  let count = 0;
+  for (let i = 1; i < one.length; i++) {
+    for (let j = 1; j < other.length; j++) {
+      const [a, b, c, d] = [one[i - 1], one[i], other[j - 1], other[j]];
+      if (sideOf(a, b, c) * sideOf(a, b, d) < 0 && sideOf(c, d, a) * sideOf(c, d, b) < 0) count++;
+    }
+  }
+  return count;
 }
 
 /**
- * The lines with each road once: the way home often goes along the one to the start, and two dashed lines over each other are a full
- * one. A part that leaves the road and comes back begins and ends on it.
+ * The legs of all drives as curves: they say from where to where, and the link to Google Maps knows the roads. Each bends to the side
+ * where it crosses the hike and the legs before it the least, and never lies on one of them.
  */
-export function roadsOnce(lines: Coordinate[][]): Coordinate[][] {
-  /** The places that are drawn, by the field of the map they are in. */
-  const drawn = new Map<string, { at: Coordinate; line: number; along: number }[]>();
-  const wide = Math.cos(((lines.flat()[0]?.[1] ?? 0) * Math.PI) / 180) * DEGREE;
-  const fieldOf = ([longitude, latitude]: Coordinate) => [Math.floor((longitude * wide) / SAME_ROAD), Math.floor((latitude * DEGREE) / SAME_ROAD)];
-  return lines.flatMap((line, number) => {
-    const places = inSteps(line).map(({ at, along }) => {
-      const [x, y] = fieldOf(at);
-      const beside = [-1, 0, 1].flatMap((dx) => [-1, 0, 1].flatMap((dy) => drawn.get(`${x + dx} ${y + dy}`) ?? []));
-      const isAgain = beside.some((other) => (other.line !== number || along - other.along > LATER) && Math.hypot((other.at[0] - at[0]) * wide, (other.at[1] - at[1]) * DEGREE) < SAME_ROAD);
-      if (!isAgain) drawn.set(`${x} ${y}`, [...(drawn.get(`${x} ${y}`) ?? []), { at, line: number, along }]);
-      return { at, isAgain };
+export function legsOf(drives: PlanDrive[], hike: Coordinate[], home: PlanStop | null): Leg[] {
+  const step = Math.max(1, Math.floor(hike.length / CORNERS));
+  const corners = hike.filter((_, i) => i % step === 0);
+  const legs: Leg[] = [];
+  drives.forEach((drive, index) => {
+    drive.stops.slice(1).forEach((to, i) => {
+      const from = drive.stops[i];
+      if (placeOf(from) === placeOf(to)) return;
+      const all = BENDS.map((bend) => curve(from, to, bend));
+      const isTaken = ({ middle }: { middle: Coordinate }) => legs.some((leg) => Math.hypot(leg.middle[0] - middle[0], leg.middle[1] - middle[1]) < 1e-6);
+      const free = all.filter((one) => !isTaken(one));
+      const inTheWay = (free.length > 0 ? free : all).map((one) => ({ one, count: [corners, ...legs.map(({ line }) => line)].reduce((sum, line) => sum + crossings(one.line, line), 0) }));
+      const least = Math.min(...inTheWay.map(({ count }) => count));
+      legs.push({ ...inTheWay.find(({ count }) => count === least)!.one, isBack: isBack(drives, index, home) });
     });
-    const parts: Coordinate[][] = [];
-    places.forEach(({ at, isAgain }, i) => {
-      if (isAgain) {
-        if (i > 0 && !places[i - 1].isAgain) parts.at(-1)!.push(at);
-      } else if (i > 0 && !places[i - 1].isAgain) parts.at(-1)!.push(at);
-      else parts.push(i > 0 ? [places[i - 1].at, at] : [at]);
-    });
-    return parts.filter((part) => part.length > 1);
   });
+  return legs;
 }

@@ -3,6 +3,7 @@ import type { Coordinate } from '@tkotosz/adventure-kit/map';
 import { Marker, type ExpressionSpecification, type GeoJSONSource, type LngLatBounds } from 'maplibre-gl';
 import type { PlanPointKind } from '../api.ts';
 import { setApart } from './apart.ts';
+import type { Leg } from './drives.ts';
 import { POINT_KINDS, signElement } from './signs.tsx';
 
 /** A day with a line. What was ridden is the line of the day; then the planned one lies under it, pale and dashed. */
@@ -23,8 +24,8 @@ export type PlanOnMap = {
   other: Coordinate[];
   places: PlaceOnMap[];
   withDrives: boolean;
-  /** The ways by car around the day, and where they stop. The view goes there by itself only when the trip has no other line. */
-  drives: Coordinate[][];
+  /** The travel around the day, and where it stops. The view goes there by itself only when the trip has no other line. */
+  legs: Leg[];
   stops: { name: string; at: Coordinate }[];
   night: { name: string; at: Coordinate } | null;
   withPlanned: boolean;
@@ -46,8 +47,9 @@ type Taps = {
 };
 
 const NOT_OPEN = '#8b909b';
-/** No trip and no kind of point has it. */
-const BY_CAR = '#c8f25a';
+/** No trip and no kind of point has them; the page has the same as --there and --back. */
+const THERE = '#c8f25a';
+const BACK = '#b79bff';
 const DIMMED: ExpressionSpecification = ['literal', [1.2, 1.8]];
 
 const lineOf = (coordinates: Coordinate[], properties: Record<string, unknown>) => ({ type: 'Feature' as const, properties, geometry: { type: 'LineString' as const, coordinates } });
@@ -58,11 +60,30 @@ const ways = ({ days }: PlanOnMap) =>
 const plans = ({ days, withPlanned }: PlanOnMap) => collection(withPlanned ? days.filter(({ planned, ridden }) => ridden.length > 0 && planned.length > 1).map(({ number, planned }) => lineOf(planned, { number })) : []);
 const others = ({ other }: PlanOnMap) => collection(other.length > 1 ? [lineOf(other, {})] : []);
 
-const byCar = ({ drives, withDrives }: PlanOnMap) => collection((withDrives ? drives : []).map((line) => lineOf(line, {})));
+const shownLegs = ({ legs, withDrives }: PlanOnMap): Leg[] => (withDrives ? legs : []);
+const travel = (content: PlanOnMap) => collection(shownLegs(content).map(({ line, isBack }) => lineOf(line, { isBack })));
+const arrows = (content: PlanOnMap) => ({
+  type: 'FeatureCollection' as const,
+  features: shownLegs(content).map(({ middle, turn, isBack }) => ({ type: 'Feature' as const, properties: { turn, isBack }, geometry: { type: 'Point' as const, coordinates: middle } })),
+});
+/** An arrow to the east, with a dark edge. */
+function arrow(color: string): ImageData {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 36;
+  const pen = canvas.getContext('2d')!;
+  pen.lineJoin = 'round';
+  pen.lineWidth = 5;
+  pen.strokeStyle = '#0c0d10';
+  pen.fillStyle = color;
+  const shape = new Path2D('M6 5 31 18 6 31 12 18z');
+  pen.stroke(shape);
+  pen.fill(shape);
+  return pen.getImageData(0, 0, canvas.width, canvas.height);
+}
 
 const linesOf = ({ planned, ridden }: DayLine): Coordinate[] => (ridden.length > 0 ? [...ridden.flat(), ...planned] : planned);
-function around({ days, day, other, drives }: PlanOnMap): Coordinate[] {
-  if (days.length === 0) return drives.flat();
+function around({ days, day, other, legs }: PlanOnMap): Coordinate[] {
+  if (days.length === 0) return legs.flatMap(({ line }) => line);
   const open = days.find(({ number }) => number === day);
   return open === undefined ? days.flatMap(linesOf) : [...linesOf(open), ...other];
 }
@@ -91,7 +112,7 @@ function nameBeside([longitude]: Coordinate, shown: LngLatBounds, { offsetWidth,
 }
 
 /**
- * Draws a plan: the ways of the days with their dates, or one day with what is along it, its drives and its night. A tap on a way or
+ * Draws a plan: the ways of the days with their dates, or one day with what is along it, its travel and its night. A tap on a way or
  * its date opens that day.
  */
 export function showPlan(container: HTMLElement, start: PlanOnMap, isWide: boolean, { onDay, onPlace, onMoved }: Taps, onFailed: () => void): PlanMap {
@@ -175,7 +196,7 @@ export function showPlan(container: HTMLElement, start: PlanOnMap, isWide: boole
     map!.setPaintProperty('ways', 'line-width', day === null ? 4 : byDay(4.5, 2.5));
     map!.setPaintProperty('ways-edge', 'line-opacity', day === null ? 0.7 : byDay(0.7, 0));
     map!.setPaintProperty('plans', 'line-opacity', day === null ? 0.75 : byDay(0.9, 0));
-    for (const [id, data] of [['ways', ways(content)], ['plans', plans(content)], ['other', others(content)], ['drives', byCar(content)]] as const) map!.getSource<GeoJSONSource>(id)?.setData(data);
+    for (const [id, data] of [['ways', ways(content)], ['plans', plans(content)], ['other', others(content)], ['travel', travel(content)], ['arrows', arrows(content)]] as const) map!.getSource<GeoJSONSource>(id)?.setData(data);
   }
 
   placeMarks();
@@ -184,13 +205,19 @@ export function showPlan(container: HTMLElement, start: PlanOnMap, isWide: boole
     lighten(map);
     const names = firstName(map);
     const layout = { 'line-join': 'round' as const, 'line-cap': 'round' as const };
-    for (const id of ['ways', 'plans', 'other', 'drives']) map.addSource(id, { type: 'geojson', data: collection([]) });
-    map.addLayer({ id: 'drives-edge', type: 'line', source: 'drives', layout, paint: { 'line-color': '#0c0d10', 'line-width': 5.5, 'line-opacity': 0.6 } }, names);
-    map.addLayer({ id: 'drives', type: 'line', source: 'drives', paint: { 'line-color': BY_CAR, 'line-width': 2.5, 'line-dasharray': [3, 2] } }, names);
+    for (const id of ['ways', 'plans', 'other', 'travel', 'arrows']) map.addSource(id, { type: 'geojson', data: collection([]) });
+    map.addLayer({ id: 'travel-edge', type: 'line', source: 'travel', layout, paint: { 'line-color': '#0c0d10', 'line-width': 5.5, 'line-opacity': 0.6 } }, names);
+    map.addLayer({ id: 'travel', type: 'line', source: 'travel', paint: { 'line-color': ['case', ['get', 'isBack'], BACK, THERE], 'line-width': 2.5, 'line-dasharray': [3, 2] } }, names);
     map.addLayer({ id: 'plans', type: 'line', source: 'plans', paint: { 'line-color': '#dfe3ea', 'line-width': 2.5, 'line-dasharray': DIMMED } }, names);
     map.addLayer({ id: 'ways-edge', type: 'line', source: 'ways', layout, paint: { 'line-color': '#0c0d10', 'line-width': 8 } }, names);
     map.addLayer({ id: 'ways', type: 'line', source: 'ways', layout }, names);
     map.addLayer({ id: 'other', type: 'line', source: 'other', layout, paint: { 'line-color': '#fff', 'line-width': 3, 'line-dasharray': [0.2, 2] } }, names);
+    map.addImage('there', arrow(THERE), { pixelRatio: 2 });
+    map.addImage('back', arrow(BACK), { pixelRatio: 2 });
+    map.addLayer({
+      id: 'arrows', type: 'symbol', source: 'arrows',
+      layout: { 'icon-image': ['case', ['get', 'isBack'], 'back', 'there'], 'icon-rotate': ['get', 'turn'], 'icon-rotation-alignment': 'map', 'icon-allow-overlap': true, 'icon-ignore-placement': true },
+    });
     paint();
   });
   /** A finger is wider than a line. */

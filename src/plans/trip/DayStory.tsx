@@ -3,12 +3,12 @@ import { count, kilometers } from '@tkotosz/adventure-kit/words';
 import type { CSSProperties, ReactNode } from 'react';
 import type { TripDay } from '../../trips/api.ts';
 import { Link } from '../../ui/Link.tsx';
-import type { PlanDay, PlanNote, PlanPointKind, PlanRoute, PlanSight, TripPlan } from '../api.ts';
+import type { PlanDay, PlanNote, PlanPointKind, PlanRoute, PlanSight, PlanStop, TripPlan } from '../api.ts';
 import { lossOf } from '../loss.ts';
 import { hoursOn } from '../road/opening.ts';
 import { Rich } from '../text.tsx';
 import type { Along, Place } from './along.ts';
-import { directionsAddress, stopsText } from './drives.ts';
+import { directionsAddress, homeOf, isBack, stopsText } from './drives.ts';
 import { gpxFileOf, type Download } from './files.ts';
 import { Backup, Fold, Night, Outside, Times } from './parts.tsx';
 import { POINT_KINDS, Sign } from './signs.tsx';
@@ -78,7 +78,7 @@ export function DayStory({ plan, day, done, storyAddress, isOver, busy, stage, o
       )}
       {day.warnings.length > 0 && <Warnings warnings={day.warnings} />}
       {stage}
-      <Resources day={day} gpx={gpxFileOf(route, title)} busy={busy} onFile={onFile} />
+      <Resources day={day} home={homeOf(plan.days)} gpx={gpxFileOf(route, title)} busy={busy} onFile={onFile} />
       {way !== null && way.times.length > 0 && (
         <section>
           <h2>Times</h2>
@@ -210,8 +210,8 @@ const Warnings = ({ warnings }: { warnings: PlanNote[] }) => (
   </section>
 );
 
-/** What one takes from here on the day: the file, the way by car, and pages elsewhere. */
-function Resources({ day: { kind, drives, links }, gpx, busy, onFile }: { day: PlanDay; gpx: Download | null; busy: boolean; onFile: Props['onFile'] }) {
+/** What one takes from here on the day: the file, the travel, and pages elsewhere. */
+function Resources({ day: { kind, drives, links }, home, gpx, busy, onFile }: { day: PlanDay; home: PlanStop | null; gpx: Download | null; busy: boolean; onFile: Props['onFile'] }) {
   if (gpx === null && drives.length + links.length === 0) return null;
   return (
     <section>
@@ -234,7 +234,7 @@ function Resources({ day: { kind, drives, links }, gpx, busy, onFile }: { day: P
         {drives.map((drive, i) => {
           const atStops = drive.stops.filter(({ what }) => what !== null).map(({ name, what }) => `${name}: ${what}`);
           return (
-            <li key={`drive ${i}`}>
+            <li key={`drive ${i}`} className={isBack(drives, i, home) ? 'way-back' : 'way-there'}>
               <Outside url={directionsAddress(drive)}>
                 <Sign name="car" />
                 <span>
