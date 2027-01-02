@@ -4,6 +4,7 @@ import { shortDay } from '../words/days.ts';
 import { count, hoursMinutes, km } from '../words/format.ts';
 import { clock, skySign, temperatures, windOfDay } from '../words/weather.ts';
 import type { DayShown, TripShown } from './types.ts';
+import { isOneDay } from './way.ts';
 
 /** How a trip is written and measured: pure, so unit-tested. Hours are the trip's own, not the browser's. */
 
@@ -15,18 +16,35 @@ function upAndDown({ elevationGainMeters, elevationLossMeters }: Pick<DayShown, 
   return loss > 0 ? [{ number: `${count(loss)} m`, text: 'down' }] : [];
 }
 
-/** The trip in numbers; what there is none of is left out. */
-export function totalsOf(trip: TripShown): Fact[] {
-  const { days, distanceMeters } = trip;
+function reached(days: DayShown[]): Fact[] {
   // a day often starts where the one before ended
   const towns = new Set(days.flatMap((d) => d.towns.map((t) => t.name))).size;
   const summits = new Set(days.flatMap((d) => d.summits.map((s) => `${s.name} ${s.latitude} ${s.longitude}`))).size;
   return [
+    ...(towns > 0 ? [{ number: count(towns), text: towns === 1 ? 'town' : 'towns' }] : []),
+    ...(summits > 0 ? [{ number: count(summits), text: summits === 1 ? 'summit' : 'summits' }] : []),
+  ];
+}
+
+/** The trip in numbers; what there is none of is left out. */
+export function totalsOf(trip: TripShown): Fact[] {
+  const { days, distanceMeters } = trip;
+  return [
     { number: count(days.length), text: days.length === 1 ? 'day' : 'days' },
     ...(distanceMeters > 0 ? [{ number: km(distanceMeters), text: 'distance' }] : []),
     ...upAndDown(trip),
-    ...(towns > 0 ? [{ number: count(towns), text: towns === 1 ? 'town' : 'towns' }] : []),
-    ...(summits > 0 ? [{ number: count(summits), text: summits === 1 ? 'summit' : 'summits' }] : []),
+    ...reached(days),
+  ];
+}
+
+/** The same of a trip of one day: how long it was under way in place of the days. */
+export function numbersOfOneDay({ days: [day] }: TripShown): Fact[] {
+  const isByBike = day.activities.every((a) => /cycling|biking/.test(a.sport));
+  return [
+    ...(day.distanceMeters > 0 ? [{ number: km(day.distanceMeters), text: 'distance' }] : []),
+    ...(day.durationSeconds > 0 ? [{ number: hoursMinutes(day.durationSeconds), text: isByBike ? 'riding' : 'moving' }] : []),
+    ...upAndDown(day),
+    ...reached([day]),
   ];
 }
 
@@ -49,11 +67,14 @@ export function aboutDay(day: DayShown, timeZone: string | undefined): string {
   if (timeZone !== undefined && times.length > 0) {
     parts.push(`${clock(times[0].startedAt, timeZone)} to ${clock(new Date(Math.max(...times.map((t) => t.endsAt))).toISOString(), timeZone)}`);
   }
-  if (day.weather !== null) {
-    const { sky, daylight, temperatureCelsius, lowestCelsius, highestCelsius, wind } = day.weather;
-    parts.push(`${skySign(sky, daylight)} ${temperatures(temperatureCelsius, lowestCelsius, highestCelsius)}`, windOfDay(wind));
-  }
-  return parts.join(' · ');
+  return [...parts, ...weatherOf(day)].join(' · ');
+}
+
+/** `☀️ 12°` and `💨 13 km/h NW`; nothing where the weather is not known. */
+export function weatherOf({ weather }: DayShown): string[] {
+  if (weather === null) return [];
+  const { sky, daylight, temperatureCelsius, lowestCelsius, highestCelsius, wind } = weather;
+  return [`${skySign(sky, daylight)} ${temperatures(temperatureCelsius, lowestCelsius, highestCelsius)}`, windOfDay(wind)];
 }
 
 /** `Kettle Hill 1 345 m`, or the name alone. */
@@ -93,8 +114,16 @@ export function profileOf(day: DayShown, { lowest, highest }: { lowest: number; 
   return `M0 100${points.join('')}L100 100Z`;
 }
 
-/** `Day 2, Sat 2 May at 09:12`, or the day only. */
-export const slidesOf = ({ days, timeZone }: TripShown, ids: string[]): Slide[] =>
-  days.flatMap((day) =>
-    day.photos.filter((p) => ids.includes(p.id)).map((photo) => ({ photo, about: `Day ${day.number}, ${shortDay(day.day)}${photo.takenAt === undefined || timeZone === undefined ? '' : ` at ${clock(photo.takenAt, timeZone)}`}`, among: `day ${day.number}`, isMain: photo.id === day.mainPhotoId })),
+/** `Day 2, Sat 2 May at 09:12`, or the day only. The one day of a trip has no number. */
+export function slidesOf(trip: TripShown, ids: string[]): Slide[] {
+  const { days, timeZone } = trip;
+  const isOne = isOneDay(trip);
+  return days.flatMap((day) =>
+    day.photos.filter((p) => ids.includes(p.id)).map((photo) => ({
+      photo,
+      about: `${isOne ? '' : `Day ${day.number}, `}${shortDay(day.day)}${photo.takenAt === undefined || timeZone === undefined ? '' : ` at ${clock(photo.takenAt, timeZone)}`}`,
+      among: isOne ? 'the day' : `day ${day.number}`,
+      isMain: photo.id === day.mainPhotoId,
+    })),
   );
+}

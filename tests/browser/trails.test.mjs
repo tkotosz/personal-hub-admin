@@ -18,7 +18,7 @@ test('the list has trails beside the trips, and a new one is made from a GPX fil
   const page = await openApp(t, { path: '/adventures', now: ON_THE_COAST });
   // of the trips that are over, one is part of The Lantern Way; nothing of the other is part of its trail
   await page.locator('.trip-card').getByText('Three Geese Weekend').waitFor();
-  assert.deepEqual(await page.locator('.trip-card b').allTextContents(), ['The Goose Round', 'The Lantern Coast', 'Three Geese Weekend', 'The Copper Kettle Way', 'The Lantern Way', 'A weekend with the Lighthouse Keepers of the Bay of a Thousand Lanterns', 'The Duck Round']);
+  assert.deepEqual(await page.locator('.trip-card b').allTextContents(), ['The Goose Round', 'The Lantern Coast', 'Three Geese Weekend', 'Up Kettle Hill in a Day', 'The Copper Kettle Way', 'The Lantern Way', 'A weekend with the Lighthouse Keepers of the Bay of a Thousand Lanterns', 'The Duck Round']);
   await page.getByText('52% of 125 km · 3 of 6 stages').waitFor();
   await page.getByText('0% of 134 km · 0 of 3 stages').waitFor();
   const sent = recordMutations(page);

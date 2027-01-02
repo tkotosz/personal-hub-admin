@@ -7369,7 +7369,7 @@ type Trip {
   days: [TripDay!]!
   distanceMeters: Float!
   """
-  Elapsed time of its activities.
+  How long its activities took, without their pauses.
   """
   durationSeconds: Int!
   elevationGainMeters: Float!
@@ -7492,7 +7492,7 @@ type TripDay {
   """
   distanceMeters: Float!
   """
-  Elapsed time of its activities.
+  How long its activities took, without their pauses.
   """
   durationSeconds: Int!
   elevationGainMeters: Float!
@@ -7542,7 +7542,11 @@ type TripActivity {
   name: String!
   startedAt: DateTime!
   """
-  Elapsed time.
+  When its recording ended, with all pauses. Null while the recording can't be read.
+  """
+  endedAt: DateTime
+  """
+  How long it took, without its pauses.
   """
   durationSeconds: Int!
   distanceMeters: Float!
@@ -7556,7 +7560,7 @@ type TripActivity {
   """
   route: [String!]!
   """
-  Meters above sea level at 100 places, the same distance apart, from its start to its end. Empty when they are not known.
+  Meters above sea level at places the same distance apart, from its start to its end: 496 of them on a trip of one day, else 100. Empty when they are not known.
   """
   heights: [Int!]!
 }
@@ -7648,6 +7652,11 @@ type TripPhoto {
   Where it was taken or, when it does not say, where the activity was then. Null when neither is known.
   """
   position: TripPosition
+  """
+  On a trip of one day: how far along that day's way it was taken, in meters, all its activities one after the other. Null where
+  nobody knows, on a longer trip and on a trail.
+  """
+  alongMeters: Float
   """
   In pixels, as shown (turned upright).
   """

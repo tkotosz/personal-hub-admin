@@ -16,6 +16,8 @@ export type PhotoShown = {
   height: number | null;
   /** Without it only the day is told. */
   takenAt?: string;
+  /** On a trip of one day: how far along its way it was taken. Null, or left out, where nobody knows. */
+  alongMeters?: number | null;
 };
 
 /** Where an app has the pictures of its photos: addresses of any kind an `<img>` takes. Keep it: another one asks for the large ones again. */

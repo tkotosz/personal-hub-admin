@@ -3,7 +3,7 @@ import { encoded } from '../map/polyline.ts';
 import type { PhotoShown, Pictures } from '../ui/pictures.tsx';
 import { daysOnMap, placesOf } from './onMap.ts';
 import type { ActivityShown, DayShown, TripShown } from './types.ts';
-import { aboutDay, firstFew, numbersOf, profileOf, rangeOf, slidesOf, summitsOf, totalsOf } from './words.ts';
+import { aboutDay, firstFew, numbersOf, numbersOfOneDay, profileOf, rangeOf, slidesOf, summitsOf, totalsOf } from './words.ts';
 
 const activity = (more: Partial<ActivityShown> = {}): ActivityShown => ({ sport: 'cycling', name: 'Ride', startedAt: '2026-05-01T06:30:00Z', durationSeconds: 3600, distanceMeters: 20_000, route: [], heights: [], ...more });
 const day = (more: Partial<DayShown> = {}): DayShown => ({
@@ -34,6 +34,15 @@ test('without a time zone, or the moments, only days are told', () => {
 test('a photo says of which day it can be the main one, and whether it is', () => {
   const days = [day({ photos: [photo('p'), photo('q')], mainPhotoId: 'q' }), day({ number: 2, photos: [photo('r')] })];
   expect(slidesOf(trip(days), ['p', 'q', 'r']).map((s) => [s.among, s.isMain])).toEqual([['day 1', false], ['day 1', true], ['day 2', false]]);
+});
+
+test('a trip of one day has no number for its day', () => {
+  const one = trip([day({ photos: [photo('p')], mainPhotoId: 'p' })], { to: '2026-05-01' });
+  expect(slidesOf(one, ['p'])).toMatchObject([{ about: 'Fri 1 May at 10:00', among: 'the day', isMain: true }]);
+  const facts = (...activities: ActivityShown[]) => numbersOfOneDay(trip([day({ activities, distanceMeters: 187_000, durationSeconds: 33_600, elevationGainMeters: 1480, elevationLossMeters: 230, towns: [{ name: 'Mill' }] })])).map((f) => `${f.number} ${f.text}`);
+  expect(facts(activity(), activity({ sport: 'mountain_biking' }))).toEqual(['187 km distance', '9h 20m riding', '1 480 m up and down', '1 town']);
+  expect(facts(activity(), activity({ sport: 'hiking' }))[1]).toBe('9h 20m moving');
+  expect(numbersOfOneDay(trip([day()]))).toEqual([]);
 });
 
 const summit = (name: string, elevationMeters: number | null, latitude = 45) => ({ name, elevationMeters, latitude, longitude: 5 });

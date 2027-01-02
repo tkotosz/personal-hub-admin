@@ -445,6 +445,12 @@ folder (npm workspaces), the site as a packed file of a release.
   must not bring other pages or the list of services along. Nothing that is planned is in the copy, which the form says for a trip with a plan.
 - **Two layouts.** On a phone the map stays on top and the days go by under it; from 900 px the days are on the left and the
   map on the right. The strip with the heights has a part for each day and is the way to it.
+- **A trip of one day looks different** (`OneDay.tsx`; `isOneDay` in `way.ts` says which one is). Nobody chooses it: the same trip with a second day looks as any other. The
+  heights are as wide as the page (`Climb.tsx`), with the first town at the start and the highest summit at the top; what is under the mouse or the finger is a dot on
+  the map, too. Then the day by the clock of the place (`Clock.tsx`): when it set off, when the recording really ended (`endedAt`, as `durationSeconds` has no
+  breaks in it), and the photos in between, which also stand under the heights where they were taken (`alongMeters`). There is no number of a day, no list of days and no
+  way back to the whole. The map is in the page, which scrolls: one finger moves the page, and the map only in full screen. What is not known is left out, down to a page
+  with a name and photos. What the owner changes is done with the same tools as on other trips.
 - **The day that is read** (`useReading.ts`) is the last one whose top is above a line in the window. The line goes to the bottom with
   the end of the page, else the last short days would never get their turn. The days passed on the way to one that was tapped don't count.
 - **The map** (`showTrip` in `tripMap.ts`) shows every route in the color of its day (`dayColors.ts`; the day's number, sign and

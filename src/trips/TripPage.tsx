@@ -26,7 +26,7 @@ import { Removal } from './Removal.tsx';
 import { ShareForm } from './ShareForm.tsx';
 import './trip.css';
 import { TripForm, type TripWords } from './TripForm.tsx';
-import { isOnTrail, photosShown, withCaption, withDays } from './words.ts';
+import { dayName, isOnTrail, photosShown, withCaption, withDays } from './words.ts';
 
 type Over = { what: 'trip' | 'share' | 'site' } | { what: 'day' | 'photos'; day: TripDay };
 
@@ -183,7 +183,7 @@ export default function TripPage({ token, id, plan, outings, onChanged, navigate
         <ErrorNote message={over === null ? problem : null} />
         {over === null && <PassedProblem passed={passed} />}
         {[...photos.failed].map(([key, { value, problem: why }]) => (
-          <ErrorNote key={key} message={`The photos of day ${value.day.number} are not saved: ${why}`} onRetry={() => photos.keep(key, value)} />
+          <ErrorNote key={key} message={`The photos of ${dayName(trip, value.day)} are not saved: ${why}`} onRetry={() => photos.keep(key, value)} />
         ))}
         <ErrorNote message={over?.what === 'site' ? null : site.problem} onRetry={site.retry} />
       </div>
@@ -209,14 +209,14 @@ export default function TripPage({ token, id, plan, outings, onChanged, navigate
         </Sheet>
       )}
       {over?.what === 'day' && (
-        <Sheet title={`Day ${over.day.number}`} onClose={close}>
+        <Sheet title={trip.days.length === 1 ? 'The day' : `Day ${over.day.number}`} onClose={close}>
           <DayForm tripId={id} day={over.day} busy={busy} onSave={(changes) => void saveDay(over.day, changes)} />
           <ErrorNote message={problem} />
         </Sheet>
       )}
       {over?.what === 'photos' && (
         <PhotoPicker
-          of={{ key: `${id}.${over.day.day}`, title: `Photos of day ${over.day.number}`, name: `day ${over.day.number}`, what: 'day', startsAt: over.day.startsAt, endsAt: over.day.endsAt, timeZone: trip.timeZone, chosen: photos.unsaved(over.day.day)?.ids ?? over.day.photos.map((p) => p.id), isChosen: over.day.arePhotosChosen, count: over.day.photoCount }}
+          of={{ key: `${id}.${over.day.day}`, title: `Photos of ${dayName(trip, over.day)}`, name: dayName(trip, over.day), what: 'day', startsAt: over.day.startsAt, endsAt: over.day.endsAt, timeZone: trip.timeZone, chosen: photos.unsaved(over.day.day)?.ids ?? over.day.photos.map((p) => p.id), isChosen: over.day.arePhotosChosen, count: over.day.photoCount }}
           token={token}
           passed={passed}
           onSessionExpired={onSessionExpired}
@@ -224,7 +224,7 @@ export default function TripPage({ token, id, plan, outings, onChanged, navigate
             picked.current = ids;
           }}
           onKeep={() => keepPicked(over.day)}
-          next={nextDay && { name: `day ${nextDay.number}`, go: () => turn({ what: 'photos', day: nextDay }) }}
+          next={nextDay && { name: dayName(trip, nextDay), go: () => turn({ what: 'photos', day: nextDay }) }}
           onClose={close}
         />
       )}

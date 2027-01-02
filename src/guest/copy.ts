@@ -4,8 +4,10 @@ import type { Trip, TripActivity, TripDay, TripPhoto } from '../trips/api.ts';
 /** What the service `trips` gives a guest: the names of the owner's trip, without what is only the owner's. */
 export type GuestTrip = Omit<Trip, 'id' | 'share' | 'cover' | 'days' | keyof OnSite> & { cover: GuestPhoto | null; days: GuestDay[] };
 /** The small picture comes with it (WebP in Base64): a guest has no login for its address. */
-type GuestPhoto = Omit<TripPhoto, 'thumbnailPath'> & { thumbnail: string | null; hasClip: boolean };
-type GuestDay = Omit<TripDay, 'startsAt' | 'endsAt' | 'ownTitle' | 'leftOut' | 'photoCount' | 'activities' | 'photos'> & { activities: Omit<TripActivity, 'id'>[]; photos: GuestPhoto[] };
+type GuestPhoto = Omit<TripPhoto, 'thumbnailPath' | 'alongMeters'> & { thumbnail: string | null; hasClip: boolean; alongMeters?: number | null };
+/** What only a trip of one day tells is left out on a longer one. */
+type GuestActivity = Omit<TripActivity, 'id' | 'endedAt'> & { endedAt?: string | null };
+type GuestDay = Omit<TripDay, 'startsAt' | 'endsAt' | 'ownTitle' | 'leftOut' | 'photoCount' | 'activities' | 'photos'> & { activities: GuestActivity[]; photos: GuestPhoto[] };
 
 /** The trip at an address (`/trip/<address>`); null when it is not shared, or no longer. */
 export async function loadShared(address: string): Promise<GuestTrip | null> {

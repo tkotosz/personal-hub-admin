@@ -46,11 +46,14 @@ export type ActivityShown = {
   name: string;
   /** Without it the day tells no times. */
   startedAt?: string;
+  /** When it ended, with its pauses: null, or left out, where that is not known. Only a trip of one day tells it. */
+  endedAt?: string | null;
+  /** Without its pauses. */
   durationSeconds: number;
   distanceMeters: number;
   /** Encoded lines; none without positions. */
   route: string[];
-  /** 100 places the same distance apart; none when not known. */
+  /** At places the same distance apart, however many; none when not known. */
   heights: number[];
 };
 

@@ -9,15 +9,18 @@ import { Viewer, type PhotoTools } from '../ui/Viewer.tsx';
 import { WithLinks } from '../ui/WithLinks.tsx';
 import { spanOf } from '../words/adventures.ts';
 import { Day, type DaySlots } from './Day.tsx';
+import { OneDay } from './OneDay.tsx';
 import { Ribbon } from './Ribbon.tsx';
 import { TripMap } from './TripMap.tsx';
+import type { TripOnMap } from './tripMap.ts';
 import type { ActivityOf, DayOf, PhotoOf, TripShown } from './types.ts';
+import { isOneDay } from './way.ts';
 import { slidesOf, totalsOf } from './words.ts';
 
 /** What only the owner has: what stands in a day, and what is done with a photo. */
 export type TripTools<T extends TripShown = TripShown> = PhotoTools & DaySlots<DayOf<T>, ActivityOf<T>>;
 
-type Props<T extends TripShown> = {
+export type TripProps<T extends TripShown> = {
   trip: T;
   pictures: Pictures<PhotoOf<T>>;
   /** Over the page: the way back, and for the owner what is done with the trip. */
@@ -32,11 +35,13 @@ type Props<T extends TripShown> = {
 
 const NOTHING: string[] = [];
 
-/**
- * A trip on one page. On a phone the map stays on top and follows the day that is read; on wide screens the days are on the left
- * and the map on the right. Everything it shows is in `trip` and `pictures`.
- */
-export function TripView<T extends TripShown>({ trip, pictures, bar, tools, foot, planned }: Props<T>) {
+/** A trip on one page; one of a single day has a page of its own kind. Everything it shows is in `trip` and `pictures`. */
+export function TripView<T extends TripShown>(props: TripProps<T>) {
+  return isOneDay(props.trip) ? <OneDay {...props} /> : <Days {...props} />;
+}
+
+/** On a phone the map stays on top and follows the day that is read; on wide screens the days are on the left and the map on the right. */
+function Days<T extends TripShown>({ trip, pictures, bar, tools, foot, planned }: TripProps<T>) {
   const { isWide, ...full } = useFullScreen(true);
   const [day, setDay] = useState<number | null>(null);
   /** The day the mouse is on, on the map or on the heights. */
@@ -44,10 +49,11 @@ export function TripView<T extends TripShown>({ trip, pictures, bar, tools, foot
   const [viewed, view, closeViewer] = useOver<{ ids: string[]; first: string }>();
   const page = useRef<HTMLDivElement>(null);
   const stuck = useRef<HTMLDivElement>(null);
+  const onMap = useRef<TripOnMap>(null);
   const lineAt = useCallback(() => (stuck.current === null ? innerHeight * 0.35 : stuck.current.offsetHeight + 90), []);
   const goTo = useReading(page, lineAt, setDay);
 
-  const map = <TripMap trip={trip} pictures={pictures} planned={planned ?? NOTHING} day={day} pointed={pointed} isWide={isWide} full={full} onDay={goTo} onWhole={() => goTo(null)} onPoint={setPointed} onPhotos={(ids) => view({ ids, first: ids[0] })} />;
+  const map = <TripMap trip={trip} pictures={pictures} planned={planned ?? NOTHING} day={day} pointed={pointed} isWide={isWide} isOneDay={false} full={full} onMap={onMap} onDay={goTo} onWhole={() => goTo(null)} onPoint={setPointed} onPhotos={(ids) => view({ ids, first: ids[0] })} />;
   const ribbon = <Ribbon days={trip.days} day={day} pointed={pointed} onDay={goTo} onPoint={setPointed} />;
   const heading = (
     <div className="trip-heading">
