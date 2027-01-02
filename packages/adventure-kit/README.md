@@ -66,6 +66,8 @@ another object. `map.draw(content)` changes it, `map.go(focus)` moves it. Null, 
 - **Adventures** are bright lines with a glow, dashed where they are ahead, each with its name beside it where there is room. With an
   `href` the name is a link, else a button; both, and a tap on the line, call `onOpen(id)`. `lit` makes one stand out, as the mouse
   and the focus do. `onPoint(id)` tells the page which one that is, or null.
+- **`unlit`** names adventures that are not lit yet: they are as dim as the others are beside a lit one, and one that is taken off the list
+  comes up softly, so an app can light them one after the other. `onDrawn()` tells once when the lines are there.
 - **Areas and routes with `isBackground`** are only to be seen: a tap goes to what is under them, and areas are fainter and without borders.
 - **`onMoved(view)`** after each move tells how close the map is: for what is only loaded up close.
 - **As the top of a page:** `isFixed` (nothing moves it but the app, so the page scrolls), `covered` with all four edges, `onReady`, then
@@ -78,4 +80,4 @@ empty Vite app and builds that. `src/imports.test.ts` checks that it imports not
 
 A release: raise `version` in `package.json`, and once that is on `main` push the tag `kit-v<version>`. The workflow `kit.yml` runs the checks and
 makes a GitHub release with the packed file, which another app installs by its address:
-`https://github.com/tkotosz/personal-hub-admin/releases/download/kit-v0.5.2/tkotosz-adventure-kit-0.5.2.tgz`.
+`https://github.com/tkotosz/personal-hub-admin/releases/download/kit-v0.5.3/tkotosz-adventure-kit-0.5.3.tgz`.
