@@ -190,7 +190,7 @@ export type PlanSight = {
 
 /** `what`: what is done there, such as Leave the first car. */
 export type PlanStop = { name: string; what: string | null; latitude: number; longitude: number };
-/** A way by car around the day, such as To the start. At least two stops. `line` is encoded, empty when nobody looked it up. */
+/** A way by car around the day, such as To the start. At least two stops. `line` is encoded, empty when nobody looked it up; the map only says from where to where. */
 export type PlanDrive = { name: string; stops: PlanStop[]; minutes: number | null; distanceMeters: number | null; line: string };
 /** A page about the day elsewhere, such as the official one of its stage. */
 export type PlanLink = { name: string; url: string; note: string | null };

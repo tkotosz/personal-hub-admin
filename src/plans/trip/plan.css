@@ -1,5 +1,5 @@
 /* The plan of a trip and of its days. Everything is below .plan or starts with plan-; the bar, the title, the totals, the texts and the map's buttons are the finished trip's page's. */
-.plan { min-height: 100vh; font-size: 16px; line-height: 1.5; --soft: #c4c8d1; --quiet: #979ba5; --unpaved: #c98f4e; --not-sure: #ffb020; --car: #c8f25a; --bright: color-mix(in srgb, var(--plan) 72%, #fff); }
+.plan { min-height: 100vh; font-size: 16px; line-height: 1.5; --soft: #c4c8d1; --quiet: #979ba5; --unpaved: #c98f4e; --not-sure: #ffb020; --there: #c8f25a; --back: #b79bff; --bright: color-mix(in srgb, var(--plan) 72%, #fff); }
 :where(.plan) :is(h1, h2, h3, p, ul, ol, dl, dd) { margin: 0; }
 :where(.plan) :is(ul, ol) { padding: 0; list-style: none; }
 .plan main:focus { outline: 0; }
@@ -66,6 +66,8 @@ button.plan-chip:hover, .plan-resources :is(a, button):hover .plan-chip { backgr
 .plan-resources li + li { border-top: 1px solid var(--line); }
 .plan-resources :is(a, button) { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 14px; align-items: center; width: 100%; padding: 10px 0; text-align: left; text-decoration: none; }
 .plan-resources :is(a, button) > svg { width: 22px; height: 22px; color: var(--bright); }
+.plan-resources .way-there a > svg { color: var(--there); }
+.plan-resources .way-back a > svg { color: var(--back); }
 .plan-resources b { display: block; font-weight: 580; line-height: 1.35; overflow-wrap: anywhere; }
 .plan-resources small { display: block; line-height: 1.4; overflow-wrap: anywhere; }
 
@@ -107,10 +109,11 @@ button.plan-chip:hover, .plan-resources :is(a, button):hover .plan-chip { backgr
 .plan-table small { display: block; }
 
 /* a day */
-.plan .plan-warnings { margin-top: 20px; padding: 14px 16px; border: 1px solid color-mix(in srgb, var(--warn) 55%, transparent); border-left: 4px solid var(--warn); border-radius: 12px; background: color-mix(in srgb, var(--warn) 11%, var(--bg)); }
-.plan .plan-warnings h2 { color: var(--warn); font-size: 17px; }
-.plan-warnings ul { display: grid; gap: 12px; }
-.plan-warnings li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 12px; }
+.plan .plan-warnings { margin-top: 20px; }
+/* each says by itself what it is */
+.plan-warnings h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.plan-warnings ul { display: grid; gap: 10px; }
+.plan-warnings li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 12px; padding: 12px 16px; border: 1px solid color-mix(in srgb, var(--warn) 55%, transparent); border-left: 4px solid var(--warn); border-radius: 12px; background: color-mix(in srgb, var(--warn) 11%, var(--bg)); }
 .plan-warnings svg { width: 22px; height: 22px; margin-top: 1px; color: var(--warn); }
 .plan-warnings b { font-weight: 620; }
 .plan-warnings p { margin-top: 1px; color: var(--soft); font-size: 15px; line-height: 1.45; }
@@ -200,8 +203,8 @@ button.plan-chip:hover, .plan-resources :is(a, button):hover .plan-chip { backgr
 .plan-point svg { width: 14px; height: 14px; }
 .plan-sight-pin { display: grid; place-items: center; box-sizing: border-box; width: 42px; height: 42px; margin: 0; padding: 0; border: 2px solid #fff; border-radius: 11px; background: #222 center / cover; box-shadow: 0 3px 10px #0009; z-index: 2; }
 .plan-sight-pin svg { width: 22px; height: 22px; color: #f58ac0; }
-.plan-stop { display: flex; align-items: center; gap: 5px; max-width: 170px; padding: 3px 8px 3px 6px; border-radius: 99px; background: #111317e6; box-shadow: 0 0 0 1px var(--car); color: var(--text); font-size: 12px; font-weight: 600; line-height: 1.3; pointer-events: none; }
-.plan-stop svg { flex: none; width: 15px; height: 15px; color: var(--car); }
+.plan-stop { display: flex; align-items: center; gap: 5px; max-width: 170px; padding: 3px 8px 3px 6px; border-radius: 99px; background: #111317e6; box-shadow: 0 0 0 1px var(--there); color: var(--text); font-size: 12px; font-weight: 600; line-height: 1.3; pointer-events: none; }
+.plan-stop svg { flex: none; width: 15px; height: 15px; color: var(--there); }
 .plan-night-pin { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: var(--plan); color: #0b0c0e; }
 .plan-night-pin svg { width: 18px; height: 18px; }
 .plan-here { box-sizing: border-box; width: 16px; height: 16px; border: 3px solid #111; border-radius: 50%; background: #fff; pointer-events: none; z-index: 3; }

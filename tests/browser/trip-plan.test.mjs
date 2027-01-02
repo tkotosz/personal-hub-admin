@@ -513,12 +513,14 @@ test('an outing on a trail: its stages, and two days on foot', async (t) => {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), PHONE.width, 'nothing is wider than the phone');
 });
 
-test('a day: its warnings look like warnings, and its resources lead to the file, the way by car and pages elsewhere', async (t) => {
+test('a day: its warnings look like warnings, and its resources lead to the file, the travel and pages elsewhere', async (t) => {
   const page = await openTrip(t, '/trips/kettle-hill/day/1');
   const warnings = page.getByRole('list', { name: 'Warnings' }).getByRole('listitem');
   assert.deepEqual(await warnings.locator('div > b').allTextContents(), ['No water after the ford', 'Hunters are out on Saturdays', 'The shop in Quince is closed until Monday']);
   await warnings.first().getByText('Fill all bottles at kilometer 5: the next tap is in the hut.').waitFor();
   assert.equal(await warnings.locator('svg').count(), 3);
+  const boxes = await warnings.evaluateAll((all) => all.map((one) => ({ ...one.getBoundingClientRect().toJSON(), color: getComputedStyle(one).backgroundColor })));
+  assert.ok(boxes.every(({ color }, i) => color === boxes[0].color && color !== 'rgba(0, 0, 0, 0)' && (i === 0 || boxes[i].top >= boxes[i - 1].bottom + 8)), 'each in a box of its own');
   assert.equal(await warnings.getByRole('link', { name: 'days' }).getAttribute('href'), 'https://hunters.example.com/days');
 
   const resources = page.getByRole('list', { name: 'Resources' });
@@ -620,7 +622,7 @@ for (const [name, viewport] of [['a phone', PHONE], ['a wide screen', WIDE]]) {
   });
 }
 
-test('the ways by car are on the map and can be hidden, and never make it show more than the hike', async (t) => {
+test('the travel is on the map and can be hidden, and never make it show more than the hike', async (t) => {
   const page = await openTrip(t, '/trips/kettle-hill/day/1', { viewport: WIDE });
   const stops = map(page).locator('.plan-stop');
   await stops.first().waitFor();
@@ -638,23 +640,26 @@ test('the ways by car are on the map and can be hidden, and never make it show m
   await page.getByRole('button', { name: 'Whole day' }).click();
   await page.waitForTimeout(1200);
   assert.deepEqual(await ends(), first);
-  const byCar = page.getByRole('button', { name: 'By car' });
-  await byCar.click();
-  assert.deepEqual([await isPressed(byCar), await stops.count()], ['false', 0]);
+  const travel = page.getByRole('button', { name: 'Travel' });
+  await travel.click();
+  assert.deepEqual([await isPressed(travel), await stops.count()], ['false', 0]);
   assert.deepEqual(await ends(), first);
-  await byCar.click();
+  await travel.click();
   assert.equal(await stops.count(), 3);
   // the other day has no roads, only stops; the trip has no cars at all
   await page.getByRole('link', { name: 'The next day' }).click();
   await heading(page, 'Kettle Hill to Copperton').waitFor();
-  await page.getByRole('link', { name: /^Copperton, behind the church → Quince, the old mill → Home/ }).waitFor();
+  const wayHome = page.getByRole('link', { name: /^Copperton, behind the church → Quince, the old mill → Home/ });
+  const colorOf = (one) => one.evaluate((element) => getComputedStyle(element).color);
+  assert.equal(await colorOf(wayHome.locator('svg').first()), 'rgb(183, 155, 255)', 'the color of the way home on the map');
+  assert.equal(await colorOf(wayHome.locator('b')), await colorOf(page.getByRole('list', { name: 'Resources' }).locator('b').first()), 'its name is as the others');
   assert.equal(await stops.count(), 3);
   await page.getByRole('link', { name: 'Over Kettle Hill' }).click();
   await rows(page).first().waitFor();
-  assert.deepEqual([await stops.count(), await byCar.count()], [0, 0]);
+  assert.deepEqual([await stops.count(), await travel.count()], [0, 0]);
 });
 
-test('a day that has only its way by car is on the map, too', async (t) => {
+test('a day that has only its travel is on the map, too', async (t) => {
   const page = await openTrip(t, '/trips/tin-bridge');
   await ask(page, `mutation { saveTripPlanDay(input: { tripId: "tin-bridge", number: 1, version: 0, day: { kind: HIKE, title: "To the bridge", drives: [{ name: "To the start", line: "",
     stops: [{ name: "Home", latitude: 44.9, longitude: 5.1 }, { name: "Tin Bridge", latitude: 45.3, longitude: 5.6 }] }] } }) { plan { trip { id } } } }`);
@@ -670,7 +675,7 @@ test('a day that has only its way by car is on the map, too', async (t) => {
       const { x, y, width, height } = await stop.boundingBox();
       assert.ok(x >= box.x && y >= box.y && x + width <= box.x + box.width && y + height <= box.y + box.height, 'without a hike the map shows the whole drive');
     }
-    await page.getByRole('button', { name: 'By car' }).click();
+    await page.getByRole('button', { name: 'Travel' }).click();
     assert.equal(await stops.count(), 0);
   }
 });

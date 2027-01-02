@@ -513,11 +513,11 @@ one. A day of the plan is `/trips/<id>/day/<number>`. What was done is always to
   are drawn here and not by the package, for the towns, the unpaved stretches and the marks along the way.
 - **Along the way** (`along.ts`) is one list of the points of the way and the sights. A sight that is the same place as a point, by its name or within 60 m of one for sights, takes its place and keeps both kinds:
   without the sights it is that point again. A sight without a kilometer stands below the others. Every sign on the map is a button that leads to its item; what is hidden in the list has no sign. Signs are moved beside each other
-  and beside the names of the stops by car (`apart.ts`), again at every zoom, so that none covers another. Only on a day with more than thirty of them does `nearSame` leave out those of one kind that are close to each other on the way.
+  and beside the names of the stops on the way there (`apart.ts`), again at every zoom, so that none covers another. Only on a day with more than thirty of them does `nearSame` leave out those of one kind that are close to each other on the way.
   Opening hours are told for the weekday of the day (`road/opening.ts`), and as they came when they can't be read.
-- **The ways by car** (`drives.ts`) are lines of their own on the map, along the roads or straight from stop to stop when nobody looked them up, and a link that opens Google Maps with all their stops by their
-  coordinates. A road that is driven twice is drawn once (`roadsOnce`): two dashed lines over each other would be a full one. The view is that of the hike or the ride: home is often an hour away, so the drives never widen it. Only a trip without any line
-  shows its drives instead.
+- **The travel around a day** (`drives.ts`) is dashed curves from stop to stop, each with an arrow: one color on the way there, another on the way back (`isBack`: to where the trip or the day began), in the list of resources too. They only say from where to where, whatever one
+  travels with. A curve is never taken for a hike, and the link with all stops by their coordinates opens Google Maps, which knows the roads. `legsOf` bends each curve to the side where it crosses the hike and the other curves the least.
+  The view is that of the hike or the ride: home is often an hour away, so the travel never widens it. Only a trip without any line shows its travel instead.
 - **A day is told as its chosen version says** (`asChosen` in `words.ts`), and as the day itself where the version says nothing. Choosing one brings back the whole
   plan, because other days can go with it.
 - **The owner changes little by hand**: the name, the dates and the sentence, the text about the trip when it has one, whether the dates are settled, ticks, the version of a day, days off that are approved, and

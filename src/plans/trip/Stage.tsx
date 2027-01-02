@@ -5,7 +5,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { PlanDrive, TripPlan } from '../api.ts';
 import type { Trip } from '../../trips/api.ts';
 import type { Along } from './along.ts';
-import { lineOfDrive, roadsOnce, stopsOf } from './drives.ts';
+import { homeOf, legsOf, stopsOf } from './drives.ts';
 import { joined, nearest } from './heights.ts';
 import { HeightsStrip } from './HeightsStrip.tsx';
 import type { DayLine, PlanMap, PlanOnMap } from './planMap.ts';
@@ -65,18 +65,18 @@ export function Stage({ plan, trip, color, lighter, day, pointed, other, along, 
   const line = (day && lines.get(day.number)) ?? NONE;
   const otherLine = useMemo(() => (other === null ? NONE : decoded(day?.otherWays[other]?.route.line ?? '')), [day, other]);
   const drives = day?.drives ?? NO_DRIVES;
-  const roads = useMemo(() => roadsOnce(drives.map(lineOfDrive)), [drives]);
+  const legs = useMemo(() => legsOf(drives, line, homeOf(plan.days)), [drives, line, plan.days]);
   const content = useMemo((): PlanOnMap => {
     const end = line.at(-1);
     return {
       isFull: full.isFull, color, lighter, days, day: day?.number ?? null, pointed, other: otherLine, withPlanned,
       places: [...along.onTheWay, ...along.elsewhere].flatMap(({ id, name, kinds: [kind], alongMeters, at, isSight, picture }) => (at === null ? [] : [{ id, name, kind, alongMeters, at, isPin: isSight, picture: picture && pictureOf(picture) }])),
       withDrives,
-      drives: roads,
+      legs,
       stops: stopsOf(drives).map(({ name, latitude, longitude }) => ({ name, at: [longitude, latitude] })),
       night: day?.night && end !== undefined ? { name: day.night.name, at: end } : null,
     };
-  }, [full.isFull, color, lighter, days, day, pointed, line, otherLine, along, drives, roads, withPlanned, withDrives]);
+  }, [full.isFull, color, lighter, days, day, pointed, line, otherLine, along, drives, legs, withPlanned, withDrives]);
 
   // as they are when the map is there
   const latest = useRef({ content, onDay, full });
@@ -132,7 +132,7 @@ export function Stage({ plan, trip, color, lighter, day, pointed, other, along, 
             )}
             {drives.length > 0 && (
               <button type="button" className="trip-chip plan-drives" aria-pressed={withDrives} onClick={() => setWithDrives(!withDrives)}>
-                <Sign name="car" /> By car
+                <Sign name="TRAVEL" /> Travel
               </button>
             )}
           </MapFrame>
