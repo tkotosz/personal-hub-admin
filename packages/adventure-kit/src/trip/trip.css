@@ -82,6 +82,7 @@
 .trip-finish { width: 14px; height: 14px; border: 3px solid var(--bg); border-radius: 50%; background: #fff; }
 .trip-peak { display: flex; align-items: center; gap: 4px; color: #d9f7e4; font-size: 12px; font-weight: 650; white-space: nowrap; text-shadow: 0 0 3px #000, 0 0 3px #000; pointer-events: none; z-index: 1; }
 .trip-peak i { width: 14px; height: 13px; background: var(--ok); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.trip-peak.is-nameless { gap: 0; font-size: 0; }
 .trip-map .maplibregl-ctrl-attrib.maplibregl-compact:not(.maplibregl-compact-show) { background: none; opacity: .6; }
 
 /* the phone: the map stays on top and follows */

@@ -7,7 +7,7 @@ import { PICTURES, type LeftOut, type TripPhoto } from '../trips/api.ts';
 export type AdventureState = 'PLANNED' | 'ONGOING' | 'FINISHED';
 
 /** `stage` is null when it was not taken by the trail, or nobody knows where. */
-export type TrailPhoto = { photo: TripPhoto; stage: number | null; alongMeters: number | null };
+export type TrailPhoto = { photo: Omit<TripPhoto, 'alongMeters'>; stage: number | null; alongMeters: number | null };
 
 export type TrailOuting = {
   activity: { id: string; sport: string; name: string; startedAt: string; durationSeconds: number; distanceMeters: number; elevationGainMeters: number | null };

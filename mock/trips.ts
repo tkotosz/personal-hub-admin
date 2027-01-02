@@ -7,17 +7,17 @@ import { thumbnailPathOf, thumbnails } from './thumbnails.ts';
 /**
  * Made-up trips in the invented world of Explore. One has a day of every kind: a ride through many towns, a hike to a
  * summit, a day without an activity, one with two activities and a third left out, and one without photos. Another has
- * only its dates. Those of 2027 are the year of `plans.ts`, where what is planned for them is: one is over, with its activities,
+ * only its dates. Another is a ride of one day, flat for 168 km and then up a hill. Those of 2027 are the year of `plans.ts`, where what is planned for them is: one is over, with its activities,
  * one under way, five are to come; one of 2026 was an outing on the Lantern Way of `trails.ts`. A day's 120 photos are what the page's picker gets from the photos service. What is changed is kept per
  * session; the session `trips-none` has none.
  */
 export type Context = { session: string; origin: string };
 type Shown = { withPhotos: boolean; withNotes: boolean };
-type Photo = { id: string; takenAt: string; isVideo: boolean; caption: string | null; position: Place | null; width: number; height: number; thumbnailPath: string | null; large: { id: string } | null };
-type Activity = { id: string; sport: string; name: string; startedAt: string; durationSeconds: number; distanceMeters: number; elevationGainMeters: number; elevationLossMeters: number | null; route: string[]; heights: number[]; places: Place[] };
+type Photo = { id: string; takenAt: string; isVideo: boolean; caption: string | null; position: Place | null; alongMeters: number | null; width: number; height: number; thumbnailPath: string | null; large: { id: string } | null };
+type Activity = { id: string; sport: string; name: string; startedAt: string; endedAt: string; durationSeconds: number; distanceMeters: number; elevationGainMeters: number; elevationLossMeters: number | null; route: string[]; heights: number[]; places: Place[] };
 type Town = { name: string; country: string; isFirst: boolean };
 type Summit = { name: string; isPass: boolean; elevationMeters: number | null; latitude: number; longitude: number; isFirst: boolean };
-type Day = { ownTitle: string | null; note: string | null; activities: Activity[]; leftOut: string[]; towns: Town[]; summits: Summit[]; photoCount: number; photos: string[]; arePhotosChosen?: boolean; mainPhotoId?: string | null; degrees: number; sky: string };
+type Day = { ownTitle: string | null; note: string | null; activities: Activity[]; leftOut: string[]; towns: Town[]; summits: Summit[]; photoCount: number; photos: string[]; arePhotosChosen?: boolean; mainPhotoId?: string | null; /** In meters from the start, by the photo's id; given only on a trip of one day. */ along?: Record<string, number>; degrees: number; sky: string };
 export type Trip = { id: string; name: string; from: string; to: string; timeZone: string; text: string | null; coverPhotoId: string | null; captions: Record<string, string>; days: Record<string, Day>; share: (Shown & { address: string }) | null };
 type Problem = { path: string[]; code: string; message: string };
 
@@ -43,7 +43,7 @@ export function winding([a, b]: [number, number], [c, d]: [number, number], sway
 }
 const heights = (from: number, to: number, top: number) => Array.from({ length: 100 }, (_, i) => Math.round(from + (to - from) * (i / 99) + top * Math.sin((Math.PI * i) / 99) ** 2 + 25 * Math.sin(i / 5)));
 const activity = (id: string, sport: string, name: string, startedAt: string, hours: number, km: number, climb: number, places: Place[], up: number[]): Activity =>
-  ({ id, sport, name, startedAt, durationSeconds: hours * 3600, distanceMeters: km * 1000, elevationGainMeters: climb, elevationLossMeters: up.length === 0 ? null : Math.max(0, climb - (up.at(-1)! - up[0])), route: places.length === 0 ? [] : [encoded(places)], heights: up, places });
+  ({ id, sport, name, startedAt, endedAt: new Date(Date.parse(startedAt) + (hours + 0.5) * 3_600_000).toISOString(), durationSeconds: hours * 3600, distanceMeters: km * 1000, elevationGainMeters: climb, elevationLossMeters: up.length === 0 ? null : Math.max(0, climb - (up.at(-1)! - up[0])), route: places.length === 0 ? [] : [encoded(places)], heights: up, places });
 /** Of several together; null when one with a climb does not say it. */
 const lossOf = (activities: Activity[]) => {
   const known = activities.flatMap(({ elevationLossMeters }) => elevationLossMeters ?? []);
@@ -79,6 +79,36 @@ const KETTLE: Trip = {
     [day(5)]: { ...quiet, degrees: 19, sky: 'SHOWERS', activities: [activity('k5', 'cycling', 'The last one', at(day(5), 8), 7, 81.3, 640, [...winding(HARBOR, FERRY, 0.03), ...winding(FERRY, END, 0.02)], heights(40, 15, 300))] },
   },
 };
+/** Up Kettle Hill in a Day: how far it had come, by the hour. Two breaks on the flat, and the hill from half past three. */
+const RIDDEN: [hour: number, km: number][] = [[5.8, 0], [9, 62], [9.5, 62], [12.9, 125], [14, 125], [15.5, 168], [19.2, 187]];
+const ONE = '2026-06-13';
+const [ONE_START, FOOT, SUMMIT] = [[44.55, 4.55], [45.25, 5.58], [45.345, 5.68]] as [number, number][];
+const upTheHill = [...winding(ONE_START, FOOT, 0.06), ...winding(FOOT, SUMMIT, 0.012)];
+const kmAt = (hour: number): number => {
+  const after = RIDDEN.findIndex(([h]) => h >= hour);
+  if (after < 1) return after === 0 ? 0 : 187;
+  const [[h, from], [next, to]] = [RIDDEN[after - 1], RIDDEN[after]];
+  return from + ((to - from) * (hour - h)) / (next - h);
+};
+/** The first 121 places are the flat part. */
+const placeAfter = (km: number): Place => upTheHill[Math.round(km <= 168 ? (km / 168) * 120 : 121 + ((km - 168) / 19) * 120)];
+const flatThenUp = Array.from({ length: 496 }, (_, i) => {
+  const km = (i / 495) * 187;
+  return Math.round(km <= 168 ? 104 + 9 * Math.sin(km / 11) + 4 * Math.sin(km / 2.3) + (km / 168) * 4 : 110 + 1231 * ((km - 168) / 19) ** 1.1 + 14 * Math.sin(km * 1.7) * Math.min(1, (187 - km) / 2));
+});
+const ON_THE_WAY = [3, 24, 25, 51, 53, 54, 59, 78, 84, 96, 97, 99, 110, 113, 115, 117, 119];
+const ONE_DAY: Trip = {
+  id: 'kettle-hill-day', name: 'Up Kettle Hill in a Day', from: ONE, to: ONE, timeZone: 'Europe/Paris', coverPhotoId: `${ONE}-113`,
+  text: 'Out of the door in the dark, along the river until there was no more river, and then up.',
+  share: null, captions: { [`${ONE}-51`]: 'Soup at the ferry', [`${ONE}-113`]: 'All of it, from above' },
+  days: {
+    [ONE]: { ...quiet, note: 'The last nineteen kilometers took as long as the sixty before them.', degrees: 24, photoCount: 120, photos: ON_THE_WAY.map((i) => `${ONE}-${i}`), mainPhotoId: `${ONE}-113`,
+      along: Object.fromEntries(Array.from({ length: 120 }, (_, i) => [`${ONE}-${i}`, kmAt(8 + i / 10) * 1000])),
+      activities: [{ ...activity('o1', 'cycling', 'To the top and not back', at(ONE, 5.8), 28 / 3, 187, 1480, upTheHill, flatThenUp), endedAt: at(ONE, 19.2) }],
+      towns: towns('Lower Whistle', 'Little Lantern', 'Oldbridge', 'Three Geese', 'Marmalade', 'Fernhollow', 'Quince', 'Paper Mill', 'Dovetail', 'Umbrella Row', 'Tin Bridge', 'Anchor Green', 'Copperton', 'Hillfoot'),
+      summits: [{ name: 'Kettle Hill', isPass: false, elevationMeters: 1345, latitude: SUMMIT[0], longitude: SUMMIT[1], isFirst: false }] },
+  },
+};
 const PLAIN: Trip = { id: 'plain', name: 'A weekend with the Lighthouse Keepers of the Bay of a Thousand Lanterns', from: '2025-12-31', to: '2026-01-01', timeZone: 'Europe/Paris', text: null, coverPhotoId: null, captions: {}, days: {}, share: null };
 const inYear = (id: string, name: string, from: string, to: string, days: Record<string, Day> = {}): Trip => ({ id, name, from, to, timeZone: 'Europe/Paris', text: null, coverPhotoId: null, captions: {}, days, share: null });
 const YEAR: Trip[] = [
@@ -106,9 +136,10 @@ const takenAt = (on: string, i: number) => at(on, 8 + i / 10);
 
 /** For the picker: every photo of a day, the latest first, as the photos service gives them; null for other moments. */
 export function photosOfTripDay(from: string | undefined) {
-  const on = Object.keys(KETTLE.days).find((one) => midnight(one) === from);
+  const days = { ...KETTLE.days, ...ONE_DAY.days };
+  const on = Object.keys(days).find((one) => midnight(one) === from);
   if (on === undefined) return null;
-  return allPhotos(on, KETTLE.days[on]).map((id, i) => ({
+  return allPhotos(on, days[on]).map((id, i) => ({
     id, link: `https://photos.google.com/photo/example-${id}`, fileName: `TRIP_${i}.jpg`, kind: isVideo(id) ? 'VIDEO' : 'PHOTO', takenAt: takenAt(on, i),
     description: null, durationSeconds: isVideo(id) ? 6 : null, thumbnailPath: i === 7 ? null : thumbnailPathOf(id),
   })).reverse();
@@ -143,10 +174,12 @@ export function tripPicture(path: string): string | null {
 function photo(trip: Trip, id: string, places: Place[]): Photo {
   const i = Number(id.slice(11));
   const isUpright = i % 5 === 1;
+  const along = (trip.from === trip.to && i !== 78 && trip.days[trip.from]?.along?.[id]) || null;
   return {
     id, takenAt: takenAt(id.slice(0, 10), i), isVideo: isVideo(id), caption: trip.captions[id] ?? null,
     // those of a day without a route are at the harbor; one says nothing about where it was
-    position: i === 78 ? null : (places[i % places.length] ?? { latitude: MILL[0] + 0.01, longitude: MILL[1] + 0.01 }),
+    alongMeters: along,
+    position: i === 78 ? null : along !== null ? placeAfter(along / 1000) : (places[i % places.length] ?? { latitude: MILL[0] + 0.01, longitude: MILL[1] + 0.01 }),
     width: isUpright ? 1067 : 1600, height: isUpright ? 1600 : 1067, thumbnailPath: thumbnailPathOf(id), large: i === 66 ? null : { id: `trip-picture-${i}` },
   };
 }
@@ -184,7 +217,7 @@ function shown(trip: Trip, { session, origin }: Context) {
 
 const kept = new Map<string, Trip[]>();
 export function tripsOf(session: string): Trip[] {
-  const own = kept.get(session) ?? (session === 'trips-none' ? [] : [...YEAR, KETTLE, PLAIN]);
+  const own = kept.get(session) ?? (session === 'trips-none' ? [] : [...YEAR, KETTLE, ONE_DAY, PLAIN]);
   kept.set(session, own);
   return own;
 }
@@ -292,7 +325,8 @@ export function guestAnswer(path: string): { page: true } | { json: unknown } | 
   const { withPhotos, withNotes } = trip.share;
   const { days, cover, id: _id, isShared: _isShared, share: _share, site: _site, siteSlug: _slug, durationSeconds: _seconds, ...head } = shown(trip, { session: '', origin: '' });
   const hasClip = (id: string) => isVideo(id) && clipOf('', id).clip !== null;
-  const forGuest = ({ id, thumbnailPath: _path, large, ...photo }: Photo) => ({ ...photo, id: nameFor(address, id), thumbnail: thumbnails[Number(id.slice(11)) % thumbnails.length], large: large && { id: nameFor(address, id) }, hasClip: hasClip(id) });
+  const isOneDay = trip.from === trip.to;
+  const forGuest = ({ id, thumbnailPath: _path, large, alongMeters, ...photo }: Photo) => ({ ...photo, ...(isOneDay && { alongMeters }), id: nameFor(address, id), thumbnail: thumbnails[Number(id.slice(11)) % thumbnails.length], large: large && { id: nameFor(address, id) }, hasClip: hasClip(id) });
   if (name !== undefined) {
     const asked = days.flatMap((d) => d.photos).find((p) => withPhotos && p.large !== null && nameFor(address, p.id) === name);
     if (isClip !== undefined) return asked !== undefined && hasClip(asked.id) ? 'clip' : 'none';
@@ -302,7 +336,7 @@ export function guestAnswer(path: string): { page: true } | { json: unknown } | 
     json: {
       ...head, text: withNotes ? head.text : null, cover: withPhotos && cover !== null ? forGuest(cover) : null,
       days: days.map(({ startsAt: _s, endsAt: _e, ownTitle: _o, leftOut: _l, photoCount: _c, arePhotosChosen: _a, activities, photos, mainPhotoId, note, ...d }) => ({
-        ...d, note: withNotes ? note : null, photos: withPhotos ? photos.map(forGuest) : [], mainPhotoId: withPhotos && mainPhotoId !== null ? nameFor(address, mainPhotoId) : null, activities: activities.map(({ id: _i, places: _p, ...a }) => a),
+        ...d, note: withNotes ? note : null, photos: withPhotos ? photos.map(forGuest) : [], mainPhotoId: withPhotos && mainPhotoId !== null ? nameFor(address, mainPhotoId) : null, activities: activities.map(({ id: _i, places: _p, endedAt, ...a }) => ({ ...a, ...(isOneDay && { endedAt }) })),
       })),
     },
   };

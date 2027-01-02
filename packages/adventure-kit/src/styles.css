@@ -2,5 +2,6 @@
 @import './ui/ui.css';
 @import './map/map.css';
 @import './trip/trip.css';
+@import './trip/one-day.css';
 @import './trail/trail.css';
 @import './lakes/lakes.css';

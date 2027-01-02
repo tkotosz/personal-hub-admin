@@ -3,6 +3,8 @@ import type { DoneOuting } from '../trails/api.ts';
 import type { DayChanged, Trip, TripDay } from './api.ts';
 
 /** What only the owner's page of a trip says, and what a change makes of the trip: pure, so unit-tested. */
+/** `day 2`; the one of a trip of one day has no number. */
+export const dayName = ({ days }: Pick<Trip, 'days'>, { number }: Pick<TripDay, 'number'>): string => (days.length === 1 ? 'the day' : `day ${number}`);
 export function photosText(day: TripDay): string {
   return day.photoCount === 0 ? 'No photos of this day' : shownText(day.photos.length, day.photoCount);
 }

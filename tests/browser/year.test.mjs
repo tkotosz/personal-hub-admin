@@ -77,7 +77,7 @@ test('another year: how many days off it has is asked for once, and can be chang
   await page.getByText('7 trips').waitFor();
   // nobody asks about one that is over
   await page.getByRole('group', { name: 'Year' }).getByRole('link', { name: '2026' }).click();
-  await page.getByText('3 trips').waitFor();
+  await page.getByText('4 trips').waitFor();
   assert.equal(await page.getByLabel('How many days off').count(), 0);
 });
 

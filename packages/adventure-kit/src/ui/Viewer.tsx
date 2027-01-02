@@ -25,6 +25,8 @@ export function Viewer({ of, slides: all, first, coverId, tools, onClose }: { of
   const box = useRef<HTMLDialogElement>(null);
   const slides = useRef<HTMLDivElement>(null);
   const [position, setAt] = useState(() => Math.max(0, all.findIndex(({ photo }) => photo.id === first)));
+  /** What was tapped to open it. */
+  const [opener] = useState(() => document.activeElement);
   const [isWriting, setIsWriting] = useState(false);
   /** The video that was tapped, until another photo comes. */
   const [playing, setPlaying] = useState<string | null>(null);
@@ -40,7 +42,11 @@ export function Viewer({ of, slides: all, first, coverId, tools, onClose }: { of
     box.current?.showModal();
     slides.current?.scrollTo({ left: at * slides.current.clientWidth, behavior: 'instant' });
     slides.current?.focus();
-    // only when it opens
+    // the keys go on from the photo that was opened
+    return () => {
+      if (opener instanceof HTMLElement) opener.focus({ preventScroll: true });
+    };
+    // only when it opens and closes
   }, []);
   const step = (by: number) => {
     const { current } = slides;

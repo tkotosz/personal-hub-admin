@@ -29,14 +29,25 @@ it('gives one that is last only a place the others leave, wherever it is in the 
   expect(placesFor([line, label([200, 100], [200, 200])], ROOM)[1]?.middle).toEqual({ x: 200, y: 78 });
 });
 
-it('lets one that is last stand anywhere along its line where its ends have no room', () => {
-  const points: [number, number][] = [[10, 10], [200, 150], [390, 290]];
-  const others = [label([50, 48]), label([350, 248])];
-  const room = { left: 0, top: 0, right: 400, bottom: 300 };
-  const ends = points.map(([x, y]) => label([x, y]));
-  const wide = { ...label(...points), width: 260 };
-  expect(placesFor([...others, ends[0], ends[2], wide], room)[4]).toBeNull();
-  expect(placesFor([...others, ends[0], ends[2], { ...wide, isLast: true }], room)[4]?.at).toEqual({ x: 200, y: 150 });
+it('stands along its line when other names are at all its ends', () => {
+  const low = { left: 0, top: 118, right: 400, bottom: 160 };
+  const line = { ...label(), points: closePoints([{ x: 50, y: 150 }, { x: 350, y: 150 }], low) };
+  const middle = placesFor([label([50, 150]), label([350, 150]), line], low)[2]?.middle;
+  expect(middle?.y).toBe(128);
+  expect(middle?.x).toBeGreaterThan(134);
+  expect(middle?.x).toBeLessThan(266);
+  // but not over another line
+  const over = { ...label(), points: closePoints([{ x: 50, y: 120 }, { x: 350, y: 120 }], low) };
+  expect(placesFor([label([50, 150]), label([350, 150]), line, over], low)[2]).toBeNull();
+});
+
+it('lets only one that is last cover another line along its own', () => {
+  const low = { left: 0, top: 118, right: 400, bottom: 160 };
+  const line = { ...label(), points: closePoints([{ x: 50, y: 150 }, { x: 350, y: 150 }], low) };
+  // so wide a name has no room itself
+  const over = { ...label(), width: 500, points: closePoints([{ x: 50, y: 120 }, { x: 350, y: 120 }], low) };
+  const placed = (isLast: boolean) => placesFor([label([50, 150]), label([350, 150]), over, { ...line, isLast }], low)[3];
+  expect([placed(true) !== null, placed(false)]).toEqual([true, null]);
 });
 
 it('goes by the part of the line that is in sight', () => {

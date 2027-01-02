@@ -56,8 +56,8 @@ async function theBrowser(t, hasScrollbars) {
  * A page in a new browser context with the given cookies. Fails the test on any error in the browser console, except the
  * made-up failures a test asks for, the answers it loses (`connectionaborted`) and the pictures the frame of an email refuses.
  */
-async function newPage(t, viewport, cookies, hasScrollbars = false) {
-  const context = await (await theBrowser(t, hasScrollbars)).newContext({ viewport, hasTouch: viewport === PHONE });
+async function newPage(t, viewport, cookies, { hasScrollbars = false, timezoneId } = {}) {
+  const context = await (await theBrowser(t, hasScrollbars)).newContext({ viewport, hasTouch: viewport === PHONE, timezoneId });
   await context.addCookies(cookies.map((c) => ({ ...c, url: APP })));
   await context.route(TILES, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: EMPTY_STYLE }));
   const page = await context.newPage();
@@ -76,12 +76,13 @@ async function newPage(t, viewport, cookies, hasScrollbars = false) {
 /** The day on which the made-up year of trips is: The Lantern Coast is under way. */
 export const ON_THE_COAST = '2027-05-06T08:10:00';
 
-/** Opens the app logged in, in a browser context of its own. `now` is the time its clock stays at; `hasScrollbars`: they take their room, as on a computer. */
-export async function openApp(t, { viewport = PHONE, session = randomUUID(), fail = [], missing = [], path = '/', now, hasScrollbars = false } = {}) {
+/** Opens the app logged in, in a browser context of its own. `now` is the time its clock stays at; `hasScrollbars`: they take their room, as on a computer;
+ * `timezoneId`: where the browser is. */
+export async function openApp(t, { viewport = PHONE, session = randomUUID(), fail = [], missing = [], path = '/', now, hasScrollbars = false, timezoneId } = {}) {
   const cookies = [{ name: 'mock-session', value: session }];
   if (fail.length > 0) cookies.push({ name: 'mock-fail', value: fail.join(',') });
   if (missing.length > 0) cookies.push({ name: 'mock-missing', value: missing.join(',') });
-  const page = await newPage(t, viewport, cookies, hasScrollbars);
+  const page = await newPage(t, viewport, cookies, { hasScrollbars, timezoneId });
   if (now !== undefined) await page.clock.setFixedTime(new Date(now));
   await page.goto(APP + path);
   const [address] = path.split('?');
@@ -92,8 +93,8 @@ export async function openApp(t, { viewport = PHONE, session = randomUUID(), fai
 }
 
 /** Opens a public address as someone without a login; `asked`: the paths the page asks this server for. */
-export async function openGuest(t, url, { viewport = PHONE, fail = [] } = {}) {
-  const page = await newPage(t, viewport, fail.length > 0 ? [{ name: 'mock-fail', value: fail.join(',') }] : []);
+export async function openGuest(t, url, { viewport = PHONE, fail = [], timezoneId } = {}) {
+  const page = await newPage(t, viewport, fail.length > 0 ? [{ name: 'mock-fail', value: fail.join(',') }] : [], { timezoneId });
   const asked = [];
   page.on('request', (request) => request.url().startsWith(APP) && asked.push(new URL(request.url()).pathname));
   await page.goto(url);

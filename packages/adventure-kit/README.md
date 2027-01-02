@@ -42,6 +42,10 @@ const pictures = { small: (photo) => photo.picture.small, large: (photo) => phot
   the first. The cover of a trip or a trail changes no day.
 - **`elevationLossMeters`** of a trip and its days, which can be null or left out: how far down it went, beside the climb (`↑ 1 250 m ↓ 1 480 m`).
   On a phone it stands below the climb, in the place of its word. `UpDown` of `…/ui` draws the two on other pages.
+- **A trip of one day** (`from` is `to`, and there is one day) gets a page of its own kind by itself: its heights as wide as the page, and the day by the clock. For that the
+  trip tells more, all of which can be null or left out: `timeZone` and `startedAt`, `endedAt` of an activity, when it ended with its pauses (never worked out from
+  `durationSeconds`, which has none), `takenAt` of a photo, and its `alongMeters`, how far along the way of the day it was taken, all activities one after the other. Give more
+  `heights` than for other trips (about 500): they are drawn across the window. What is missing is left out.
 - **Videos** (`isVideo`) have a ▶. With `pictures.clip` they play in the viewer, after a tap and without sound until that is turned on; nothing
   is asked for before, and going on to another photo ends it. It gives the address of the video, or a promise for one that has to be loaded
   or made first: `tell('Loading, 40%')` is shown meanwhile, null is the answer when it can't be played (what was told last stays), and `signal`
@@ -63,7 +67,7 @@ const pictures = { small: (photo) => photo.picture.small, large: (photo) => phot
   a length of CSS, so a page can go by its width without a script. While `sums.count` is 0 the way is dashed, in the drawing and on the map. Outlines come from OpenStreetMap: the two views name its contributors, and a page with a
   drawing of its own has to. Their elements are `.trail.lakes` and `.trail.lake`, with the styles of a trail's page: an app keeps its own classes clear of these.
 - The photos over the page add a step to the browser's history, so Back closes them (`useOver`).
-- **Full screen:** the last button of a map lets it fill the window; it, Escape and Back lead back. Once a map was moved by hand, a button fits it to the whole again. It is done with a `<dialog>` and CSS, because iPhones have the
+- **Full screen:** the last button of a map lets it fill the window; it, Escape and Back lead back. Once a map was moved by hand, a button fits it to the whole again, but not on a trip of one day. It is done with a `<dialog>` and CSS, because iPhones have the
   browser's own full screen for videos only. In a page that asks for it (`viewport-fit=cover`) the buttons stay clear of the phone's edges. Another
   map gets it with `MapFrame`, in an element with a size and a `position`, and `useFullScreen` in the page around it.
 
@@ -95,4 +99,4 @@ empty Vite app and builds that. `src/imports.test.ts` checks that it imports not
 
 A release: raise `version` in `package.json`, and once that is on `main` push the tag `kit-v<version>`. The workflow `kit.yml` runs the checks and
 makes a GitHub release with the packed file, which another app installs by its address:
-`https://github.com/tkotosz/personal-hub-admin/releases/download/kit-v0.7.0/tkotosz-adventure-kit-0.7.0.tgz`.
+`https://github.com/tkotosz/personal-hub-admin/releases/download/kit-v0.8.0/tkotosz-adventure-kit-0.8.0.tgz`.

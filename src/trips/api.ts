@@ -12,6 +12,8 @@ export type TripPhoto = Pictures & {
   caption: string | null;
   /** Null when neither the photo nor an activity knows where it was taken. */
   position: { latitude: number; longitude: number } | null;
+  /** On a trip of one day: how far along its way, in meters. Null where nobody knows, and on a longer one. */
+  alongMeters: number | null;
   width: number | null;
   height: number | null;
 };
@@ -21,11 +23,14 @@ export type TripActivity = {
   sport: string;
   name: string;
   startedAt: string;
+  /** Of its recording, with the pauses; null while that can't be read. */
+  endedAt: string | null;
+  /** Without the pauses. */
   durationSeconds: number;
   distanceMeters: number;
   /** Encoded lines; none without positions. */
   route: string[];
-  /** 100 places the same distance apart; none when not known. */
+  /** At places the same distance apart, more of them on a trip of one day; none when not known. */
   heights: number[];
 };
 
@@ -93,9 +98,9 @@ export type Answer<T> = { trip: T | null; userErrors: UserError[] };
 
 export const PICTURES = 'thumbnailPath large { id }';
 const SHARE = 'url withPhotos withNotes';
-const PHOTO = `id takenAt isVideo caption position { latitude longitude } width height ${PICTURES}`;
+const PHOTO = `id takenAt isVideo caption position { latitude longitude } alongMeters width height ${PICTURES}`;
 const DAY = `number day startsAt endsAt title ownTitle note sport distanceMeters durationSeconds elevationGainMeters elevationLossMeters photoCount arePhotosChosen mainPhotoId
-  activities { id sport name startedAt durationSeconds distanceMeters route heights }
+  activities { id sport name startedAt endedAt durationSeconds distanceMeters route heights }
   leftOut { id sport name distanceMeters }
   weather { temperatureCelsius lowestCelsius highestCelsius sky daylight wind { metersPerSecond gustsMetersPerSecond directionDegrees } }
   towns { name }

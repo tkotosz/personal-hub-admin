@@ -10,7 +10,7 @@ export type DayOnMap = {
   lines: Coordinate[][];
   /** Where its number is; null when nothing says where the day was. */
   at: Coordinate | null;
-  summits: { name: string; at: Coordinate }[];
+  summits: { name: string; height: number | null; at: Coordinate }[];
   photos: PhotoOnMap[];
 };
 
@@ -34,7 +34,7 @@ export function daysOnMap(trip: TripShown, pictures: Pictures<PhotoShown>): DayO
       isRest: d.activities.length === 0,
       lines,
       at: lines[0]?.[0] ?? photos[0]?.at ?? null,
-      summits: d.summits.map((s) => ({ name: s.name, at: [s.longitude, s.latitude] })),
+      summits: d.summits.map((s) => ({ name: s.name, height: s.elevationMeters, at: [s.longitude, s.latitude] })),
       photos,
     };
   });
