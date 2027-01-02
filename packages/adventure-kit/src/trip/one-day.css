@@ -82,7 +82,8 @@
 .trip.one-day .trip-clock li.is-single { grid-column: auto; }
 /* photos side by side end at the same height, whatever is known above them */
 .trip.one-day.wide .trip-clock li.is-single > div { display: flex; flex-direction: column; }
-.trip.one-day.wide .trip-clock li.is-single .trip-mosaic { width: 100%; margin-top: auto; }
+/* a tall photo is cut to the same shape as the others */
+.trip.one-day.wide .trip-clock li.is-single .trip-mosaic { width: 100%; min-height: 0; margin-top: auto; }
 .trip.one-day.wide .trip-clock li:is(.is-right, .is-left:has(+ .is-right:last-child))::after { display: none; }
 
 /* the phone: one under the other, the map where the page is, too */

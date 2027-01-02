@@ -49,6 +49,16 @@
 .map-number:hover { background: var(--card2); }
 .map-number b { display: block; font-size: 19px; line-height: 1.15; font-weight: 650; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
 .map-number span { font-size: 12px; color: var(--muted); }
+.collections { display: grid; gap: 8px; }
+.collection { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 12px 14px 13px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
+.collection:hover { background: var(--card2); }
+.collection b { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.collection em { font-style: normal; font-variant-numeric: tabular-nums; }
+.collection :is(em, span) { color: var(--muted); }
+.collection span { grid-column: 1 / -1; }
+.collection-bar { display: flex; gap: 2px; height: 8px; margin-top: 8px; border-radius: 3px; overflow: hidden; }
+.collection-bar i { flex: 1; border-radius: 1.5px; background: #2b2e35; }
+.collection-bar .done { background: var(--color); }
 
 @media (min-width: 900px) {
   .map-page { display: grid; grid-template-columns: 408px minmax(0, 1fr); border-top: 1px solid var(--line); }

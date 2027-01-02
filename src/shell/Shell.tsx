@@ -53,6 +53,8 @@ const BasePage = lazy(() => import('../base/BasePage.tsx'));
 const TripPages = lazy(() => import('../plans/trip/TripPages.tsx'));
 const TodayPage = lazy(() => import('../plans/road/TodayPage.tsx'));
 const TrailPage = lazy(() => import('../trails/TrailPage.tsx'));
+const LakesPage = lazy(() => import('../lakes/LakesPage.tsx'));
+const LakePage = lazy(() => import('../lakes/LakePage.tsx'));
 const WornwaysPage = lazy(() => import('../wornways/WornwaysPage.tsx'));
 // on its own: it brings the barcode library
 const CouponPages = lazy(() => import('../brain/CouponPages.tsx'));
@@ -235,6 +237,21 @@ export function Shell({ token, profile, onSignOut, onSessionExpired }: Props) {
     return (
       <AvailableContext.Provider value={available}>
         <Suspense fallback={<main className="centered muted">Loading the trail…</main>}><TrailPage key={trail} {...page} id={decodeURIComponent(trail)} /></Suspense>
+      </AvailableContext.Provider>
+    );
+  }
+  if (path === '/lakes') {
+    return (
+      <AvailableContext.Provider value={available}>
+        <Suspense fallback={<main className="centered muted">Loading the lakes…</main>}><LakesPage {...page} /></Suspense>
+      </AvailableContext.Provider>
+    );
+  }
+  const lake = /^\/lakes\/([^/]+)$/.exec(path)?.[1];
+  if (lake !== undefined) {
+    return (
+      <AvailableContext.Provider value={available}>
+        <Suspense fallback={<main className="centered muted">Loading the lake…</main>}><LakePage key={lake} {...page} id={decodeURIComponent(lake)} /></Suspense>
       </AvailableContext.Provider>
     );
   }

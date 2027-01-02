@@ -1,7 +1,8 @@
 /** Where names go beside the lines they belong to: pure, so unit-tested. Everything is in pixels of the map. */
 export type Point = { x: number; y: number };
 export type Rect = { left: number; top: number; right: number; bottom: number };
-export type Label = { points: Point[]; width: number; height: number };
+/** `isLast`: it gets a place only after all others (`placesFor`). */
+export type Label = { points: Point[]; width: number; height: number; isLast?: boolean };
 
 /** Between the line and its name. */
 const GAP = 12;
@@ -48,13 +49,15 @@ const ALONG = 24;
 /**
  * A place for each name, in the order they are given: at the outermost point of its line that is in `room`, on the side where it
  * covers the least of all lines. When other names are at all of them, anywhere along the line where it covers none. `at` is the
- * point it belongs to, `middle` the middle of the name. Null when there is no room beside those before it, or nothing of its
- * line is in sight.
+ * point it belongs to, `middle` the middle of the name. Null when there is no room beside those placed before it, or nothing of
+ * its line is in sight.
+ * One that `isLast` changes nothing for the others: they neither wait for it nor keep clear of its line. Along its line it may
+ * cover others.
  */
 export function placesFor(labels: Label[], room: Rect): ({ at: Point; middle: Point } | null)[] {
-  const all = labels.flatMap((l) => l.points);
+  const [others, last] = [labels.filter((l) => !l.isLast), labels.filter((l) => l.isLast)];
   const taken: Rect[] = [];
-  return labels.map(({ points, width, height }) => {
+  const placeOf = ({ points, width, height }: Label, lines: Point[], isLast: boolean) => {
     const seen = points.filter((p) => isIn(p, room));
     if (seen.length === 0) return null;
     type Place = { at: Point; middle: Point; rect: Rect; over: number; rank: number };
@@ -63,7 +66,7 @@ export function placesFor(labels: Label[], room: Rect): ({ at: Point; middle: Po
       const rect = { left: middle.x - width / 2, right: middle.x + width / 2, top: middle.y - height / 2, bottom: middle.y + height / 2 };
       const isOutside = rect.left < room.left || rect.right > room.right || rect.top < room.top || rect.bottom > room.bottom;
       if (isOutside || taken.some((t) => areOver(rect, t, APART))) return null;
-      return { at, middle, rect, over: all.filter((p) => isIn(p, rect)).length, rank };
+      return { at, middle, rect, over: lines.filter((p) => isIn(p, rect)).length, rank };
     };
     const costOf = ({ over, rank }: Place) => over * 2 + rank;
     const bestOf = (places: (Place | null)[]) => places.reduce((best, p) => (p !== null && (best === null || costOf(p) < costOf(best)) ? p : best), null);
@@ -71,9 +74,12 @@ export function placesFor(labels: Label[], room: Rect): ({ at: Point; middle: Po
     const every = Math.max(1, Math.ceil(seen.length / ALONG));
     const best =
       bestOf(SIDES.map((side, rank) => placeAt(outermost(side), side, rank))) ??
-      bestOf(seen.filter((_, i) => i % every === 0).flatMap((at) => SIDES.map((side, rank) => placeAt(at, side, rank)).filter((p) => p?.over === 0)));
+      bestOf(seen.filter((_, i) => i % every === 0).flatMap((at) => SIDES.map((side, rank) => placeAt(at, side, rank)).filter((p) => isLast || p?.over === 0)));
     if (best === null) return null;
     taken.push(best.rect);
     return { at: best.at, middle: best.middle };
-  });
+  };
+  const [lines, all] = [others, labels].map((some) => some.flatMap((l) => l.points));
+  const places = new Map([...others.map((l) => [l, placeOf(l, lines, false)] as const), ...last.map((l) => [l, placeOf(l, all, true)] as const)]);
+  return labels.map((l) => places.get(l)!);
 }

@@ -10,6 +10,7 @@ import { IDEAS, spotPath } from '../ideas/spots.ts';
 import { summitPath } from '../summits/api.ts';
 import { Link } from '../ui/Link.tsx';
 import { MAP_PATHS } from './addresses.ts';
+import { Collections } from './Collections.tsx';
 import { find, type Found } from './find.ts';
 import { useMapContext, useOnMap } from './onMap.ts';
 
@@ -74,6 +75,7 @@ export function Everything({ token, navigate, onSessionExpired }: PageProps) {
               <Line key={s.id} name={s.name} about={s.elevationMeters === null ? undefined : `${count(s.elevationMeters)} m`} end={dayText(s.firstDay)} to={summitPath(s.id)} navigate={navigate} />
             ))}
           </List>
+          <Collections token={token} navigate={navigate} onSessionExpired={onSessionExpired} />
           <SiteMap token={token} onSessionExpired={onSessionExpired} />
         </>
       )}

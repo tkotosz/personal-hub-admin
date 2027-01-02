@@ -3,9 +3,8 @@ import { AddressField, Says, SiteLink } from './Address.tsx';
 import type { OnSite, SiteChoice } from './api.ts';
 import { globe } from './sign.tsx';
 import './site.css';
-import { NOTES, notesText, STILL_TO_COME, whatIsShown } from './words.ts';
+import { NOTES, notesText, STILL_TO_COME, whatIsShown, type What } from './words.ts';
 
-type What = 'trip' | 'trail';
 type Props = {
   what: What;
   of: OnSite;
@@ -17,7 +16,7 @@ type Props = {
   onTakeOff: () => void;
 };
 
-/** In the bar of a trip and of a trail, beside sharing, and on a kit: on a phone there is room for two words. */
+/** In the bar of a trip and of a trail, beside sharing, of lakes, and on a kit: on a phone there is room for two words. */
 export function SiteButton({ isOn, onClick }: { isOn: boolean; onClick: () => void }) {
   return (
     <button type="button" className="btn site-button" aria-label={isOn ? 'On my site' : 'Show on my site'} onClick={onClick}>
@@ -26,14 +25,14 @@ export function SiteButton({ isOn, onClick }: { isOn: boolean; onClick: () => vo
   );
 }
 
-/** A trip or a trail on the owner's site: what visitors see, its address, and the end of it. */
+/** A trip, a trail or a lake on the owner's site: what visitors see, its address, and the end of it. */
 export function SiteForm({ what, of, busy, isPending, onShow, onTakeOff }: Props) {
   const [isChanging, setIsChanging] = useState(false);
   const { site } = of;
   if (site === null) {
     return (
       <>
-        <p className="muted">Everyone can see it there, without a link or a login. This is apart from sharing with a link: each can be on alone. Visitors will see:</p>
+        <p className="muted">Everyone can see it there, without a link or a login.{what !== 'lake' && ' This is apart from sharing with a link: each can be on alone.'} Visitors will see:</p>
         <Says all={whatIsShown(what)} />
         <Choices what={what} of={of} busy={busy} action={busy ? 'Putting it on your site…' : 'Show on my site'} onSave={(choice) => void onShow(choice)} />
       </>
@@ -42,7 +41,7 @@ export function SiteForm({ what, of, busy, isPending, onShow, onTakeOff }: Props
   if (isChanging) {
     return (
       <>
-        <p className="muted">Saved, it changes on your site at once. The photos this page shows now are then the chosen ones, also those of days that came since. An address it had before leads to the new one.</p>
+        <p className="muted">Saved, it changes on your site at once.{what !== 'lake' && ' The photos this page shows now are then the chosen ones, also those of days that came since.'} An address it had before leads to the new one.</p>
         <Choices
           what={what}
           of={of}
@@ -59,8 +58,8 @@ export function SiteForm({ what, of, busy, isPending, onShow, onTakeOff }: Props
       <p className="muted">Everyone can see it on your site:</p>
       <SiteLink url={site.url} />
       <p className="muted">
-        {notesText(what, site.withNotes)}
-        {site.source !== null && ` Made by ${site.source.name}, ${site.source.url}.`} What you change on this page goes out by itself.
+        {what !== 'lake' && `${notesText(what, site.withNotes)} `}
+        {site.source !== null && `Made by ${site.source.name}, ${site.source.url}. `}What you change on this page goes out by itself.
       </p>
       {isPending && (
         <p className="warn" role="status">
@@ -106,11 +105,13 @@ function Choices({ what, of: { site, siteSlug, siteSource }, busy, action, onSav
           </label>
         </>
       )}
-      <fieldset className="trip-parts">
-        <label>
-          <input type="checkbox" checked={withNotes} onChange={(e) => setWithNotes(e.target.checked)} /> {NOTES[what]}
-        </label>
-      </fieldset>
+      {what !== 'lake' && (
+        <fieldset className="trip-parts">
+          <label>
+            <input type="checkbox" checked={withNotes} onChange={(e) => setWithNotes(e.target.checked)} /> {NOTES[what]}
+          </label>
+        </fieldset>
+      )}
       <div className="opts">
         <button className="btn primary" disabled={busy}>
           {action}

@@ -33,6 +33,7 @@ import '@tkotosz/adventure-kit/tokens.css';
 import '@tkotosz/adventure-kit/styles.css';
 import type { HubMap } from '@tkotosz/adventure-kit/engine';
 import { areasByZoom, decoded4, setMapWorker, type OnMap } from '@tkotosz/adventure-kit/map';
+import { LakesView, LakeView, type LakeShown, type LakesShown } from '@tkotosz/adventure-kit/lakes';
 import { TrailView, type TrailShown } from '@tkotosz/adventure-kit/trail';
 import { TripView, type TripShown } from '@tkotosz/adventure-kit/trip';
 import { useOver, type PhotoShown, type Pictures } from '@tkotosz/adventure-kit/ui';
@@ -50,6 +51,15 @@ const trip: Omit<TripShown, 'days' | 'cover'> & { cover: Photo; days: (TripShown
   days: [{ number: 1, day: '2026-05-01', title: null, note: null, sport: null, activities: [], distanceMeters: 0, durationSeconds: 0, elevationGainMeters: 0, weather: null, towns: [], summits: [], photos: [photo] }],
 };
 const trail: TrailShown = { name: 'The Lantern Way', kind: 'ON_FOOT', state: 'PLANNED', text: null, distanceMeters: 1000, officialMeters: null, doneMeters: 0, cover: null, stages: [{ number: 1, name: 'Mill – Harbor', distanceMeters: 1000, climbMeters: 10, isDone: false, doneParts: [], route: '_seK_seK_ibE_ibE', heights: [100, 110] }], stamps: [], outings: [] };
+const sums = { count: 0, distanceMeters: 0, durationSeconds: 0, fastestSeconds: null, elevationGainMeters: null, firstFrom: null, firstTo: null, lastTo: null, rideMeters: null };
+const water = { loopMeters: 1000, outline: ['_seK_seK_ibE_ibE'], way: [], sums };
+// what an app has more of a lake comes back to it
+const lakes: Omit<LakesShown, 'lakes'> & { lakes: (LakesShown['lakes'][number] & { pageSlug: string | null })[] } = { title: 'Lakes', text: null, lakes: [{ ...water, name: 'Mirror Lake', pageSlug: null }] };
+const lake: LakeShown = { ...water, text: null, laps: [] };
+export const lakePages = [
+  <LakesView list={lakes} bar={null} tools={null} hrefOf={({ pageSlug }) => pageSlug} onGo={(href) => location.assign(href)} />,
+  <LakeView lake={lake} title="Around Mirror Lake" pictures={pictures} bar={null} tools={null} />,
+];
 const content: OnMap = {
   areas: areasByZoom([{ id: 'x', name: 'X', polygons: [[decoded4('_seK_seK_ibE_ibE')]], strength: 0.4 }], [], []),
   adventures: { adventures: [{ id: 'lantern', name: trip.name, note: spanOf(trip.from, trip.to), color: '#4aa8ff', done: [], ahead: [] }], onOpen: (id) => console.log(id) },
@@ -77,7 +87,7 @@ run('npx', ['vite', 'build', '--logLevel', 'warn']);
 const assets = readdirSync(join(app, 'dist/assets'));
 const text = (pattern) => assets.filter((file) => pattern.test(file)).map((file) => readFileSync(join(app, 'dist/assets', file), 'utf8'));
 assert.ok(assets.some((file) => file.startsWith('maplibre-gl-worker')), 'the worker is a file of its own');
-assert.ok(text(/\.css$/).some((css) => ['.trip-day', '.trail-strip', '.adventure-label', '--accent'].every((rule) => css.includes(rule))), 'the styles are there');
+assert.ok(text(/\.css$/).some((css) => ['.trip-day', '.trail-strip', '.lake-drawing', '.adventure-label', '--accent'].every((rule) => css.includes(rule))), 'the styles are there');
 const first = text(/^index-.*\.js$/).join('');
 assert.ok(first.includes('Weather data by Open-Meteo.com'), 'the pages are in the first file');
 assert.ok(!first.includes('cooperativeGestures'), 'MapLibre comes only with a map');

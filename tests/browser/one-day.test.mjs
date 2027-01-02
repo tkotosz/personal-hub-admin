@@ -181,6 +181,13 @@ test('moments with one photo each are side by side', async (t) => {
     assert.equal(shots.filter(({ y }) => Math.abs(y - shots[0].y) < 2).length, across);
     assert.ok(!shots.some((one, i) => shots.some((other, j) => j > i && meet(one, other))));
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), viewport.width);
+    // a tall photo does not make its place taller
+    const first = page.locator('.trip-clock .is-single .trip-shot').first();
+    await first.locator('img').evaluate((img) => {
+      img.src = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="900"/>');
+      return img.decode();
+    });
+    assert.ok(Math.abs((await boxOf(first)).height - shots[0].height) < 2);
   }
 });
 

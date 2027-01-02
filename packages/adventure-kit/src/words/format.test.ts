@@ -8,6 +8,7 @@ describe('numbers', () => {
     expect(km(412_300)).toBe('412 km');
     expect(hoursMinutes(8040)).toBe('2h 14m');
     expect(hoursMinutes(2700)).toBe('45m');
+    expect(hoursMinutes(17_980)).toBe('5h 00m');
     expect(size(512)).toBe('512 B');
     expect(size(3165708)).toBe('3.0 MB');
     expect(sportName('trail_running')).toBe('Trail running');

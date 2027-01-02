@@ -234,6 +234,7 @@ test("Apps opens the pages beside a service's main one", async (t) => {
   const page = await openApp(t);
   for (const [name, address, shown] of [
     ['Map', /\/map$/, page.getByRole('heading', { name: 'Map' })],
+    ['Lakes', /\/lakes$/, page.getByRole('heading', { name: 'Eight lakes worth riding around' })],
     ['To decide', /\/decisions$/, page.getByRole('heading', { name: 'To decide' })],
     ['Reminders', /\/reminders$/, page.getByRole('heading', { name: 'Reminders' })],
     ['Brain', /\/brain\/memories$/, page.getByRole('heading', { name: 'Brain' })],

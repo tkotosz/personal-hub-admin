@@ -37,6 +37,7 @@ import { weatherMutations, weatherQueries } from './weather.ts';
 import { journalActivity, journalEvents, pastServiceProblems, serviceStates } from './journal.ts';
 import { activityOverview } from './activities.ts';
 import { activityTowns, exploreMutations, exploreQueries, exploreTypes } from './explore.ts';
+import { lakeForSite, lakeMutations, lakeQueries, photosOfLap } from './lakes.ts';
 import { kitMutations, kitPicture, kitQueries } from './kits.ts';
 import { orderMutations, orderQueries } from './orders.ts';
 import { planMutations, planQueries, planTypes } from './plans.ts';
@@ -197,7 +198,7 @@ type PhotoFilter = { from?: string; to?: string; person?: string; text?: string;
 
 /** 70 photos up to the filter's end (or now), an hour apart (closer when the filter is shorter); every seventh is a video, one has no thumbnail. */
 function photos(_: unknown, { first, after, filter }: { first: number; after?: string; filter?: PhotoFilter }) {
-  const ofTrip = photosOfTripDay(filter?.from) ?? photosOfOuting(filter?.from);
+  const ofTrip = photosOfTripDay(filter?.from) ?? photosOfOuting(filter?.from) ?? photosOfLap(filter?.from);
   if (ofTrip !== null) return paged(ofTrip, first, after);
   const end = Date.parse(filter?.to ?? NOW());
   const apart = Math.min(3600000, (end - Date.parse(filter?.from ?? '2020-01-01')) / 71);
@@ -474,6 +475,7 @@ function mockSchema(): GraphQLSchema {
         ...tripQueries,
         ...planQueries,
         ...trailQueries,
+        ...lakeQueries,
         ...siteMapQueries,
         ...orderQueries,
         ...kitQueries,
@@ -641,7 +643,8 @@ function mockSchema(): GraphQLSchema {
         ...tripMutations,
         ...planMutations,
         ...trailMutations,
-        ...siteMutations(findForSite),
+        ...lakeMutations,
+        ...siteMutations((session, id) => lakeForSite(session, id) ?? findForSite(session, id)),
         ...siteMapMutations,
         ...orderMutations,
         ...kitMutations,

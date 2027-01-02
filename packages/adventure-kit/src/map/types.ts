@@ -41,9 +41,9 @@ export type Pin = {
 
 /**
  * A trip or a trail: what was done of it as bright lines in its color, and what is ahead dashed. `note`: a few words after its
- * name. `href`: where it leads, for another tab.
+ * name. `href`: where it leads, for another tab. `isUnder`: it lies under the others, and its name takes only a place they leave.
  */
-export type AdventureOnMap = { id: string; name: string; note: string | null; color: string; done: Coordinate[][]; ahead: Coordinate[][]; href?: string };
+export type AdventureOnMap = { id: string; name: string; note: string | null; color: string; done: Coordinate[][]; ahead: Coordinate[][]; href?: string; isUnder?: boolean };
 
 /** A photo where it was taken; without a picture it is an empty pin. One that has to be loaded is asked for when the pin comes near the screen. */
 export type PhotoOnMap = { id: string; picture: string | (() => Promise<string>) | undefined; at: Coordinate };

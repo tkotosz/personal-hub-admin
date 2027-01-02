@@ -14,7 +14,7 @@ Everything runs in containers (Node from the pinned image; the browser tests in 
 - `make test-kit` — the package `packages/adventure-kit` packed, installed in an empty Vite app, type-checked and built.
 - `make test-browser` — Chromium against the mock API (`tests/browser/`): Home, Edit Home, the
   widgets' links, failing and missing services, Quick add, every page. No platform needed. One file per topic, what they
-  share in `app.mjs`; a new `*.test.mjs` is picked up by itself. What only other apps use of the package has a page here (`kit/`). `shard=2/5` runs one part, as CI does; `jobs=4` runs four
+  share in `app.mjs`; a new `*.test.mjs` is picked up by itself. What only other apps use of the package has a page here (`kit/`): adventures on the map, and the pages of lakes as visitors get them. `shard=2/5` runs one part, as CI does; `jobs=4` runs four
   files at a time, on a computer with idle cores.
 - `make check` — all of them.
 - `make mock` — the app on http://localhost:5180 against the mock API, for working on pages.
@@ -54,6 +54,7 @@ takes the package from the folder. A change of what the package exports needs a 
 - `mock/trips.ts`: an invented trip with a day of every kind (many towns, summits known and new, no activity, two activities and one left out, no photos), one of a single day (`kettle-hill-day`: 168 flat kilometers, then a hill, with photos along the way and after the arrival) and an empty one; their days have 120 photos for the picker: every ninth a video, the eighth without a thumbnail, the eleventh a HEIC file without a large picture until it is asked for, the twelfth a damaged file; `mock/clips.ts` has what plays of the videos, and which have no clip. Changes are kept per session, and the session `trips-none` has none. A shared one is at `/trip/<address>` for every session, as guests get it (`mock-fail=guest`: it can't be loaded).
 - `mock/plans.ts`: what is planned for the invented trips of 2027. In the mock it is always 6 May 2027: one trip is over, The Lantern Coast is under way (it has all a plan can have, and day 3 is today), four are planned and one has no plan. Over Kettle Hill is an outing of two days on foot on The Lantern Way, with other dates, and what a day can have around it: warnings, ways by car, pages elsewhere, and sights on the way and off it; Past Owl Rock, of 2026, became part of that trail, and nothing of the geese became part of theirs. A page that looks at the clock is tested with the browser's set to that day. The file `damaged` has no way in it. Changes are kept per session, and the session `trips-none` has none.
 - `mock/trails.ts`: an invented trail with a chapter of every kind, an activity the hub asks about, one that only came by and one that was not part of it, a trail nothing was done of, and a finished one by bike. What is done is measured from the outings, so an answer changes it. Changes are kept per session, and the session `trips-none` has none.
+- `mock/lakes.ts`: eight invented lakes, four of them ridden around: Mirror Lake nine times over six years (once in five days, once with a reason why it is not the fastest, once as a part of a longer ride, once put in by hand; one ride is left out), Lantern Lake, whose place to visit is still an idea, Kettle Pond, and Fog Mere only as a part of a longer ride. One of the open ones has no way to draw. Two rides around Mirror Lake are in no lap, for `addLap`. Their places to visit are in `mock/spots.ts`, but not in the list `spots`. Changes are kept per session; the session `trips-none` has none. `mock/water.ts` draws the water and the ways; the owner's site has the same two files in its mock.
 - `mock/site.ts`: what is on the owner's site but the kits, per session: nothing at first. It refuses as the service trips does; the session `site-none` is a hub without a site, and in `site-waiting` a change of a page waits for other services.
 - `mock/orders.ts`: invented orders, one of every kind, changed per session; the session `orders-none` has none.
 - `mock/kits.ts`: the invented things of the inventory and kits of them (one with bags, variants, a drawn photo with outlines and a thing that is gone, one that describes a bike, an empty one), two things with photos, and what of them is on the owner's site, changed per session; the session `kits-none` has no kits, `site-none` no site.
@@ -69,13 +70,14 @@ takes the package from the folder. A change of what the package exports needs a 
   (`layoutStore.ts`); `widgets/<service>.tsx`, one file of widget definitions per service;
   `catalog.ts`, every widget.
 - `src/<service>/`: a service's pages and its API calls (`api.ts`).
-- `packages/adventure-kit/`: the pages of a trip and a trail, the engine of the one map, and how days, numbers and weather are written: what the owner's
+- `packages/adventure-kit/`: the pages of a trip, a trail and lakes, the engine of the one map, and how days, numbers and weather are written: what the owner's
   site shows, too. Its `README.md` says how it is used.
 - `src/adventures/`: the page Adventures; the year on it is in `src/plans/year/`, and the ideas for trips, the places to visit, in `src/ideas/`.
+- `src/lakes/`: the list of the lakes worth riding around and a lake with its laps; their cards are on the map's first page (`src/mapPage/Collections.tsx`).
 - `src/mapPage/`: the page around the one map (`/map`), with its views, layers and addresses.
 - `src/plans/road/`: the page for the road (`/trips/<id>/today`), and its sums.
 - `src/guest/`, `trip.html`: the page guests of a shared trip get, a build of its own for a public address.
-- `src/site/`: what the owner has on their public site: the switches on a trip, a trail, a kit, an activity and the map, and the photo of a thing.
+- `src/site/`: what the owner has on their public site: the switches on a trip, a trail, a lake, a kit, an activity and the map (that of the list of lakes is in `src/lakes/`), and the photo of a thing.
 - `src/ui/`: shared parts (rows, tiles, sheets, the track line).
 - `public/`, `nginx/`: the manifest, the service worker (Web Push, the share target), security headers.
 

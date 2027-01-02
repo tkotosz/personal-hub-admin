@@ -228,7 +228,7 @@ test('why a trip can not be put on the site is said in words', async (t) => {
   await open(page);
   await dialog(page).getByLabel('The end of its address').fill('lighthouse');
   await dialog(page).getByRole('button', { name: 'Show on my site' }).click();
-  await dialog(page).getByText('Another trip or trail has this address, or had it before.').waitFor();
+  await dialog(page).getByText('Another trip, trail or lake has this address, or had it before.').waitFor();
   assert.equal(await dialog(page).getByLabel('The end of its address').inputValue(), 'lighthouse', 'what was written is still there');
 
   const none = await openApp(t, { path: '/trips/kettle', session: 'site-none' });

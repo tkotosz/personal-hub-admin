@@ -180,7 +180,7 @@ export function findForSite(session: string, id: string): (ForSite & { suggested
   const trail = trailsOf(session).find((t) => t.id === id);
   if (trail === undefined) return tripForSite(session, id);
   return {
-    id, isTrail: true, hasSomething: true, suggested: shown(trail, session).siteSlug,
+    id, kind: 'trail', hasSomething: true, suggested: shown(trail, session).siteSlug,
     settle: (seen) => {
       const suggested = trail.activities.filter((a) => trail.parts.includes(a.id)).map((a) => [a.id, a.chosen.filter((i) => seen.includes(`${a.id}-${i}`))] as const);
       const photos = { ...Object.fromEntries(suggested.filter(([, those]) => those.length > 0)), ...trail.photos };

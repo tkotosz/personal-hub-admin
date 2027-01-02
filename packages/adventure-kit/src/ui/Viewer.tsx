@@ -20,8 +20,8 @@ const AROUND = 4;
 /** A photo, and what there is to say of it: when and where it was taken, and whether it is the main one of its day or outing (`among`). */
 export type Slide = { photo: PhotoShown; about: string; among: string; isMain: boolean };
 
-/** Photos of a trip or a trail (`of`) over the whole window, one after the other: with a finger, the arrows or the keys. */
-export function Viewer({ of, slides: all, first, coverId, tools, onClose }: { of: 'trip' | 'trail'; slides: Slide[]; first: string; coverId: string | null; tools: PhotoTools | null; onClose: () => void }) {
+/** Photos of a trip, a trail or a lake (`of`) over the whole window, one after the other: with a finger, the arrows or the keys. */
+export function Viewer({ of, slides: all, first, coverId, tools, onClose }: { of: 'trip' | 'trail' | 'lake'; slides: Slide[]; first: string; coverId: string | null; tools: PhotoTools | null; onClose: () => void }) {
   const box = useRef<HTMLDialogElement>(null);
   const slides = useRef<HTMLDivElement>(null);
   const [position, setAt] = useState(() => Math.max(0, all.findIndex(({ photo }) => photo.id === first)));

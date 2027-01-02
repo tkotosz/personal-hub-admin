@@ -18,8 +18,8 @@ export function km(meters: number): string {
 
 /** 8040 s → `2h 14m`; under an hour `45m`. */
 export function hoursMinutes(seconds: number): string {
-  const h = Math.floor(seconds / 3600);
-  const m = Math.round((seconds % 3600) / 60);
+  const minutes = Math.round(seconds / 60);
+  const [h, m] = [Math.floor(minutes / 60), minutes % 60];
   return h === 0 ? `${m}m` : `${h}h ${String(m).padStart(2, '0')}m`;
 }
 

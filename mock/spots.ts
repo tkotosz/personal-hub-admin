@@ -123,23 +123,32 @@ function nearest(one: Spot, pieces: Piece[], other: Spot) {
   return { spot: other, meters: best.meters, alongMeters: one.route && best.along, alongSpotMeters: other.route && best.alongOther };
 }
 
+/** Places the lakes of `lakes.ts` are. Left out of the list of ideas, which is tested by what is in it; changed as any other. */
+const LAKE_SPOTS: Spot[] = [
+  spot('lantern-lake', 'Lantern Lake', 'WATER', [45.02, 5.95], ['FR', 'France'], null, [], '2025-02-01'),
+  spot('geese-reservoir', 'Three Geese Reservoir', 'WATER', [45.18, 6.62], ['FR', 'France'], 'Gravel on the north side. The café at the dam is closed on Mondays.', [link('r14', 'rides.example.com', 'Around the reservoir with a stop at the dam', '2026-09-01')], '2026-09-01'),
+  spot('quince-pond', 'Quince Pond', 'WATER', [45.36, 5.72], ['FR', 'France'], null, [link('r15', 'youtube', 'A small lap for a short evening', '2026-08-15')], '2026-08-15'),
+];
+const isOfLake = ({ id }: Spot) => LAKE_SPOTS.some((one) => one.id === id);
+
 const kept = new Map<string, Spot[]>();
 export function spotsOf(session: string): Spot[] {
-  const own = kept.get(session) ?? (session === 'spots-none' ? [] : SPOTS);
+  const own = kept.get(session) ?? (session === 'spots-none' ? [] : [...SPOTS, ...LAKE_SPOTS]);
   kept.set(session, own);
   return own;
 }
+export const lakeSpot = (session: string, id: string): Spot | null => spotsOf(session).find((s) => s.id === id) ?? null;
 const notFound = [{ path: ['id'], code: 'NOT_FOUND', message: 'There is no such place.' }];
 
 export const spotQueries = {
   spots: (_: unknown, { been, countryCode, kind, starred }: { been?: boolean; countryCode?: string; kind?: string; starred?: boolean }, { session }: Context) =>
-    spotsOf(session).filter((s) => (been === undefined || s.been === been) && (!countryCode || s.countryCode === countryCode) && (!kind || s.kind === kind) && (starred === undefined || s.isStarred === starred)),
+    spotsOf(session).filter((s) => !isOfLake(s) && (been === undefined || s.been === been) && (!countryCode || s.countryCode === countryCode) && (!kind || s.kind === kind) && (starred === undefined || s.isStarred === starred)),
   spot: (_: unknown, { id }: { id: string }, { session }: Context) => spotsOf(session).find((s) => s.id === id) ?? null,
   spotsNear: (_: unknown, { id, withinMeters }: { id: string; withinMeters: number }, { session }: Context) => {
     const one = spotsOf(session).find((s) => s.id === id);
     if (one === undefined) return [];
     const pieces = piecesOf(one);
-    return spotsOf(session).filter((s) => s.id !== id).map((s) => nearest(one, pieces, s)).filter((n) => n.meters <= withinMeters).sort((a, b) => a.meters - b.meters);
+    return spotsOf(session).filter((s) => s.id !== id && !isOfLake(s)).map((s) => nearest(one, pieces, s)).filter((n) => n.meters <= withinMeters).sort((a, b) => a.meters - b.meters);
   },
 };
 
