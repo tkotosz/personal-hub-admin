@@ -1,6 +1,6 @@
 import { expect, it, test } from 'vitest';
 import { at } from './made.ts';
-import { openAt } from './opening.ts';
+import { hoursOn, openAt } from './opening.ts';
 
 const [MONDAY, WEDNESDAY, SATURDAY, SUNDAY] = [0, 2, 5, 6];
 const text = (opening: string, weekday: number, minute: number) => openAt(opening, weekday, minute)?.text ?? null;
@@ -57,4 +57,12 @@ test('hours after midnight', () => {
 it('says nothing of what it can not read for sure', () => {
   for (const opening of ['sunrise-sunset', 'Mo-Fr 08:00+', 'Apr-Oct 08:00-18:00', 'Mo-Fr 08:00-12:00, Sa 09:00-11:00', 'SH 08:00-12:00', 'by appointment', 'week 1-20 08:00-12:00']) expect(openAt(opening, MONDAY, at(9)), opening).toBeNull();
   expect(openAt(null, MONDAY, at(9))).toBeNull();
+});
+
+test('all hours of one day', () => {
+  const hours = 'Mo-Fr 07:00-12:00,14:00-18:00; Sa 08:00-02:00';
+  expect([MONDAY, SATURDAY, SUNDAY].map((day) => hoursOn(hours, day))).toEqual(['open 7:00–12:00, 14:00–18:00', 'open 8:00–2:00', 'closed on this day']);
+  expect(hoursOn('24/7', MONDAY)).toBe('always open');
+  expect(hoursOn('Mo-Su 09:00-17:00; PH off', MONDAY)).toBe('open 9:00–17:00, not on public holidays');
+  expect(hoursOn('sunrise-sunset', MONDAY)).toBeNull();
 });

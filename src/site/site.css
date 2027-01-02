@@ -21,5 +21,5 @@
   nav.trip-bar .btn { padding: 6px 8px; }
   .trip-bar .trip-back { min-width: 0; overflow: hidden; white-space: nowrap; }
   .trip-bar .trip-back svg { flex: none; }
-  .trip-bar .btn svg { display: none; }
+  .trip-bar:has(> button:nth-of-type(3)) .btn svg { display: none; }
 }

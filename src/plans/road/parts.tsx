@@ -1,5 +1,3 @@
-import { UpDown } from '@tkotosz/adventure-kit/ui';
-import { count } from '@tkotosz/adventure-kit/words';
 import type { ReactNode } from 'react';
 import type { PlanNight, PlanNote, PlanTime } from '../api.ts';
 import { callable, Rich } from '../text.tsx';
@@ -7,7 +5,7 @@ import { Sign } from './signs.tsx';
 import { latestFor } from './times.ts';
 import { clock, sourceText } from './words.ts';
 
-/** What the page for the road and the pages of the file to take along both show. */
+/** What the page for the road is made of. */
 
 export const Section = ({ title, children }: { title: ReactNode; children: ReactNode }) => (
   <section>
@@ -15,12 +13,6 @@ export const Section = ({ title, children }: { title: ReactNode; children: React
     {children}
   </section>
 );
-
-/** Meters up, and how far down where that is known. */
-export function UpAndDown({ up, down }: { up: number; down: number | null }) {
-  const climb = up > 0 ? `${count(up)} m` : null;
-  return down ? <UpDown up={climb} down={`${count(down)} m`} /> : climb;
-}
 
 /** One that can't be called is there to read. Of two each has its number. */
 export function Call({ phone, label, className = 'call' }: { phone: string | null; label?: string; className?: string }) {
@@ -104,12 +96,23 @@ export const Notes = ({ notes }: { notes: PlanNote[] }) => (
   </div>
 );
 
-export const NotSettled = ({ open }: { open: string[] }) =>
-  open.length === 0 ? null : (
-    <div className="unset">
-      <b>Not settled</b>
-      {open.map((one, i) => (
-        <p key={i}>{one}</p>
-      ))}
-    </div>
-  );
+/** What to look out for on the day. */
+export const Warnings = ({ warnings }: { warnings: PlanNote[] }) => (
+  <ul className="warnings" aria-label="Warnings">
+    {warnings.map(({ what, note }, i) => (
+      <li key={i}>
+        <Sign of="warning" />
+        <div>
+          <b>
+            <Rich text={what} />
+          </b>
+          {note !== null && (
+            <p>
+              <Rich text={note} />
+            </p>
+          )}
+        </div>
+      </li>
+    ))}
+  </ul>
+);

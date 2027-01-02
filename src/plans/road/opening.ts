@@ -60,3 +60,15 @@ export function openAt(opening: string | null, weekday: number, minute: number, 
   if (usual.text === holiday.text || (!holiday.isOpen && usual.text.startsWith('closed'))) return usual;
   return { isOpen: usual.isOpen === holiday.isOpen ? usual.isOpen : null, text: `${usual.text}, ${holiday.text === 'closed that day' ? 'not on public holidays' : `on public holidays ${holiday.text}`}` };
 }
+
+/** All hours of a weekday (Monday is 0): `open 7:00–12:00, 14:00–18:00`. Null when they can't be read for sure. */
+export function hoursOn(opening: string, weekday: number): string | null {
+  if (opening.trim() === '24/7') return 'always open';
+  const [usual, holiday] = [false, true].map((isHoliday) => {
+    const spans = spansOn(opening, weekday, isHoliday);
+    return spans && (spans.length === 0 ? 'closed on this day' : `open ${spans.map(([from, to]) => `${clock(from)}–${clock(to)}`).join(', ')}`);
+  });
+  if (usual === null || holiday === null) return null;
+  if (usual === holiday) return usual;
+  return `${usual}, ${holiday === 'closed on this day' ? 'not on public holidays' : `on public holidays ${holiday}`}`;
+}

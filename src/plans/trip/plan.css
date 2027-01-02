@@ -1,48 +1,43 @@
-/* The plan of a trip and of its days. Everything is below .plan or starts with plan-; the bar and the map's buttons are the trip page's. */
-.plan { min-height: 100vh; font-size: 16px; line-height: 1.5; --soft: #c4c8d1; --quiet: #979ba5; --unpaved: #c98f4e; --not-sure: #ffb020; --bright: color-mix(in srgb, var(--plan) 72%, #fff); }
+/* The plan of a trip and of its days. Everything is below .plan or starts with plan-; the bar, the title, the totals, the texts and the map's buttons are the finished trip's page's. */
+.plan { min-height: 100vh; font-size: 16px; line-height: 1.5; --soft: #c4c8d1; --quiet: #979ba5; --unpaved: #c98f4e; --not-sure: #ffb020; --car: #c8f25a; --bright: color-mix(in srgb, var(--plan) 72%, #fff); }
 :where(.plan) :is(h1, h2, h3, p, ul, ol, dl, dd) { margin: 0; }
 :where(.plan) :is(ul, ol) { padding: 0; list-style: none; }
 .plan main:focus { outline: 0; }
 .plan :focus-visible { outline: 2px solid var(--bright); outline-offset: 2px; border-radius: 6px; }
 .plan small { font-size: 13.5px; color: var(--quiet); }
-.plan h1 { margin: 10px 0 8px; font-size: 31px; line-height: 1.06; letter-spacing: -.027em; font-weight: 700; text-wrap: balance; overflow-wrap: anywhere; }
+.plan .trip-heading { margin-top: 14px; }
+.plan h1 { font-size: 27px; line-height: 1.15; letter-spacing: -.015em; text-wrap: balance; overflow-wrap: anywhere; }
+.plan .trip-sub { color: var(--quiet); font-size: 14px; }
+.plan .trip-totals { margin-top: 16px; }
+/* a day with many facts: they stand in rows, each as wide as it is */
+.plan .trip-totals:has(> :nth-child(5)) { justify-content: flex-start; gap: 12px 28px; max-width: none; }
+.plan .trip-totals b { white-space: normal; }
 .plan h2 { margin-bottom: 10px; font-size: 20px; line-height: 1.25; letter-spacing: -.012em; }
 .plan h3 { font-size: 16px; font-weight: 620; line-height: 1.3; text-transform: none; letter-spacing: 0; color: var(--text); }
 :where(.plan) :is(p, small, h3, li) a, .plan-link { text-decoration: underline; text-decoration-color: #565b66; text-underline-offset: 3px; }
 :where(.plan) :is(p, small, h3, li) a:hover, .plan-link:hover { text-decoration-color: currentColor; }
 .plan section { margin-top: 34px; }
-.plan-lead { color: var(--soft); font-size: 16.5px; line-height: 1.48; text-wrap: pretty; }
-.plan .trip-text { margin-top: 10px; }
-.plan-date { margin-top: 8px; color: var(--bright); font-weight: 600; }
-.plan-date + h1 { margin-top: 4px; font-size: 27px; }
+.plan .trip-text { margin-top: 14px; }
+.plan .trip-text a { color: inherit; text-decoration: underline; text-decoration-color: #565b66; text-underline-offset: 3px; }
+.plan-weather { margin-top: 14px; color: var(--soft); font-size: 15px; }
+.plan-weather b { color: var(--text); font-weight: 600; }
 .plan-hint { margin-top: 8px; color: var(--quiet); font-size: 14px; }
-.plan-other { margin-top: 10px; color: var(--quiet); font-size: 14.5px; }
-.plan-other .btn { margin-block: 4px; }
 .plan-empty { margin-top: 24px; padding: 14px 18px; border: 1px dashed #434752; border-radius: 14px; color: var(--soft); }
 .plan-acts { display: flex; flex-wrap: wrap; gap: 8px; }
-.plan main > .plan-acts { margin-top: 20px; }
+.plan main > .plan-acts { margin-top: 16px; }
 .plan-acts .btn { min-height: 44px; padding: 9px 14px; border-radius: 11px; font-size: 14.5px; }
 .plan-acts .btn:hover { background: var(--card2); }
 .plan-acts .btn.main { background: var(--plan); border-color: var(--plan); color: #0b0c0e; font-weight: 620; }
 .plan .btn svg { width: 17px; height: 17px; }
 .plan-step { justify-content: center; width: 40px; height: 36px; padding: 0; }
-.plan .plan-step svg { display: block; }
 .plan .trip-bar { padding: 8px 0; }
 .plan .trip-bar .btn { border-radius: 999px; }
+/* beside two others, too, where a phone has no room for theirs */
+.plan .trip-bar .btn.plan-share svg { display: block; }
 .plan .trip-back { min-width: 0; margin-left: -6px; color: var(--quiet); font-size: 14px; font-weight: 400; }
 .plan .trip-back:hover { color: var(--text); }
 .plan .trip-back svg { flex: none; width: 20px; height: 20px; }
 .plan .trip-back span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-/* the numbers: the value first, for the eye */
-.plan-figures { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 20px; }
-.plan-figures div { display: flex; flex-direction: column-reverse; }
-.plan-figures dt { color: var(--quiet); font-size: 13px; }
-.plan-figures dd { font-size: 19px; line-height: 1.2; font-weight: 650; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
-.plan .plan-news { margin-top: 24px; padding: 14px 18px 15px; border-radius: 16px; background: var(--card); }
-.plan-news h2 { display: flex; margin: 0 0 4px; font-size: 15px; }
-.plan-news button { margin-left: auto; color: var(--quiet); font-weight: 400; font-size: 13.5px; }
-.plan-news li { padding: 3px 0; color: var(--soft); font-size: 15px; }
 
 /* the days */
 .plan-days a { position: relative; display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 0 14px; align-items: start; margin: 0 -10px; padding: 11px 10px; border-radius: 12px; text-decoration: none; }
@@ -50,7 +45,6 @@
 .plan-days li + li a::before { content: ''; position: absolute; left: 10px; right: 10px; top: 0; border-top: 1px solid var(--line); }
 .plan-days b { font-weight: 580; line-height: 1.35; overflow-wrap: anywhere; }
 .plan-days small { display: block; font-size: 14.5px; }
-.plan-days .open { color: var(--not-sure); }
 .plan-days .date { margin: 0; text-align: center; line-height: 1.15; }
 .plan-days .date b { display: block; color: var(--text); font-size: 19px; font-weight: 650; font-variant-numeric: tabular-nums; }
 .plan-days .date small { font-size: 12.5px; }
@@ -60,12 +54,27 @@
 .plan-days .quiet > span:nth-child(2) > b { font-weight: 450; color: var(--soft); }
 .plan-days .today { background: var(--card2); box-shadow: inset 3px 0 0 var(--plan); }
 
+/* rows that lead out of the page: files, ways by car, pages elsewhere */
+.plan-chip { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 11px; background: var(--card2); color: var(--text); }
+.plan-chip svg { width: 18px; height: 18px; }
+button.plan-chip:hover, .plan-resources :is(a, button):hover .plan-chip { background: #353842; }
+.plan-files li { display: flex; align-items: center; gap: 14px; padding: 9px 0; border-top: 1px solid var(--line); }
+.plan-files li:first-child { padding-top: 0; border: 0; }
+.plan-files li > span { flex: 1; min-width: 0; }
+.plan-files b { font-weight: 550; line-height: 1.35; overflow-wrap: anywhere; }
+.plan-files small { display: block; }
+.plan-resources li + li { border-top: 1px solid var(--line); }
+.plan-resources :is(a, button) { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 14px; align-items: center; width: 100%; padding: 10px 0; text-align: left; text-decoration: none; }
+.plan-resources :is(a, button) > svg { width: 22px; height: 22px; color: var(--bright); }
+.plan-resources b { display: block; font-weight: 580; line-height: 1.35; overflow-wrap: anywhere; }
+.plan-resources small { display: block; line-height: 1.4; overflow-wrap: anywhere; }
+
 /* to do, and plain lists */
 .plan-todos li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 0 13px; padding: 10px 0; border-top: 1px solid var(--line); }
 .plan-todos li:first-child { border: 0; }
 .plan-todos input { appearance: none; width: 22px; height: 22px; margin: 1px 0 0; padding: 0; border: 1.5px solid #565b66; border-radius: 7px; background: none; cursor: pointer; }
 .plan-todos input:checked { border-color: var(--ok); background: var(--ok) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3'%3E%3Cpath d='m6 12.5 4 4 8-9'/%3E%3C/svg%3E"); }
-.plan-todos b { display: block; font-weight: 550; line-height: 1.35; }
+.plan-todos div > b { display: block; font-weight: 550; line-height: 1.35; }
 .plan-todos p { color: var(--soft); font-size: 14.5px; line-height: 1.4; }
 .plan-todos .hard { color: var(--not-sure); }
 .plan-todos :is(.plan-call, .plan-calls) { grid-column: 2; justify-self: start; margin-top: 6px; }
@@ -98,11 +107,14 @@
 .plan-table small { display: block; }
 
 /* a day */
-.plan-unsettled { margin-top: 16px; padding: 11px 16px 12px; border: 1.5px dashed color-mix(in srgb, var(--plan) 70%, var(--text)); border-radius: 12px; }
-.plan-unsettled b { font-weight: 640; }
-.plan-unsettled p { color: var(--soft); font-size: 15px; }
-.plan-brief { margin-top: 16px; padding: 11px 16px; border-radius: 12px; background: color-mix(in srgb, var(--plan) 15%, var(--card)); font-weight: 580; }
-.plan-done { margin-top: 18px; padding: 12px 16px; border-radius: 14px; background: color-mix(in srgb, var(--ok) 11%, var(--card)); }
+.plan .plan-warnings { margin-top: 20px; padding: 14px 16px; border: 1px solid color-mix(in srgb, var(--warn) 55%, transparent); border-left: 4px solid var(--warn); border-radius: 12px; background: color-mix(in srgb, var(--warn) 11%, var(--bg)); }
+.plan .plan-warnings h2 { color: var(--warn); font-size: 17px; }
+.plan-warnings ul { display: grid; gap: 12px; }
+.plan-warnings li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 12px; }
+.plan-warnings svg { width: 22px; height: 22px; margin-top: 1px; color: var(--warn); }
+.plan-warnings b { font-weight: 620; }
+.plan-warnings p { margin-top: 1px; color: var(--soft); font-size: 15px; line-height: 1.45; }
+.plan-done { margin-top: 16px; padding: 12px 16px; border-radius: 14px; background: color-mix(in srgb, var(--ok) 11%, var(--card)); }
 .plan-done b { font-size: 19px; }
 .plan-done small { display: block; }
 .plan-versions { display: flex; gap: 4px; margin-bottom: 8px; padding: 4px; border-radius: 11px; background: var(--card); }
@@ -137,21 +149,28 @@
 .plan-steps li { counter-increment: step; display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 10px; padding: 7px 0; font-size: 15px; }
 .plan-steps li::before { content: counter(step); color: var(--quiet); }
 .plan-steps small { display: block; }
-.plan-sights { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 12px; }
-.plan-sights img { display: block; width: 100%; height: auto; margin-bottom: 8px; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 12px; background: var(--card2); }
-.plan-sights p { color: var(--soft); font-size: 14px; line-height: 1.4; }
-.plan-sights + details { margin-top: 16px; }
-.plan main .plan-sights + details summary { color: var(--quiet); font-size: 14px; font-weight: 400; }
+.plan main section:has(.plan-credits) summary { color: var(--quiet); font-size: 14px; font-weight: 400; }
 .plan-credits { color: var(--quiet); font-size: 12.5px; }
 .plan-kinds { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 8px; }
 .plan-kinds button { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 99px; color: var(--quiet); font-size: 14px; font-variant-numeric: tabular-nums; }
 .plan-kinds svg { width: 16px; height: 16px; }
 .plan-kinds [aria-pressed='true'] { background: var(--card2); border-color: #4a4e58; color: var(--text); }
 .plan-kinds [aria-pressed='true'] svg { color: var(--kind); }
-.plan-points li { display: grid; grid-template-columns: 30px 20px minmax(0, 1fr); gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 15px; }
+.plan-points li { position: relative; display: grid; grid-template-columns: 26px 18px minmax(0, 1fr); gap: 0 10px; margin: 0 -8px; padding: 9px 8px; border-radius: 8px; font-size: 15px; }
+.plan-points li + li::before { content: ''; position: absolute; left: 8px; right: 8px; top: 0; border-top: 1px solid var(--line); }
+/* only the map leads there, and marks it */
+.plan-points li:focus-visible { outline: 0; }
+.plan-points li:has(img) { grid-template-columns: 26px 18px minmax(0, 1fr) 132px; }
 .plan-points .far { color: var(--quiet); text-align: right; font-variant-numeric: tabular-nums; }
-.plan-points svg { width: 18px; height: 18px; margin-top: 2px; color: var(--kind); }
+.plan-points .signs { display: grid; gap: 4px; align-content: start; padding-top: 2px; }
+.plan-points svg { display: block; width: 18px; height: 18px; color: var(--kind); }
+.plan-points b { font-weight: 450; overflow-wrap: anywhere; }
+.plan-points .sight b { font-weight: 620; }
 .plan-points small { display: block; line-height: 1.35; }
+.plan-points p { margin-top: 3px; color: var(--soft); font-size: 14.5px; line-height: 1.45; }
+.plan-points img { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 10px; background: var(--card2); }
+.plan .plan-elsewhere { margin: 20px 0 4px; color: var(--quiet); font-size: 14px; }
+.plan-points + details { margin-top: 12px; }
 .plan-next { display: flex; align-items: center; gap: 14px; margin-top: 44px; padding: 16px 18px; border-radius: 16px; background: var(--card); }
 .plan-next:hover { background: var(--card2); }
 .plan-next small { display: block; }
@@ -177,11 +196,13 @@
 .plan-cursor { stroke: var(--text); stroke-width: 2; }
 .plan-place { position: absolute; top: 4px; padding: 1px 8px; border-radius: 6px; background: var(--text); color: var(--bg); font-size: 12.5px; white-space: nowrap; pointer-events: none; }
 .plan-date-pin { display: grid; place-items: center; box-sizing: border-box; width: 26px; height: 26px; margin: 0; padding: 0; border: 2px solid var(--plan); border-radius: 50%; background: var(--bg); color: var(--text); font-size: 12px; font-weight: 700; line-height: 1; }
-.plan-point { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #111317; box-shadow: 0 0 0 1.5px var(--kind); color: var(--kind); }
+.plan-point { display: grid; place-items: center; width: 26px; height: 26px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: #111317; box-shadow: 0 0 0 1.5px var(--kind); color: var(--kind); }
 .plan-point svg { width: 14px; height: 14px; }
-.plan-sight-pin { display: grid; place-items: center; box-sizing: border-box; width: 42px; height: 42px; border: 2px solid #fff; border-radius: 11px; background: #222 center / cover; box-shadow: 0 3px 10px #0009; z-index: 2; }
+.plan-sight-pin { display: grid; place-items: center; box-sizing: border-box; width: 42px; height: 42px; margin: 0; padding: 0; border: 2px solid #fff; border-radius: 11px; background: #222 center / cover; box-shadow: 0 3px 10px #0009; z-index: 2; }
 .plan-sight-pin svg { width: 22px; height: 22px; color: #f58ac0; }
-.plan-night-pin { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: var(--plan); color: #0b0c0e; z-index: 1; }
+.plan-stop { display: flex; align-items: center; gap: 5px; max-width: 170px; padding: 3px 8px 3px 6px; border-radius: 99px; background: #111317e6; box-shadow: 0 0 0 1px var(--car); color: var(--text); font-size: 12px; font-weight: 600; line-height: 1.3; pointer-events: none; }
+.plan-stop svg { flex: none; width: 15px; height: 15px; color: var(--car); }
+.plan-night-pin { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: var(--plan); color: #0b0c0e; }
 .plan-night-pin svg { width: 18px; height: 18px; }
 .plan-here { box-sizing: border-box; width: 16px; height: 16px; border: 3px solid #111; border-radius: 50%; background: #fff; pointer-events: none; z-index: 3; }
 
@@ -197,14 +218,9 @@
 .plan.wide .plan-stage { display: flex; flex-direction: column; height: 100%; }
 .plan.wide .plan-map { flex: 1; min-height: 0; }
 .plan.wide .plan-heights { height: 138px; border-top: 1px solid var(--line); }
-.plan.wide h1 { font-size: clamp(32px, 3.1vw, 43px); }
-.plan.wide .plan-date + h1 { font-size: clamp(27px, 2.5vw, 35px); }
-.plan.wide .plan-lead { font-size: 17.5px; }
+.plan.wide h1 { font-size: 32px; }
+.plan.wide .trip-totals { margin-top: 20px; }
 .plan.wide section { margin-top: 40px; }
-.plan.wide .plan-news { margin-top: 24px; }
-.plan.wide .plan-figures { gap: 10px 30px; }
-.plan.wide .plan-figures dd { font-size: 21px; }
-.plan.wide .plan-notes { grid-template-columns: 1fr 1fr; gap: 20px 30px; }
-.plan.wide .plan-sights { gap: 22px 16px; }
+.plan.wide .plan-notes:has(> :nth-child(2)) { grid-template-columns: 1fr 1fr; gap: 20px 30px; }
 .plan.wide .plan-todos li { grid-template-columns: 22px minmax(0, 1fr) auto; }
 .plan.wide .plan-todos :is(.plan-call, .plan-calls) { grid-column: 3; margin-top: 0; }

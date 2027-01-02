@@ -4,11 +4,13 @@
 .hub-map-name .maplibregl-popup-tip { display: none; }
 
 /* the name of an adventure beside its line: a link or a button */
-.adventure-label { display: flex; align-items: center; gap: 7px; box-sizing: border-box; margin: 0; padding: 4px 11px 4px 9px; border: 1px solid color-mix(in srgb, var(--adventure) 60%, #222); border-radius: 99px; background: #0e0f11e6; color: var(--text); font: inherit; font-size: 13.5px; font-weight: 600; line-height: 1.5; text-decoration: none; white-space: nowrap; cursor: pointer; z-index: 3; transition: background .15s; animation: adventure-label-in .6s; }
+.adventure-label { display: flex; align-items: center; gap: 7px; box-sizing: border-box; margin: 0; padding: 4px 11px 4px 9px; border: 1px solid color-mix(in srgb, var(--adventure) 60%, #222); border-radius: 99px; background: #0e0f11e6; color: var(--text); font: inherit; font-size: 13.5px; font-weight: 600; line-height: 1.5; text-decoration: none; white-space: nowrap; cursor: pointer; z-index: 3; transition: background .15s, opacity .6s; animation: adventure-label-in .6s; }
 .adventure-label[hidden] { display: none; }
 .adventure-label::before { content: ''; width: 12px; height: 3.5px; border-radius: 9px; background: var(--adventure); }
 .adventure-label small { color: #c4c8d1; font-size: 13px; font-weight: 400; }
-.adventure-label:is(:hover, .on) { background: #26282e; z-index: 5; }
+/* as its line (adventures.ts); MapLibre writes an opacity of its own into the element */
+.adventure-label.unlit { opacity: .25 !important; }
+.adventure-label:is(:hover, .on) { background: #26282e; z-index: 5; transition-property: background; }
 .adventure-label:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 @keyframes adventure-label-in { from { opacity: 0; } }
 @media (max-width: 819px) {

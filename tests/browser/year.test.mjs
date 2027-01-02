@@ -127,7 +127,7 @@ test('a trip is moved to its other dates, and could be moved back', async (t) =>
   await hills.getByText('Or 22 to 25 October').waitFor();
 });
 
-test('other dates that have begun are not offered any more, in the year or on the trip', async (t) => {
+test('other dates that have begun are not offered any more, and the trip has those it was moved to', async (t) => {
   const page = await open(t, { viewport: WIDE });
   await part(page, 'Planned').locator('.year-trip', { hasText: 'Marmalade Hills' }).getByRole('button', { name: 'Move it there' }).click();
   await page.getByText('Or 8 to 11 October').waitFor();
@@ -137,8 +137,7 @@ test('other dates that have begun are not offered any more, in the year or on th
   assert.equal(await page.getByRole('button', { name: 'Move it there' }).count(), 0);
   assert.deepEqual(await marked(page, 'October', 'perhaps'), ['22', '23', '24', '25']);
   await page.goto(`${APP}/trips/marmalade`);
-  await page.getByText('22 to 25 October 2027').waitFor();
-  assert.equal(await page.getByRole('button', { name: 'Move it there' }).count(), 0);
+  await page.getByText('Perhaps: 2027 October 22–25').waitFor();
 });
 
 test('days off that were approved are asked for again once the trip has other dates', async (t) => {

@@ -9,7 +9,7 @@ const page: SitePage = { url: 'https://example.org/adventures/lantern-way-2026',
 
 test('every error the service can give has a sentence', () => {
   const schema = readFileSync(new URL('../../schema/admin.graphql', import.meta.url), 'utf8');
-  const codesOf = (mutation: string) => new RegExp(String.raw`Codes: ([A-Z_, ]+)\.\s+"""\s+${mutation}\(`).exec(schema)![1].split(', ');
+  const codesOf = (mutation: string) => new RegExp(String.raw`Codes: (.+)\.\s+"""\s+${mutation}\(`).exec(schema)![1].replace(/ \(.+?\)/g, '').split(', ');
   for (const [mutation, words] of [['showOnSite', inWords], ['showKitOnSite', kitInWords], ['chooseSitePhoto', photoInWords]] as const) {
     const codes = codesOf(mutation);
     expect(codes).toContain('NOT_FOUND');
