@@ -7,7 +7,8 @@
 .lake-drawing.ahead .way { stroke-width: clamp(1.2px, var(--wide) * .06, 2px); stroke-dasharray: clamp(2px, var(--wide) * .1, 4.5px) clamp(1.8px, var(--wide) * .09, 3.5px); stroke-linecap: butt; }
 
 :is(.lakes, .lake) { --strip: 0px; }
-:is(.lakes, .lake) h3 { margin: 0; letter-spacing: -.018em; text-wrap: balance; overflow-wrap: anywhere; }
+/* an app may have small gray capitals for its h3 */
+:is(.lakes, .lake) h3 { margin: 0; color: var(--text); text-transform: none; letter-spacing: -.018em; text-wrap: balance; overflow-wrap: anywhere; }
 :is(.lakes, .lake) .trip-credits { padding-top: 12px; }
 
 /* all at one scale: 44px are the gaps beside the two widest */

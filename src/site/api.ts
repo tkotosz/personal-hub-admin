@@ -5,10 +5,10 @@ import { inWords, kitInWords } from './words.ts';
 /** Who made a trail, and their website: its page on the site names them. */
 export type TrailSource = { name: string; url: string };
 
-/** Where a trip or a trail is on the owner's site. `source`: null on a trip. */
+/** Where a trip, a trail or the page of a lake is on the owner's site. `source`: only of a trail. `withNotes`: always true of a lake. */
 export type SitePage = { url: string; slug: string; withNotes: boolean; source: TrailSource | null };
 
-/** What a trip and a trail know of the site. */
+/** What a trip, a trail and a lake know of the site. */
 export type OnSite = {
   /** Null while it is not there. */
   site: SitePage | null;
@@ -28,8 +28,9 @@ const ERRORS = 'userErrors { path code message }';
 type PageAnswer = { site: SitePage | null; userErrors: UserError[] };
 
 /**
- * Puts a trip or a trail on the site, or changes how it is there. `photos`: those its page shows now. Where the hub only suggested them, they
- * are chosen by that; the service can't know which the owner saw. `isPending`: what was changed is there, the rest follows.
+ * Puts a trip, a trail or the page of a lake on the site, or changes how it is there. `photos`: those its page shows now. Where the hub only suggested them, they
+ * are chosen by that; the service can't know which the owner saw. Of a lake there are
+ * none: its photos are only ever chosen. `isPending`: what was changed is there, the rest follows.
  */
 export async function showOnSite(token: string, id: string, choice: SiteChoice, photos: string[]): Promise<PageAnswer & { isPending: boolean }> {
   const query = `mutation ShowOnSite($input: ShowOnSiteInput!) { showOnSite(input: $input) { site { ${PAGE} } isPending ${ERRORS} } }`;

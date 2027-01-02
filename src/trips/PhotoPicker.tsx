@@ -10,15 +10,16 @@ import { DeckScreen, PhotoDeck } from './PhotoDeck.tsx';
 import { MOST, pileOf, turned, type Pile, type Said } from './sorting.ts';
 
 const A_PAGE = 100;
+const WITH_ROOM = { day: 'A day', outing: 'An outing', lap: 'A lap' };
 
-/** What the photos are of: a `day` or an `outing`, from when to when, the ones on the page, and how many there are. */
+/** What the photos are of: a `day`, an `outing` or a `lap`, from when to when, the ones on the page, and how many there are. */
 export type PhotosOf = {
   /** What is remembered of them is kept under this. */
   key: string;
   title: string;
   /** In the deck: `day 3`. */
   name: string;
-  what: 'day' | 'outing';
+  what: 'day' | 'outing' | 'lap';
   startsAt: string;
   endsAt: string;
   timeZone: string;
@@ -42,7 +43,7 @@ type Props = {
   onClose: () => void;
 };
 
-/** Every photo of a day or an outing: as a grid, where a tap adds one or takes it away, and as a deck to go through one by one. */
+/** Every photo of a day, an outing or a lap: as a grid, where a tap adds one or takes it away, and as a deck to go through one by one. */
 export function PhotoPicker(props: Props) {
   // over the picker, so Back leads from the deck to the grid; and it stays when the next day comes
   const [pile, open, close, , turn] = useOver<Pile>();
@@ -165,7 +166,7 @@ function Photos({ of, token, passed: memory, onSessionExpired, onPick, onKeep, n
   return (
     <Sheet title={of.title} onClose={onClose}>
       <p className="muted trip-how" role="status">
-        {count(picked.size)} of {count(of.count)} shown. {picked.size >= MOST ? `${of.what === 'day' ? 'A day' : 'An outing'} has room for ${MOST}.` : 'Tap to add or take away.'}
+        {count(picked.size)} of {count(of.count)} shown. {picked.size >= MOST ? `${WITH_ROOM[of.what]} has room for ${MOST}.` : 'Tap to add or take away.'}
       </p>
       <div className="trip-sort">
         <button type="button" className="btn" disabled={!isAll || rest === 0} onClick={() => onSort('rest')}>Sort the rest{isAll && ` (${count(rest)})`}</button>

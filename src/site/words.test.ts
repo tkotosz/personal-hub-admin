@@ -45,6 +45,8 @@ test('it is said before what visitors will see', () => {
   expect(whatIsShown('trip').join(' ')).toContain('the titles of the days and the names of the activities, with your notes or without');
   expect(whatIsShown('trip').join(' ')).toContain('what is written under them');
   expect(whatIsShown('trail').join(' ')).toContain('the names of its stages and of the activities, with your notes or without');
+  const lake = whatIsShown('lake').join(' ');
+  for (const said of ['over for 24 hours', 'A lap that starts at your door shows where that is', 'a ride you keep off your site’s map', 'why a lap does not count as the fastest', 'goes out by itself']) expect(lake).toContain(said);
   expect(whatIsShown('trail').join(' '), 'nothing can be written under a photo of a trail').not.toMatch(/written under|titles/);
 });
 

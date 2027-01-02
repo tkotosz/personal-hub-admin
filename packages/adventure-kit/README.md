@@ -8,7 +8,7 @@ knows nothing of where it comes from. React components and styles, no dependency
 |---|---|
 | `@tkotosz/adventure-kit/trip` | `TripView`, and the types of what it draws (`TripShown`) and of what only the owner has (`TripTools`) |
 | `…/trail` | `TrailView`, `TrailShown`, `TrailTools` |
-| `…/lakes` | `LakesView` (the list), `LakeView` (one with its laps), `LakeDrawing`, and the types `LakesShown`, `LakeShown`, `LakesTools`, `LakeTools` |
+| `…/lakes` | `LakesView` (the list), `LakeView` (one with its laps), `LakeDrawing`, `doneText` (`4 of 10`), and the types `LakesShown`, `LakeShown`, `LakesTools`, `LakeTools` |
 | `…/map` | What the map is given (`OnMap` and its types), where someone was (`beenAreas`, `areasByZoom`), shapes, polylines with 5 or 4 decimals (`decoded`, `decoded4`), `setMapWorker` |
 | `…/engine` | The map itself: `showHubMap`, and `mapOf` for other maps. It brings MapLibre along (1 MB), so import it only with `import()` |
 | `…/words` | Days, numbers, sports and weather in words, and what a list of adventures says: pure functions |

@@ -16,7 +16,7 @@ type Page<T> = {
 };
 
 /** Asks the service, and the page's own answer again where only that tells what is on the site now. */
-function useAsked<T extends { site: object | null }>({ reload, error }: Pick<Page<T>, 'reload' | 'error'>) {
+export function useAsked<T extends { site: object | null }>({ reload, error }: Pick<Page<T>, 'reload' | 'error'>) {
   /** What was known when the page could not be loaded again after a change. */
   const [left, setLeft] = useState<'on' | 'unknown' | null>(null);
   const loadAgain = async (otherwise: 'on' | 'unknown') => {
@@ -44,7 +44,7 @@ function useAsked<T extends { site: object | null }>({ reload, error }: Pick<Pag
   return { ask, loadAgain, isKnown: () => setLeft(null), problem, retry: () => void loadAgain(left ?? 'unknown') };
 }
 
-/** Puts the trip or the trail of a page on the owner's site, changes how it is there, and takes it off. */
+/** Puts the trip, the trail or the lake of a page on the owner's site, changes how it is there, and takes it off. */
 export function useSite<T extends OnSite>({ token, id, api: { run, succeeded }, keep, reload, error }: Page<T>) {
   const { ask, loadAgain, isKnown, problem, retry } = useAsked({ reload, error });
   /** Whether the service could not ask the others at the last change: the rest of it follows. */

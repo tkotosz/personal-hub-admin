@@ -73,10 +73,11 @@ takes the package from the folder. A change of what the package exports needs a 
 - `packages/adventure-kit/`: the pages of a trip, a trail and lakes, the engine of the one map, and how days, numbers and weather are written: what the owner's
   site shows, too. Its `README.md` says how it is used.
 - `src/adventures/`: the page Adventures; the year on it is in `src/plans/year/`, and the ideas for trips, the places to visit, in `src/ideas/`.
+- `src/lakes/`: the list of the lakes worth riding around and a lake with its laps; their cards are on the map's first page (`src/mapPage/Collections.tsx`).
 - `src/mapPage/`: the page around the one map (`/map`), with its views, layers and addresses.
 - `src/plans/road/`: the page for the road (`/trips/<id>/today`), and its sums.
 - `src/guest/`, `trip.html`: the page guests of a shared trip get, a build of its own for a public address.
-- `src/site/`: what the owner has on their public site: the switches on a trip, a trail, a kit, an activity and the map, and the photo of a thing.
+- `src/site/`: what the owner has on their public site: the switches on a trip, a trail, a lake, a kit, an activity and the map (that of the list of lakes is in `src/lakes/`), and the photo of a thing.
 - `src/ui/`: shared parts (rows, tiles, sheets, the track line).
 - `public/`, `nginx/`: the manifest, the service worker (Web Push, the share target), security headers.
 

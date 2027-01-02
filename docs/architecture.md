@@ -16,7 +16,7 @@ sends the owner back through the login (`SessionExpired` from `src/api.ts`).
 The composed API holds only the services that are running. At start the shell asks the API for
 its root query and mutation fields (introspection, `src/available.ts`) and keeps them as the
 available set. `src/services.ts` names, per service, the root field that shows it runs, and the pages
-beside a service's main one (Orders, Ideas, Coupons, nilmail, Daybreak, Tálválogató, Wornways, Base): Apps shows a tile for each. Whatever
+beside a service's main one (Orders, Ideas, Lakes, Coupons, nilmail, Daybreak, Tálválogató, Wornways, Base): Apps shows a tile for each. Whatever
 belongs to a service that is not running is marked so (the Apps grid) or left out (Quick add,
 Edit Home's catalog); nothing asks a field the API does not have.
 
@@ -275,6 +275,9 @@ and in a sheet over its lower part on a phone. The ideas for trips are a layer, 
   tab bar.
 - **Addresses from before** (`/explore…`, `/towns`, `/summits`, `/activities/map`, `/places`, `/map/visit`) lead to today's for good (`moved.ts`, called by
   the shell): notifications, memories and other services have links to them.
+
+- **Collections** (`Collections.tsx`), on the first page above "My site", has a card for the list of the lakes and one for each lake with a page of its own
+  ("Lakes" below). It asks by itself, and is not there while the API has no lakes.
 
 ## Summits
 
@@ -590,6 +593,21 @@ are done comes from the service.
 - **What the page is about** (`Look` in `trailMap.ts`) is one state: a chapter, a stage without one, an activity that is asked about, or the whole trail.
   Reading changes it; between the chapters the map stays with what was chosen there.
 - **The pace** (`paceOf`) draws on what was done so far, once the first outing is half a year ago.
+
+### Lakes
+
+`/lakes` (`src/lakes/`, and the package's `src/lakes/`) is the list of the lakes worth riding around, `/lakes/<id>` one of them with its laps. The service trips finds
+the laps in the rides, each time it is asked; these pages find and measure nothing. They are outside the shell, as a trail's.
+
+- **The list** has those that were ridden around with their numbers, and those still to ride with the note and the links of their place to visit
+  (`Lake.spot`, from explore). Every lake leads to its page. At the end, folded, a lake can be taken off the list: it asks first, as what was said about its laps goes with it.
+- **A lake** is "Around" and its name. Below the lap that is touched are its photos, chosen with the trip's picker (`what: 'lap'`; the hub suggests none), "Not a lap", and
+  that it is not on the site. What was left out is at the end, folded, and can be taken back. An answer to either brings all laps with it, as another one may be the fastest then.
+- **"Mark as been"** is there when a lake was ridden around and its place to visit is still an idea. It changes the place in explore: trips tells explore nothing.
+- **Not here:** a new lake, its outline and its way, a lap the hub did not find, a lap's title and the reason why it does not count as the fastest. The
+  owner tells an agent, which has tools for that.
+- **On the site** the list and the page of a lake are two switches. The list has its title and second line in the same sheet (`ListSiteForm.tsx`). A lake has only its address
+  to choose (`SiteForm`, `what: 'lake'`), and only with `hasPage`. Both say that a lap that starts at the owner's door shows where that is.
 
 ## The owner's site
 

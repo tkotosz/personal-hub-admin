@@ -10,12 +10,11 @@ import { useOver } from '../ui/useOver.ts';
 import { useReading } from '../ui/useReading.ts';
 import { Viewer } from '../ui/Viewer.tsx';
 import { spanOf } from '../words/adventures.ts';
+import { LAKE_COLOR } from './colors.ts';
 import { LakePage } from './LakePage.tsx';
 import { LakesMap, pointsOf, wayOnMap } from './LakesMap.tsx';
 import type { LakeShown, LapOf, LapPhotoOf, LapShown } from './types.ts';
 import { aboutLake, lakeFacts, lapLabel, lapText, lapTime, slidesOf } from './words.ts';
-
-export const LAKE_COLOR = '#2bbfae';
 
 /** What only the owner has on a lake. */
 export type LakeTools<T extends LakeShown = LakeShown> = {

@@ -21,8 +21,13 @@ const EMPTY_STYLE = JSON.stringify({ version: 8, sources: {}, layers: [{ id: 'gr
 /** The pages outside the shell: they have a close button instead of the account's. */
 const FULL_SCREEN = { '/morning': 'Close Daybreak', '/mail/sort': 'Close nilmail', '/lunch': 'Tálválogató bezárása', '/base': 'Close Base', '/wornways': 'Close and go back to Personal Hub' };
 
-/** What every page has once the app is open: a trip and a trail have a bar of their own instead of the shell. */
-const landmark = (address) => (/^\/(trip|trail)s\/./.test(address) ? ['navigation', { name: address.startsWith('/trips') ? 'Trip' : 'Trail' }] : ['button', { name: FULL_SCREEN[address] ?? 'Account' }]);
+/** The pages with a bar of their own instead of the shell, and what it is called. */
+const BARS = [[/^\/trips\/./, 'Trip'], [/^\/trails\/./, 'Trail'], [/^\/lakes$/, 'Lakes'], [/^\/lakes\/./, 'Lake']];
+/** What every page has once the app is open. */
+const landmark = (address) => {
+  const bar = BARS.find(([of]) => of.test(address));
+  return bar === undefined ? ['button', { name: FULL_SCREEN[address] ?? 'Account' }] : ['navigation', { name: bar[1], exact: true }];
+};
 
 /** Waits for the mock server (started next to the tests) to answer. */
 async function serverUp() {

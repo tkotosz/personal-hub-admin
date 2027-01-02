@@ -5,13 +5,12 @@ import { Facts } from '../ui/Facts.tsx';
 import { useFullScreen } from '../ui/MapFrame.tsx';
 import { useReading } from '../ui/useReading.ts';
 import { counted, kilometers } from '../words/adventures.ts';
+import { LAKES_COLOR } from './colors.ts';
 import { drawnLake, LakeDrawing } from './LakeDrawing.tsx';
 import { LakePage } from './LakePage.tsx';
 import { LakesMap, pointsOf, wayOnMap } from './LakesMap.tsx';
 import type { LakeListed, LakeOf, LakesShown } from './types.ts';
 import { aboutLake, doneText, leftText, listedFacts } from './words.ts';
-
-export const LAKES_COLOR = '#e3c02f';
 
 /** What only the owner has on the list. */
 export type LakesTools<L extends LakeListed = LakeListed> = {

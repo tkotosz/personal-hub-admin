@@ -1,0 +1,19 @@
+/* What only the owner's pages of lakes have. The pages themselves are the package's (packages/adventure-kit/src/lakes/lakes.css), and so are
+   all names that start with lake or lakes. */
+.spot-notes { display: grid; justify-items: start; gap: 4px; color: var(--muted); font-size: 14px; }
+.trail .spot-notes p { text-wrap: pretty; overflow-wrap: anywhere; }
+.spot-notes a { color: var(--accent); overflow-wrap: anywhere; }
+.trail-about + .spot-notes { margin-top: 14px; }
+.trail .lap-been { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 14px; color: #c4c8d1; font-size: 14.5px; }
+
+/* folded at the end of a page: what was left out, and taking a lake off */
+.lap-list { margin-top: 28px; }
+.lap-list summary { padding: 8px 0; color: var(--muted); cursor: pointer; }
+.lap-list ul { margin: 0; padding: 0; list-style: none; }
+.lap-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 8px 0; }
+.lap-list li + li { border-top: 1px solid var(--line); }
+.lap-list li > span { flex: 1; min-width: 0; }
+.lap-list b { font-weight: 600; overflow-wrap: anywhere; }
+.lap-list small { display: block; color: var(--muted); font-size: 13px; }
+.lap-list .btn { min-height: 34px; white-space: nowrap; }
+.lap-list .confirm { flex-basis: 100%; margin: 0; font-size: 14px; }

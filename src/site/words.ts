@@ -2,13 +2,13 @@ import type { UserError } from '../api.ts';
 import type { Kit, WholeKit } from '../kits/api.ts';
 import type { OnSite, SitePage } from './api.ts';
 
-/** What the forms of the owner's site say, and what a change makes of a trip or a trail: pure, so unit-tested. */
+/** What the forms of the owner's site say, and what a change makes of a trip, a trail or a lake: pure, so unit-tested. */
 
 const SENTENCES: Record<string, string> = {
   NOT_FOUND: 'It is not in the hub any more.',
   INVALID_SLUG: 'An address has small letters, digits and single hyphens between them, at most 80.',
-  SLUG_TAKEN: 'Another trip or trail has this address, or had it before. Choose another one.',
-  NOTHING_TO_SHOW: 'There is nothing to show yet: a day is on your site once it has been over for 24 hours.',
+  SLUG_TAKEN: 'Another trip, trail or lake has this address, or had it before. Choose another one.',
+  NOTHING_TO_SHOW: 'There is nothing to show yet: a day or a lap is on your site once it has been over for 24 hours, and a lap only while you keep none of its rides off your site’s map.',
   NO_SITE: 'The hub does not know your site: its address is not set (SITE_BASE_URL of the service trips).',
   NO_PAGE: 'This lake has no page of its own.',
   SOURCE_NEEDED: 'Say who made the trail, and give their website.',
@@ -41,14 +41,26 @@ export function addressBefore(page: { url: string; slug: string } | null, host: 
   return `${host === '' ? '' : `https://${host}`}/${folder}/`;
 }
 
-/** The trip or trail with what the service says of its place on the site now. */
+/** The trip, trail or lake with what the service says of its place on the site now. */
 export const withSite = <T extends OnSite>(adventure: T, site: SitePage | null): T =>
   site === null ? { ...adventure, site } : { ...adventure, site, siteSlug: site.slug, ...(site.source !== null && { siteSource: site.source }) };
 
-type What = 'trip' | 'trail';
+/** What has notes that can be left out. A lake has only its address to choose: its line and its reasons are written to be read. */
+type WithNotes = 'trip' | 'trail';
+export type What = WithNotes | 'lake';
+
+const OF_A_LAKE = [
+  'The laps that have been over for 24 hours: their days, names and numbers. Later ones come by themselves once they are.',
+  'The whole way of each lap. A lap that starts at your door shows where that is.',
+  'Never a lap with a ride you keep off your site’s map, and never what you said was no lap.',
+  'Its name, the line of text about it, and why a lap does not count as the fastest.',
+  'The photos you chose for its laps, and where they were taken.',
+  'What you change or rename later goes out by itself.',
+];
 
 /** What visitors will see, said before it is turned on. */
-export const whatIsShown = (what: What): string[] => [
+export const whatIsShown = (what: What): string[] => (what === 'lake' ? OF_A_LAKE : shownOf(what));
+const shownOf = (what: WithNotes): string[] => [
   what === 'trip'
     ? 'The days that have been over for 24 hours. Later ones come by themselves once they are.'
     : 'The outings of days that have been over for 24 hours, and how far the trail is with them. Later ones come by themselves.',
@@ -58,7 +70,7 @@ export const whatIsShown = (what: What): string[] => [
   'What you change or rename later goes out by itself.',
 ];
 
-export const NOTES: Record<What, string> = {
+export const NOTES: Record<WithNotes, string> = {
   trip: 'The text about the trip and your notes of the days',
   trail: 'The text about the trail and your notes of the outings',
 };
@@ -67,7 +79,7 @@ export const NOTES: Record<What, string> = {
 export const STILL_TO_COME = 'What you changed here is on your site. The rest, such as new photos, follows by itself: activities, explore or photos did not answer just now.';
 
 /** What is said of the notes while it is on the site: without them other words of the owner are still shown. */
-export function notesText(what: What, withNotes: boolean): string {
+export function notesText(what: WithNotes, withNotes: boolean): string {
   const notes = `${NOTES[what].charAt(0).toLowerCase()}${NOTES[what].slice(1)}`;
   if (withNotes) return `With ${notes}.`;
   const shown = what === 'trip' ? 'Its name, the titles of the days, the names of the activities and what is written under photos' : 'Its name and the names of its stages and of the activities';
