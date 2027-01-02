@@ -9,7 +9,7 @@ import type { ActivityShown, DayShown, TripShown } from './types.ts';
 export const isOneDay = ({ from, to, days }: TripShown): boolean => from === to && days.length === 1;
 
 /** An activity with a distance, and where it starts on the way of the day. */
-type Part = { startsAt: number; meters: number; heights: number[]; lines: Coordinate[][] };
+type Part = { of: ActivityShown; startsAt: number; meters: number; heights: number[]; lines: Coordinate[][] };
 export type Way = { parts: Part[]; meters: number; lowest: number; highest: number };
 
 /** The day's activities one after the other, each as wide as it was long. Null when no height is known. */
@@ -18,7 +18,7 @@ export function wayOf({ activities }: DayShown): Way | null {
   const parts = activities.filter((a) => a.distanceMeters > 0).map((a): Part => {
     const startsAt = meters;
     meters += a.distanceMeters;
-    return { startsAt, meters: a.distanceMeters, heights: a.heights.length > 1 ? a.heights : [], lines: a.route.map(decoded) };
+    return { of: a, startsAt, meters: a.distanceMeters, heights: a.heights.length > 1 ? a.heights : [], lines: a.route.map(decoded) };
   });
   const all = parts.flatMap((p) => p.heights);
   if (all.length === 0) return null;
@@ -86,35 +86,6 @@ export function topOf(way: Way, summits: DayShown['summits']): Top {
 /** Whether the way ends on its top. */
 export const endsOnTop = (way: Way, top: Top): boolean => top.meters >= 0.98 * way.meters;
 
-/** Pictures under the way closer than this many pixels are one. */
-const APART = 36;
-/** Their middle is this far from the edges of the page at least. */
-const EDGE = 26;
-export type Group = { left: number; meters: number; photos: PhotoShown[] };
-
-/**
- * The photos of which it is known where on the way they were taken, as they have room in `width` pixels. None is beyond the edges. Several
- * that are one stand where the highest of them was taken: on a phone a climb at the end is as narrow as one picture, and this is its top.
- */
-export function grouped(photos: PhotoShown[], way: Way, width: number): Group[] {
-  if (width === 0) return [];
-  const groups: Group[] = [];
-  const leftOf = (meters: number) => Math.min(width - EDGE, Math.max(EDGE, (meters / way.meters) * width));
-  const placed = photos.flatMap((photo) => (photo.alongMeters == null ? [] : [{ photo, meters: photo.alongMeters }])).sort((a, b) => a.meters - b.meters);
-  for (const { photo, meters } of placed) {
-    const left = leftOf(meters);
-    const last = groups.at(-1);
-    if (last === undefined || left - last.left >= APART) groups.push({ left, meters, photos: [photo] });
-    else {
-      last.photos.push(photo);
-      if ((heightAt(way, meters) ?? -Infinity) > (heightAt(way, last.meters) ?? -Infinity)) last.meters = meters;
-    }
-  }
-  // each goes to its place as far as the next one leaves room
-  groups.reduceRight((next, group) => (group.left = Math.min(leftOf(group.meters), next - APART)), Infinity);
-  return groups;
-}
-
 /** What happened on the day. `at` is null where no times are told. */
 export type Moment =
   | { what: 'start'; at: string | null; activity: ActivityShown }
@@ -153,13 +124,32 @@ export function momentsOf({ activities, photos }: DayShown, timeZone: string | u
   return [...moments, ...together(photos.filter((photo) => photo.takenAt === undefined))];
 }
 
-/** Moments with one photo that follow each other share rows: which one of its run each is, from 0. Null for all others, also for one alone. */
-export function sharesRow(moments: Moment[]): (number | null)[] {
-  const isSingle = (m: Moment | undefined): boolean => m?.what === 'photos' && m.photos.length === 1;
-  let run = -1;
-  return moments.map((m, i) => {
-    run = isSingle(m) ? run + 1 : -1;
-    return run > 0 || (run === 0 && isSingle(moments[i + 1])) ? run : null;
+const together = (photos: PhotoShown[]): Moment[] => (photos.length === 0 ? [] : [{ what: 'photos', at: null, photos }]);
+
+/** A moment that has a place on the way. `moment`: its place in the list. */
+export type Spot = { moment: number; at: string; meters: number };
+
+/** Where on the way the moments were, in their order. What was after the end is at the end; one whose place or time is not known is left out. */
+export function spotsOf(moments: Moment[], way: Way): Spot[] {
+  const end = moments.findIndex((m) => m.what === 'end');
+  return moments.flatMap((m, moment) => {
+    if (m.at === null) return [];
+    const isOver = end !== -1 && moment >= end;
+    const meters = isOver ? way.meters : m.what === 'start' ? way.parts.find((p) => p.of === m.activity)?.startsAt : m.what === 'photos' ? m.photos.find((p) => p.alongMeters != null)?.alongMeters : undefined;
+    return meters == null ? [] : [{ moment, at: m.at, meters }];
   });
 }
-const together = (photos: PhotoShown[]): Moment[] => (photos.length === 0 ? [] : [{ what: 'photos', at: null, photos }]);
+
+/** As wide as a time is below the heights, and the room around it. */
+const TIME = 44;
+
+/** The times there is room for in `width` pixels, and how far from the left each begins: the first and the last one come before the others. */
+export function timesBelow(spots: Spot[], way: Way, width: number): (Spot & { left: number })[] {
+  const placed = spots.map((spot) => ({ ...spot, left: Math.max(0, Math.min(width - TIME, (spot.meters / way.meters) * width - TIME / 2)) }));
+  const shown: typeof placed = [];
+  // what was after the end is at the same place as the end
+  for (const one of [...placed.slice(0, 1), ...placed.filter((p) => p.meters === way.meters).slice(0, 1), ...placed]) {
+    if (shown.every((other) => Math.abs(other.left - one.left) >= TIME)) shown.push(one);
+  }
+  return shown.sort((a, b) => a.left - b.left);
+}

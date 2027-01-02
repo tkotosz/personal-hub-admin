@@ -38,15 +38,14 @@ export function totalsOf(trip: TripShown): Fact[] {
   ];
 }
 
-/** The same of a trip of one day: how long it was under way in place of the days. */
-export function numbersOfOneDay({ days: [day] }: TripShown): Fact[] {
+/** The same of a trip of one day: how far and how long it was on their own, `187 km` and `9h 20m riding`. */
+export function numbersOfOneDay({ days: [day] }: TripShown): { far: string | null; long: string | null; facts: Fact[] } {
   const isByBike = day.activities.every((a) => /cycling|biking/.test(a.sport));
-  return [
-    ...(day.distanceMeters > 0 ? [{ number: km(day.distanceMeters), text: 'distance' }] : []),
-    ...(day.durationSeconds > 0 ? [{ number: hoursMinutes(day.durationSeconds), text: isByBike ? 'riding' : 'moving' }] : []),
-    ...upAndDown(day),
-    ...reached([day]),
-  ];
+  return {
+    far: day.distanceMeters > 0 ? km(day.distanceMeters) : null,
+    long: day.durationSeconds > 0 ? `${hoursMinutes(day.durationSeconds)} ${isByBike ? 'riding' : 'moving'}` : null,
+    facts: [...upAndDown(day), ...reached([day])],
+  };
 }
 
 /** How far along a way of `all` meters: `38 km`, and on a shorter way than 100 km `3.8 km`, as its length is written. */
