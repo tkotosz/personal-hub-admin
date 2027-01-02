@@ -58,7 +58,9 @@ for (const [where, viewport] of SCREENS) {
     const sent = recordMutations(page);
     assert.match(await facts(page), /^9 times around 4h 43m fastest/);
     await laps(page).getByRole('button', { name: /^Around Mirror Lake, 7 June 2025/ }).click();
-    await lap(page, 'Around Mirror Lake').getByRole('button', { name: 'Not a lap' }).click();
+    const none = lap(page, 'Around Mirror Lake').getByRole('button', { name: 'Not a lap' });
+    assert.ok((await none.boundingBox()).height < 44, 'on one line');
+    await none.click();
     await page.getByText('Left out: 2 rides that were no laps').waitFor();
     assert.match(await facts(page), /^8 times around 5h 03m fastest/, 'another one is the fastest now');
     assert.equal(await lap(page, 'Around Mirror Lake').count(), 0);
@@ -190,6 +192,28 @@ test('a lake is taken off the list after it was asked once more', async (t) => {
   await page.getByText('3 of 7').waitFor();
   assert.equal(await page.getByText('Fog Mere').count(), 0);
   assert.deepEqual(sent, [{ name: 'RemoveLake', variables: { id: 'fog-mere' } }]);
+});
+
+test('the focus stays where a lake is taken off the list with the keyboard', async (t) => {
+  const page = await openApp(t, { path: '/lakes' });
+  const focused = () => page.evaluate(() => document.activeElement.ariaLabel ?? document.activeElement.textContent.trim());
+  const press = async (key, then) => {
+    await page.keyboard.press(key);
+    await page.waitForFunction((text) => (document.activeElement.ariaLabel ?? document.activeElement.textContent.trim()) === text, then).catch(async () => assert.fail(`${await focused()} has the focus, not ${then}`));
+  };
+  await page.getByText('Take a lake off the list').click();
+  await page.getByRole('button', { name: 'Take Fog Mere off' }).focus();
+  await press('Enter', 'Keep');
+  await press('Enter', 'Take Fog Mere off');
+  await press('Enter', 'Keep');
+  await fail(page, 'RemoveLake');
+  await press('Shift+Tab', 'Take it off');
+  await press('Enter', 'Keep');
+  await page.locator('.error[role="alert"]').waitFor();
+  await fail(page);
+  await press('Shift+Tab', 'Take it off');
+  await press('Enter', 'Take a lake off the list');
+  await page.getByText('3 of 7').waitFor();
 });
 
 test('what can not be done with lakes is said, and what was typed or chosen stays', async (t) => {

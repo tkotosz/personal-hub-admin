@@ -1,4 +1,5 @@
-import { counted, hoursMinutes } from '@tkotosz/adventure-kit/words';
+import { lapHours } from '@tkotosz/adventure-kit/lakes';
+import { counted } from '@tkotosz/adventure-kit/words';
 import type { UserError } from '../api.ts';
 import type { Lake, LakeCards, WithPhotos } from './api.ts';
 
@@ -13,8 +14,8 @@ export const aroundText = (name: string): string => `Around ${name}`;
 /** `9 times around, the fastest in 4h 43m` */
 export function timesText({ count, fastestSeconds }: LakeCards['lakes'][number]['sums']): string {
   if (count === 0) return 'Still to ride';
-  if (count === 1) return `Once around${fastestSeconds === null ? '' : `, in ${hoursMinutes(fastestSeconds)}`}`;
-  return `${counted(count, 'time', 'times')} around${fastestSeconds === null ? '' : `, the fastest in ${hoursMinutes(fastestSeconds)}`}`;
+  if (count === 1) return `Once around${fastestSeconds === null ? '' : `, in ${lapHours(fastestSeconds)}`}`;
+  return `${counted(count, 'time', 'times')} around${fastestSeconds === null ? '' : `, the fastest in ${lapHours(fastestSeconds)}`}`;
 }
 
 /** The lake with the photos its laps have now. */

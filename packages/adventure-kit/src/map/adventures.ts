@@ -102,11 +102,12 @@ export function adventuresLayer(map: LiveMap, roomOf: () => Rect): AdventuresLay
   };
   const open = (id: string) => shown?.onOpen(id);
 
-  function labelOf({ id, name, note, color, href }: AdventureOnMap): HTMLElement {
+  function labelOf({ id, name, note, color, href, done }: AdventureOnMap): HTMLElement {
     const words = [element('span', '', [name]), ...(note === null ? [] : [element('small', '', [note])])];
     const made: HTMLElement = element(href === undefined ? 'button' : 'a', 'adventure-label', words);
     if (href === undefined) made.setAttribute('type', 'button');
     else made.setAttribute('href', href);
+    made.classList.toggle('ahead', done.length === 0);
     made.style.setProperty('--adventure', color);
     made.addEventListener('click', (e) => {
       // not a tap on the map under it, too

@@ -4,6 +4,7 @@ import { MapCredits } from '../ui/Credits.tsx';
 import { Facts } from '../ui/Facts.tsx';
 import { useFullScreen } from '../ui/MapFrame.tsx';
 import { useReading } from '../ui/useReading.ts';
+import { useStay } from '../ui/useStay.ts';
 import { counted, kilometers } from '../words/adventures.ts';
 import { LAKES_COLOR } from './colors.ts';
 import { drawnLake, LakeDrawing } from './LakeDrawing.tsx';
@@ -44,7 +45,7 @@ const ROW = { width: 60, height: 54 };
 
 /**
  * The lakes worth riding around: how many were, all of them at one scale, those that were ridden around with their numbers, and those
- * still to ride. The map goes to the one that is read or touched.
+ * still to ride. The map goes to the one that is read or touched, and its name is marked in the text.
  */
 export function LakesView<T extends LakesShown>({ list, bar, barHeight, tools, color = LAKES_COLOR, hrefOf, onGo, foot }: Props<T>) {
   const { isWide, ...full } = useFullScreen(true);
@@ -63,10 +64,12 @@ export function LakesView<T extends LakesShown>({ list, bar, barHeight, tools, c
   const shown = all.find(({ key }) => key === look.key);
 
   const lineAt = useCallback(() => (stuck.current?.offsetHeight ?? 0) + innerHeight * 0.2, []);
+  const stay = useStay();
   const goTo = useReading(
     page,
     lineAt,
     (at) => {
+      if (stay.isOn()) return;
       const read = at === null ? undefined : ridden[at]?.key;
       // one still to ride is a row among others: the map goes there only when it is asked to, and then stays
       if (read === undefined) setLook((now) => (ridden.some(({ key }) => key === now.key) ? { ...now, key: null } : now));
@@ -77,9 +80,14 @@ export function LakesView<T extends LakesShown>({ list, bar, barHeight, tools, c
   const show = (key: string) => {
     setLook(({ asked }) => ({ key, asked: asked + 1 }));
     const at = ridden.findIndex((one) => one.key === key);
-    if (at !== -1) goTo(at);
-    // at once: on a slow way there the map would go to all that is passed
-    else page.current?.querySelector(`[data-open="${open.findIndex((one) => one.key === key)}"]`)?.scrollIntoView({ behavior: 'instant', block: 'start' });
+    const target = page.current!.querySelector(at === -1 ? `[data-open="${open.findIndex((one) => one.key === key)}"]` : `[data-chapter="${at}"]`)!;
+    stay.begin(target);
+    if (at === -1) target.scrollIntoView({ behavior: 'instant', block: 'start' });
+    else goTo(at);
+  };
+  const showAll = () => {
+    setLook(({ asked }) => ({ key: null, asked: asked + 1 }));
+    stay.begin(null);
   };
   const latest = useRef(show);
   latest.current = show;
@@ -95,7 +103,7 @@ export function LakesView<T extends LakesShown>({ list, bar, barHeight, tools, c
   const map = (
     <LakesMap
       content={content} focus={focus} isWide={isWide} full={full} label="Map of the lakes" barHeight={barHeight}
-      whole={{ says: 'All lakes', isPart: shown !== undefined, onWhole: () => setLook(({ asked }) => ({ key: null, asked: asked + 1 })) }}
+      whole={{ says: 'All lakes', isPart: shown !== undefined, onWhole: showAll }}
     />
   );
   const named = (lake: LakeOf<T>) => {
@@ -130,7 +138,7 @@ export function LakesView<T extends LakesShown>({ list, bar, barHeight, tools, c
       {ridden.map(({ lake, key }, at) => {
         const facts = listedFacts(lake.sums);
         return (
-          <section key={key} className="lakes-ridden" data-chapter={at} aria-label={lake.name}>
+          <section key={key} className="lakes-ridden" data-chapter={at} aria-label={lake.name} aria-current={key === shown?.key || undefined}>
             <h3>{named(lake)}</h3>
             <p className="trail-about">{aboutLake(lake)}</p>
             {facts.length > 0 && <Facts facts={facts} className="trail-facts" />}

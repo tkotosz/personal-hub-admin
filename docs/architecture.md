@@ -421,7 +421,8 @@ folder (npm workspaces), the site as a packed file of a release.
   the page gives it on its own (`planned`), as only the owner's does.
 - **Lakes** (`…/lakes`) are drawn in kilometers, all at one scale and not as a map would: that makes lakes in the north larger. Both pages are a trail's page
   without its heights (`LakePage.tsx`), and their map is the one map (`LakesMap.tsx`): the ways around are its adventures, so an open one is dashed, and a lap that is touched
-  is one more, in white, over the way that steps back. The list has a color and a lake's page another, and the site gives both its own.
+  is one more, in white, over the way that steps back. What was touched stays on the map until the page is scrolled on (`useStay`): near the end of a page
+  another lake or lap is read than the one it went to. The list has a color and a lake's page another, and the site gives both its own.
 - **The owner's part stays here**: the buttons below a day (`src/trips/dayTools.tsx`) and an outing (`src/trails/outingTools.tsx`), what the hub asks
   (`src/trails/Asked.tsx`), the forms and the picker, with their styles.
 - **Pictures** are addresses to the package. `usePictures` (`src/ui/pictures.ts`) makes them of what the hub gives, a loaded file for a large one. On the owner's pages the viewer shows the photo itself (`whole`, loaded by `src/photos/original.ts`): that file
@@ -601,7 +602,7 @@ the laps in the rides, each time it is asked; these pages find and measure nothi
 
 - **The list** has those that were ridden around with their numbers, and those still to ride with the note and the links of their place to visit
   (`Lake.spot`, from explore). Every lake leads to its page. At the end, folded, a lake can be taken off the list: it asks first, as what was said about its laps goes with it.
-- **A lake** is "Around" and its name. Below the lap that is touched are its photos, chosen with the trip's picker (`what: 'lap'`; the hub suggests none), "Not a lap", and
+- **A lake** is "Around" and its name. A lap's time is cut to whole minutes (`lapHours`), not rounded as elsewhere. With the words of the lap that is touched (on the phone right below its bar) are its photos, chosen with the trip's picker (`what: 'lap'`; the hub suggests none), "Not a lap", and
   that it is not on the site. What was left out is at the end, folded, and can be taken back. An answer to either brings all laps with it, as another one may be the fastest then.
 - **"Mark as been"** is there when a lake was ridden around and its place to visit is still an idea. It changes the place in explore: trips tells explore nothing.
 - **Not here:** a new lake, its outline and its way, a lap the hub did not find, a lap's title and the reason why it does not count as the fastest. The

@@ -1,6 +1,6 @@
 import { LakesView } from '@tkotosz/adventure-kit/lakes';
 import { useOver } from '@tkotosz/adventure-kit/ui';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BackTo } from '../adventures/Back.tsx';
 import { useKept } from '../explore/useKept.ts';
 import { MAP_PATHS } from '../mapPage/addresses.ts';
@@ -100,26 +100,36 @@ export default function LakesPage({ token, navigate, onSessionExpired }: PagePro
 
 /** At the end of the page and folded, as it is seldom needed. */
 function TakeOff({ lakes, busy, onTakeOff }: { lakes: ListedLake[]; busy: boolean; onTakeOff: (lake: ListedLake) => void }) {
-  const [asked, setAsked] = useState<string | null>(null);
+  /** The lake that is asked about; with `isOpen` false it was just said that it stays. */
+  const [asked, setAsked] = useState<{ id: string; isOpen: boolean } | null>(null);
+  const list = useRef<HTMLDetailsElement>(null);
+  // the button that had the focus is gone: it goes to the one in its place, never the one that takes the lake off
+  useEffect(() => {
+    if (asked === null || busy || document.activeElement !== document.body) return;
+    const button = list.current!.querySelector<HTMLElement>(`[data-lake="${CSS.escape(asked.id)}"] .btn:last-child`);
+    (button ?? list.current!.querySelector('summary')!).focus({ preventScroll: true });
+    if (button === null || !asked.isOpen) setAsked(null);
+  }, [asked, busy, lakes]);
+  const isAsked = ({ id }: ListedLake) => asked?.id === id && asked.isOpen;
   return (
-    <details className="lap-list">
+    <details ref={list} className="lap-list">
       <summary>Take a lake off the list</summary>
       <ul>
         {lakes.map((lake) => (
-          <li key={lake.id}>
+          <li key={lake.id} data-lake={lake.id}>
             <b>{lake.name}</b>
-            {asked !== lake.id && (
-              <button type="button" className="btn small" aria-label={`Take ${lake.name} off`} disabled={busy} onClick={() => setAsked(lake.id)}>
+            {!isAsked(lake) && (
+              <button type="button" className="btn small" aria-label={`Take ${lake.name} off`} disabled={busy} onClick={() => setAsked({ id: lake.id, isOpen: true })}>
                 Take off…
               </button>
             )}
-            {asked === lake.id && (
+            {isAsked(lake) && (
               <div className="confirm" role="alert">
                 What was said about its laps goes too, and its page on your site if it has one. Rides and photos stay.
                 <button type="button" className="btn danger" disabled={busy} onClick={() => onTakeOff(lake)}>
                   Take it off
                 </button>
-                <button type="button" className="btn" onClick={() => setAsked(null)}>
+                <button type="button" className="btn" onClick={() => setAsked({ id: lake.id, isOpen: false })}>
                   Keep
                 </button>
               </div>

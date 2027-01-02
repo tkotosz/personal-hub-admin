@@ -1,4 +1,5 @@
-import { useCallback, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { Fragment, useCallback, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { decoded } from '../map/polyline.ts';
 import type { OnMap } from '../map/types.ts';
 import { MapCredits } from '../ui/Credits.tsx';
@@ -8,6 +9,7 @@ import { useFullScreen } from '../ui/MapFrame.tsx';
 import { PicturesFrom, type Pictures } from '../ui/pictures.tsx';
 import { useOver } from '../ui/useOver.ts';
 import { useReading } from '../ui/useReading.ts';
+import { useStay } from '../ui/useStay.ts';
 import { Viewer } from '../ui/Viewer.tsx';
 import { spanOf } from '../words/adventures.ts';
 import { LAKE_COLOR } from './colors.ts';
@@ -45,7 +47,7 @@ type Props<T extends LakeShown> = {
 
 /**
  * One lake with every time it was ridden around: a bar for each lap, what there is to say of the one that is touched, and their photos.
- * The map shows that lap, or the one whose photos are read.
+ * The map shows that lap, or the one whose photos are read: what was done last counts. The name over its photos is marked.
  */
 export function LakeView<T extends LakeShown>({ lake, title, pictures, bar, tools, color = LAKE_COLOR, foot }: Props<T>) {
   const { isWide, ...full } = useFullScreen(false);
@@ -59,7 +61,26 @@ export function LakeView<T extends LakeShown>({ lake, title, pictures, bar, tool
 
   const laps = useMemo(() => lake.laps.map((lap: LapOf<T>, i) => ({ lap, key: tools === null ? String(i) : tools.lapKey(lap) })), [lake.laps, tools === null]);
   const lineAt = useCallback(() => (stuck.current?.offsetHeight ?? 0) + innerHeight * 0.2, []);
-  useReading(page, lineAt, (at) => setRead(at === null ? null : (laps[at]?.key ?? null)), 'chapter');
+  const stay = useStay();
+  useReading(
+    page,
+    lineAt,
+    (at) => {
+      if (!stay.isOn()) setRead(at === null ? null : (laps[at]?.key ?? null));
+    },
+    'chapter',
+  );
+  const touch = (key: string, bar: HTMLElement) => {
+    const { top } = bar.getBoundingClientRect();
+    flushSync(() => {
+      setTouched(key === touched ? null : key);
+      setRead(null);
+    });
+    // the bar stays under the finger when the words of another lap go from above it, and its own words come into the window
+    scrollBy({ top: bar.getBoundingClientRect().top - top, behavior: 'instant' });
+    page.current?.querySelector('article.lake-lap')?.scrollIntoView({ behavior: 'instant', block: 'nearest' });
+    stay.begin(null);
+  };
 
   // a single one is the way that is drawn, and all there is to tell
   const isOne = laps.length === 1;
@@ -73,6 +94,15 @@ export function LakeView<T extends LakeShown>({ lake, title, pictures, bar, tool
   }, [lake, title, color, onMap]);
   const focus = useMemo(() => ({ key: `${onMap?.key} ${asked}`, points: [...pointsOf(lake), ...(onMap?.lap.route ?? []).flatMap(decoded)] }), [lake, onMap, asked]);
 
+  const words = open !== undefined && (
+    <article className="lake-lap" aria-label={open.lap.name}>
+      <b>{open.lap.name}</b>
+      <p>{lapText(open.lap)}</p>
+      {open.lap.notFastestBecause !== null && <p>* {open.lap.notFastestBecause}</p>}
+      {tools?.underLap(open.lap)}
+    </article>
+  );
+  const hint = laps.length > 1 && <p className="lake-lap">Time in the saddle. Touch a lap to see it on the map.{laps.some(({ lap }) => lap.notFastestBecause !== null) && ' * It does not count as the fastest.'}</p>;
   const map = <LakesMap content={content} focus={focus} isWide={isWide} full={full} label="Map of the lake" whole={{ says: 'Whole lake', isPart: false, onWhole: () => setAsked(asked + 1) }} />;
   return (
     <PicturesFrom pictures={pictures}>
@@ -82,18 +112,12 @@ export function LakeView<T extends LakeShown>({ lake, title, pictures, bar, tool
         <p className="trail-about">{lake.sums.count === 0 ? `${aboutLake(lake)} Still to ride.` : aboutLake(lake)}</p>
         {tools?.underHead}
         {lake.sums.count > 0 && <Facts facts={lakeFacts(lake.sums)} className="trail-facts" />}
-        {laps.length > 1 && <Laps laps={laps} touched={open?.key} onTouch={(key) => setTouched(key === touched ? null : key)} />}
-        {open !== undefined && (
-          <article className="lake-lap" aria-label={open.lap.name}>
-            <b>{open.lap.name}</b>
-            <p>{lapText(open.lap)}</p>
-            {open.lap.notFastestBecause !== null && <p>* {open.lap.notFastestBecause}</p>}
-            {tools?.underLap(open.lap)}
-          </article>
-        )}
-        {open === undefined && laps.length > 1 && <p className="lake-lap">Time in the saddle. Touch a lap to see it on the map.{laps.some(({ lap }) => lap.notFastestBecause !== null) && ' * It does not count as the fastest.'}</p>}
+        {/* on the phone the end of the bars may be below the window: there the words are right below the bar that is touched */}
+        {!isWide && hint}
+        {laps.length > 1 && <Laps laps={laps} touched={open?.key} onTouch={touch} words={isWide ? null : words} />}
+        {(isWide || isOne) && (words || hint)}
         {laps.map(({ lap, key }, at) => lap.photos.length > 0 && (
-          <section key={key} data-chapter={at} aria-label={`Photos of ${lap.name}`}>
+          <section key={key} data-chapter={at} aria-label={`Photos of ${lap.name}`} aria-current={key === onMap?.key || undefined}>
             <h2>{lap.name}</h2>
             <p className="trail-about">{spanOf(lap.from, lap.to)}</p>
             <Gallery photos={lap.photos} mainId={undefined} isWide={isWide} onPhoto={({ id }) => view(id)} />
@@ -108,18 +132,23 @@ export function LakeView<T extends LakeShown>({ lake, title, pictures, bar, tool
   );
 }
 
+type LapsProps = { laps: { lap: LapShown; key: string }[]; touched: string | undefined; onTouch: (key: string, bar: HTMLElement) => void; /** Below the one that is touched. */ words: ReactNode };
+
 /** A bar for each lap, as long as it took, the first one first. */
-function Laps({ laps, touched, onTouch }: { laps: { lap: LapShown; key: string }[]; touched: string | undefined; onTouch: (key: string) => void }) {
+function Laps({ laps, touched, onTouch, words }: LapsProps) {
   const longest = Math.max(1, ...laps.map(({ lap }) => lap.durationSeconds));
   const yearOf = (at: number) => laps[at]?.lap.from.slice(0, 4);
   return (
     <div className="lake-laps" role="group" aria-label="The laps">
       {laps.map(({ lap, key }, i) => (
-        <button key={key} type="button" className={lap.isFastest ? 'fastest' : undefined} aria-label={lapLabel(lap)} aria-pressed={key === touched} onClick={() => onTouch(key)}>
-          <span>{yearOf(i) !== yearOf(i - 1) && yearOf(i)}</span>
-          <i style={{ '--part': lap.durationSeconds / longest } as CSSProperties} />
-          <span>{lapTime(lap)}</span>
-        </button>
+        <Fragment key={key}>
+          <button type="button" className={lap.isFastest ? 'fastest' : undefined} aria-label={lapLabel(lap)} aria-pressed={key === touched} onClick={({ currentTarget }) => onTouch(key, currentTarget)}>
+            <span>{yearOf(i) !== yearOf(i - 1) && yearOf(i)}</span>
+            <i style={{ '--part': lap.durationSeconds / longest } as CSSProperties} />
+            <span>{lapTime(lap)}</span>
+          </button>
+          {key === touched && words}
+        </Fragment>
       ))}
     </div>
   );

@@ -10,6 +10,8 @@
 /* an app may have small gray capitals for its h3 */
 :is(.lakes, .lake) h3 { margin: 0; color: var(--text); text-transform: none; letter-spacing: -.018em; text-wrap: balance; overflow-wrap: anywhere; }
 :is(.lakes, .lake) .trip-credits { padding-top: 12px; }
+/* what the map is at; the background alone is that of the mouse */
+:is(.lakes-all button, .lakes-show, .lake-laps > button)[aria-pressed='true'] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--trail) 60%, #0000); }
 
 /* all at one scale: 44px are the gaps beside the two widest */
 .lakes-all { container-type: inline-size; margin-top: 28px; }
@@ -26,8 +28,9 @@
 .lakes-ridden h3 { font-size: 25px; line-height: 1.25; }
 .lakes-ridden h3 a::after { content: ''; position: absolute; inset: 20px -12px -14px; border-radius: 14px; }
 .lakes .lakes-part + .lakes-ridden h3 a::after { top: 8px; }
-.lakes-ridden:has(h3 a:hover) h3 { color: color-mix(in srgb, var(--trail) 45%, #fff); }
-.lakes h3 a > span { color: var(--muted); }
+.lakes-ridden h3 a:hover { text-decoration: underline 1px; text-underline-offset: 5px; }
+:is(.lakes, .lake) section[aria-current] > :is(h2, h3) { color: color-mix(in srgb, var(--trail) 45%, #fff); }
+.lakes h3 a > span { display: inline-block; white-space: pre; color: var(--muted); }
 .lakes-ridden .trail-facts { margin-top: 18px; }
 .lakes-tools { position: relative; }
 
@@ -49,12 +52,12 @@
 
 /* the laps, a bar each */
 .lake-laps { margin-top: 18px; }
-.lake-laps button { display: grid; grid-template-columns: 42px minmax(0, 1fr) 68px; gap: 10px; align-items: center; width: calc(100% + 16px); margin: 0 -8px; padding: 6px 8px; border-radius: 8px; font-size: 14px; font-variant-numeric: tabular-nums; text-align: left; }
-.lake-laps button:is(:hover, [aria-pressed='true']) { background: var(--card2); }
-.lake-laps i { width: calc(100% * var(--part)); min-width: 3px; height: 14px; border-radius: 3px; background: var(--trail); }
-.lake-laps span:first-child { color: var(--muted); }
-.lake-laps span:last-child { text-align: right; white-space: nowrap; }
-.lake-laps .fastest span:last-child { color: color-mix(in srgb, var(--trail) 65%, #fff); font-weight: 650; }
+.lake-laps > button { display: grid; grid-template-columns: 42px minmax(0, 1fr) 68px; gap: 10px; align-items: center; width: calc(100% + 16px); margin: 0 -8px; padding: 6px 8px; border-radius: 8px; font-size: 14px; font-variant-numeric: tabular-nums; text-align: left; }
+.lake-laps > button:is(:hover, [aria-pressed='true']) { background: var(--card2); }
+.lake-laps > button > i { width: calc(100% * var(--part)); min-width: 3px; height: 14px; border-radius: 3px; background: var(--trail); }
+.lake-laps > button > span:first-child { color: var(--muted); }
+.lake-laps > button > span:last-child { text-align: right; white-space: nowrap; }
+.lake-laps > .fastest > span:last-child { color: color-mix(in srgb, var(--trail) 65%, #fff); font-weight: 650; }
 .lake .lake-lap { min-height: 66px; margin-top: 12px; color: #c4c8d1; font-size: 14.5px; text-wrap: pretty; }
 .lake p.lake-lap { color: var(--muted); font-size: 13px; }
 .lake-lap b { color: var(--text); font-size: 17px; font-weight: 650; overflow-wrap: anywhere; }
@@ -63,6 +66,10 @@
 /* the phone: the map alone stays on top */
 :is(.lakes, .lake).phone .trip-map { height: 40vh; }
 :is(.lakes, .lake).phone section { scroll-margin-top: calc(40vh - 14px); }
+/* the words of a lap and its bar are one */
+.lake.phone p.lake-lap { min-height: 0; margin-top: 18px; }
+.lake.phone .lake-laps > button[aria-pressed='true'] { border-radius: 8px 8px 0 0; box-shadow: none; }
+.lake.phone .lake-laps .lake-lap { min-height: 0; margin: 0 -8px 6px; padding: 4px 8px 10px; border-radius: 0 0 8px 8px; background: var(--card2); scroll-margin: calc(40vh + 46px) 0 16px; }
 .lakes.phone .trail-done { flex-wrap: wrap; }
 .lakes.phone .trail-done b { white-space: nowrap; }
 .lakes.phone .trail-done span { flex: 1 1 130px; }

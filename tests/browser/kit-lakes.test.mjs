@@ -42,6 +42,52 @@ for (const [where, viewport] of [['phone', PHONE], ['wide', WIDE]]) {
   });
 }
 
+const TABLET = { width: 820, height: 1180 };
+const TALL = { width: 2560, height: 1300 };
+/** Scrolls at once, and waits until the page has read on. */
+const scrollOn = async (page, by) => {
+  await page.evaluate((top) => scrollBy({ top, behavior: 'instant' }), by);
+  await page.waitForTimeout(150);
+};
+for (const viewport of [PHONE, TABLET, WIDE, TALL]) {
+  test(`kit, lakes: each that was touched stays on the map until the page is scrolled on (${viewport.width} pixels)`, async (t) => {
+    const page = await openList(t, viewport);
+    const pressed = () => all(page).getByRole('button', { pressed: true }).evaluateAll((buttons) => buttons.map((b) => b.childNodes[1].textContent));
+    const marked = () => page.locator('main > [aria-current]').evaluateAll((lakes) => lakes.map((l) => l.ariaLabel));
+    for (const name of ['Mirror Lake', 'Lantern Lake', 'Kettle Pond', 'Fog Mere', 'Umbrella Water']) {
+      await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+      await all(page).getByRole('button', { name }).click();
+      await page.waitForTimeout(1300); // longer than the way there
+      assert.deepEqual(await pressed(), [name], 'there');
+      for (const by of [-2, 2, -60]) await scrollOn(page, by);
+      assert.deepEqual(await pressed(), [name], 'a little beside it');
+      assert.deepEqual(await marked(), name === 'Umbrella Water' ? [] : [name], 'and marked in the text');
+    }
+    await all(page).getByRole('button', { name: 'Fog Mere' }).click();
+    await page.waitForTimeout(1300);
+    await scrollOn(page, -viewport.height / 2);
+    assert.notDeepEqual(await pressed(), ['Fog Mere'], 'what is read counts again');
+  });
+}
+
+test('kit, lakes: a name that is touched on the map over the whole window leads to its lake', async (t) => {
+  const page = await openList(t, WIDE);
+  await page.getByRole('button', { name: 'Full screen' }).click();
+  await page.waitForTimeout(500);
+  await page.locator('.adventure-label', { hasText: 'Kettle Pond' }).click();
+  await page.waitForTimeout(1300);
+  assert.equal(await lit(page).innerText().then((text) => text.split('\n')[0]), 'Kettle Pond');
+  await page.goBack();
+  await page.waitForTimeout(500);
+  assert.equal(await page.locator('main > [aria-current]').getAttribute('aria-label'), 'Kettle Pond');
+});
+
+test('kit, lakes: the name of an open lake is dashed on the map, as its line', async (t) => {
+  const page = await openList(t, WIDE);
+  const borderOf = (name) => page.locator('.adventure-label', { hasText: name }).evaluate((label) => getComputedStyle(label).borderTopStyle);
+  assert.deepEqual([await borderOf('Mirror Lake'), await borderOf('Umbrella Water')], ['solid', 'dashed']);
+});
+
 test('kit, lakes: the map follows what is read, and a name on it leads to its lake', async (t) => {
   const page = await openList(t, WIDE);
   const read = await page.evaluate(async () => {
@@ -92,6 +138,42 @@ for (const [where, viewport] of [['phone', PHONE], ['wide', WIDE]]) {
     await page.getByText('Touch a lap to see it on the map').waitFor();
   });
 }
+
+test('kit, lakes: on the phone the words of a lap are below its bar and in the window, and the bar stays where it was touched', async (t) => {
+  const page = await openKit(t, PHONE, '?lake');
+  const bars = page.getByRole('group', { name: 'The laps' });
+  const [map, height] = [(await page.locator('.trail-stuck').boundingBox()).height, PHONE.height];
+  for (const name of ['The first time around', 'The quick one', 'To Northtown the long way', 'Around it in a day']) {
+    const bar = bars.getByRole('button', { name: new RegExp(`^${name}`) });
+    await bar.scrollIntoViewIfNeeded();
+    const before = (await bar.boundingBox()).y;
+    await bar.click();
+    const [touched, words] = [await bar.boundingBox(), await page.getByRole('article', { name }).boundingBox()];
+    assert.ok(Math.abs(words.y - touched.y - touched.height) < 1, `${name}: right below its bar`);
+    assert.ok(touched.y >= map - 1 && words.y + words.height <= height, `${name}: both in the window`);
+    assert.ok(touched.y <= before + 1, `${name}: not away from the finger but to make room`);
+  }
+  // one whose words had room already did not move
+  const last = bars.getByRole('button', { name: /^Before the storm/ });
+  await page.evaluate(() => scrollTo({ top: 250, behavior: 'instant' }));
+  const before = (await last.boundingBox()).y;
+  await last.click();
+  assert.ok(Math.abs((await last.boundingBox()).y - before) < 1);
+});
+
+test('kit, lakes: a lap that is touched is on the map, whatever photos are beside it, until others are read', async (t) => {
+  const page = await openKit(t, TALL, '?lake');
+  const onMap = () => page.locator('main > [aria-current]').evaluateAll((parts) => parts.map((p) => p.ariaLabel));
+  await scrollOn(page, 400);
+  assert.equal((await onMap()).length, 1, 'photos are read');
+  const first = page.getByRole('button', { name: /^Lap with a headwind/ });
+  await first.click();
+  await scrollOn(page, 5);
+  assert.deepEqual(await onMap(), [], 'this one has no photos');
+  await scrollOn(page, -5);
+  await scrollOn(page, 2000);
+  assert.deepEqual(await onMap(), ['Photos of Around Mirror Lake']);
+});
 
 test('kit, lakes: the photos of all laps are over the page one after the other, and Back closes them', async (t) => {
   const page = await openKit(t, PHONE, '?lake');

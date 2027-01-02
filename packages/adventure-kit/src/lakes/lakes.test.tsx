@@ -4,7 +4,7 @@ import { expect, it, vi } from 'vitest';
 import { encoded } from '../map/polyline.ts';
 import type { Fact, Pictures, PhotoShown } from '../ui/index.ts';
 import { drawnLake, LakeDrawing, LakesView, LakeView, type LakeListed, type LakeShown, type LakesShown, type LakeTools, type LapShown, type LapSumsShown } from './index.ts';
-import { aboutLake, doneText, lakeFacts, lapLabel, lapText, lapTime, leftText, listedFacts, slidesOf } from './words.ts';
+import { aboutLake, doneText, lakeFacts, lapHours, lapLabel, lapText, lapTime, leftText, listedFacts, slidesOf } from './words.ts';
 
 const square = (west: number, south: number, wide: number, high: number) => encoded([[west, south], [west + wide, south], [west + wide, south + high], [west, south + high], [west, south]]);
 const none: LapSumsShown = { count: 0, distanceMeters: 0, durationSeconds: 0, fastestSeconds: null, elevationGainMeters: null, firstFrom: null, firstTo: null, lastTo: null, rideMeters: null };
@@ -135,6 +135,12 @@ it('says of a lap when it was, how long it took, and what it was a part of', () 
   expect([lap, quick, part].map(lapTime)).toEqual(['5 days', '4h 27m *', '~4h 27m']);
   expect(lapLabel(part)).toBe('The quick one, 1 May 2024, about 4h 27m');
   expect(lapLabel({ ...part, rideMeters: null, isFastest: true })).toBe('The quick one, 1 May 2024, 4h 27m, the fastest');
+});
+
+it('cuts the time of a lap to whole minutes', () => {
+  expect([17_018, 17_040, 3_599, 0].map(lapHours)).toEqual(['4h 43m', '4h 44m', '59m', '0m']);
+  expect(lapTime({ ...quick, durationSeconds: 17_018, notFastestBecause: null })).toBe('4h 43m');
+  expect(lakeFacts({ ...once, count: 2, fastestSeconds: 17_018 })[1].number).toBe('4h 43m');
 });
 
 it('names the lap of each photo', () => {

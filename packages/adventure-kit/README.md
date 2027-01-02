@@ -8,7 +8,7 @@ knows nothing of where it comes from. React components and styles, no dependency
 |---|---|
 | `@tkotosz/adventure-kit/trip` | `TripView`, and the types of what it draws (`TripShown`) and of what only the owner has (`TripTools`) |
 | `…/trail` | `TrailView`, `TrailShown`, `TrailTools` |
-| `…/lakes` | `LakesView` (the list), `LakeView` (one with its laps), `LakeDrawing`, `doneText` (`4 of 10`), and the types `LakesShown`, `LakeShown`, `LakesTools`, `LakeTools` |
+| `…/lakes` | `LakesView` (the list), `LakeView` (one with its laps), `LakeDrawing`, `doneText` (`4 of 10`), `lapHours` (the time of a lap, never rounded up), and the types `LakesShown`, `LakeShown`, `LakesTools`, `LakeTools` |
 | `…/map` | What the map is given (`OnMap` and its types), where someone was (`beenAreas`, `areasByZoom`), shapes, polylines with 5 or 4 decimals (`decoded`, `decoded4`), `setMapWorker` |
 | `…/engine` | The map itself: `showHubMap`, and `mapOf` for other maps. It brings MapLibre along (1 MB), so import it only with `import()` |
 | `…/words` | Days, numbers, sports and weather in words, and what a list of adventures says: pure functions |
@@ -58,7 +58,7 @@ const pictures = { small: (photo) => photo.picture.small, large: (photo) => phot
   have one and trails by bike another.
 - **Lakes:** `LakesView` gets the list: how many were ridden around, all of them at one scale, and below each other those that were and those still to ride, in the
   order they are given. `LakeView` gets one lake and its `title`, as an app may call the page other than the lake: a bar for each lap, and their photos. Both have the map,
-  which goes to what is read or touched, and take a `color`, and `tools` as above (`underLap` is for the lap that is touched). `hrefOf(lake)` of the list is the address of a lake's page, or null;
+  which goes to what is read or touched (what was touched stays until the page is scrolled on), and take a `color`, and `tools` as above (`underLap` is for the lap that is touched). `hrefOf(lake)` of the list is the address of a lake's page, or null;
   `onGo(href)` is called for a plain click on it. `LakeDrawing` draws the water and the way in kilometers: lakes seen together get the same `perKilometer`, in pixels or as
   a length of CSS, so a page can go by its width without a script. While `sums.count` is 0 the way is dashed, in the drawing and on the map. Outlines come from OpenStreetMap: the two views name its contributors, and a page with a
   drawing of its own has to. Their elements are `.trail.lakes` and `.trail.lake`, with the styles of a trail's page: an app keeps its own classes clear of these.
@@ -77,7 +77,7 @@ const map = showHubMap(box, { content, focus, view: null, covered: 0 }, (tap) =>
 `content` (`OnMap`) is all that is on it: areas, routes, summits, pins, adventures and photos. A layer is drawn again when it is
 another object. `map.draw(content)` changes it, `map.go(focus)` moves it. Null, after the last function was called: it can't be shown.
 
-- **Adventures** are bright lines with a glow, dashed where they are ahead, each with its name beside it where there is room. With an
+- **Adventures** are bright lines with a glow, dashed where they are ahead, each with its name beside it where there is room; the border of the name is dashed while nothing is done. With an
   `href` the name is a link, else a button; both, and a tap on the line, call `onOpen(id)`. `lit` makes one stand out, as the mouse
   and the focus do. `onPoint(id)` tells the page which one that is, or null. One with `isUnder` lies under the others, and its name only
   gets a place they leave.
