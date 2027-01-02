@@ -1,6 +1,6 @@
 import { boundsOf, firstName, keptFitted, lighten, mapOf } from '@tkotosz/adventure-kit/engine';
 import type { Coordinate } from '@tkotosz/adventure-kit/map';
-import { Marker, type ExpressionSpecification, type GeoJSONSource, type LngLatBounds, type MarkerOptions } from 'maplibre-gl';
+import { Marker, type ExpressionSpecification, type GeoJSONSource, type LngLatBounds } from 'maplibre-gl';
 import type { PlanPointKind } from '../api.ts';
 import { setApart } from './apart.ts';
 import { POINT_KINDS, signElement } from './signs.tsx';
@@ -67,8 +67,14 @@ function around({ days, day, other, drives }: PlanOnMap): Coordinate[] {
   return open === undefined ? days.flatMap(linesOf) : [...linesOf(open), ...other];
 }
 
-/** Of the same kind and this near to each other on a day's way only the first is drawn; a ferry, a warning and a sight with its own text are never left out. */
+/** As many signs have room beside each other on a phone, too. */
+const ALL_FIT = 30;
+/**
+ * On a day with more places than that, of the same kind and near to each other on the way only the first is drawn; a ferry, a warning
+ * and a sight with its own text are never left out.
+ */
 function nearSame(places: PlaceOnMap[]): PlaceOnMap[] {
+  if (places.length <= ALL_FIT) return places;
   const shown: PlaceOnMap[] = [];
   const near = Math.max(0, ...places.map(({ alongMeters }) => alongMeters ?? 0)) / 45;
   for (const place of places) {
@@ -77,11 +83,11 @@ function nearSame(places: PlaceOnMap[]): PlaceOnMap[] {
   return shown;
 }
 
-/** Above its place; near a side of what the map shows it goes inward, else the edge would cut it. */
-function nameBeside([longitude]: Coordinate, shown: LngLatBounds): MarkerOptions {
+/** Where the middle of a name is: above its place, and near a side of what the map shows inward, else the edge would cut it. */
+function nameBeside([longitude]: Coordinate, shown: LngLatBounds, { offsetWidth, offsetHeight }: HTMLElement): [x: number, y: number] {
   const share = (longitude - shown.getWest()) / (shown.getEast() - shown.getWest());
-  if (share < 0.25) return { anchor: 'bottom-left', offset: [-13, -17] };
-  return share > 0.75 ? { anchor: 'bottom-right', offset: [13, -17] } : { anchor: 'bottom', offset: [0, -17] };
+  const aside = offsetWidth / 2 - 13;
+  return [share < 0.25 ? aside : share > 0.75 ? -aside : 0, -17 - offsetHeight / 2];
 }
 
 /**
@@ -91,8 +97,8 @@ function nameBeside([longitude]: Coordinate, shown: LngLatBounds): MarkerOptions
 export function showPlan(container: HTMLElement, start: PlanOnMap, isWide: boolean, { onDay, onPlace, onMoved }: Taps, onFailed: () => void): PlanMap {
   let content = start;
   let marks: Marker[] = [];
-  /** The signs of the open day, each so many pixels above its place. */
-  let signs: { mark: Marker; at: Coordinate; rise: number }[] = [];
+  /** The signs of the open day, each with where its middle is from its place, in pixels. */
+  let signs: { mark: Marker; at: Coordinate; middle: [x: number, y: number] }[] = [];
   let dot: Marker | null = null;
   const isRoomy = () => isWide || content.isFull;
   // above are the buttons, and a sight stands above its place
@@ -104,7 +110,7 @@ export function showPlan(container: HTMLElement, start: PlanOnMap, isWide: boole
 
   const move = (isAnimated: boolean) => map.fitBounds(boundsOf(around(content)), { ...fit(), duration: isAnimated ? 900 : 0 });
 
-  function put(at: Coordinate, className: string, label: string, inside: (Node | string)[], onTap?: () => void, where: MarkerOptions = {}): Marker {
+  function put(at: Coordinate, className: string, label: string, inside: (Node | string)[], onTap?: () => void): Marker {
     const made = document.createElement(onTap === undefined ? 'span' : 'button');
     made.className = className;
     made.title = label;
@@ -117,18 +123,18 @@ export function showPlan(container: HTMLElement, start: PlanOnMap, isWide: boole
         onTap();
       });
     }
-    const mark = new Marker({ element: made, ...where }).setLngLat(at).addTo(map!);
+    const mark = new Marker({ element: made }).setLngLat(at).addTo(map!);
     marks.push(mark);
     return mark;
   }
   /** Every sign can be seen and tapped, at every zoom. */
   function keepApart() {
-    const boxes = signs.map(({ mark, at, rise }) => {
+    const boxes = signs.map(({ mark, at, middle }) => {
       const { x, y } = map!.project(at);
       const { offsetWidth, offsetHeight } = mark.getElement();
-      return { x, y: y - rise, width: offsetWidth, height: offsetHeight };
+      return { x: x + middle[0], y: y + middle[1], width: offsetWidth, height: offsetHeight };
     });
-    setApart(boxes).forEach(([x, y], i) => signs[i].mark.setOffset([x, y - signs[i].rise]));
+    setApart(boxes).forEach(([x, y], i) => signs[i].mark.setOffset([x + signs[i].middle[0], y + signs[i].middle[1]]));
   }
   function placeMarks() {
     for (const mark of marks) mark.remove();
@@ -141,15 +147,22 @@ export function showPlan(container: HTMLElement, start: PlanOnMap, isWide: boole
       }
       return;
     }
-    if (content.withDrives) for (const { name, at } of content.stops) put(at, 'plan-stop', name, [signElement('car'), name], undefined, nameBeside(at, boundsOf(around(content))));
+    // the names first: they stay where they are, and the signs go beside them
+    if (content.withDrives) {
+      const shown = boundsOf(around(content));
+      for (const { name, at } of content.stops) {
+        const mark = put(at, 'plan-stop', name, [signElement('car'), name]);
+        signs.push({ mark, at, middle: nameBeside(at, shown, mark.getElement()) });
+      }
+    }
     for (const { id, name, kind, alongMeters, at, isPin, picture } of nearSame(content.places)) {
       const mark = put(at, isPin ? 'plan-sight-pin' : 'plan-point', alongMeters === null ? name : `${name}, km ${Math.round(alongMeters / 1000)}`, picture === null ? [signElement(kind)] : [], () => onPlace(id));
       const sign = mark.getElement();
       sign.style.setProperty('--kind', POINT_KINDS[kind].color);
       if (picture !== null) sign.style.backgroundImage = `url(${picture})`;
-      signs.push({ mark, at, rise: isPin ? 24 : 0 });
+      signs.push({ mark, at, middle: [0, isPin ? -24 : 0] });
     }
-    if (content.night !== null) signs.push({ mark: put(content.night.at, 'plan-night-pin', content.night.name, [signElement('bed')]), at: content.night.at, rise: 0 });
+    if (content.night !== null) signs.push({ mark: put(content.night.at, 'plan-night-pin', content.night.name, [signElement('bed')]), at: content.night.at, middle: [0, 0] });
     keepApart();
   }
   function paint() {
