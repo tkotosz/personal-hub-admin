@@ -448,7 +448,7 @@ folder (npm workspaces), the site as a packed file of a release.
 - **A trip of one day looks different** (`OneDay.tsx`; `isOneDay` in `way.ts` says which one is). Nobody chooses it: the same trip with a second day looks as any other. The
   heights are as wide as the page (`Climb.tsx`), with the first town at the start and the highest summit at the top; what is under the mouse or the finger is a dot on
   the map, too. Then the day by the clock of the place (`Clock.tsx`): when it set off, when the recording really ended (`endedAt`, as `durationSeconds` has no
-  breaks in it), and the photos in between, which also stand under the heights where they were taken (`alongMeters`). There is no number of a day, no list of days and no
+  breaks in it), and the photos in between, which also stand under the heights where they were taken (`alongMeters`). Those that are one there stand where the highest was taken. Of summits near each other only the higher one has its name on the map. There is no number of a day, no list of days and no
   way back to the whole. The map is in the page, which scrolls: one finger moves the page, and the map only in full screen. What is not known is left out, down to a page
   with a name and photos. What the owner changes is done with the same tools as on other trips.
 - **The day that is read** (`useReading.ts`) is the last one whose top is above a line in the window. The line goes to the bottom with

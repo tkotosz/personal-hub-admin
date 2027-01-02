@@ -5,9 +5,28 @@ import { ask, fingers, mapButtons, mapFills, noScreenError, openApp, openGuest, 
 
 const path = '/trips/kettle-hill-day';
 const climb = (page) => page.getByRole('img', { name: 'Heights along the way: 104 m at the start, 1 345 m on Kettle Hill, 187 km in all' });
+const anyClimb = (page) => page.getByRole('img', { name: /^Heights along the way/ });
 const map = (page) => page.getByRole('region', { name: 'Map of the trip' });
 const viewer = (page) => page.getByRole('dialog', { name: 'Photos of the trip' });
 const dot = (page) => page.locator('.trail-dot');
+/** The trip with something changed, as the hub answers it. */
+const withTrip = (page, change) =>
+  page.route('**/graphql', async (route) => {
+    const response = await route.fetch();
+    const answer = await response.json();
+    if (answer.data?.trip?.days) change(answer.data.trip, answer.data.trip.days[0]);
+    await route.fulfill({ response, json: answer });
+  });
+/** Opens it again with that changed. */
+const openWith = async (t, viewport, change) => {
+  const page = await openApp(t, { viewport, path });
+  await withTrip(page, change);
+  await page.reload();
+  await page.locator('.trip-climb').waitFor();
+  return page;
+};
+const boxOf = (one) => one.boundingBox();
+const meet = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 const told = (page) => page.locator('.trip-clock > li').evaluateAll((all) => all.map((one) => [...one.querySelectorAll('time, b, .trip-where')].map((part) => part.textContent).join(' ')));
 
 for (const viewport of WIDTHS) {
@@ -101,6 +120,78 @@ test('photos: those under the climb open as a group, those of a moment among all
   await viewer(page).getByRole('button', { name: 'Main photo of the day' }).waitFor();
 });
 
+for (const viewport of WIDTHS) {
+  test(`what was taken at the top is marked at the top, ${viewport.width} pixels wide`, async (t) => {
+    const page = await openApp(t, { viewport, path });
+    await climb(page).waitFor();
+    const [stem, top] = [await boxOf(page.locator('.trip-climb-stem').last()), await boxOf(climb(page).locator('.trip-climb-dot').nth(1))];
+    assert.ok(stem.y < top.y + 20, `its line ends at ${stem.y}, the top is at ${top.y}`);
+  });
+}
+
+test('a photo opened with the keys has them again when the viewer is closed', async (t) => {
+  const page = await openApp(t, { viewport: WIDE, path });
+  const photo = page.getByRole('button', { name: 'Soup at the ferry' });
+  await photo.focus();
+  await page.keyboard.press('Enter');
+  await viewer(page).waitFor();
+  await page.keyboard.press('Escape');
+  await viewer(page).waitFor({ state: 'detached' });
+  assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Soup at the ferry');
+});
+
+test('of two summits near each other the higher one has its name on the map, and the other where there is room', async (t) => {
+  for (const viewport of WIDTHS) {
+    const page = await openWith(t, viewport, (_, day) => day.summits.unshift({ ...day.summits[0], name: 'Lesser Goose Peak', elevationMeters: 1290, latitude: day.summits[0].latitude - 0.012, longitude: day.summits[0].longitude - 0.012 }));
+    await map(page).locator('canvas.maplibregl-canvas').waitFor();
+    const peaks = map(page).locator('.trip-peak');
+    assert.deepEqual(await peaks.evaluateAll((all) => all.map((peak) => [peak.textContent, peak.offsetWidth > 20])), [['Lesser Goose Peak', false], ['Kettle Hill', true]]);
+  }
+});
+
+test('on a day without much height the number of the top stands above its place', async (t) => {
+  for (const viewport of WIDTHS) {
+    const page = await openWith(t, viewport, (_, day) => {
+      day.summits = [];
+      day.activities[0].heights = Array.from({ length: 496 }, (_, i) => 190 + Math.round(20 * Math.sin(i / 60)));
+      day.activities[0].distanceMeters = day.distanceMeters = 12_300;
+    });
+    const top = await boxOf(anyClimb(page).getByText('210 m', { exact: true }));
+    const dot = await boxOf(anyClimb(page).locator('.trip-climb-dot').nth(1));
+    assert.ok(dot.y > top.y + top.height && dot.y < top.y + top.height + 20, `the number ends at ${top.y + top.height}, its place is at ${dot.y}`);
+    assert.equal(await page.locator('.trip-climb-ends').innerText().then((text) => text.endsWith('12.3 km')), true);
+  }
+});
+
+test('where the way rises at once, the name of the start is below it', async (t) => {
+  for (const viewport of WIDTHS) {
+    const page = await openWith(t, viewport, (_, day) => (day.activities[0].heights = Array.from({ length: 496 }, (_, i) => 110 + Math.round(1235 * Math.sin((Math.PI * i) / 495) ** 1.3))));
+    await page.locator('.trip-climb-ends').getByText(/Lower Whistle/).waitFor();
+    assert.equal(await anyClimb(page).getByText('Lower Whistle').isVisible(), false);
+  }
+  const flat = await openApp(t, { path });
+  assert.equal(await climb(flat).getByText('Lower Whistle').isVisible(), true);
+});
+
+test('moments with one photo each are side by side', async (t) => {
+  const hours = (_, day) => day.photos.forEach((photo, i) => (photo.takenAt = new Date(Date.parse('2026-06-13T04:00:00Z') + i * 45 * 60_000).toISOString()));
+  for (const [viewport, across] of [[WIDTHS[0], 2], [WIDTHS[1], 3], [WIDE, 2]]) {
+    const page = await openWith(t, viewport, hours);
+    const shots = await page.locator('.trip-clock .is-single .trip-shot').evaluateAll((all) => all.map((one) => one.getBoundingClientRect().toJSON()));
+    assert.equal(shots.filter(({ y }) => Math.abs(y - shots[0].y) < 2).length, across);
+    assert.ok(!shots.some((one, i) => shots.some((other, j) => j > i && meet(one, other))));
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), viewport.width);
+  }
+});
+
+test('on a phone a photo at the northern end is on the map as a whole', async (t) => {
+  const page = await openApp(t, { viewport: WIDTHS[0], path });
+  await map(page).locator('canvas.maplibregl-canvas').waitFor();
+  await page.getByRole('button', { name: 'Photos', exact: true }).click();
+  const tops = await map(page).locator('.trip-pin em').evaluateAll((all) => all.map((one) => one.getBoundingClientRect().top));
+  assert.ok(Math.min(...tops) >= (await boxOf(map(page))).y, 'their numbers, too');
+});
+
 test('what the owner does on a trip is there on one of a single day, too', async (t) => {
   const page = await openApp(t, { path });
   const sent = recordMutations(page);
@@ -143,6 +234,14 @@ test('with a second day it is a trip as any other, and with one again it is not'
 });
 
 for (const [name, viewport] of [['a phone', PHONE], ['a wide screen', WIDE]]) {
+  test(`a guest on ${name} of a day without photos has the name right above the climb`, async (t) => {
+    const owner = await openApp(t, { path });
+    await ask(owner, 'mutation { shareTrip(input: { tripId: "kettle-hill-day", withPhotos: false, withNotes: false }) { trip { id } } }');
+    const { page } = await openGuest(t, (await ask(owner, '{ trip(id: "kettle-hill-day") { share { url } } }')).trip.share.url, { viewport });
+    const [numbers, shape] = [await boxOf(page.locator('.trip-sums')), await boxOf(climb(page))];
+    if (viewport === WIDE) assert.ok(shape.y - numbers.y - numbers.height < 30, 'no empty area between them');
+    assert.ok((await boxOf(page.getByRole('heading', { level: 1 }))).y >= 15);
+  });
   test(`a guest on ${name} sees the day as the owner does, with nothing to change`, async (t) => {
     const owner = await openApp(t, { path });
     await ask(owner, 'mutation { shareTrip(input: { tripId: "kettle-hill-day", withPhotos: true, withNotes: true }) { trip { id } } }');

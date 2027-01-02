@@ -60,10 +60,13 @@ export function MapFrame({ full: { isFull, open, close }, load, label, fallback,
     const [dialog, button] = [frame.current!, turn.current!];
     dialog.showModal();
     button.focus({ preventScroll: true });
-    return () => {
-      dialog.close();
-      button.focus({ preventScroll: true });
-    };
+    return () => dialog.close();
+  }, [isFull]);
+  useEffect(() => {
+    if (!isFull) return;
+    const button = turn.current!;
+    // only now: while React changes the page it gives the focus back to what had it
+    return () => button.focus({ preventScroll: true });
   }, [isFull]);
   const says = isFull ? 'Leave full screen' : 'Full screen';
   return (

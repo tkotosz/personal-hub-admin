@@ -132,6 +132,8 @@ it('tells of a day what is known, and leaves out the rest', () => {
   expect(noTimes).not.toMatch(/<time|Set off|Arrived|after 38/);
   expect(shots(noTimes)).toEqual(['p1', 'p2']);
   expect(oneDayPage(withDay({ activities: [{ ...ride, endedAt: null }] }))).not.toContain('Arrived');
+  const night = withDay({ activities: [{ ...ride, endedAt: '2026-06-14T00:18:00Z' }] });
+  expect(words(oneDayPage(night))).toMatch(/02:18 Arrived at the top, Kettle Hill Sun 14 Jun /);
   const noHeights = oneDayPage(withDay({ activities: [{ ...ride, heights: [] }] }));
   expect(noHeights).not.toContain('trip-climb');
   expect(words(noHeights)).toMatch(/07:20 after 38 km 19:12 Arrived 19:20 /);

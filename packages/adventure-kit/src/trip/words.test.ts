@@ -3,7 +3,7 @@ import { encoded } from '../map/polyline.ts';
 import type { PhotoShown, Pictures } from '../ui/pictures.tsx';
 import { daysOnMap, placesOf } from './onMap.ts';
 import type { ActivityShown, DayShown, TripShown } from './types.ts';
-import { aboutDay, firstFew, numbersOf, numbersOfOneDay, profileOf, rangeOf, slidesOf, summitsOf, totalsOf } from './words.ts';
+import { aboutDay, farOn, firstFew, numbersOf, numbersOfOneDay, profileOf, rangeOf, slidesOf, summitsOf, totalsOf } from './words.ts';
 
 const activity = (more: Partial<ActivityShown> = {}): ActivityShown => ({ sport: 'cycling', name: 'Ride', startedAt: '2026-05-01T06:30:00Z', durationSeconds: 3600, distanceMeters: 20_000, route: [], heights: [], ...more });
 const day = (more: Partial<DayShown> = {}): DayShown => ({
@@ -39,10 +39,16 @@ test('a photo says of which day it can be the main one, and whether it is', () =
 test('a trip of one day has no number for its day', () => {
   const one = trip([day({ photos: [photo('p')], mainPhotoId: 'p' })], { to: '2026-05-01' });
   expect(slidesOf(one, ['p'])).toMatchObject([{ about: 'Fri 1 May at 10:00', among: 'the day', isMain: true }]);
+  // it went on past midnight
+  expect(slidesOf(trip([day({ photos: [photo('late', { takenAt: '2026-05-01T22:24:00Z' })] })], { to: '2026-05-01' }), ['late'])[0].about).toBe('Sat 2 May at 00:24');
   const facts = (...activities: ActivityShown[]) => numbersOfOneDay(trip([day({ activities, distanceMeters: 187_000, durationSeconds: 33_600, elevationGainMeters: 1480, elevationLossMeters: 230, towns: [{ name: 'Mill' }] })])).map((f) => `${f.number} ${f.text}`);
   expect(facts(activity(), activity({ sport: 'mountain_biking' }))).toEqual(['187 km distance', '9h 20m riding', '1 480 m up and down', '1 town']);
   expect(facts(activity(), activity({ sport: 'hiking' }))[1]).toBe('9h 20m moving');
   expect(numbersOfOneDay(trip([day()]))).toEqual([]);
+});
+
+test('how far along is written as the length of the way is', () => {
+  expect([farOn(12_300, 12_300), farOn(12_300, 600), farOn(187_000, 187_000), farOn(187_000, 38_200)]).toEqual(['12.3 km', '0.6 km', '187 km', '38 km']);
 });
 
 const summit = (name: string, elevationMeters: number | null, latitude = 45) => ({ name, elevationMeters, latitude, longitude: 5 });

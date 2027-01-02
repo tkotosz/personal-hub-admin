@@ -13,9 +13,9 @@ const PADDING = {
   phone: { top: 92, left: 34, right: 34, bottom: 54 },
   wide: { top: 116, left: 70, right: 70, bottom: 150 },
 };
-/** Of a trip of one day only the buttons do; the name of a summit is to the right of it. */
+/** Of a trip of one day only the buttons do; a photo stands above its place, and the name of a summit to the right of it. */
 const PADDING_OF_ONE_DAY = {
-  phone: { top: 44, left: 34, right: 96, bottom: 62 },
+  phone: { top: 64, left: 34, right: 96, bottom: 62 },
   wide: { top: 72, left: 60, right: 110, bottom: 44 },
 };
 

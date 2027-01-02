@@ -39,6 +39,10 @@ export function heightAt(way: Way, meters: number): number | null {
   return between(heights[Math.floor(at)], heights[Math.ceil(at)], at % 1);
 }
 
+/** Whether the first `meters` of the way are lower than that, as far as their heights are known. */
+export const staysBelow = ({ parts }: Way, height: number, meters: number): boolean =>
+  parts.every((p) => p.heights.every((h, i) => h < height || p.startsAt + (i / (p.heights.length - 1)) * p.meters > meters));
+
 const RADIANS = Math.PI / 180;
 /** In degrees of latitude: only to compare the parts of one line. */
 const apart = ([x, y]: Coordinate, [toX, toY]: Coordinate): number => Math.hypot((toX - x) * Math.cos(((y + toY) / 2) * RADIANS), toY - y);
@@ -88,17 +92,26 @@ const APART = 36;
 const EDGE = 26;
 export type Group = { left: number; meters: number; photos: PhotoShown[] };
 
-/** The photos of which it is known where on the way they were taken, as they have room in `width` pixels. None is beyond the edges. */
+/**
+ * The photos of which it is known where on the way they were taken, as they have room in `width` pixels. None is beyond the edges. Several
+ * that are one stand where the highest of them was taken: on a phone a climb at the end is as narrow as one picture, and this is its top.
+ */
 export function grouped(photos: PhotoShown[], way: Way, width: number): Group[] {
   if (width === 0) return [];
   const groups: Group[] = [];
+  const leftOf = (meters: number) => Math.min(width - EDGE, Math.max(EDGE, (meters / way.meters) * width));
   const placed = photos.flatMap((photo) => (photo.alongMeters == null ? [] : [{ photo, meters: photo.alongMeters }])).sort((a, b) => a.meters - b.meters);
   for (const { photo, meters } of placed) {
-    const left = Math.min(width - EDGE, Math.max(EDGE, (meters / way.meters) * width));
+    const left = leftOf(meters);
     const last = groups.at(-1);
-    if (last !== undefined && left - last.left < APART) last.photos.push(photo);
-    else groups.push({ left, meters, photos: [photo] });
+    if (last === undefined || left - last.left >= APART) groups.push({ left, meters, photos: [photo] });
+    else {
+      last.photos.push(photo);
+      if ((heightAt(way, meters) ?? -Infinity) > (heightAt(way, last.meters) ?? -Infinity)) last.meters = meters;
+    }
   }
+  // each goes to its place as far as the next one leaves room
+  groups.reduceRight((next, group) => (group.left = Math.min(leftOf(group.meters), next - APART)), Infinity);
   return groups;
 }
 
@@ -138,5 +151,15 @@ export function momentsOf({ activities, photos }: DayShown, timeZone: string | u
     else moments.push(one);
   }
   return [...moments, ...together(photos.filter((photo) => photo.takenAt === undefined))];
+}
+
+/** Moments with one photo that follow each other share rows: which one of its run each is, from 0. Null for all others, also for one alone. */
+export function sharesRow(moments: Moment[]): (number | null)[] {
+  const isSingle = (m: Moment | undefined): boolean => m?.what === 'photos' && m.photos.length === 1;
+  let run = -1;
+  return moments.map((m, i) => {
+    run = isSingle(m) ? run + 1 : -1;
+    return run > 0 || (run === 0 && isSingle(moments[i + 1])) ? run : null;
+  });
 }
 const together = (photos: PhotoShown[]): Moment[] => (photos.length === 0 ? [] : [{ what: 'photos', at: null, photos }]);

@@ -1,8 +1,9 @@
 import type { Fact } from '../ui/Facts.tsx';
 import type { Slide } from '../ui/Viewer.tsx';
+import { kilometers } from '../words/adventures.ts';
 import { shortDay } from '../words/days.ts';
 import { count, hoursMinutes, km } from '../words/format.ts';
-import { clock, skySign, temperatures, windOfDay } from '../words/weather.ts';
+import { clock, dayAt, skySign, temperatures, windOfDay } from '../words/weather.ts';
 import type { DayShown, TripShown } from './types.ts';
 import { isOneDay } from './way.ts';
 
@@ -47,6 +48,9 @@ export function numbersOfOneDay({ days: [day] }: TripShown): Fact[] {
     ...reached([day]),
   ];
 }
+
+/** How far along a way of `all` meters: `38 km`, and on a shorter way than 100 km `3.8 km`, as its length is written. */
+export const farOn = (all: number, meters: number): string => (all < 100_000 ? km(meters) : kilometers(meters));
 
 export function numbersOf(day: DayShown): Fact[] {
   if (day.activities.length === 0) return [];
@@ -114,16 +118,14 @@ export function profileOf(day: DayShown, { lowest, highest }: { lowest: number; 
   return `M0 100${points.join('')}L100 100Z`;
 }
 
-/** `Day 2, Sat 2 May at 09:12`, or the day only. The one day of a trip has no number. */
+/** `Day 2, Sat 2 May at 09:12`, or the day only. The one day of a trip has no number, and a photo of it taken after midnight has the day it was then. */
 export function slidesOf(trip: TripShown, ids: string[]): Slide[] {
   const { days, timeZone } = trip;
   const isOne = isOneDay(trip);
   return days.flatMap((day) =>
-    day.photos.filter((p) => ids.includes(p.id)).map((photo) => ({
-      photo,
-      about: `${isOne ? '' : `Day ${day.number}, `}${shortDay(day.day)}${photo.takenAt === undefined || timeZone === undefined ? '' : ` at ${clock(photo.takenAt, timeZone)}`}`,
-      among: isOne ? 'the day' : `day ${day.number}`,
-      isMain: photo.id === day.mainPhotoId,
-    })),
+    day.photos.filter((p) => ids.includes(p.id)).map((photo) => {
+      const when = photo.takenAt === undefined || timeZone === undefined ? shortDay(day.day) : `${shortDay(dayAt(new Date(photo.takenAt), timeZone))} at ${clock(photo.takenAt, timeZone)}`;
+      return { photo, about: isOne ? when : `Day ${day.number}, ${when}`, among: isOne ? 'the day' : `day ${day.number}`, isMain: photo.id === day.mainPhotoId };
+    }),
   );
 }

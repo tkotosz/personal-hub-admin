@@ -59,6 +59,7 @@ export function showTrip(container: HTMLElement, start: Start, { onDay, onPoint,
   let pointed: number | null = null;
   let pins: Marker[] = [];
   let fixed: Marker[] = [];
+  let peaks: { of: DayOnMap['summits'][number]; element: HTMLElement }[] = [];
   let numbers: { of: DayOnMap; marker: Marker; element: HTMLElement }[] = [];
   const fit = () => ({ padding: start.padding(), maxZoom: 14.5 });
   const shown = () => days.find((d) => d.number === day);
@@ -93,9 +94,8 @@ export function showTrip(container: HTMLElement, start: Start, { onDay, onPoint,
     if (isOneDay && days[0].at !== null) fixed.push(new Marker({ element: element('span', 'trip-start') }).setLngLat(days[0].at).addTo(map!));
     const end = days.findLast((d) => d.lines.length > 0)?.lines.at(-1)?.at(-1);
     if (end !== undefined) fixed.push(new Marker({ element: element('span', 'trip-finish') }).setLngLat(end).addTo(map!));
-    for (const s of days.flatMap((d) => d.summits)) {
-      fixed.push(new Marker({ element: element('span', 'trip-peak', [element('i', ''), s.name]), anchor: 'left', offset: [-7, 0] }).setLngLat(s.at).addTo(map!));
-    }
+    peaks = days.flatMap((d) => d.summits).map((of) => ({ of, element: element('span', 'trip-peak', [element('i', ''), of.name]) }));
+    for (const { of, element: peak } of peaks) fixed.push(new Marker({ element: peak, anchor: 'left', offset: [-7, 0] }).setLngLat(of.at).addTo(map!));
     fixed.push(...numbers.map((n) => n.marker));
   }
   /** Days that start where another one does (a rest day, the ride after it) stand beside it. */
@@ -107,6 +107,18 @@ export function showTrip(container: HTMLElement, start: Start, { onDay, onPoint,
       const aside = ASIDE.find(isFree) ?? ASIDE[0];
       taken.push({ x: at.x + aside[0], y: at.y + aside[1] });
       marker.setOffset(aside);
+    }
+  }
+  /** The way of one day is always seen as a whole, so the names of summits near each other would lie over each other: a lower one has its name where there is room. */
+  function placeNames() {
+    const taken: { x: number; y: number; width: number }[] = [];
+    for (const { of, element: peak } of peaks.toSorted((a, b) => (b.of.height ?? 0) - (a.of.height ?? 0))) {
+      peak.classList.remove('is-nameless');
+      const { x, y } = map!.project(of.at);
+      const { offsetWidth: width, offsetHeight: height } = peak;
+      const hasRoom = taken.every((t) => x + width < t.x || t.x + t.width < x || Math.abs(t.y - y) >= height);
+      peak.classList.toggle('is-nameless', !hasRoom);
+      if (hasRoom) taken.push({ x, y, width });
     }
   }
   function placePhotos() {
@@ -143,6 +155,7 @@ export function showTrip(container: HTMLElement, start: Start, { onDay, onPoint,
   });
   const arrange = () => {
     placeNumbers();
+    if (isOneDay) placeNames();
     placePhotos();
   };
   arrange();
