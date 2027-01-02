@@ -1,5 +1,7 @@
+import type { Fact } from '@tkotosz/adventure-kit/ui';
 import { addDays, count, listed, weekday } from '@tkotosz/adventure-kit/words';
-import type { PlanDay, PlanLogEntry, PlanNight, PlanRoute, PlanTime, PlanVersion, TripPlan } from '../api.ts';
+import type { PlanDay, PlanNight, PlanRoute, PlanTime, PlanVersion, TripPlan, YearTrip } from '../api.ts';
+import { lossOf } from '../loss.ts';
 
 /** How a plan is told, and what follows from what was chosen in it: pure, so unit-tested. */
 
@@ -23,9 +25,35 @@ export function lasting(minutes: number): string {
 /** To ten meters: a plan does not know it better. */
 export const climbText = (meters: number): string => `${count(Math.round(meters / 10) * 10)} m`;
 
+/** How far down, as `climbText`; null where there is nothing to say. */
+export const downText = (meters: number | null): string | null => (meters === null || Math.round(meters / 10) === 0 ? null : climbText(meters));
+
+/** How far up, and beside it how far down. What there is none of says nothing. */
+export function climbFacts(climbMeters: number, lossMeters: number | null): Fact[] {
+  const down = downText(lossMeters);
+  if (climbMeters === 0) return down === null ? [] : [{ number: down, text: 'down' }];
+  return [down === null ? { number: climbText(climbMeters), text: 'climb' } : { number: climbText(climbMeters), text: 'up and down', down }];
+}
+
+/** With a full stop, so that another one can follow it. */
+export const sentence = (text: string): string => (/[.!?…:]$/.test(text.trim()) ? text.trim() : `${text.trim()}.`);
+
 const monthOf = (day: string) => new Date(`${day}T00:00Z`).toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' });
 /** `12 June` */
 export const dateText = (day: string): string => `${Number(day.slice(8))} ${monthOf(day)}`;
+/** `2027 February 6–7`; over two months `2027 February 27 – March 2`, over two years each with its own. */
+function periodText(from: string, to: string): string {
+  const inYear = (day: string) => `${monthOf(day)} ${Number(day.slice(8))}`;
+  const first = `${from.slice(0, 4)} ${inYear(from)}`;
+  if (from === to) return first;
+  if (from.slice(0, 7) === to.slice(0, 7)) return `${first}–${Number(to.slice(8))}`;
+  return `${first} – ${from.slice(0, 4) === to.slice(0, 4) ? '' : `${to.slice(0, 4)} `}${inYear(to)}`;
+}
+const STATES = { PLANNED: 'Planned', ONGOING: 'Under way', FINISHED: 'Finished' };
+/** When a trip is, and how sure that is: `Planned: 2027 February 6–7`. */
+export const whenText = ({ from, to, state, plan }: Pick<YearTrip, 'from' | 'to' | 'state' | 'plan'>): string =>
+  `${state === 'PLANNED' && plan?.areDatesSettled === false ? 'Perhaps' : STATES[state]}: ${periodText(from, to)}`;
+
 /** `Saturday 12 June` */
 export const dayText = (day: string): string => `${weekday(day)} ${dateText(day)}`;
 
@@ -72,16 +100,11 @@ export function doubtText({ source, doubt }: PlanTime, year: string): string | n
   return `${doubt === null ? `For ${year} not confirmed` : 'Not confirmed'}: ${source}${doubt === null ? '' : `. ${doubt}`}`;
 }
 
-/** What changed since the owner said they saw it: `seen` is the newest they saw, null when they never did. The latest first. */
-export function newsOf(log: PlanLogEntry[], seen: string | null): PlanLogEntry[] {
-  const known = log.findIndex((entry) => markOf(entry) === seen);
-  return known < 0 ? log : log.slice(0, known);
-}
-export const markOf = ({ day, text }: PlanLogEntry): string => `${day} ${text}`;
-
-/** The way in a few words: `42 km and 560 m up`. */
-export function routeText({ distanceMeters, climbMeters }: Pick<PlanRoute, 'distanceMeters' | 'climbMeters'>): string {
-  return [distanceMeters > 0 && `${count(distanceMeters / 1000)} km`, climbMeters > 0 && `${climbText(climbMeters)} up`].filter(Boolean).join(' and ');
+/** A way in a few words: `42 km, 560 m up and 480 m down`. */
+export const routeText = (route: Pick<PlanRoute, 'distanceMeters' | 'climbMeters' | 'alongMeters' | 'heights'>): string => lengthText(route.distanceMeters, route.climbMeters, lossOf(route));
+export function lengthText(distanceMeters: number, climbMeters: number, lossMeters: number | null): string {
+  const down = downText(lossMeters);
+  return listed([...(distanceMeters > 0 ? [`${count(distanceMeters / 1000)} km`] : []), ...(climbMeters > 0 ? [`${climbText(climbMeters)} up`] : []), ...(down === null ? [] : [`${down} down`])]);
 }
 
 /** `Booked · open April to October` */

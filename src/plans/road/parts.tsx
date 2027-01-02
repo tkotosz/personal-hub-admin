@@ -5,7 +5,7 @@ import { Sign } from './signs.tsx';
 import { latestFor } from './times.ts';
 import { clock, sourceText } from './words.ts';
 
-/** What the page for the road and the pages of the file to take along both show. */
+/** What the page for the road is made of. */
 
 export const Section = ({ title, children }: { title: ReactNode; children: ReactNode }) => (
   <section>
@@ -96,12 +96,23 @@ export const Notes = ({ notes }: { notes: PlanNote[] }) => (
   </div>
 );
 
-export const NotSettled = ({ open }: { open: string[] }) =>
-  open.length === 0 ? null : (
-    <div className="unset">
-      <b>Not settled</b>
-      {open.map((one, i) => (
-        <p key={i}>{one}</p>
-      ))}
-    </div>
-  );
+/** What to look out for on the day. */
+export const Warnings = ({ warnings }: { warnings: PlanNote[] }) => (
+  <ul className="warnings" aria-label="Warnings">
+    {warnings.map(({ what, note }, i) => (
+      <li key={i}>
+        <Sign of="warning" />
+        <div>
+          <b>
+            <Rich text={what} />
+          </b>
+          {note !== null && (
+            <p>
+              <Rich text={note} />
+            </p>
+          )}
+        </div>
+      </li>
+    ))}
+  </ul>
+);

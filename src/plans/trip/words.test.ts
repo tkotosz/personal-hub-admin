@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
-import type { PlanDay, PlanNight, PlanTime, PlanVersion } from '../api.ts';
-import { asChosen, changesToo, climbText, clock, datesText, doubtText, isRoof, lasting, latestLeave, lighterOf, neededText, newsOf, markOf, nightText, routeText } from './words.ts';
+import type { PlanDay, PlanNight, PlanTime, PlanVersion, TripPlanHead, YearTrip } from '../api.ts';
+import { asChosen, changesToo, climbFacts, climbText, clock, datesText, doubtText, downText, isRoof, lasting, latestLeave, lighterOf, lengthText, neededText, nightText, routeText, sentence, whenText } from './words.ts';
 
 const time = (more: Partial<PlanTime>) => ({ at: 690, beThereBy: null, wayMinutes: null, leaveFrom: null, source: null, doubt: null, ...more }) as PlanTime;
 const night = (more: Partial<PlanNight>): PlanNight => ({ name: 'Camping in the Dunes', text: null, url: null, phone: null, season: null, isBooked: false, ...more });
@@ -19,7 +19,29 @@ test('a day is told as its chosen version says, and as the day itself where that
 test('times and lengths', () => {
   expect([530, 600, 1470].map(clock)).toEqual(['8:50', '10:00', '0:30']);
   expect([0, 45, 120, 190].map(lasting)).toEqual(['0 min', '45 min', '2 h', '3 h 10 min']);
-  expect([climbText(1234), routeText({ distanceMeters: 42_400, climbMeters: 561 }), routeText({ distanceMeters: 14_500, climbMeters: 0 }), routeText({ distanceMeters: 0, climbMeters: 0 })]).toEqual(['1 230 m', '42 km and 560 m up', '15 km', '']);
+  const way = (distanceMeters: number, climbMeters: number, ...heights: number[]) => routeText({ distanceMeters, climbMeters, heights, alongMeters: heights.map((_, i) => i * 1000) });
+  expect([climbText(1234), way(42_400, 561), way(42_400, 561, 300, 220), way(14_500, 0), way(14_500, 0, 300, 100), way(0, 0)]).toEqual(['1 230 m', '42 km and 560 m up', '42 km, 560 m up and 640 m down', '15 km', '15 km and 200 m down', '']);
+  expect([downText(1234), downText(4), downText(null)]).toEqual(['1 230 m', null, null]);
+});
+
+test('the totals: up, and down below it; what there is none of is not said', () => {
+  expect(climbFacts(1130, 250)).toEqual([{ number: '1 130 m', text: 'up and down', down: '250 m' }]);
+  expect([climbFacts(1130, null), climbFacts(0, 250), climbFacts(0, 0)]).toEqual([[{ number: '1 130 m', text: 'climb' }], [{ number: '250 m', text: 'down' }], []]);
+  expect(lengthText(44_000, 1390, 1300)).toBe('44 km, 1 390 m up and 1 300 m down');
+});
+
+test('when a trip is: in one month, over two, over two years, on one day, and only perhaps', () => {
+  const when = (from: string, to: string, state: YearTrip['state'] = 'PLANNED', areDatesSettled = true) => whenText({ from, to, state, plan: { areDatesSettled } as TripPlanHead });
+  expect(when('2031-02-06', '2031-02-07')).toBe('Planned: 2031 February 6–7');
+  expect(when('2031-02-27', '2031-03-02')).toBe('Planned: 2031 February 27 – March 2');
+  expect(when('2031-12-30', '2032-01-02')).toBe('Planned: 2031 December 30 – 2032 January 2');
+  expect([when('2031-02-06', '2031-02-06'), when('2031-02-06', '2031-02-07', 'PLANNED', false)]).toEqual(['Planned: 2031 February 6', 'Perhaps: 2031 February 6–7']);
+  expect([when('2031-02-06', '2031-02-07', 'ONGOING', false), when('2031-02-06', '2031-02-07', 'FINISHED')]).toEqual(['Under way: 2031 February 6–7', 'Finished: 2031 February 6–7']);
+  expect(whenText({ from: '2031-02-06', to: '2031-02-07', state: 'PLANNED', plan: null })).toBe('Planned: 2031 February 6–7');
+});
+
+test('a text gets a full stop where it has no end of its own', () => {
+  expect(['With Robin ', 'Who knows?', 'Done.'].map(sentence)).toEqual(['With Robin.', 'Who knows?', 'Done.']);
 });
 
 test('dates by their numbers: three in a row as a span, across months, in any order', () => {
@@ -38,11 +60,6 @@ test('when to leave for what does not wait, and what is not sure about it', () =
   expect(doubtText(time({ source: 'A poster' }), '2027')).toBe('For 2027 not confirmed: A poster');
   expect(doubtText(time({ source: 'A poster', doubt: 'It is old.' }), '2027')).toBe('Not confirmed: A poster. It is old.');
   expect([doubtText(time({ doubt: 'It is old.' }), '2027'), doubtText(time({}), '2027')]).toEqual(['Not sure: It is old.', null]);
-});
-
-test('what is new since the owner looked, and all of it when that is not known', () => {
-  const log = [{ day: '2027-04-18', text: 'The third.' }, { day: '2027-03-16', text: 'The second.' }, { day: '2027-01-20', text: 'The first.' }];
-  expect([newsOf(log, markOf(log[1])), newsOf(log, markOf(log[0])), newsOf(log, null).length, newsOf(log, 'gone').length]).toEqual([[log[0]], [], 3, 3]);
 });
 
 test('a night, and the colors of a trip', () => {

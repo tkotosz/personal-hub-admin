@@ -16,8 +16,10 @@
 .site-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 6px; }
 .trip-bar .btn { white-space: nowrap; }
 .site-button svg { width: 16px; height: 16px; }
-/* a phone's bar has room for "Shared", "On my site" and "Edit" only without their icons */
+/* a phone's bar has room for "The plan", "Shared", "On my site" and "Edit" only without their icons and closer together; the way back is cut short before anything is wider than the phone */
 @media (max-width: 480px) {
-  .trip-bar .btn { padding: 7px 10px; }
-  .trip-bar .btn svg { display: none; }
+  nav.trip-bar .btn { padding: 6px 8px; }
+  .trip-bar .trip-back { min-width: 0; overflow: hidden; white-space: nowrap; }
+  .trip-bar .trip-back svg { flex: none; }
+  .trip-bar:has(> button:nth-of-type(3)) .btn svg { display: none; }
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Photo } from '../photos/api.ts';
 import { comingOf, decided, MOST, pileOf, sortingOf, topOf, turned, undone, type Choice, type Said } from './sorting.ts';
 
-const photo = (id: string, kind: Photo['kind'] = 'PHOTO'): Photo => ({ id, kind, link: '', fileName: `${id}.jpg`, takenAt: '2026-05-01T08:00:00Z', description: null, durationSeconds: null, thumbnail: null });
+const photo = (id: string, kind: Photo['kind'] = 'PHOTO'): Photo => ({ id, kind, link: '', fileName: `${id}.jpg`, takenAt: '2026-05-01T08:00:00Z', description: null, durationSeconds: null, thumbnailPath: null });
 const said = (picked: string[] = [], passed: string[] = []): Said => ({ picked: new Set(picked), passed: new Set(passed) });
 const all = (sets: Said) => ({ picked: [...sets.picked], passed: [...sets.passed] });
 const after = (cards: string[], first: Said, ...choices: Choice[]) => choices.reduce((now, choice) => decided(now.sorting, now.said, choice), { sorting: sortingOf(cards), said: first });

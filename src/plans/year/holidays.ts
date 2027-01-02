@@ -19,3 +19,9 @@ export function holidaysOf(year: number): Set<string> {
   // Good Friday, Easter Monday and Whit Monday
   return new Set([...fixed, ...[-2, 1, 50].map((days) => addDays(easter, days))]);
 }
+
+/** The days on which shops in Hungary are closed like on a holiday: Easter Sunday and Whit Sunday too, which nobody has to take off. */
+export function shopHolidaysOf(year: number): Set<string> {
+  const easter = easterOf(year);
+  return new Set([...holidaysOf(year), easter, addDays(easter, 49)]);
+}

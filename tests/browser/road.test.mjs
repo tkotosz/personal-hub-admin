@@ -1,10 +1,7 @@
-// The page for the road and the file to take along: today of The Lantern Coast, 6 May 2027 in the mock, and its other days.
+// The page for the road: today of The Lantern Coast, 6 May 2027 in the mock, and its other days.
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { test } from 'node:test';
-import { APP, homeLook, noScreenError, openApp, PHONE, WIDE } from './app.mjs';
+import { APP, homeLook, noScreenError, openApp, WIDE } from './app.mjs';
 
 const TODAY = '/trips/lantern-coast/today';
 const card = (page) => page.getByRole('group', { name: 'Now' });
@@ -35,6 +32,10 @@ test('today on the road: the boat, late for it, the way around, and what was cho
   await page.getByText('All times are Paris time (Europe/Paris).').waitFor();
   assert.deepEqual(await lines(page), ['Leave by 7:30, at the latest 8:30. In 20 minutes.', '2 h 40 on the way, be there by 11:10 (It takes six bikes, the first ones there).', 'Not confirmed: A timetable of 2024. Another page knows only one boat a day.']);
   assert.equal(await card(page).getByRole('link', { name: 'Call' }).getAttribute('href'), 'tel:+33199001234');
+  const warnings = page.getByRole('list', { name: 'Warnings' });
+  assert.deepEqual(await warnings.getByRole('listitem').allTextContents(), ['No light in Fog Tunnel400 m in the dark: the lamp goes on before it.', 'No water on the island before the campsite']);
+  const [now, warned, all] = await Promise.all([card(page), warnings, page.getByRole('list', { name: 'Times' })].map((part) => part.boundingBox()));
+  assert.ok(now.y + now.height <= warned.y && warned.y + warned.height <= all.y, 'near the top');
 
   await press(page, 'We are late');
   await sheet(page, 'How late are you?').getByRole('button', { name: '1 hour' }).click();
@@ -89,6 +90,59 @@ test('today on the road: the kilometer, what comes next on the way, and whom to 
   assert.deepEqual(await sheet(page, 'Call').getByRole('link').allTextContents(), ['Boat to Lantern Island+33 1 99 00 12 34', 'Camping in the Dunes+33 1 99 00 44 55', 'Emergency112']);
 });
 
+test('today on the road: the kilometer one is at can be set where the slider stands, by pointer and by keyboard, each time once', async (t) => {
+  const page = await onTheRoad(t, '2027-05-06T05:10Z');
+  const slider = page.getByRole('slider');
+  await page.getByText('At km 0, by the plan').waitFor();
+  await page.evaluate(() => {
+    window.saved = 0;
+    const { setItem } = Storage.prototype;
+    Storage.prototype.setItem = function (...item) {
+      window.saved++;
+      return setItem.apply(this, item);
+    };
+  });
+  const saved = () => page.evaluate(() => window.saved);
+  await slider.scrollIntoViewIfNeeded();
+  const { x, y, width, height } = await slider.boundingBox();
+  const drag = async (...places) => {
+    await page.mouse.move(x + places[0] * width, y + height / 2);
+    await page.mouse.down();
+    for (const place of places.slice(1)) await page.mouse.move(x + place * width, y + height / 2);
+    await page.mouse.up();
+  };
+  /** The page looks at the clock when it is seen again. */
+  const later = async (now) => {
+    await page.clock.setFixedTime(new Date(now));
+    await page.evaluate(() => dispatchEvent(new Event('focus')));
+    await page.getByText(/, 7:(15|20) Paris time/).waitFor();
+  };
+  await drag(0.02);
+  await page.getByText('At km 0, as you set it at 7:10').waitFor();
+  const once = await saved();
+  assert.ok(once > 0);
+
+  await later('2027-05-06T05:15Z');
+  await drag(0.02, 0.5, 0.02);
+  await page.getByText('At km 0, as you set it at 7:15').waitFor();
+  assert.equal(await saved(), 2 * once, 'away and back is one choice');
+  await drag(0.02, 0.5);
+  await page.getByText(/At km 2\d, as you set it at 7:15/).waitFor();
+  assert.equal(await saved(), 3 * once, 'letting go and the change after it are one choice');
+
+  await slider.press('Home');
+  await page.getByText('At km 0, as you set it at 7:15').waitFor();
+  assert.equal(await saved(), 4 * once);
+  await later('2027-05-06T05:20Z');
+  await slider.press('ArrowLeft');
+  await page.getByText('At km 0, as you set it at 7:20').waitFor();
+  assert.equal(await saved(), 5 * once);
+  await slider.press('Shift');
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  assert.equal(await saved(), 5 * once, 'passing by says nothing');
+});
+
 test('a day on foot on the road: the supper to be there for, and water, food and a shelter ahead', async (t) => {
   const page = await onTheRoad(t, '2027-08-21T08:00Z', { path: '/trips/kettle-hill/today' });
   await page.getByText('Saturday 21 August, 10:00').waitFor();
@@ -103,15 +157,6 @@ test('a day on foot on the road: the supper to be there for, and water, food and
   await page.reload();
   await page.getByRole('heading', { name: 'Kettle Hill to Copperton' }).waitFor();
   assert.equal(await page.getByText(/\b(rid(e|ing|den)|rode|bike)\b/i).count(), 0, 'nobody rides');
-});
-
-test('the file to take along for a day on foot', async (t) => {
-  const file = await takenAlong(t, { from: '/trips/kettle-hill/today', now: '2027-08-21T08:00Z', name: 'over-kettle-hill.html' });
-  await card(file).getByText('Supper in the hut').waitFor();
-  await file.getByRole('link', { name: 'The whole day' }).click();
-  for (const kind of ['Food', 'Views', 'Parking', 'Shelters']) await file.locator('summary').filter({ hasText: kind }).waitFor();
-  await file.getByText('Route file for the watch').waitFor();
-  assert.equal(await file.getByText(/\b(rid(e|ing|den)|rode|bike)\b/i).count(), 0, 'nobody rides');
 });
 
 test('today on the road: a road the tide closes, after midnight, and a day by other clocks', async (t) => {
@@ -154,19 +199,6 @@ test('today on the road: what was changed meanwhile is there when the page is se
   assert.equal(asked, 2);
 });
 
-test('the file to take along has the plan as it is by now, not as it was when the page was opened', async (t) => {
-  const page = await openApp(t, { path: TODAY });
-  await page.getByRole('button', { name: 'Take it along' }).waitFor();
-  await page.route('**/graphql**', async (route) => {
-    if (!route.request().postData().includes('query TripPlan(')) return route.fallback();
-    const answer = await route.fetch();
-    return route.fulfill({ response: answer, body: (await answer.text()).replaceAll('Over Fog Pass to the island', 'Around Fog Pass to the island') });
-  });
-  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Take it along' }).click()]);
-  const text = await readFile(await download.path(), 'utf8');
-  assert.deepEqual([text.includes('Around Fog Pass to the island'), text.includes('Over Fog Pass to the island')], [true, false]);
-});
-
 test('today on the road: the links stay in the app, whose own look comes back', async (t) => {
   const page = await openApp(t, { viewport: WIDE });
   const before = await homeLook(page);
@@ -191,76 +223,3 @@ test('today on the road: outside the trip it says when it is for, an unknown tri
   const failing = await openApp(t, { path: TODAY, fail: ['TripPlan'] });
   await failing.getByRole('alert').getByRole('button', { name: 'Retry' }).waitFor();
 });
-
-/** Saves the file from the app and opens it as the phone does: from its storage, without a network. */
-async function takenAlong(t, { now = '2027-05-06T05:10Z', canKeep = true, from = TODAY, name = 'the-lantern-coast.html' } = {}) {
-  const page = await openApp(t, { path: from });
-  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Take it along' }).click()]);
-  assert.equal(download.suggestedFilename(), name);
-  const folder = await mkdtemp(join(tmpdir(), 'road-'));
-  const path = join(folder, download.suggestedFilename());
-  await download.saveAs(path);
-  const context = await page.context().browser().newContext({ viewport: PHONE, offline: true, timezoneId: 'Europe/Paris' });
-  const file = await context.newPage();
-  const [problems, asked] = [[], []];
-  file.on('console', (message) => message.type() === 'error' && problems.push(message.text()));
-  file.on('pageerror', (error) => problems.push(error.message));
-  file.on('request', (request) => /^https?:/.test(request.url()) && asked.push(request.url()));
-  t.after(async () => {
-    await context.close();
-    await rm(folder, { recursive: true });
-    assert.deepEqual([problems, asked], [[], []], 'no errors, and nothing asked of the network');
-  });
-  if (!canKeep) await file.addInitScript(() => Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('not here', 'SecurityError'); } }));
-  await file.clock.setFixedTime(new Date(now));
-  await file.goto(`file://${path}`);
-  return file;
-}
-
-test('the file to take along, without a network: it opens on today, and has every day with its pictures', async (t) => {
-  const file = await takenAlong(t);
-  await card(file).getByText('Leave by 7:30').waitFor();
-  assert.equal(await file.title(), 'The Lantern Coast');
-  await file.getByText('Thursday 6 May, 7:10', { exact: true }).waitFor();
-  await file.getByRole('link', { name: 'All days' }).click();
-  await file.getByRole('heading', { name: 'The Lantern Coast' }).waitFor();
-  await file.getByRole('img', { name: 'The line of the trip' }).waitFor();
-  const days = file.locator('.days a');
-  assert.equal(await days.count(), 6);
-  for (let number = 1; number <= 6; number++) {
-    await file.goto(`${file.url().split('#')[0]}#day/${number}`);
-    await file.locator('.date').filter({ hasText: `${number + 3} May` }).waitFor();
-    assert.ok(await file.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `day ${number} fits a phone`);
-  }
-  await file.getByText('All times are London time (Europe/London).').waitFor();
-  await file.goto(`${file.url().split('#')[0]}#day/4`);
-  const pictures = file.locator('.sights img');
-  await pictures.first().waitFor();
-  assert.deepEqual(await pictures.evaluateAll(async (all) => { await Promise.all(all.map((image) => image.decode())); return all.map((image) => image.naturalWidth > 0); }), [true, true]);
-});
-
-for (const canKeep of [true, false]) {
-  test(`the file to take along keeps what was chosen ${canKeep ? 'in the browser' : 'in its address, where it may keep nothing'}`, async (t) => {
-    const file = await takenAlong(t, { canKeep });
-    await press(file, 'We are late');
-    await sheet(file, 'How late are you?').getByRole('button', { name: '15 min' }).click();
-    await slideTo(file, 12);
-    await file.getByText('At km 12, as you set it at 7:10').waitFor();
-    await file.getByRole('link', { name: 'The whole day' }).click();
-    await file.getByRole('button', { name: 'From Quince Point' }).click();
-    await file.getByRole('heading', { name: 'Quince Point to the island' }).waitFor();
-    await file.getByRole('link', { name: 'The Lantern Coast' }).click();
-    await file.getByLabel('Lamp for the tunnel').check();
-    assert.equal(file.url().includes('~'), !canKeep);
-    // as after Android closed the tab: the same address once more
-    await file.reload();
-    assert.equal(await file.getByLabel('Lamp for the tunnel').isChecked(), true);
-    await file.getByRole('link', { name: 'Today', exact: true }).click();
-    await file.getByRole('heading', { name: 'Quince Point to the island' }).waitFor();
-    await file.getByText('At km 12, as you set it at 7:10').waitFor();
-    // the day before goes with it
-    await file.goBack();
-    await file.locator('.days a').nth(1).click();
-    await file.getByRole('heading', { name: 'Lower Whistle to Quince Point' }).waitFor();
-  });
-}

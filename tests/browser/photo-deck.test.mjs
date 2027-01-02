@@ -7,6 +7,8 @@ const day = (page, number) => page.getByRole('region', { name: `Day ${number}`, 
 const picker = (page, number) => page.getByRole('dialog', { name: `Photos of day ${number}` });
 const deck = (page) => page.locator('.photo-deck');
 const top = (page) => deck(page).locator('.swipe-card img');
+/** A picture has its words once its address is there. */
+const isOnTop = (page, alt) => deck(page).locator(`.swipe-card img[alt="${alt}"]`).waitFor();
 const says = (page, text) => deck(page).getByRole('status').filter({ hasText: text }).first().waitFor();
 const press = (page, name) => deck(page).getByRole('button', { name, exact: true }).click();
 const openPicker = async (page, number, text) => {
@@ -24,7 +26,8 @@ async function swipe(page, [across, down]) {
   await page.mouse.up();
 }
 const chosen = (sent) => sent.filter((s) => s.name === 'ChooseTripPhotos').map((s) => [s.variables.input.day, s.variables.input.photoIds.toSorted()]);
-const isLoaded = (page) => page.waitForFunction(() => document.querySelector('.photo-deck .swipe-card img')?.src.startsWith('blob:'));
+/** The photo itself, or its large picture: the small ones are not that wide. */
+const isLoaded = (page) => page.waitForFunction(() => document.querySelector('.photo-deck .swipe-card img')?.naturalWidth === 1600);
 
 test('sorting the photos of a day: swiped and with the keys, taken back, and remembered', async (t) => {
   const page = await openApp(t, { path: '/trips/kettle' });
@@ -33,8 +36,8 @@ test('sorting the photos of a day: swiped and with the keys, taken back, and rem
   // 120 without the chosen one
   await picker(page, 3).getByRole('button', { name: 'Sort the rest (119)' }).click();
   await says(page, '1 of 119 · 1 chosen');
-  assert.equal(await top(page).getAttribute('alt'), 'Photo at 08:00');
   await isLoaded(page);
+  await isOnTop(page, 'Photo at 08:00');
   await swipe(page, [160, 10]);
   await says(page, '2 of 119 · 2 chosen');
   await says(page, 'Added');
@@ -85,7 +88,7 @@ test('reviewing what is chosen, the maybes at the end, and on to the next day', 
   await openPicker(page, 2, '4 of 120 photos shown');
   await picker(page, 2).getByRole('button', { name: 'Review the chosen (4)' }).click();
   await says(page, '1 of 4 · 4 chosen');
-  assert.equal(await top(page).getAttribute('alt'), 'Video at 08:48');
+  await isOnTop(page, 'Video at 08:48');
   await press(page, 'Keep');
   await says(page, '2 of 4 · 4 chosen');
   await press(page, 'Maybe');
@@ -147,21 +150,21 @@ test('the photos themselves: in the deck and the viewer, a large picture of one 
     await page.keyboard.press('ArrowLeft');
     await says(page, `${i} of 119`);
   }
-  assert.equal(await top(page).getAttribute('alt'), 'Photo at 09:00');
   await isLoaded(page);
+  await isOnTop(page, 'Photo at 09:00');
   // asked for before its turn, and the next ones did not wait for it
   assert.deepEqual(sent.filter((s) => s.name === 'MakeLargePicture').map((s) => s.variables.id), ['2026-05-03-10']);
   await page.keyboard.press('ArrowLeft');
   await says(page, '12 of 119');
   await deck(page).locator('.swipe-card').getByText('only the small picture could be loaded').waitFor();
-  assert.match(await top(page).getAttribute('src'), /^data:image\/webp/);
+  assert.equal(await top(page).evaluate((image) => image.naturalWidth), 40);
   await page.goBack();
   await page.goBack();
 
   const asked = page.waitForRequest((request) => request.postData()?.includes('PhotoFiles') === true && request.postData().includes('2026-05-01-12'));
   await day(page, 1).getByRole('button', { name: 'The kettle at the crossroads' }).click();
   await asked;
-  await page.waitForFunction(() => document.querySelector('.trip-slide[aria-hidden="false"] img').src.startsWith('blob:'));
+  await page.waitForFunction(() => document.querySelector('.trip-slide[aria-hidden="false"] img').naturalWidth === 1600);
 });
 
 test('a deck whose photos or memory can not be loaded says so and tries again', async (t) => {
@@ -301,7 +304,7 @@ test('a photo looked at closely: up, larger with two fingers, and back to the sa
   await isLoaded(page);
   await swipe(page, [5, -160]);
   await large.waitFor();
-  assert.match(await large.locator('img').getAttribute('src'), /^blob:/);
+  assert.equal(await large.locator('img').evaluate((image) => image.naturalWidth), 1600);
   const finger = (type, pointerId, clientX, clientY) =>
     large.evaluate((box, e) => {
       box.setPointerCapture = () => {};

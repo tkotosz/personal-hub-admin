@@ -172,3 +172,40 @@ export async function pressLeaving(page, card, [x, y]) {
   await page.mouse.down();
   await page.mouse.up();
 }
+
+/** A phone, a tablet and a computer, for what has to fit at every width. */
+export const WIDTHS = [{ width: 375, height: 812 }, { width: 768, height: 1024 }, { width: 1440, height: 900 }];
+
+/** The buttons of the map of a trip or a trail, by what they say: each can be tapped, lies over nothing else that stands there, and the page is not wider than the window. */
+export async function mapButtons(page) {
+  const { names, problems } = await page.evaluate(() => {
+    const frame = document.querySelector('.map-frame');
+    const buttons = [...frame.querySelectorAll('.trip-map-tools button')];
+    const others = [...frame.querySelectorAll('.maplibregl-ctrl-attrib'), ...(frame.open ? [] : document.querySelectorAll('.trip-bar > :not(.spacer), .trip-over-map, .trip-ribbon, .trail-strip, .plan-heights'))];
+    // what the map is fitted to is clear of them: all of it, or the day of a plan
+    others.push(...frame.querySelectorAll('.plan-date-pin, .plan-sight-pin, .plan-night-pin, .plan-point'));
+    if (!buttons.some((one) => one.textContent.startsWith('Whole'))) others.push(...frame.querySelectorAll('.trip-number, .trail-number'));
+    const name = (one) => one.ariaLabel ?? (one.textContent.trim() || one.className);
+    const problems = [];
+    if (document.documentElement.scrollWidth > innerWidth) problems.push(`the page is ${document.documentElement.scrollWidth} wide`);
+    buttons.forEach((one, i) => {
+      const a = one.getBoundingClientRect();
+      if (a.left < 0 || a.top < 0 || a.right > innerWidth || a.bottom > innerHeight) problems.push(`${name(one)} is not in the window`);
+      for (const [x, y] of [[a.left + 6, a.top + a.height / 2], [a.left + a.width / 2, a.top + a.height / 2], [a.right - 6, a.top + a.height / 2]]) if (!one.contains(document.elementFromPoint(x, y))) problems.push(`${name(one)} is covered`);
+      for (const other of [...buttons.slice(i + 1), ...others]) {
+        const b = other.getBoundingClientRect();
+        if (b.width > 0 && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) problems.push(`${name(one)} over ${name(other)}`);
+      }
+    });
+    return { names: buttons.map(name), problems };
+  });
+  assert.deepEqual(problems, [], `${page.viewportSize().width} pixels wide, ${names}`);
+  return names;
+}
+
+/** What the map of a page fills: `window`, or its place in the page. */
+export const mapFills = (page) =>
+  page.evaluate(() => {
+    const { left, top, width, height } = document.querySelector('.map-frame').getBoundingClientRect();
+    return left === 0 && top === 0 && width === innerWidth && height === innerHeight ? 'window' : 'place';
+  });

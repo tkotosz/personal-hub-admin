@@ -6,8 +6,8 @@ const LEFT = 44;
 const RIGHT = 16;
 const LETTER = 7.2;
 
-/** The heights of a way with its towns and where it is unpaved. `at`: the kilometer one is at, marked with its height. */
-export function Heights({ route, at = null }: { route: PlanRoute; at?: number | null }) {
+/** The heights of a way with its towns and where it is unpaved. `at`: the kilometer one is at, marked with its height; null when it is not known. */
+export function Heights({ route, at }: { route: PlanRoute; at: number | null }) {
   const box = useRef<HTMLDivElement>(null);
   const [{ width, height }, setSize] = useState({ width: 0, height: 0 });
   useLayoutEffect(() => {

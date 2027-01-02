@@ -15,7 +15,7 @@
 .trip-text a, .trip-note a { color: var(--accent); }
 .trip-totals { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; max-width: 460px; white-space: nowrap; }
 .trip-totals b, .trip-numbers b { display: block; font-size: 19px; line-height: 1.2; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
-.trip-totals span, .trip-numbers span { color: var(--muted); font-size: 12px; }
+.trip-totals div > span, .trip-numbers div > span { color: var(--muted); font-size: 12px; }
 .trip-numbers { display: flex; gap: 26px; }
 .trip-credits { padding: 20px 0 34px; color: var(--muted); font-size: 12px; }
 .trip-credits a { text-decoration: underline; text-decoration-color: #4a4e58; text-underline-offset: 2px; }
@@ -33,6 +33,7 @@
 .trip-activities { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 14px; }
 .trip-activities li { display: flex; align-items: center; gap: 8px; }
 .trip-activities a:hover { color: var(--accent); }
+.trip-activities a::after { content: '\00a0›'; color: var(--muted); }
 .trip-far { color: var(--muted); white-space: nowrap; }
 /* what was passed, each name whole on its line */
 .trip-places { display: grid; gap: 6px; font-size: 14px; }
@@ -59,13 +60,20 @@
 .trip-ribbon button[aria-pressed='true'] path { fill: var(--day); }
 .trip-ribbon button[aria-pressed='true'] span { color: var(--text); }
 
-/* the map */
+/* the map: a dialog that is in its place in the page until it fills the window */
+.map-frame { position: absolute; inset: 0; display: block; width: auto; height: auto; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: none; color: inherit; }
+.map-frame[open] { position: fixed; background: #1b1e23; }
+.map-frame[open] .trip-map-tools { margin: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) 0; }
+.map-frame[open] :is(.maplibregl-ctrl-bottom-left, .maplibregl-ctrl-bottom-right) { margin: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
 .trip-map { position: relative; overflow: hidden; background: #1b1e23; }
 .trip-map .track-map { margin: 0; border-radius: 0; background: none; }
 .trip-no-map { display: grid; place-items: center; height: 100%; }
-.trip-map-tools { position: absolute; z-index: 5; display: flex; gap: 6px; }
+/* beside them is the sign of the map's makers */
+.trip-map-tools { position: absolute; z-index: 5; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: calc(100% - 50px); }
 .trip-chip { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 13px; border: 1px solid var(--line); border-radius: 999px; background: #17181cee; color: var(--muted); font-size: 13px; }
-.trip-chip.icon { justify-content: center; width: 34px; padding: 0; color: var(--text); }
+.trip-chip.icon { justify-content: center; width: 34px; padding: 0; }
+/* one that does something, and is not on or off */
+.trip-chip:not([aria-pressed]) { color: var(--text); }
 .trip-chip[aria-pressed='true'] { background: var(--text); border-color: var(--text); color: #111; font-weight: 600; }
 .trip-number { display: grid; place-items: center; width: 22px; height: 22px; border: 2px solid var(--day); border-radius: 50%; background: var(--bg); color: var(--text); font-size: 11.5px; font-weight: 700; line-height: 1; z-index: 2; }
 .trip-number.rest { border-style: dotted; }
@@ -111,7 +119,7 @@
 .trip-over-map .trip-ribbon { height: 64px; }
 
 /* photos over the whole window */
-html:has(.trip-viewer[open]) { overflow: hidden; }
+html:has(:is(.trip-viewer, .map-frame)[open]) { overflow: hidden; }
 .trip-viewer { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: #000; color: var(--text); }
 .trip-viewer[open] { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
 .trip-slides { display: flex; min-width: 0; overflow-x: auto; overscroll-behavior: contain; scroll-snap-type: x mandatory; scrollbar-width: none; outline: none; }

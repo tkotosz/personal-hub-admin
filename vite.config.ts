@@ -6,7 +6,6 @@ import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
 import { mockApi } from './mock/mock-api.ts';
 import { cartScript, cartScriptPath, scriptVersion } from './src/lunch/cart-script.ts';
-import { takeAlongScript } from './vite.take-along.ts';
 
 /** Tálválogató's cart script for the phone, a file of its own beside the app. */
 const cartScriptFile = (): Plugin => {
@@ -58,18 +57,18 @@ const wornwaysApp = (): Plugin => {
 };
 
 // `npm run dev`: the app with hot reload against the running local platform (/graphql,
-// /config.json and the file route taken from https://admin.localhost, so login and data work as
+// /config.json, the file route and the small pictures taken from https://admin.localhost, so login and data work as
 // in the real build).
 // `npm run mock`: the same app against the mock API (mock/mock-api.ts): no platform needed; the
 // browser tests use it.
 export default defineConfig(({ mode }) => ({
-  plugins: [react(), cartScriptFile(), wornwaysApp(), takeAlongScript(), ...(mode === 'mock' ? [mockApi()] : [])],
+  plugins: [react(), cartScriptFile(), wornwaysApp(), ...(mode === 'mock' ? [mockApi()] : [])],
   server:
     mode === 'mock'
       ? { host: true, port: 5180, strictPort: true }
       : {
           proxy: Object.fromEntries(
-            ['/graphql', '/config.json', '/files', '/ids'].map((path) => [path, { target: 'https://admin.localhost', changeOrigin: true, secure: false }]),
+            ['/graphql', '/config.json', '/files', '/ids', '/thumbnails'].map((path) => [path, { target: 'https://admin.localhost', changeOrigin: true, secure: false }]),
           ),
         },
   // Loaded only when a map or the video editor is shown: found then, Vite's server would reload the page in the middle of its use.

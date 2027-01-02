@@ -11,7 +11,7 @@ knows nothing of where it comes from. React components and styles, no dependency
 | `…/map` | What the map is given (`OnMap` and its types), where someone was (`beenAreas`, `areasByZoom`), shapes, polylines with 5 or 4 decimals (`decoded`, `decoded4`), `setMapWorker` |
 | `…/engine` | The map itself: `showHubMap`, and `mapOf` for other maps. It brings MapLibre along (1 MB), so import it only with `import()` |
 | `…/words` | Days, numbers, sports and weather in words, and what a list of adventures says: pure functions |
-| `…/ui` | Parts for the pages around the views: pictures, a video (`Video`), icons, a box for a map, `useOver`, `useIsWide` |
+| `…/ui` | Parts for the pages around the views: pictures, a video (`Video`), how far up and down (`UpDown`), icons, a box for a map (`MapBox`), one with buttons that can fill the window (`MapFrame`, `useFullScreen`), `useOver`, `useIsWide` |
 | `…/tokens.css`, `…/styles.css` | The colors; everything else. An app loads the tokens, its own styles, then `styles.css` |
 
 ## Using it
@@ -32,11 +32,15 @@ const pictures = { small: (photo) => photo.picture.small, large: (photo) => phot
 
 - **Types say what is drawn.** An app's own types may have more and are given as they are. Without `takenAt`, `startedAt` or
   `timeZone` only days are told, no times.
-- **`pictures`** gives addresses. `small` is there at once (undefined: there is none), `large` is asked for when a photo comes near
-  the screen: a text, or a promise for one that has to be loaded first; null: there is none, the small one stays. `whole`, which
+- **`pictures`** gives addresses. `small` (undefined: there is none) and `large` are asked for when a photo comes near the screen. `large` is a text, or a promise for one that has to be loaded first; null: there is none, the small one stays.
+  Where an `<img>` can't load the small ones by itself, such as behind a login, `loadSmall(address)` gives an address it can, asked for when the photo
+  comes near the screen; give the same promise when it is asked again, and a new one after it failed: it is asked when the photo
+  comes onto the screen the next time or the connection is back. `whole`, which
   can be left out, is the photo itself, for the viewer only. `clip`, which can be left out too, is what plays of a video: see below. Keep the object (outside the component, or `useMemo`): another one asks again.
 - **`mainPhotoId`** of a day or an outing, which can be left out: its large photo, first in the row on a phone. Without it the first landscape photo is large, else
   the first. The cover of a trip or a trail changes no day.
+- **`elevationLossMeters`** of a trip and its days, which can be null or left out: how far down it went, beside the climb (`↑ 1 250 m ↓ 1 480 m`).
+  On a phone it stands below the climb, in the place of its word. `UpDown` of `…/ui` draws the two on other pages.
 - **Videos** (`isVideo`) have a ▶. With `pictures.clip` they play in the viewer, after a tap and without sound until that is turned on; nothing
   is asked for before, and going on to another photo ends it. It gives the address of the video, or a promise for one that has to be loaded
   or made first: `tell('Loading, 40%')` is shown meanwhile, null is the answer when it can't be played (what was told last stays), and `signal`
@@ -52,6 +56,9 @@ const pictures = { small: (photo) => photo.picture.small, large: (photo) => phot
 - **`color`** of a `TrailView`: its color where the app shows the trail elsewhere, too, as on a map of all. Without it, trails on foot
   have one and trails by bike another.
 - The photos over the page add a step to the browser's history, so Back closes them (`useOver`).
+- **Full screen:** the last button of a map lets it fill the window; it, Escape and Back lead back. Once a map was moved by hand, a button fits it to the whole again. It is done with a `<dialog>` and CSS, because iPhones have the
+  browser's own full screen for videos only. In a page that asks for it (`viewport-fit=cover`) the buttons stay clear of the phone's edges. Another
+  map gets it with `MapFrame`, in an element with a size and a `position`, and `useFullScreen` in the page around it.
 
 ## The map
 
@@ -80,4 +87,4 @@ empty Vite app and builds that. `src/imports.test.ts` checks that it imports not
 
 A release: raise `version` in `package.json`, and once that is on `main` push the tag `kit-v<version>`. The workflow `kit.yml` runs the checks and
 makes a GitHub release with the packed file, which another app installs by its address:
-`https://github.com/tkotosz/personal-hub-admin/releases/download/kit-v0.5.3/tkotosz-adventure-kit-0.5.3.tgz`.
+`https://github.com/tkotosz/personal-hub-admin/releases/download/kit-v0.6.0/tkotosz-adventure-kit-0.6.0.tgz`.

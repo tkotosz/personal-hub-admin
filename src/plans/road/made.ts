@@ -15,13 +15,13 @@ export const route = (km: number, more: Partial<PlanRoute> = {}): PlanRoute => (
 });
 export const day = (number: number, more: Partial<PlanDay> = {}): PlanDay => ({
   number, day: `2031-06-${String(number).padStart(2, '0')}`, version: 1, kind: 'RIDE', title: `Day ${number}`, brief: null, lead: null, label: null, timeZone: null, route: null, versions: [], chosen: 0, timesNote: null, night: null,
-  notes: [], open: [], otherWays: [], backup: null, sights: [], ...more,
+  notes: [], warnings: [], drives: [], links: [], otherWays: [], backup: null, sights: [], ...more,
 });
 /** A day on the road with these times. */
 export const withTimes = (times: PlanTime[], more: Partial<PlanDay> = {}, choices: DayChoices = {}): RoadDay => roadDays([day(1, { versions: [version('The plan', times)], ...more })], choices)[0];
 
 const HEAD: TripPlanHead = {
-  summary: null, color: null, sleep: null, people: null, areDatesSettled: true, otherDates: [], daysOff: [], areDaysOffApproved: false, daysOffNote: null, workDays: [], todos: [], open: [], tickets: [], pack: [], weather: [], log: [], ideas: [], trail: null, stages: [], leftBehind: [], files: [], isOnSite: false,
+  summary: null, color: null, sleep: null, people: null, areDatesSettled: true, otherDates: [], daysOff: [], areDaysOffApproved: false, daysOffNote: null, workDays: [], todos: [], tickets: [], weather: [], trail: null, stages: [], leftBehind: [], files: [], isOnSite: false,
 };
 export const planOf = (name: string, days: PlanDay[]): TripPlan => ({
   trip: { id: 'made', name, from: days[0].day, to: days.at(-1)!.day, state: 'ONGOING', plan: HEAD, rideDayCount: 0, distanceMeters: 0, climbMeters: 0, outline: [] }, timeZone: 'Europe/Paris', head: HEAD, days,

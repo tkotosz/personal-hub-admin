@@ -3,7 +3,6 @@ import { expect, it, vi } from 'vitest';
 import type { PlanDay, PlanPoint } from '../api.ts';
 import { Call as PlanCall } from '../trip/parts.tsx';
 import type { DayChoice } from './choices.ts';
-import { DayPage } from './file/DayPage.tsx';
 import { day, planOf, route, time, withTimes } from './made.ts';
 import { RoadView } from './RoadView.tsx';
 
@@ -45,21 +44,27 @@ it('late is not said when it changes nothing', () => {
 });
 
 it('a shop is green only when it is surely open', () => {
-  const shop = (planned: Partial<PlanDay>, opening: string) => page(day(1, { route: route(80, { points: [point(70, 'SHOP', 'Goose & Sons', opening)] }), ...planned }), '08:00');
+  // the days of these tests begin on Whit Sunday of 2031
+  const shop = (planned: Partial<PlanDay>, opening: string) => page(day(1, { day: '2031-06-08', route: route(80, { points: [point(70, 'SHOP', 'Goose & Sons', opening)] }), ...planned }), '08:00');
   expect(shop({}, 'Mo-Su 06:00-20:00')).toContain('<span class="open">open until 20:00</span>');
   expect(shop({}, 'Mo-Su 06:00-20:00; PH off')).toContain('<span>open until 20:00, not on public holidays</span>');
-  // Whit Monday of 2031
+  // Whit Monday
   const holiday = shop({ day: '2031-06-02' }, 'Mo-Sa 06:00-20:00');
   expect(holiday).toContain('<span>open until 20:00</span>');
   expect(holiday).toContain('It is a public holiday in Hungary');
+  // the Sunday before it is none by law, but the shops are closed
+  const sunday = shop({ day: '2031-06-01' }, 'Mo-Sa 06:00-20:00; Su 06:00-14:00');
+  expect(sunday).toContain('<span>open until 14:00</span>');
+  expect(sunday).toContain('It is a public holiday in Hungary');
   expect(shop({ day: '2031-06-02', timeZone: 'Europe/London' }, 'Mo-Sa 06:00-20:00')).toContain('class="open"');
 });
 
-it('the file shows links in what to do when the plan falls through', () => {
-  const backup = { title: 'Around', text: null, steps: [], legs: [], note: 'See [the hours](https://boats.example.com).', tooLate: '**Stay** in Mill.' };
-  const planned = withTimes([], { backup });
-  const html = renderToStaticMarkup(<DayPage plan={planOf('A trip', [planned])} days={[planned]} day={planned} choose={vi.fn()} links={LINKS} today={null} />);
-  expect(html).toContain('See <a href="https://boats.example.com" target="_blank" rel="noopener noreferrer">the hours</a>. <b>Stay</b> in Mill.');
+it('the warnings of a day stand before what is ahead, and a day without one has no box', () => {
+  const ride = { route: route(80, { points: [point(70, 'WATER', 'Trough')] }) };
+  const warned = page(day(1, { ...ride, warnings: [{ what: 'Hunters are out', note: 'See [the days](https://hunters.example.com).' }, { what: 'No water', note: null }] }), '08:00');
+  expect(warned).toContain('See <a href="https://hunters.example.com" target="_blank" rel="noopener noreferrer">the days</a>.');
+  expect([warned.indexOf('Hunters are out') > 0, warned.indexOf('No water') < warned.indexOf('Trough')]).toEqual([true, true]);
+  expect(page(day(1, ride), '08:00')).not.toContain('class="warnings"');
 });
 
 it('a number that can not be called is there to read', () => {

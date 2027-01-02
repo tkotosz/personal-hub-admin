@@ -3,7 +3,7 @@ import { encoded } from '../map/polyline.ts';
 import type { PhotoShown, Pictures } from '../ui/pictures.tsx';
 import { daysOnMap, placesOf } from './onMap.ts';
 import type { ActivityShown, DayShown, TripShown } from './types.ts';
-import { aboutDay, firstFew, profileOf, rangeOf, slidesOf, summitsOf, totalsOf } from './words.ts';
+import { aboutDay, firstFew, numbersOf, profileOf, rangeOf, slidesOf, summitsOf, totalsOf } from './words.ts';
 
 const activity = (more: Partial<ActivityShown> = {}): ActivityShown => ({ sport: 'cycling', name: 'Ride', startedAt: '2026-05-01T06:30:00Z', durationSeconds: 3600, distanceMeters: 20_000, route: [], heights: [], ...more });
 const day = (more: Partial<DayShown> = {}): DayShown => ({
@@ -40,6 +40,18 @@ const summit = (name: string, elevationMeters: number | null, latitude = 45) => 
 
 test('the numbers leave out what there is none of', () => {
   expect(totalsOf(trip([day({ towns: [{ name: 'Mill' }] })], { distanceMeters: 1_000 })).map((f) => `${f.number} ${f.text}`)).toEqual(['1 day', '1.0 km distance', '1 town']);
+});
+
+test('how far down it went stands beside the climb, alone where nothing was climbed, and nowhere while it is not known', () => {
+  const facts = (elevationGainMeters: number, elevationLossMeters?: number | null) => {
+    const [ofTrip, ofDay] = [totalsOf(trip([day()], { elevationGainMeters, elevationLossMeters })).slice(1), numbersOf(day({ activities: [activity()], elevationGainMeters, elevationLossMeters })).slice(1)];
+    expect(ofTrip).toEqual(ofDay);
+    return ofTrip;
+  };
+  expect(facts(1250, 1480.4)).toEqual([{ number: '1 250 m', text: 'up and down', down: '1 480 m' }]);
+  expect([facts(1250), facts(1250, null), facts(1250, 0.4)]).toEqual(Array(3).fill([{ number: '1 250 m', text: 'climb' }]));
+  expect(facts(0, 700)).toEqual([{ number: '700 m', text: 'down' }]);
+  expect(facts(0, null)).toEqual([]);
 });
 
 test('a town or a summit of two days is counted once, two summits of one name are two', () => {
@@ -87,4 +99,16 @@ test('the photos on the map have the pictures the app gives', () => {
     { id: 'p', picture: '/p.webp', at: [7, 47] },
     { id: 'none', picture: undefined, at: [7, 47] },
   ]);
+});
+
+test('on the map, too, the small pictures an app has to load are only asked for when they are needed', async () => {
+  const asked: string[] = [];
+  const loadSmall = async (address: string) => {
+    asked.push(address);
+    return `blob:${address}`;
+  };
+  const at = { position: { latitude: 47, longitude: 7 } };
+  const [p, none] = daysOnMap(trip([day({ photos: [photo('p', at), photo('none', at)] })]), { ...PICTURES, loadSmall })[0].photos;
+  expect([asked, none.picture]).toEqual([[], undefined]);
+  expect(await (p.picture as () => Promise<string>)()).toBe('blob:/p.webp');
 });

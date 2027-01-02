@@ -1,7 +1,6 @@
 import { decoded } from '@tkotosz/adventure-kit/map';
-import type { PlanDay, PlanDayInput, PlanFile, PlanNight, PlanPoint, PlanRoute, PlanRouteInput, PlanSight, PlanTime, PlanTodo, PlanVersion, TripPlanChanges, TripPlanHead } from '../src/plans/api.ts';
+import type { PlanDay, PlanDayInput, PlanDrive, PlanFile, PlanNight, PlanPoint, PlanRoute, PlanRouteInput, PlanSight, PlanTime, PlanTodo, PlanVersion, TripPlanChanges, TripPlanHead } from '../src/plans/api.ts';
 import { encoded, type Place } from './polyline.ts';
-import { spotsOf } from './spots.ts';
 import { sightPictures } from './thumbnails.ts';
 import { lanternStage, trailsOf } from './trails.ts';
 import { next, stateOf, tripMutations, tripsOf, winding, type Context, type NewTrip, type Trip } from './trips.ts';
@@ -10,23 +9,22 @@ import { next, stateOf, tripMutations, tripsOf, winding, type Context, type NewT
  * What is planned for the made-up trips of 2027, in the invented world of Explore. The Lantern Coast is under way and has all a plan
  * can have: days whose versions go together (2 and 3), a ferry nobody confirmed with a way around, a road the tide closes and opens,
  * a train at the end of the ride, and a day without a line. Over Kettle Hill is two days on foot on the Lantern Way, with two cars and
- * other dates; Past Owl Rock was one, done in a day. The others have a little, and To Tin Bridge and back has no plan.
+ * where they drive, other dates, warnings, pages elsewhere, and sights on the way and off it; Past Owl Rock was one, done in a day. The others have a little, and To Tin Bridge and back has no plan.
  * Changes are kept per session; the session `trips-none` has no trips.
  */
-type Head = Omit<TripPlanHead, 'ideas'> & { ideaIds: string[] };
 type Day = Omit<PlanDay, 'number' | 'day'>;
-type Plan = { head: Head; days: Record<number, Day> };
+type Plan = { head: TripPlanHead; days: Record<number, Day> };
 
 const at = (hour: number, minute = 0) => hour * 60 + minute;
 
 // ---- what is left out is null ----
 
-const NO_HEAD: Head = {
-  summary: null, color: null, sleep: null, people: null, areDatesSettled: true, otherDates: [], daysOff: [], areDaysOffApproved: false, daysOffNote: null, workDays: [], todos: [], open: [], tickets: [], pack: [],
-  weather: [], log: [], ideaIds: [], trail: null, stages: [], leftBehind: [], files: [], isOnSite: false,
+const NO_HEAD: TripPlanHead = {
+  summary: null, color: null, sleep: null, people: null, areDatesSettled: true, otherDates: [], daysOff: [], areDaysOffApproved: false, daysOffNote: null, workDays: [], todos: [], tickets: [],
+  weather: [], trail: null, stages: [], leftBehind: [], files: [], isOnSite: false,
 };
 const NO_DAY: Day = {
-  version: 0, kind: 'REST', title: null, brief: null, lead: null, label: null, timeZone: null, route: null, versions: [], chosen: 0, timesNote: null, night: null, notes: [], open: [], otherWays: [], backup: null, sights: [],
+  version: 0, kind: 'REST', title: null, brief: null, lead: null, label: null, timeZone: null, route: null, versions: [], chosen: 0, timesNote: null, night: null, notes: [], warnings: [], drives: [], links: [], otherWays: [], backup: null, sights: [],
 };
 const NO_ROUTE: PlanRoute = { distanceMeters: 0, climbMeters: 0, line: '', alongMeters: [], heights: [], unpaved: [], facts: [], towns: [], points: [], fileName: null, file: null };
 
@@ -37,7 +35,7 @@ const time = (when: number, what: string, more: Partial<PlanTime> = {}): PlanTim
 });
 const version = (name: string, times: PlanTime[], more: Partial<PlanVersion> = {}): PlanVersion => ({ name, times, endsThere: true, title: null, timesNote: null, route: null, night: null, goesWith: [], ...more });
 const night = (name: string, more: Partial<PlanNight> = {}): PlanNight => ({ name, text: null, url: null, phone: null, season: null, isBooked: false, ...more });
-const sight = (name: string, more: Partial<PlanSight> = {}): PlanSight => ({ name, where: null, text: null, url: null, latitude: null, longitude: null, credit: null, picture: null, ...more });
+const sight = (name: string, more: Partial<PlanSight> = {}): PlanSight => ({ name, where: null, text: null, url: null, latitude: null, longitude: null, alongMeters: null, offMeters: null, credit: null, picture: null, ...more });
 
 // ---- ways ----
 
@@ -107,16 +105,13 @@ const COAST: Plan = {
       todo('tickets-home', 'Book the train home with two bikes', { note: 'Bike places open three months before.', due: '2027-02-09', isHard: true, isDone: true }),
       todo('room', 'Book the room for the last night', { due: '2027-03-15', dueText: 'After 15 March', isDone: true }),
     ],
-    open: [{ what: 'Is the old lighthouse open in May?', note: 'Its [page](https://lighthouse.example.com) says from June, the sign at the door **from Easter**.' }, { what: 'Who takes the big tent?', note: null }],
     tickets: [
       { what: 'Train to Umbrella Row, 2 persons and 2 bikes', note: 'Coach 7, places 41 and 42.', state: '**Paid**' },
       { what: 'Ferry to Lantern Island', note: 'Only on board, in cash.', state: 'Not needed before' },
       { what: 'Train home', note: null, state: 'Paid, [in the app](https://trains.example.com/tickets)' },
     ],
-    pack: ['Lamp for the tunnel', 'Swimming things', 'Cash for the ferry'],
     weather: [{ place: 'Copperton', heightMeters: 380, dayAndNight: '18 / 7 °C', coldestNight: '1 °C', dryDays: '19 of 31' }, { place: 'Lantern Island', heightMeters: 5, dayAndNight: '17 / 11 °C', coldestNight: null, dryDays: '22 of 31' }],
-    log: [{ day: '2027-04-18', text: 'Day 5 goes over the causeway instead of the second ferry.' }, { day: '2027-03-16', text: 'The room in Marmalade is booked.' }, { day: '2027-01-20', text: 'The first plan.' }],
-    ideaIds: ['copper', 'canal'], leftBehind: ['A list of campsites that are closed in May', 'The number of the bike shop in Dovetail'],
+    leftBehind: ['A list of campsites that are closed in May', 'The number of the bike shop in Dovetail'],
     files: [{ name: 'The coast, all six days', note: 'The whole trip in one line.', file: { id: 'gpx-lantern-coast.gpx' } }, { name: 'Train to Umbrella Row.pdf', note: 'Both [tickets](https://trains.example.com/tickets).', file: { id: 'ticket' } }],
   },
   days: {
@@ -153,7 +148,7 @@ const COAST: Plan = {
       ],
       timesNote: 'With a break every [twenty kilometers](https://rides.example.com/breaks).',
       night: night('Copperton Camping', { text: 'Next to the pool, which is **free** for guests.', url: 'https://copperton.example.com', phone: '+33 1 99 00 33 22', season: 'late March to 1 November' }),
-      notes: [{ what: 'The long hill', note: '5 km at 7%. [Pictures](https://hills.example.com/long) make it look worse.' }], open: ['Is the gravel dry enough in May?'],
+      notes: [{ what: 'The long hill', note: '5 km at 7%. [Pictures](https://hills.example.com/long) make it look worse.' }],
       otherWays: [{ name: 'By the road', when: 'When the gravel is wet', minutes: 190, route: way({ from: WHISTLE, legs: [{ to: COPPERTON, sway: -0.02 }], ups: [210, 300, 250, 560, 380], facts: [['Traffic', 'Trucks until 9:00']], fileName: 'lantern-2-road.gpx' }) }],
       sights: [sight('Chapel of the Umbrella', { where: 'km 33, beside the way', text: 'Every pilgrim left an [umbrella](https://chapel.example.com/umbrellas).', url: 'https://chapel.example.com', latitude: 45.25, longitude: 5.5 })],
     },
@@ -182,7 +177,7 @@ const COAST: Plan = {
         }),
       ],
       night: night('Camping in the Dunes', { text: 'No booking, pitch where it is flat.', url: 'https://dunes.example.com', phone: '+33 1 99 00 44 55', season: 'May to September' }),
-      open: ['Does the 11:30 boat go in May?'],
+      warnings: [{ what: 'No light in Fog Tunnel', note: '400 m in the dark: the lamp goes on **before** it.' }, { what: 'No water on the island before the campsite', note: null }],
       backup: {
         title: 'No boat: around over the causeway', text: 'The ferry at **Anchor Green** goes all day, and the causeway is open in the evening.',
         steps: [{ what: 'Ride to Anchor Green', note: 'Along the [coast road](https://coast.example.com).', length: '14 km' }, { what: 'Ferry over the river', note: null, length: '10 min' }, { what: 'Ride to the causeway and over it', note: 'Walk the last planks.', length: '19 km' }],
@@ -198,7 +193,7 @@ const COAST: Plan = {
     },
     4: {
       ...NO_DAY, version: 1, kind: 'HIKE', title: 'Around the island on foot', brief: 'No line yet', lead: 'The path is marked with lanterns.', route: { ...NO_ROUTE, distanceMeters: 14_500, climbMeters: 240, facts: [{ name: 'Marked', value: 'with lanterns' }] },
-      night: night('Camping in the Dunes', { text: 'The second night.' }), open: ['Find the line of the path.', 'Is the lighthouse open?'],
+      night: night('Camping in the Dunes', { text: 'The second night.' }),
       notes: [{ what: 'Low water', note: 'The arch can be reached on foot from **10:00 to 13:00**.' }, { what: 'Shoes', note: null }],
       sights: [
         sight('The old lighthouse', { where: 'At the north end', text: '**211 steps**, and a keeper who tells all about them.', url: 'https://lighthouse.example.com', latitude: 45.66, longitude: 6.12, credit: 'Drawn for the mock, [no rights kept](https://example.com/license)', picture: sightPictures.lighthouse }),
@@ -237,12 +232,24 @@ const COAST: Plan = {
   },
 };
 
+// ---- by car to Kettle Hill and home ----
+
+const placeOn = (stage: number, km: number) => lanternStage(stage).places[km * 10];
+const HOME = { name: 'Home', latitude: 44.9, longitude: 5.1 };
+const CHURCH = { name: 'Copperton, behind the church', ...placeOn(5, 20) };
+const MILL_PARKING = { name: 'Quince, the old mill', ...placeOn(4, 0) };
+/** The roads only sway. */
+const roadsOf = (stops: Place[]) => encoded(stops.slice(1).flatMap((stop, i) => winding([stops[i].latitude, stops[i].longitude], [stop.latitude, stop.longitude], 0.03)));
+const TO_THE_START: PlanDrive = { name: 'To the start', stops: [{ ...HOME, what: null }, { ...CHURCH, what: 'leave the first car' }, { ...MILL_PARKING, what: 'park the second one' }], minutes: 115, distanceMeters: 131_000, line: roadsOf([HOME, CHURCH, MILL_PARKING]) };
+/** Nobody looked up the roads. */
+const BACK_HOME: PlanDrive = { name: 'The way home', stops: [{ ...CHURCH, what: null }, { ...MILL_PARKING, what: 'fetch the second car' }, { ...HOME, what: null }], minutes: null, distanceMeters: null, line: '' };
+
 // ---- the others ----
 
 const PLANS: Record<string, Plan> = {
   'lantern-coast': COAST,
   geese: {
-    head: { ...NO_HEAD, summary: 'The first weekend with the tent.', color: '#fb923c', sleep: 'Tent', daysOff: [1], areDaysOffApproved: true, trail: { id: 'goose', name: 'The Goose Round' }, stages: [4, 5], todos: [todo('geese-train', 'Look up the train on Friday', { due: '2027-03-30', isDone: true })], log: [{ day: '2027-02-01', text: 'The first plan.' }] },
+    head: { ...NO_HEAD, summary: 'The first weekend with the tent.', color: '#fb923c', sleep: 'Tent', daysOff: [1], areDaysOffApproved: true, trail: { id: 'goose', name: 'The Goose Round' }, stages: [4, 5], todos: [todo('geese-train', 'Look up the train on Friday', { due: '2027-03-30', isDone: true })] },
     days: {
       1: { ...NO_DAY, version: 1, kind: 'TRAVEL', title: 'Train after work', night: night('Camping at the Mill') },
       2: { ...NO_DAY, version: 1, kind: 'RIDE', title: 'To the Three Geese', label: 'Stage 4', route: way({ from: COPPERTON, legs: [{ to: HARBOR, sway: 0.03 }], ups: [210, 420, 130, 300, 40], towns: [[0, 'Copperton'], [36, 'Harbor of Lanterns']] }), night: night('Harbor Camping', { isBooked: true }) },
@@ -257,7 +264,6 @@ const PLANS: Record<string, Plan> = {
         todo('quince-hut', 'Book the hut at the spring', { note: 'Opens its [list](https://huts.example.com/spring) at noon.', due: '2027-06-01', phone: '+33 1 99 00 66 77' }),
         todo('quince-desk', 'Ask for a desk in Fernhollow'),
       ],
-      open: [{ what: 'The bridge at Dovetail', note: 'Closed last year. **If it still is**, the day is 6 km longer.' }], log: [{ day: '2027-03-02', text: 'A day longer, for the work in Fernhollow.' }], ideaIds: ['silverthread'],
     },
     days: {
       1: { ...NO_DAY, version: 1, kind: 'TRAVEL', title: 'To the spring', brief: 'The last bus is at 17:10' },
@@ -271,7 +277,7 @@ const PLANS: Record<string, Plan> = {
   'kettle-hill': {
     head: {
       ...NO_HEAD, summary: 'Two days on foot over the highest place of the trail.', color: '#a48bff', sleep: 'Hut', people: 'With Robin, in two cars', trail: { id: 'lantern', name: 'The Lantern Way' }, stages: [4, 5],
-      otherDates: [{ from: '2027-09-04', to: '2027-09-05', note: 'Two weeks later, if it rains.' }], pack: ['Both car keys'], log: [{ day: '2027-04-25', text: 'The first plan.' }],
+      otherDates: [{ from: '2027-09-04', to: '2027-09-05', note: 'Two weeks later, if it rains.' }],
     },
     days: {
       1: {
@@ -296,6 +302,19 @@ const PLANS: Record<string, Plan> = {
           ]),
         ],
         night: night('Hut on Kettle Hill', { text: 'Two beds under the roof.', url: 'https://huts.example.com/kettle-hill', phone: '+33 1 99 00 77 88', season: 'May to October', isBooked: true }),
+        warnings: [
+          { what: 'No water after the ford', note: 'Fill all bottles at kilometer 5: the next tap is **in the hut**.' },
+          { what: 'Hunters are out on Saturdays', note: 'Stay on the trail and wear something bright. Their [days](https://hunters.example.com/days) hang at the inn, too.' },
+          { what: 'The shop in Quince is closed until Monday', note: null },
+        ],
+        drives: [TO_THE_START],
+        links: [{ name: 'Stage 4 on the page of the Lantern Way', url: 'https://lanterns.example.com/stages/4', note: 'With what is closed at the moment.' }, { name: 'Webcam on Kettle Hill', url: 'https://webcam.example.com/kettle-hill', note: null }],
+        sights: [
+          sight('The Museum of Kettles', { where: 'In Copperton, near the church', text: 'Four hundred kettles, and **one** that sings. Open until noon.', url: 'https://kettles.example.com', latitude: 45.379, longitude: 6.196, credit: 'Drawn for the mock', picture: sightPictures.hall }),
+          sight('Lookout over the Quince', { text: 'The river makes three bends at once here. Best [before ten](https://lookouts.example.com/quince).', url: 'https://lookouts.example.com', credit: 'Drawn for the mock', picture: sightPictures.arch }),
+          sight('The Humming Stone', { where: 'A path to the left, behind the third gate', text: 'Put an ear to it.', url: 'https://stones.example.com/humming', ...placeOn(4, 13.4), alongMeters: 13_400, offMeters: 250 }),
+          sight('The Sea of Fog', { text: 'On most mornings the valley is full to the brim.', url: 'https://fog.example.com', ...placeOn(4, 23.2), credit: 'Drawn for the mock', picture: sightPictures.lighthouse }),
+        ],
         notes: [{ what: 'Two cars', note: 'The first waits at the end, the second brings us to the start. **Both keys** go along.' }],
       },
       2: {
@@ -304,6 +323,7 @@ const PLANS: Record<string, Plan> = {
           towns: [[20, 'Copperton']],
           points: [[0.3, 'VIEW', 'The last lantern'], [7.9, 'FOOD', 'Cheese at the Shepherd’s', { opening: 'Mo-Su 09:00-17:00' }], [12, 'WATER', 'Well of the Two Brothers'], [13.5, 'SHELTER', 'Hunters’ roof'], [20, 'PARKING', 'Behind the church', { note: 'The first car.' }]],
         }),
+        drives: [BACK_HOME],
         versions: [version('The plan', [time(at(8), 'Leave the hut', { alongMeters: 0 }), time(at(10, 30), 'Cheese at the Shepherd’s', { stay: '30 min', alongMeters: 7_900 }), time(at(14), 'At the first car', { alongMeters: 20_000 }), time(at(14, 40), 'Fetch the second car in Quince'), time(at(16, 30), 'Home')], { endsThere: false })],
       },
     },
@@ -315,8 +335,8 @@ const PLANS: Record<string, Plan> = {
       2: { ...NO_DAY, version: 1, kind: 'HIKE', title: 'Fernhollow to Quince', label: 'Stage 3', route: stageWay(3) },
     },
   },
-  marmalade: { head: { ...NO_HEAD, summary: 'Seven mills, if the autumn is dry.', areDatesSettled: false, otherDates: [{ from: '2027-10-22', to: '2027-10-25', note: 'Two weeks later, when it rains.' }], daysOff: [1, 4], todos: [todo('marmalade-dates', 'Decide on the weekend', { due: '2027-08-31' })], ideaIds: ['mills'] }, days: {} },
-  fog: { head: { ...NO_HEAD, summary: 'Two huts, a stove and no plans.', color: '#c5a8ff', sleep: 'Rooms', people: 'With Robin and Alex', daysOff: [1, 2, 3], log: [{ day: '2027-01-02', text: 'The dates.' }] }, days: { 3: { ...NO_DAY, version: 1, kind: 'HIKE', title: 'Up Kettle Hill for the last light', open: ['Is there snow?'] } } },
+  marmalade: { head: { ...NO_HEAD, summary: 'Seven mills, if the autumn is dry.', areDatesSettled: false, otherDates: [{ from: '2027-10-22', to: '2027-10-25', note: 'Two weeks later, when it rains.' }], daysOff: [1, 4], todos: [todo('marmalade-dates', 'Decide on the weekend', { due: '2027-08-31' })] }, days: {} },
+  fog: { head: { ...NO_HEAD, summary: 'Two huts, a stove and no plans.', color: '#c5a8ff', sleep: 'Rooms', people: 'With Robin and Alex', daysOff: [1, 2, 3] }, days: { 3: { ...NO_DAY, version: 1, kind: 'HIKE', title: 'Up Kettle Hill for the last light' } } },
 };
 const ALLOWANCES: Record<number, number> = { 2027: 25 };
 
@@ -328,10 +348,10 @@ const keep = (session: string, id: string, plan: Plan) => void kept.set(session,
 const allowances = new Map<string, number>();
 
 const countOf = ({ from, to }: Trip) => (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1;
-/** A trip that got shorter keeps what was said of the days it lost, and does not show it. An idea that is gone has only its id. */
-function headFor(session: string, trip: Trip, { ideaIds, ...head }: Head) {
+/** A trip that got shorter keeps what was said of the days it lost, and does not show it. */
+function headFor(trip: Trip, head: TripPlanHead) {
   const has = (number: number) => number <= countOf(trip);
-  return { ...head, daysOff: head.daysOff.filter(has), workDays: head.workDays.filter(has), ideas: ideaIds.map((id) => ({ ...spotsOf(session).find((spot) => spot.id === id), id })) };
+  return { ...head, daysOff: head.daysOff.filter(has), workDays: head.workDays.filter(has) };
 }
 /** At most 25 points of a line. */
 function outlineOf(line: string): string {
@@ -348,7 +368,7 @@ function yearTrip(session: string, trip: Trip) {
   const routes = planned.flatMap(({ route }) => route ?? []);
   const sum = (numbers: number[]) => numbers.reduce((all, number) => all + number, 0);
   return {
-    id, name, from, to, state: stateOf(trip), plan: plan === undefined ? null : headFor(session, trip, plan.head), rideDayCount: planned.filter(({ kind }) => kind === 'RIDE').length,
+    id, name, from, to, state: stateOf(trip), plan: plan === undefined ? null : headFor(trip, plan.head), rideDayCount: planned.filter(({ kind }) => kind === 'RIDE').length,
     distanceMeters: sum(routes.map((r) => r.distanceMeters)), climbMeters: sum(routes.map((r) => r.climbMeters)), outline: routes.flatMap((r) => (r.line === '' ? [] : outlineOf(r.line))),
   };
 }
@@ -356,7 +376,7 @@ function yearTrip(session: string, trip: Trip) {
 function shown(session: string, trip: Trip) {
   const plan = plansOf(session)[trip.id] ?? { head: NO_HEAD, days: {} };
   const days = Array.from({ length: countOf(trip) }, (_, i) => ({ ...(plan.days[i + 1] ?? NO_DAY), number: i + 1, day: next(trip.from, i) }));
-  return { trip: yearTrip(session, trip), timeZone: trip.timeZone, head: headFor(session, trip, plan.head), days };
+  return { trip: yearTrip(session, trip), timeZone: trip.timeZone, head: headFor(trip, plan.head), days };
 }
 
 const yearOf = (session: string, year: number) => ({
@@ -427,7 +447,7 @@ export const planMutations = {
   /** With ideas or dates that are only a possibility it is a plan from the start. */
   createTrip: (_: unknown, { input }: Input<NewTrip>, context: Context) => {
     const answer = tripMutations.createTrip(_, { input }, context);
-    if (answer.trip !== null && (input.ideaIds.length > 0 || !input.areDatesSettled)) keep(context.session, answer.trip.id, { head: { ...NO_HEAD, areDatesSettled: input.areDatesSettled, ideaIds: input.ideaIds }, days: {} });
+    if (answer.trip !== null && (input.ideaIds.length > 0 || !input.areDatesSettled)) keep(context.session, answer.trip.id, { head: { ...NO_HEAD, areDatesSettled: input.areDatesSettled }, days: {} });
     return answer;
   },
   /** Days off were approved for the dates it had. */
@@ -448,7 +468,7 @@ export const planMutations = {
       // those it had were of the other trail
       const numbers = [...new Set(stages ?? (onTrail?.id === head.trail?.id ? head.stages : []))].sort((a, b) => a - b);
       if (onTrail === null && numbers.length > 0) return refused('NOT_FOUND', 'Only a trip on a trail is for stages.', 'stages');
-      const given = Object.fromEntries(Object.entries(changes).map(([name, value]) => [name, value ?? NO_HEAD[name as keyof Head]]));
+      const given = Object.fromEntries(Object.entries(changes).map(([name, value]) => [name, value ?? NO_HEAD[name as keyof TripPlanHead]]));
       const ofPlan = files?.map(({ name, note, fileId, gpx }): PlanFile => ({ name, note, file: gpx === undefined && fileId === undefined ? named(head.files, name)!.file : { id: fileId ?? `gpx-${name}` } }));
       return {
         days,

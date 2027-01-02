@@ -3,26 +3,23 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import type { PlanPointKind, TripPlan } from '../api.ts';
 import { colorOf } from '../color.ts';
 import { Rich } from '../text.tsx';
-import { holidaysOf } from '../year/holidays.ts';
+import { shopHolidaysOf } from '../year/holidays.ts';
 import { cardOf, type CardAction, type RoadCard } from './card.ts';
 import { choosing, roadDays, type DayChoices, type RoadDay } from './choices.ts';
 import { DrawnLine } from './DrawnLine.tsx';
 import { Heights } from './Heights.tsx';
 import { clocksIn, endPlace, momentIn, sunset } from './moment.ts';
 import { openAt } from './opening.ts';
-import { Call, Night, Notes, NotSettled, Section, Times } from './parts.tsx';
-import { POINTS, Sign } from './signs.tsx';
+import { Call, Night, Notes, Section, Times, Warnings } from './parts.tsx';
+import { AHEAD_SIGNS, Sign } from './signs.tsx';
 import { moved, positionOf, type Position } from './times.ts';
 import { around, timeAt } from './way.ts';
-import { clock, dayMonth, duration, numbersOf, titleOf, zoneText } from './words.ts';
+import { climbWords, clock, dayMonth, duration, numbersOf, titleOf, zoneText } from './words.ts';
 
-/** Where the links of the page lead: to the addresses of the app, or within the file to take along. */
-export type RoadLinks = { plan: string; day: (number: number) => string };
+/** Where the links of the page lead. */
+type RoadLinks = { plan: string; day: (number: number) => string };
 type Props = { plan: TripPlan; choices: DayChoices; choose: (changes: DayChoices) => void; now: Date; links: RoadLinks };
 type SheetName = 'late' | 'ways' | 'call';
-
-/** The trip's color, for the styles. */
-export const inColor = ({ trip, head }: TripPlan) => ({ '--c': colorOf(head.color, trip.id) }) as CSSProperties;
 
 /** The day of today on the road: the one thing to know now, its times as late as they are, and what comes next on the way. Null when the trip is not on. */
 export function RoadView({ plan, choices, choose, now, links }: Props) {
@@ -83,7 +80,7 @@ function Today({ plan, days, index, minute, zone, choices, choose, now, links }:
   const setLate = (minutes: number) => change({ [day.day]: { late: minutes, lateAt: minute, onTheWay: undefined } });
 
   return (
-    <div className="road" style={inColor(plan)}>
+    <div className="road" style={{ '--c': colorOf(plan.head.color, plan.trip.id) } as CSSProperties}>
       <main tabIndex={-1}>
         <nav className="top" aria-label="Trip">
           <a href={links.plan}>
@@ -100,8 +97,8 @@ function Today({ plan, days, index, minute, zone, choices, choose, now, links }:
         <p>
           {[isLate && state.times.length === 0 && `${late} min late`, length > 0 && (position.isUnknown ? `${count(length)} km today` : `${count(Math.max(0, length - position.km))} km to go`), sunsetAt !== null && `sunset ${clock(sunsetAt)}`].filter(Boolean).join(' · ')}
         </p>
-        <NotSettled open={day.open} />
         <Card card={card} act={act} />
+        {day.warnings.length > 0 && <Warnings warnings={day.warnings} />}
         {state.times.length > 0 && (
           <Section title={<>Times{isLate && <span className="late">, {late} min late</span>}</>}>
             <Times times={state.times} year={day.day.slice(0, 4)} />
@@ -140,7 +137,7 @@ function Today({ plan, days, index, minute, zone, choices, choose, now, links }:
       </main>
       {route !== null && route.line !== '' && (
         <aside>
-          <DrawnLine days={[day]} label="The line of the day" />
+          <DrawnLine line={route.line} />
         </aside>
       )}
       <nav className="bar" aria-label="On the road">
@@ -235,16 +232,34 @@ const Card = ({ card, act }: { card: RoadCard; act: (action: Exclude<CardAction,
   </div>
 );
 
-/** `onSlide` while it moves, `onSet` once it is let go. React tells only of the first. */
+/** The keys that move it, or say that it is right where it is. */
+const SLIDER_KEYS = /^(Arrow|Page|Home$|End$|Enter$| $)/;
+
+/** `onSlide` while it moves, `onSet` once it is let go, also where it stood before: for the browser that is no change. */
 function Slider({ max, value, onSlide, onSet }: { max: number; value: number; onSlide: (km: number) => void; onSet: (km: number) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const set = useRef(onSet);
   set.current = onSet;
   useEffect(() => {
     const element = input.current!;
-    const onChange = () => set.current(Number(element.value));
-    element.addEventListener('change', onChange);
-    return () => element.removeEventListener('change', onChange);
+    /** What was set since it was touched: the browser tells of a change after the pointer is up, and before the key is. */
+    let said: number | null = null;
+    const onTouch = () => {
+      said = null;
+    };
+    const onLetGo = () => {
+      const km = Number(element.value);
+      if (km !== said) set.current(km);
+      said = km;
+    };
+    const onKeyUp = ({ key }: KeyboardEvent) => {
+      if (SLIDER_KEYS.test(key)) onLetGo();
+    };
+    const stop = new AbortController();
+    for (const name of ['pointerdown', 'keydown']) element.addEventListener(name, onTouch, stop);
+    for (const name of ['pointerup', 'change']) element.addEventListener(name, onLetGo, stop);
+    element.addEventListener('keyup', onKeyUp, stop);
+    return () => stop.abort();
   }, []);
   return <input ref={input} type="range" min={0} max={max} value={value} onChange={(e) => onSlide(Number(e.target.value))} />;
 }
@@ -257,7 +272,7 @@ function Ahead({ day, position, minute, zone }: { day: RoadDay; position: Positi
   const next = (day.kind === 'HIKE' ? AHEAD_ON_FOOT : AHEAD).flatMap((kind) => points.find((point) => point.kind === kind && point.alongMeters > here + TOO_NEAR && (point.offMeters ?? 0) < TOO_FAR_OFF) ?? []).sort((a, b) => a.alongMeters - b.alongMeters);
   const has = (kinds: string[]) => points.some((point) => kinds.includes(point.kind));
   // the clocks do not tell the country: trips to its neighbors keep this zone, too
-  const isPerhapsHoliday = zone === 'Europe/Budapest' && holidaysOf(Number(day.day.slice(0, 4))).has(day.day);
+  const isPerhapsHoliday = zone === 'Europe/Budapest' && shopHolidaysOf(Number(day.day.slice(0, 4))).has(day.day);
   const none = [!has(['WATER']) && 'water', !has(HAVE_HOURS) && 'food'].filter(Boolean);
   return (
     <>
@@ -267,7 +282,7 @@ function Ahead({ day, position, minute, zone }: { day: RoadDay; position: Positi
             const hours = openAt(point.opening, week, Math.max(minute, Math.round(timeAt(position.anchors, point.alongMeters))), isPerhapsHoliday);
             return (
               <li key={`${point.kind} ${point.alongMeters}`}>
-                <Sign of={POINTS[point.kind].sign} />
+                <Sign of={AHEAD_SIGNS[point.kind]!} />
                 <span>
                   <b>{/^(water|tap)$/i.test(point.name) ? 'Water' : point.name}</b>
                   <small>
@@ -350,7 +365,7 @@ function Ways({ day, minute, links, onTake }: { day: RoadDay; minute: number; li
           {otherWays.map(({ name, minutes, route }) => (
             <a key={name} href={links.day(day.number)}>
               {name}
-              <small>{[`${count(route.distanceMeters / 1000)} km`, `${count(route.climbMeters)} m`, minutes !== null && duration(minutes)].filter(Boolean).join(', ')}</small>
+              <small>{[`${count(route.distanceMeters / 1000)} km`, ...climbWords(route), minutes !== null && duration(minutes)].filter(Boolean).join(', ')}</small>
             </a>
           ))}
         </div>
@@ -361,7 +376,7 @@ function Ways({ day, minute, links, onTake }: { day: RoadDay; minute: number; li
 }
 
 /** What to do when the plan falls through, as it was written down. */
-export const Backup = ({ backup }: { backup: NonNullable<RoadDay['backup']> }) => (
+const Backup = ({ backup }: { backup: NonNullable<RoadDay['backup']> }) => (
   <>
     {backup.text !== null && (
       <p>

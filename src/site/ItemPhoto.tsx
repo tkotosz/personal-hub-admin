@@ -19,7 +19,7 @@ export const usePhotos = (token: string, onSessionExpired: () => void) =>
 
 /** One of an item's photos, small, beside its name: what visitors will see is not chosen by the name of a file. */
 export function SmallPhoto({ fileId, pictures }: { fileId: string; pictures: ReturnType<typeof usePhotos> }) {
-  const photo = useMemo(() => ({ id: fileId, thumbnail: null, large: { id: fileId } }), [fileId]);
+  const photo = useMemo(() => ({ id: fileId, large: { id: fileId } }), [fileId]);
   return (
     <span className="site-photo">
       <PicturesFrom pictures={pictures}>
