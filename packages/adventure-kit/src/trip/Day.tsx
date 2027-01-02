@@ -73,7 +73,7 @@ function Activities({ day, tools }: { day: DayShown; tools: DaySlots | null }) {
 }
 
 /** The towns or the summits of a day on one line, in the order they were reached: `Lower Whistle · Upper Whistle`. */
-function Places({ what, sign, names }: { what: 'Towns' | 'Summits'; sign: ReactNode; names: string[] }) {
+export function Places({ what, sign, names }: { what: 'Towns' | 'Summits'; sign: ReactNode; names: string[] }) {
   const [isAll, setIsAll] = useState(false);
   if (names.length === 0) return null;
   const { shown, more } = firstFew(names);

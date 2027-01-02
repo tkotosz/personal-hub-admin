@@ -100,6 +100,54 @@ it('has nothing of the owner on a trail without tools', () => {
   expect(owners).toContain('of 1 stamp<');
 });
 
+const ride = { sport: 'cycling', name: 'To the top', startedAt: '2026-06-13T03:48:00Z', endedAt: '2026-06-13T17:12:00Z', durationSeconds: 33_600, distanceMeters: 187_000, route: [route], heights: [96, 110, 100, 1341] };
+const oneDay: TripShown = {
+  name: 'Up Kettle Hill in a Day', from: '2026-06-13', to: '2026-06-13', timeZone: 'Europe/Paris', text: 'And then up.', cover: photo, distanceMeters: 187_000, elevationGainMeters: 1480,
+  days: [{
+    number: 1, day: '2026-06-13', title: 'To the top', note: null, sport: 'cycling', distanceMeters: 187_000, durationSeconds: 33_600, elevationGainMeters: 1480, elevationLossMeters: 230, weather: null, towns: [{ name: 'Lower Whistle' }],
+    summits: [{ name: 'Kettle Hill', elevationMeters: 1345, latitude: 45, longitude: 5.2 }], activities: [ride],
+    photos: [{ ...photo, takenAt: '2026-06-13T05:20:00Z', alongMeters: 38_000 }, { ...photo, id: 'p2', takenAt: '2026-06-13T17:20:00Z', alongMeters: 187_000 }],
+  }],
+};
+const withDay = (more: Partial<TripShown['days'][number]>): TripShown => ({ ...oneDay, days: [{ ...oneDay.days[0], ...more }] });
+const oneDayPage = (trip: TripShown, tools: TripTools | null = null) => shown(<TripView trip={trip} pictures={pictures} bar={<nav>Back</nav>} tools={tools} foot={<p>The end</p>} />);
+/** What can be read, without the signs around it. */
+const words = (page: string) => page.replaceAll(/<[^>]*>/g, ' ').replaceAll(/\s+/g, ' ');
+
+it('draws a trip of one day as a climb and by the clock, without a number for the day', () => {
+  const page = oneDayPage(oneDay);
+  expect(page).toContain('aria-label="Heights along the way: 96 m at the start, 1 345 m on Kettle Hill, 187 km in all"');
+  expect(words(page)).toMatch(/Back Up Kettle Hill in a Day 13 June 2026 And then up\. 187 km distance 9h 20m riding .*1 town 1 summit/);
+  expect(words(page)).toMatch(/05:48 Set off 07:20 after 38 km, at \d+ m 19:12 Arrived at the top, Kettle Hill 19:20 /);
+  expect(words(page)).toContain('The end');
+  expect(page).not.toMatch(/day 1\b|1 day|whole trip|trip-ribbon|trip-number/i);
+  expect(page).not.toMatch(OWNERS);
+  const owners = oneDayPage(oneDay, tripTools);
+  expect(owners).toMatch(/Write about the day.*Set off.*<a href="\/activity">To the top<\/a>.*Edit the day/);
+  expect(oneDayPage({ ...oneDay, to: '2026-06-14' })).toMatch(/Day 1.*1<\/span>/);
+});
+
+it('tells of a day what is known, and leaves out the rest', () => {
+  const noTimes = oneDayPage({ ...oneDay, timeZone: undefined });
+  expect(noTimes).not.toMatch(/<time|Set off|Arrived|after 38/);
+  expect(shots(noTimes)).toEqual(['p1', 'p2']);
+  expect(oneDayPage(withDay({ activities: [{ ...ride, endedAt: null }] }))).not.toContain('Arrived');
+  const night = withDay({ activities: [{ ...ride, endedAt: '2026-06-14T00:18:00Z' }] });
+  expect(words(oneDayPage(night))).toMatch(/02:18 Arrived at the top, Kettle Hill Sun 14 Jun /);
+  const noHeights = oneDayPage(withDay({ activities: [{ ...ride, heights: [] }] }));
+  expect(noHeights).not.toContain('trip-climb');
+  expect(words(noHeights)).toMatch(/07:20 after 38 km 19:12 Arrived 19:20 /);
+  const quiet = oneDayPage(withDay({ activities: [], photos: [], towns: [], summits: [], title: null, distanceMeters: 0, durationSeconds: 0, elevationGainMeters: 0, elevationLossMeters: null }));
+  expect(quiet).not.toMatch(/trip-climb|trip-sums|trip-clock|trip-beside/);
+  expect(quiet).toContain('<h2>The day</h2>');
+});
+
+it('names each of several activities of one day where it began', () => {
+  const walk = { ...ride, sport: 'hiking', name: 'The last bit', startedAt: '2026-06-13T14:00:00Z', distanceMeters: 4_000, heights: [] };
+  expect(words(oneDayPage(withDay({ activities: [ride, walk] })))).toMatch(/05:48 To the top 187 km .*16:00 The last bit 4\.0 km .*Arrived/);
+  expect(oneDayPage(withDay({ activities: [ride, walk] }), tripTools).match(/href="\/activity"/g)).toHaveLength(2);
+});
+
 it('has a button for the whole window on a map, and none for all of it while all of it is shown', () => {
   for (const page of [<TripView trip={trip} pictures={pictures} bar={null} tools={null} />, <TrailView trail={trail} pictures={pictures} bar={null} tools={null} />].map(shown)) {
     expect(page).toMatch(/<dialog class="map-frame" role="group">.*aria-label="Full screen".*<\/dialog>/);

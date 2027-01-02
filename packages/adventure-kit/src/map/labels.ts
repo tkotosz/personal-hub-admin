@@ -42,10 +42,14 @@ export function closePoints(line: Point[], room: Rect, step = 8): Point[] {
   });
 }
 
+/** So many points along a line are tried when none of its outermost ones is free. */
+const ALONG = 24;
+
 /**
  * A place for each name, in the order they are given: at the outermost point of its line that is in `room`, on the side where it
- * covers the least of all lines. `at` is the point it belongs to, `middle` the middle of the name. Null when there is no room
- * beside those before it, or nothing of its line is in sight.
+ * covers the least of all lines. When other names are at all of them, anywhere along the line where it covers none. `at` is the
+ * point it belongs to, `middle` the middle of the name. Null when there is no room beside those before it, or nothing of its
+ * line is in sight.
  */
 export function placesFor(labels: Label[], room: Rect): ({ at: Point; middle: Point } | null)[] {
   const all = labels.flatMap((l) => l.points);
@@ -53,16 +57,21 @@ export function placesFor(labels: Label[], room: Rect): ({ at: Point; middle: Po
   return labels.map(({ points, width, height }) => {
     const seen = points.filter((p) => isIn(p, room));
     if (seen.length === 0) return null;
-    let best: { at: Point; middle: Point; rect: Rect; cost: number } | null = null;
-    for (const [rank, [x, y]] of SIDES.entries()) {
-      const at = seen.reduce((a, b) => (b.x * x + b.y * y > a.x * x + a.y * y ? b : a));
+    type Place = { at: Point; middle: Point; rect: Rect; over: number; rank: number };
+    const placeAt = (at: Point, [x, y]: [number, number], rank: number): Place | null => {
       const middle = { x: at.x + x * (GAP + width / 2), y: at.y + y * (GAP + height / 2) };
       const rect = { left: middle.x - width / 2, right: middle.x + width / 2, top: middle.y - height / 2, bottom: middle.y + height / 2 };
       const isOutside = rect.left < room.left || rect.right > room.right || rect.top < room.top || rect.bottom > room.bottom;
-      if (isOutside || taken.some((t) => areOver(rect, t, APART))) continue;
-      const cost = all.filter((p) => isIn(p, rect)).length * 2 + rank;
-      if (best === null || cost < best.cost) best = { at, middle, rect, cost };
-    }
+      if (isOutside || taken.some((t) => areOver(rect, t, APART))) return null;
+      return { at, middle, rect, over: all.filter((p) => isIn(p, rect)).length, rank };
+    };
+    const costOf = ({ over, rank }: Place) => over * 2 + rank;
+    const bestOf = (places: (Place | null)[]) => places.reduce((best, p) => (p !== null && (best === null || costOf(p) < costOf(best)) ? p : best), null);
+    const outermost = ([x, y]: [number, number]) => seen.reduce((a, b) => (b.x * x + b.y * y > a.x * x + a.y * y ? b : a));
+    const every = Math.max(1, Math.ceil(seen.length / ALONG));
+    const best =
+      bestOf(SIDES.map((side, rank) => placeAt(outermost(side), side, rank))) ??
+      bestOf(seen.filter((_, i) => i % every === 0).flatMap((at) => SIDES.map((side, rank) => placeAt(at, side, rank)).filter((p) => p?.over === 0)));
     if (best === null) return null;
     taken.push(best.rect);
     return { at: best.at, middle: best.middle };

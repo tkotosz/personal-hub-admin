@@ -1,6 +1,6 @@
 import { Marker, type Map as LiveMap } from 'maplibre-gl';
 import { whenNear } from '../ui/near.ts';
-import type { PhotoOnMap } from './types.ts';
+import type { Coordinate, PhotoOnMap } from './types.ts';
 
 /** What lies over a map as elements of the page, so that it can be tapped and read out. */
 
@@ -24,6 +24,12 @@ export function button(className: string, label: string, children: (Node | strin
     onTap();
   });
   return made;
+}
+
+/** The place on the way that is under the mouse or the finger, elsewhere on the page; null: none is. */
+export function movingDot(map: LiveMap): (at: Coordinate | null) => void {
+  const dot = new Marker({ element: element('span', 'trail-dot') });
+  return (at) => void (at === null ? dot.remove() : dot.setLngLat(at).addTo(map));
 }
 
 /** The addresses of the pictures that were loaded: a pin that is drawn again has its own at once. */

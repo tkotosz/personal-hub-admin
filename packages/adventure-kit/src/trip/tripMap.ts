@@ -1,6 +1,6 @@
 import { Marker, type ExpressionSpecification, type GeoJSONSource, type PaddingOptions } from 'maplibre-gl';
 import { boundsOf, keptFitted, lighten, mapOf } from '../map/base.ts';
-import { button, element, photoPins } from '../map/elements.ts';
+import { button, element, movingDot, photoPins } from '../map/elements.ts';
 import type { Coordinate } from '../map/types.ts';
 import { dayColor } from './dayColors.ts';
 import { placesOf, type DayOnMap } from './onMap.ts';
@@ -16,6 +16,10 @@ export type TripOnMap = {
   /** Other lines that were planned. */
   planned: (lines: Coordinate[][]) => void;
   photosShown: (shown: boolean) => void;
+  /** The place under the mouse or the finger on the heights. */
+  dot: (at: Coordinate | null) => void;
+  /** Whether it fills the window: then one finger moves the map of a trip of one day, too. */
+  fills: (isFull: boolean) => void;
   remove: () => void;
 };
 
@@ -27,6 +31,8 @@ type Start = {
   /** What was planned: to be seen under the routes, and nothing to tap. */
   planned: Coordinate[][];
   withPhotos: boolean;
+  /** A white dot where it starts in place of a number, nothing to tap on the way, and one finger scrolls the page it is in. */
+  isOneDay: boolean;
   /** What lies over the map right now, so the routes stay clear of it. */
   padding: () => Required<PaddingOptions>;
 };
@@ -48,10 +54,12 @@ const plannedData = (lines: Coordinate[][]) => ({ type: 'Feature' as const, prop
  * way; `onPhotos`: a tap on a photo or a group of them, with their ids.
  */
 export function showTrip(container: HTMLElement, start: Start, { onDay, onPoint, onPhotos, onMoved }: TripTaps, onFailed: () => void): TripOnMap {
+  const { isOneDay } = start;
   let { days, day, planned, withPhotos } = start;
   let pointed: number | null = null;
   let pins: Marker[] = [];
   let fixed: Marker[] = [];
+  let peaks: { of: DayOnMap['summits'][number]; element: HTMLElement }[] = [];
   let numbers: { of: DayOnMap; marker: Marker; element: HTMLElement }[] = [];
   const fit = () => ({ padding: start.padding(), maxZoom: 14.5 });
   const shown = () => days.find((d) => d.number === day);
@@ -60,22 +68,22 @@ export function showTrip(container: HTMLElement, start: Start, { onDay, onPoint,
     const own = one === undefined ? [] : placesOf(one);
     return own.length > 0 ? own : days.flatMap(placesOf);
   };
-  const map = mapOf(container, around(), onFailed, { fillsPage: true, fit: fit() });
-  if (map === null) return { draw: () => {}, show: () => {}, point: () => {}, planned: () => {}, photosShown: () => {}, remove: () => {} };
+  const map = mapOf(container, around(), onFailed, { fillsPage: !isOneDay, fit: fit() });
+  if (map === null) return { draw: () => {}, show: () => {}, point: () => {}, planned: () => {}, photosShown: () => {}, dot: () => {}, fills: () => {}, remove: () => {} };
   map.touchZoomRotate.disableRotation();
   map.dragRotate.disable();
 
   const move = (isAnimated: boolean) => {
     const { padding, maxZoom } = fit();
     // the name of a summit is to the right of it
-    const right = padding.right + ((shown()?.summits.length ?? 0) > 0 ? 56 : 0);
+    const right = padding.right + (!isOneDay && (shown()?.summits.length ?? 0) > 0 ? 56 : 0);
     map.fitBounds(boundsOf(around()), { padding: { ...padding, right }, maxZoom, duration: isAnimated ? 900 : 0 });
   };
 
   function placeFixed() {
     for (const m of fixed) m.remove();
     fixed = [];
-    numbers = days.flatMap((d) => {
+    numbers = (isOneDay ? [] : days).flatMap((d) => {
       if (d.at === null) return [];
       const number = button(`trip-number${d.isRest ? ' rest' : ''}`, `Day ${d.number}`, [String(d.number)], () => onDay(d.number));
       number.style.setProperty('--day', dayColor(d.number));
@@ -83,11 +91,11 @@ export function showTrip(container: HTMLElement, start: Start, { onDay, onPoint,
       number.addEventListener('pointerleave', () => onPoint(null));
       return [{ of: d, element: number, marker: new Marker({ element: number }).setLngLat(d.at).addTo(map!) }];
     });
+    if (isOneDay && days[0].at !== null) fixed.push(new Marker({ element: element('span', 'trip-start') }).setLngLat(days[0].at).addTo(map!));
     const end = days.findLast((d) => d.lines.length > 0)?.lines.at(-1)?.at(-1);
     if (end !== undefined) fixed.push(new Marker({ element: element('span', 'trip-finish') }).setLngLat(end).addTo(map!));
-    for (const s of days.flatMap((d) => d.summits)) {
-      fixed.push(new Marker({ element: element('span', 'trip-peak', [element('i', ''), s.name]), anchor: 'left', offset: [-7, 0] }).setLngLat(s.at).addTo(map!));
-    }
+    peaks = days.flatMap((d) => d.summits).map((of) => ({ of, element: element('span', 'trip-peak', [element('i', ''), of.name]) }));
+    for (const { of, element: peak } of peaks) fixed.push(new Marker({ element: peak, anchor: 'left', offset: [-7, 0] }).setLngLat(of.at).addTo(map!));
     fixed.push(...numbers.map((n) => n.marker));
   }
   /** Days that start where another one does (a rest day, the ride after it) stand beside it. */
@@ -99,6 +107,18 @@ export function showTrip(container: HTMLElement, start: Start, { onDay, onPoint,
       const aside = ASIDE.find(isFree) ?? ASIDE[0];
       taken.push({ x: at.x + aside[0], y: at.y + aside[1] });
       marker.setOffset(aside);
+    }
+  }
+  /** The way of one day is always seen as a whole, so the names of summits near each other would lie over each other: a lower one has its name where there is room. */
+  function placeNames() {
+    const taken: { x: number; y: number; width: number }[] = [];
+    for (const { of, element: peak } of peaks.toSorted((a, b) => (b.of.height ?? 0) - (a.of.height ?? 0))) {
+      peak.classList.remove('is-nameless');
+      const { x, y } = map!.project(of.at);
+      const { offsetWidth: width, offsetHeight: height } = peak;
+      const hasRoom = taken.every((t) => x + width < t.x || t.x + t.width < x || Math.abs(t.y - y) >= height);
+      peak.classList.toggle('is-nameless', !hasRoom);
+      if (hasRoom) taken.push({ x, y, width });
     }
   }
   function placePhotos() {
@@ -135,6 +155,7 @@ export function showTrip(container: HTMLElement, start: Start, { onDay, onPoint,
   });
   const arrange = () => {
     placeNumbers();
+    if (isOneDay) placeNames();
     placePhotos();
   };
   arrange();
@@ -146,9 +167,9 @@ export function showTrip(container: HTMLElement, start: Start, { onDay, onPoint,
     return near === undefined ? null : Number(near.properties.day);
   };
   // a finger is wider than a line
-  map.on('click', ({ point }) => onDay(dayNear(point, 10)));
+  if (!isOneDay) map.on('click', ({ point }) => onDay(dayNear(point, 10)));
   // a touch counts as a mouse too, and would leave its route standing out
-  if (matchMedia('(hover: hover)').matches) {
+  if (!isOneDay && matchMedia('(hover: hover)').matches) {
     map.on('mousemove', ({ point, originalEvent }) => {
       // over a number or a photo it is on that, not on what lies under it; a number tells by itself
       const isOnMap = originalEvent.target === map.getCanvas();
@@ -186,6 +207,12 @@ export function showTrip(container: HTMLElement, start: Start, { onDay, onPoint,
     photosShown: (next) => {
       withPhotos = next;
       placePhotos();
+    },
+    dot: movingDot(map),
+    fills: (isFull) => {
+      if (!isOneDay) return;
+      if (isFull) map.cooperativeGestures.disable();
+      else map.cooperativeGestures.enable();
     },
     remove: () => {
       view.stop();

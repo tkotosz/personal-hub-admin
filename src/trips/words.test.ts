@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import type { DoneOuting } from '../trails/api.ts';
 import type { Trip, TripDay, TripPhoto } from './api.ts';
-import { dayHasItsOwn, hasItsOwn, isOnTrail, photosShown, photosText, withCaption, withDays } from './words.ts';
+import { dayHasItsOwn, dayName, hasItsOwn, isOnTrail, photosShown, photosText, withCaption, withDays } from './words.ts';
 
 const photo = (id: string) => ({ id, caption: null }) as TripPhoto;
 const day = (more: Partial<TripDay> = {}) => ({ number: 1, day: '2026-05-01', title: null, photos: [], photoCount: 0, ...more }) as TripDay;
@@ -9,6 +9,11 @@ const day = (more: Partial<TripDay> = {}) => ({ number: 1, day: '2026-05-01', ti
 test('how many photos of a day are shown', () => {
   expect(photosText(day({ photos: [photo('p')], photoCount: 250 }))).toBe('1 of 250 photos shown');
   expect(photosText(day())).toBe('No photos of this day');
+});
+
+test('the day of a trip of one day is called without a number', () => {
+  const [one, two] = [day(), day({ number: 2 })];
+  expect([dayName({ days: [one] }, one), dayName({ days: [one, two] }, two)]).toEqual(['the day', 'day 2']);
 });
 
 test('a change comes into the trip where it belongs', () => {

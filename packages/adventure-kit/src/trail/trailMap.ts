@@ -1,6 +1,6 @@
 import { Marker, type ExpressionSpecification, type GeoJSONSource, type PaddingOptions } from 'maplibre-gl';
 import { boundsOf, keptFitted, lighten, mapOf } from '../map/base.ts';
-import { button, element, photoPins } from '../map/elements.ts';
+import { button, element, movingDot, photoPins } from '../map/elements.ts';
 import { FONT, hasFonts } from '../map/layer.ts';
 import type { Coordinate, PhotoOnMap } from '../map/types.ts';
 import type { StampShown } from './types.ts';
@@ -144,7 +144,6 @@ export function showTrail(container: HTMLElement, start: Start, { onStage, onPho
   });
   const move = (isAnimated: boolean) => map.fitBounds(boundsOf(around()), { ...fit(), duration: isAnimated ? 1000 : 0 });
   const view = keptFitted(map, move, onMoved);
-  let dot: Marker | null = null;
 
   return {
     draw: (next) => {
@@ -160,15 +159,7 @@ export function showTrail(container: HTMLElement, start: Start, { onStage, onPho
       placeMarkers();
       view.show();
     },
-    dot: (at) => {
-      if (at === null) {
-        dot?.remove();
-        dot = null;
-        return;
-      }
-      dot ??= new Marker({ element: element('span', 'trail-dot') }).setLngLat(at).addTo(map);
-      dot.setLngLat(at);
-    },
+    dot: movingDot(map),
     photosShown: (next) => {
       withPhotos = next;
       placeMarkers();

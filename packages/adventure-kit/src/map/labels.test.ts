@@ -19,6 +19,18 @@ it('leaves out a name that would lie over another one, and one whose line is out
   expect(placesFor([label([200, 100]), label([202, 100]), label([500, 100])], small).map((p) => p !== null)).toEqual([true, false, false]);
 });
 
+it('stands along its line when other names are at all its ends', () => {
+  const low = { left: 0, top: 118, right: 400, bottom: 160 };
+  const line = { ...label(), points: closePoints([{ x: 50, y: 150 }, { x: 350, y: 150 }], low) };
+  const middle = placesFor([label([50, 150]), label([350, 150]), line], low)[2]?.middle;
+  expect(middle?.y).toBe(128);
+  expect(middle?.x).toBeGreaterThan(134);
+  expect(middle?.x).toBeLessThan(266);
+  // but not over another line
+  const over = { ...label(), points: closePoints([{ x: 50, y: 120 }, { x: 350, y: 120 }], low) };
+  expect(placesFor([label([50, 150]), label([350, 150]), line, over], low)[2]).toBeNull();
+});
+
 it('goes by the part of the line that is in sight', () => {
   expect(placesFor([label([200, -500], [200, 100])], ROOM)[0]?.at).toEqual({ x: 200, y: 100 });
 });
