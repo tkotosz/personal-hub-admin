@@ -13,16 +13,16 @@ const PADDING = {
   phone: { top: 92, left: 34, right: 34, bottom: 54 },
   wide: { top: 116, left: 70, right: 70, bottom: 150 },
 };
-/** Of a trip of one day only the buttons do; a photo stands above its place, and the name of a summit to the right of it. */
+/** The heights of a trip of one day are below its map; and the name of a summit is to the right of it. */
 const PADDING_OF_ONE_DAY = {
-  phone: { top: 64, left: 34, right: 96, bottom: 62 },
-  wide: { top: 72, left: 60, right: 110, bottom: 44 },
+  phone: { top: 104, left: 34, right: 96, bottom: 54 },
+  wide: { top: 100, left: 60, right: 110, bottom: 50 },
 };
 
-type Props = { trip: TripShown; pictures: Pictures<PhotoShown>; planned: string[]; day: number | null; pointed: number | null; isWide: boolean; isOneDay: boolean; full: FullScreen; onMap: RefObject<TripOnMap | null>; onDay: (day: number) => void; onWhole: () => void; onPoint: (day: number | null) => void; onPhotos: (ids: string[]) => void };
+type Props = { trip: TripShown; pictures: Pictures<PhotoShown>; planned: string[]; day: number | null; pointed: number | null; isWide: boolean; isOneDay: boolean; full: FullScreen; onMap: RefObject<TripOnMap | null>; /** It is there, perhaps not for the first time. */ onReady?: () => void; onDay: (day: number) => void; onWhole: () => void; onPoint: (day: number | null) => void; onPhotos: (ids: string[]) => void };
 
 /** The trip's map with its buttons. It is loaded once and moves to the day that is read; null is the whole trip, as after a tap beside the routes. `onMap` is the map while it is there. */
-export function TripMap({ trip, pictures, planned, day, pointed, isWide, isOneDay, full, onMap: map, onDay, onWhole, onPoint, onPhotos }: Props) {
+export function TripMap({ trip, pictures, planned, day, pointed, isWide, isOneDay, full, onMap: map, onReady, onDay, onWhole, onPoint, onPhotos }: Props) {
   // so many lie over the way that it can't be seen: they come with their button
   const [withPhotos, setWithPhotos] = useState(false);
   const [withPlanned, setWithPlanned] = useState(true);
@@ -31,8 +31,8 @@ export function TripMap({ trip, pictures, planned, day, pointed, isWide, isOneDa
   const days = useMemo(() => daysOnMap(trip, pictures), [trip.days, pictures]);
   const plans = useMemo(() => (withPlanned ? planned.map(decoded) : []), [planned, withPlanned]);
   // As they are when the map is there.
-  const latest = useRef({ isFull: full.isFull, days, day, plans, withPhotos, onDay, onWhole, onPoint, onPhotos });
-  latest.current = { isFull: full.isFull, days, day, plans, withPhotos, onDay, onWhole, onPoint, onPhotos };
+  const latest = useRef({ isFull: full.isFull, days, day, plans, withPhotos, onReady, onDay, onWhole, onPoint, onPhotos });
+  latest.current = { isFull: full.isFull, days, day, plans, withPhotos, onReady, onDay, onWhole, onPoint, onPhotos };
   const drawn = useRef({ days, day, plans, withPhotos });
 
   const load = useCallback<LoadMap>(async () => {
@@ -51,8 +51,8 @@ export function TripMap({ trip, pictures, planned, day, pointed, isWide, isOneDa
         },
         onFailed,
       );
-      shown.fills(now.isFull);
       map.current = shown;
+      now.onReady?.();
       return () => {
         map.current = null;
         setIsMoved(false);
@@ -73,17 +73,14 @@ export function TripMap({ trip, pictures, planned, day, pointed, isWide, isOneDa
   useEffect(() => {
     map.current?.point(pointed);
   }, [pointed, map]);
-  useEffect(() => {
-    map.current?.fills(full.isFull);
-  }, [full.isFull, map]);
 
   const hasPhotos = days.some((d) => d.photos.length > 0);
   return (
     <div className="trip-map">
       <MapFrame full={full} load={load} label="Map of the trip" fallback={<p className="muted trip-no-map">The map can't be shown now.</p>}>
-        {!isOneDay && (day !== null || isMoved) && (
-          <button type="button" className="trip-chip" onClick={() => (day === null ? map.current?.show(null) : onWhole())}>
-            Whole trip
+        {((!isOneDay && day !== null) || isMoved) && (
+          <button type="button" className="trip-chip" onClick={() => (isOneDay || day === null ? map.current?.show(day) : onWhole())}>
+            {isOneDay ? 'Whole way' : 'Whole trip'}
           </button>
         )}
         {planned.length > 0 && (

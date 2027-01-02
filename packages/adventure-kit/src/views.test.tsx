@@ -117,7 +117,7 @@ const words = (page: string) => page.replaceAll(/<[^>]*>/g, ' ').replaceAll(/\s+
 it('draws a trip of one day as a climb and by the clock, without a number for the day', () => {
   const page = oneDayPage(oneDay);
   expect(page).toContain('aria-label="Heights along the way: 96 m at the start, 1 345 m on Kettle Hill, 187 km in all"');
-  expect(words(page)).toMatch(/Back Up Kettle Hill in a Day 13 June 2026 And then up\. 187 km distance 9h 20m riding .*1 town 1 summit/);
+  expect(words(page)).toMatch(/Back Up Kettle Hill in a Day 13 June 2026 And then up\. 187 km 9h 20m riding .*1 town 1 summit/);
   expect(words(page)).toMatch(/05:48 Set off 07:20 after 38 km, at \d+ m 19:12 Arrived at the top, Kettle Hill 19:20 /);
   expect(words(page)).toContain('The end');
   expect(page).not.toMatch(/day 1\b|1 day|whole trip|trip-ribbon|trip-number/i);
@@ -138,7 +138,7 @@ it('tells of a day what is known, and leaves out the rest', () => {
   expect(noHeights).not.toContain('trip-climb');
   expect(words(noHeights)).toMatch(/07:20 after 38 km 19:12 Arrived 19:20 /);
   const quiet = oneDayPage(withDay({ activities: [], photos: [], towns: [], summits: [], title: null, distanceMeters: 0, durationSeconds: 0, elevationGainMeters: 0, elevationLossMeters: null }));
-  expect(quiet).not.toMatch(/trip-climb|trip-sums|trip-clock|trip-beside/);
+  expect(quiet).not.toMatch(/trip-climb|trail-done|trail-facts|trip-clock|trip-places/);
   expect(quiet).toContain('<h2>The day</h2>');
 });
 

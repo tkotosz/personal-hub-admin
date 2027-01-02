@@ -1,113 +1,40 @@
-/* A trip of one day: the same page with the climb across it. Everything is below .trip.one-day or is called as its parts are. */
-.trip.one-day.wide { display: block; }
-.trip.one-day { overflow-x: clip; }
-.trip.one-day .trip-text { text-wrap: pretty; }
-.trip-top { display: grid; grid-template-columns: minmax(420px, 46fr) 54fr; gap: 0 34px; margin-right: -34px; }
-.trip-top > :first-child { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-.trip-top > .trip-map { min-height: 430px; }
-/* as high as the map beside it; without a picture the name is larger and stands at the bottom, where the climb begins */
-.trip.one-day .trip-cover { flex: 1; height: auto; min-height: 236px; }
-.trip-top > div > .trip-cover:first-child { margin-top: 24px; }
-.trip-top > div > .trip-heading { margin-top: auto; }
-.trip-top > div > .trip-heading:first-child { padding-top: 24px; }
-.trip-top > div > .trip-heading h1 { font-size: 46px; line-height: 1.05; letter-spacing: -.025em; }
-.trip-top > div > .trip-heading .trip-sub { margin-top: 8px; font-size: 14px; }
+/* A trip of one day: laid out as a trail (../trail/trail.css), with the day by the clock in place of the stages. */
 
-/* the numbers of the day */
-.trip-sums { display: flex; flex-wrap: wrap; gap: 10px 30px; white-space: nowrap; }
-.trip-sums b { display: block; font-size: 23px; line-height: 1.2; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -.015em; }
-.trip-sums div > span { color: var(--muted); font-size: 12.5px; }
-
-/* the climb: names stand above their places, in the room that is free there */
-.trip-climb { position: relative; margin: 0 -34px; }
-.trip-climb-shape { height: clamp(230px, 24vw, 340px); padding-top: 66px; box-sizing: border-box; cursor: crosshair; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
-.trip-climb-shape > div { position: relative; height: 100%; }
-.trip-climb-shape svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.trip-climb-line { fill: none; stroke: color-mix(in srgb, var(--day) 82%, #fff); stroke-width: 2.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 7px color-mix(in srgb, var(--day) 60%, transparent)); }
-.trip-climb i { position: absolute; pointer-events: none; }
-.trip-climb-dot { width: 13px; height: 13px; margin-top: -6.5px; border: 3px solid var(--bg); border-radius: 50%; background: #fff; box-sizing: border-box; }
-.trip-climb-stem { bottom: 0; width: 1px; background: #ffffff59; }
-.trip-climb-cursor { top: -20px; bottom: 0; width: 1px; background: #fff; }
-.trip-climb-name { position: absolute; padding: 0 34px 10px; color: #c4c8d1; font-size: 14px; line-height: 1.3; white-space: nowrap; text-shadow: 0 0 6px var(--bg), 0 0 3px var(--bg); pointer-events: none; }
-.trip-climb-name b { display: block; color: var(--text); font-size: 17px; line-height: 1.25; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+/* the heights: names stand above their places */
+.trip-climb-shape { position: absolute; inset: 27px 0 20px; }
+.trip-climb-shape svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.trip-climb-name { position: absolute; left: 0; padding: 0 8px 4px; color: #c4c8d1; font-size: 12.5px; line-height: 1.4; white-space: nowrap; pointer-events: none; }
+.trip-climb-name b { color: var(--text); font-weight: 650; font-variant-numeric: tabular-nums; }
 .trip-climb-name.is-top { color: var(--text); font-weight: 600; }
-.trip-climb-name.is-top b { font-size: 27px; line-height: 1.1; letter-spacing: -.025em; }
-.trip-climb-name.is-here { padding-bottom: 24px; }
-.trip-climb-ends { display: flex; justify-content: space-between; height: 24px; padding: 4px 34px 0; color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
-/* a line from each to its place on the way; the words above lie over it */
-.trip-climb-ends span { position: relative; z-index: 1; height: 19px; margin: 0 -4px; padding: 0 4px; background: var(--bg); }
-.trip-climb-photos { position: relative; height: 32px; margin-top: 10px; }
-.trip-climb-photos svg { position: absolute; left: 0; bottom: 100%; width: 100%; height: 34px; pointer-events: none; }
-.trip-climb-photos line { stroke: #ffffff59; }
-.trip-climb-photos button { position: absolute; width: 32px; height: 32px; margin-left: -16px; border: 2px solid #fff; border-radius: 50%; background: var(--card2); }
-.trip-climb-photos button:is(:hover, :focus-visible) { z-index: 1; scale: 1.15; }
-.trip-climb-photos img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
-.trip-climb-photos em { position: absolute; top: -6px; right: -7px; display: grid; place-items: center; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: var(--accent); color: #111; font-size: 11px; font-style: normal; font-weight: 700; }
+.trip-climb .trail-marks button { width: 44px; }
+/* its times do fit */
+.trail.one-day.phone .trail-marks button { font-size: 11px; }
+.trail.phone .trip-climb-shape { inset: 20px 0 13px; }
 
-/* the day by the clock, and beside it where it came through */
-.trip-told { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; }
-.trip-told > section { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 14px; }
-.trip-clock { display: grid; gap: 22px; margin: 6px 0 0; padding: 0; list-style: none; }
-.trip-clock time { color: var(--day); font-size: 16px; font-weight: 650; font-variant-numeric: tabular-nums; }
-.trip-clock b { font-size: 17px; font-weight: 650; }
-.trip-clock li > div { min-width: 0; }
-.trip .trip-where { color: var(--muted); }
+/* the day by the clock: a line from the first to the last, with a dot at each */
+.trip-clock { display: grid; gap: 26px; margin: 18px 0 0; padding: 0; list-style: none; }
+.trip-clock li { position: relative; min-width: 0; padding-left: 26px; scroll-margin-top: 24px; }
+.trail.phone .trip-clock li { scroll-margin-top: calc(34vh + 78px + 18px); }
+.trip-clock li::before { content: ''; position: absolute; z-index: 1; left: 0; top: 6px; width: 12px; height: 12px; border: 2px solid var(--day); border-radius: 50%; background: var(--bg); box-sizing: border-box; }
+.trip-clock li:is(.is-start, .is-end, .on)::before { background: var(--day); }
+.trip-clock li.on::before { box-shadow: 0 0 0 4px color-mix(in srgb, var(--day) 28%, transparent); }
+.trip-clock li:not(:last-child)::after { content: ''; position: absolute; left: 5px; top: 12px; bottom: -38px; width: 2px; background: var(--line); }
+.trip-clock.untimed li { padding-left: 0; }
+.trip-clock.untimed li:is(::before, ::after) { display: none; }
+.trip-when { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
+.trip-when time { color: var(--day); font-size: 16px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.trip-when b { font-size: 16px; font-weight: 650; }
+.trip-where { color: var(--muted); font-size: 14px; }
+.trip-clock :is(.trip-mosaic, .trip-strip) { margin-top: 8px; }
+.trip-clock.untimed :is(.trip-mosaic, .trip-strip) { margin-top: 0; }
+.trail.one-day.phone .trip-strip { margin-right: -18px; padding-right: 18px; }
 .trip-named { display: flex; align-items: center; gap: 8px; }
 .trip-named a:hover, .trip-only a:hover { color: var(--accent); }
 .trip-named a::after, .trip-only a::after { content: '\00a0›'; color: var(--muted); }
-.trip-beside { display: grid; gap: 14px; align-content: start; min-width: 0; }
 
-.trip.one-day.wide .trip-told { grid-template-columns: minmax(0, 940px) minmax(200px, 300px); justify-content: space-between; gap: 48px; margin-top: 26px; }
-.trip.one-day.wide .trip-clock li { display: grid; grid-template-columns: 50px minmax(0, 1fr); gap: 0 34px; position: relative; }
-/* a line from the first to the last, with a dot at each */
-.trip.one-day.wide .trip-clock:not(.untimed) li::before { content: ''; position: absolute; z-index: 1; left: 61px; top: 7px; width: 11px; height: 11px; border: 2px solid var(--day); border-radius: 50%; background: var(--bg); box-sizing: border-box; }
-.trip.one-day.wide .trip-clock:not(.untimed) li:is(.is-start, .is-end)::before { background: var(--day); }
-.trip.one-day.wide .trip-clock:not(.untimed) li:not(:last-child)::after { content: ''; position: absolute; left: 65.5px; top: 12px; bottom: -34px; width: 2px; background: var(--line); }
-.trip.one-day.wide .trip-clock li > div { grid-column: 2; }
-.trip.one-day.wide .trip-clock.untimed li { display: block; }
-.trip.one-day.wide .trip-where { margin-bottom: 8px; }
-/* the large photo beside the others, and each moment as high: a day has many, and each has to fit on the screen */
-.trip.one-day.wide .trip-mosaic { grid-template: 1fr 1fr / 2fr 1fr 1fr; aspect-ratio: 3 / 1; }
-.trip.one-day.wide .trip-mosaic .trip-shot { aspect-ratio: auto; min-height: 0; }
-.trip.one-day.wide .trip-mosaic .trip-shot:first-child { grid-area: 1 / 1 / 3 / 2; }
-.trip.one-day.wide .trip-mosaic.beside-3 .trip-shot:nth-child(2) { grid-column: 2 / 4; }
-.trip.one-day.wide .trip-mosaic.beside-2 { grid-template-columns: 2fr 1fr; width: 75%; aspect-ratio: 9 / 4; }
-.trip.one-day.wide .trip-mosaic.beside-1 { grid-template: 1fr / 1fr 1fr; }
-.trip.one-day.wide .trip-mosaic.beside-1 .trip-shot:first-child { grid-area: auto; }
-.trip.one-day.wide .trip-mosaic.beside-0 { grid-template: 1fr / 1fr; width: 50%; aspect-ratio: 3 / 2; }
-.trip.one-day.wide .trip-mosaic.beside-0 .trip-shot:first-child { grid-area: auto; }
-/* moments with one photo each: two in a row, and the line goes down on the left only */
-.trip.one-day.wide .trip-clock { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 34px; }
-.trip.one-day .trip-clock li { grid-column: 1 / -1; }
-.trip.one-day .trip-clock li.is-single { grid-column: auto; }
-/* photos side by side end at the same height, whatever is known above them */
-.trip.one-day.wide .trip-clock li.is-single > div { display: flex; flex-direction: column; }
-/* a tall photo is cut to the same shape as the others */
-.trip.one-day.wide .trip-clock li.is-single .trip-mosaic { width: 100%; min-height: 0; margin-top: auto; }
-.trip.one-day.wide .trip-clock li:is(.is-right, .is-left:has(+ .is-right:last-child))::after { display: none; }
-
-/* the phone: one under the other, the map where the page is, too */
-.trip.one-day.phone main { padding-top: 0; }
-.trip.one-day.phone main > .trip-heading:first-child { padding-top: 18px; }
-.trip.one-day.phone .trip-bar { margin: 0 -16px -6px; }
-.trip.one-day.phone .trip-climb { margin: 0 -16px; }
-.trip.one-day.phone :is(.trip-climb-name, .trip-climb-ends) { padding-inline: 16px; }
-.trip.one-day.phone .trip-sums { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 12px 16px; margin-top: 4px; }
-@media (min-width: 600px) { .trip.one-day.phone .trip-sums { grid: auto / auto-flow; } }
-.trip.one-day.phone .trip-map { height: 46svh; margin: 4px -16px 0; }
-.trip.one-day.phone .trip-map-tools { right: 10px; bottom: 10px; }
-.trip.one-day.phone .maplibregl-ctrl-bottom-right { right: auto; left: 0; }
-.trip.one-day.phone .trip-told { margin-top: 12px; }
-.trip.one-day.phone .trip-clock li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
-.trip.one-day.phone .trip-clock li > div { flex: 1; }
-.trip.one-day.phone .trip-clock li.is-photos > div { display: contents; }
-.trip.one-day.phone .trip-clock .trip-strip { flex: 1 0 100%; width: calc(100% + 16px); margin-top: 8px; }
-.trip.one-day.phone .trip-clock { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 10px; }
-.trip.one-day.phone .trip-clock li.is-single { flex-flow: column; align-items: stretch; }
-.trip.one-day.phone .trip-clock li.is-single .trip-where { font-size: 13px; white-space: nowrap; }
-.trip.one-day.phone .trip-clock li.is-single .trip-strip { flex: none; width: 100%; margin: auto 0 0; padding: 8px 0 0; }
-.trip.one-day.phone .trip-clock li.is-single .trip-shot { width: 100%; height: auto; aspect-ratio: 3 / 2; }
-@media (min-width: 600px) { .trip.one-day.phone .trip-clock { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.trail.one-day .trip-note { margin-top: 10px; }
+.trail.one-day .trip-places { margin-top: 36px; }
+.trail.one-day .trip-only { margin-top: 18px; }
 
 /* on the map, where it starts */
 .trip-start { width: 15px; height: 15px; border: 3px solid var(--bg); border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px var(--day); z-index: 2; }

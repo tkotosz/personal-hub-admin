@@ -18,8 +18,6 @@ export type TripOnMap = {
   photosShown: (shown: boolean) => void;
   /** The place under the mouse or the finger on the heights. */
   dot: (at: Coordinate | null) => void;
-  /** Whether it fills the window: then one finger moves the map of a trip of one day, too. */
-  fills: (isFull: boolean) => void;
   remove: () => void;
 };
 
@@ -31,7 +29,7 @@ type Start = {
   /** What was planned: to be seen under the routes, and nothing to tap. */
   planned: Coordinate[][];
   withPhotos: boolean;
-  /** A white dot where it starts in place of a number, nothing to tap on the way, and one finger scrolls the page it is in. */
+  /** A white dot where it starts in place of a number, and nothing to tap on the way. */
   isOneDay: boolean;
   /** What lies over the map right now, so the routes stay clear of it. */
   padding: () => Required<PaddingOptions>;
@@ -68,8 +66,8 @@ export function showTrip(container: HTMLElement, start: Start, { onDay, onPoint,
     const own = one === undefined ? [] : placesOf(one);
     return own.length > 0 ? own : days.flatMap(placesOf);
   };
-  const map = mapOf(container, around(), onFailed, { fillsPage: !isOneDay, fit: fit() });
-  if (map === null) return { draw: () => {}, show: () => {}, point: () => {}, planned: () => {}, photosShown: () => {}, dot: () => {}, fills: () => {}, remove: () => {} };
+  const map = mapOf(container, around(), onFailed, { fillsPage: true, fit: fit() });
+  if (map === null) return { draw: () => {}, show: () => {}, point: () => {}, planned: () => {}, photosShown: () => {}, dot: () => {}, remove: () => {} };
   map.touchZoomRotate.disableRotation();
   map.dragRotate.disable();
 
@@ -209,11 +207,6 @@ export function showTrip(container: HTMLElement, start: Start, { onDay, onPoint,
       placePhotos();
     },
     dot: movingDot(map),
-    fills: (isFull) => {
-      if (!isOneDay) return;
-      if (isFull) map.cooperativeGestures.disable();
-      else map.cooperativeGestures.enable();
-    },
     remove: () => {
       view.stop();
       map.remove();

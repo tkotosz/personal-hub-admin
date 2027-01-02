@@ -41,10 +41,11 @@ test('a trip of one day has no number for its day', () => {
   expect(slidesOf(one, ['p'])).toMatchObject([{ about: 'Fri 1 May at 10:00', among: 'the day', isMain: true }]);
   // it went on past midnight
   expect(slidesOf(trip([day({ photos: [photo('late', { takenAt: '2026-05-01T22:24:00Z' })] })], { to: '2026-05-01' }), ['late'])[0].about).toBe('Sat 2 May at 00:24');
-  const facts = (...activities: ActivityShown[]) => numbersOfOneDay(trip([day({ activities, distanceMeters: 187_000, durationSeconds: 33_600, elevationGainMeters: 1480, elevationLossMeters: 230, towns: [{ name: 'Mill' }] })])).map((f) => `${f.number} ${f.text}`);
-  expect(facts(activity(), activity({ sport: 'mountain_biking' }))).toEqual(['187 km distance', '9h 20m riding', '1 480 m up and down', '1 town']);
-  expect(facts(activity(), activity({ sport: 'hiking' }))[1]).toBe('9h 20m moving');
-  expect(numbersOfOneDay(trip([day()]))).toEqual([]);
+  const numbers = (...activities: ActivityShown[]) => numbersOfOneDay(trip([day({ activities, distanceMeters: 187_000, durationSeconds: 33_600, elevationGainMeters: 1480, elevationLossMeters: 230, towns: [{ name: 'Mill' }] })]));
+  const ride = numbers(activity(), activity({ sport: 'mountain_biking' }));
+  expect([ride.far, ride.long, ...ride.facts.map((f) => `${f.number} ${f.text}`)]).toEqual(['187 km', '9h 20m riding', '1 480 m up and down', '1 town']);
+  expect(numbers(activity(), activity({ sport: 'hiking' })).long).toBe('9h 20m moving');
+  expect(numbersOfOneDay(trip([day()]))).toEqual({ far: null, long: null, facts: [] });
 });
 
 test('how far along is written as the length of the way is', () => {
