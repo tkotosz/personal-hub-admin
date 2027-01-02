@@ -32,17 +32,19 @@ type Props = {
   isWide: boolean;
   full: FullScreen;
   label: string;
+  /** What a bar hides of the map's top on a phone, in pixels: no name is drawn there. */
+  barHeight?: number;
   /** The button that leads back to all of it: there while `isPart` is shown, and once the map was moved by hand. */
   whole: { says: string; isPart: boolean; onWhole: () => void };
 };
 
 /** The one map (`showHubMap`) in a page of lakes. It is loaded once, and stays fitted to its focus until someone moves it. */
-export function LakesMap({ content, focus, isWide, full, label, whole }: Props) {
+export function LakesMap({ content, focus, isWide, full, label, barHeight = COVERED.phone.top, whole }: Props) {
   const map = useRef<{ hub: HubMap; fit: () => void } | null>(null);
   const [isMoved, setIsMoved] = useState(false);
   // as they are when the map is there
   const latest = useRef({ content, focus, covered: COVERED.wide });
-  latest.current = { content, focus, covered: COVERED[full.isFull ? 'full' : isWide ? 'wide' : 'phone'] };
+  latest.current = { content, focus, covered: full.isFull ? COVERED.full : isWide ? COVERED.wide : { ...COVERED.phone, top: barHeight } };
 
   const load = useCallback<LoadMap>(async () => {
     const { showHubMap } = await import('../map/engine.ts');

@@ -23,6 +23,8 @@ type Props<T extends LakesShown> = {
   list: T;
   /** Over the page: the way back, and for the owner what is done with the list. */
   bar: ReactNode;
+  /** What the bar hides of the map's top on a phone, in pixels, when it is more than a row of round buttons. */
+  barHeight?: number;
   /** Null for everyone else: then there is nothing of the owner's. */
   tools: LakesTools<LakeOf<T>> | null;
   /** Its color where the app shows it elsewhere, too. */
@@ -44,7 +46,7 @@ const ROW = { width: 60, height: 54 };
  * The lakes worth riding around: how many were, all of them at one scale, those that were ridden around with their numbers, and those
  * still to ride. The map goes to the one that is read or touched.
  */
-export function LakesView<T extends LakesShown>({ list, bar, tools, color = LAKES_COLOR, hrefOf, onGo, foot }: Props<T>) {
+export function LakesView<T extends LakesShown>({ list, bar, barHeight, tools, color = LAKES_COLOR, hrefOf, onGo, foot }: Props<T>) {
   const { isWide, ...full } = useFullScreen(true);
   const page = useRef<HTMLDivElement>(null);
   const stuck = useRef<HTMLDivElement>(null);
@@ -92,7 +94,7 @@ export function LakesView<T extends LakesShown>({ list, bar, tools, color = LAKE
 
   const map = (
     <LakesMap
-      content={content} focus={focus} isWide={isWide} full={full} label="Map of the lakes"
+      content={content} focus={focus} isWide={isWide} full={full} label="Map of the lakes" barHeight={barHeight}
       whole={{ says: 'All lakes', isPart: shown !== undefined, onWhole: () => setLook(({ asked }) => ({ key: null, asked: asked + 1 })) }}
     />
   );
