@@ -105,6 +105,8 @@ for (const [where, viewport] of SCREENS) {
     assert.equal(await page.getByText('All of them less than a day from Northtown.').count(), 0);
 
     await openSite(page);
+    await dialog(page).getByText('https://example.org/lakes').waitFor();
+    assert.equal(await dialog(page).getByRole('link').count(), 0, 'nothing to open before it is on the site');
     await dialog(page).getByRole('checkbox', { name: 'Show the list on my site' }).check();
     for (const said of ['A lap that starts at your door shows where that is.', 'over for 24 hours', 'Never the notes and links']) await dialog(page).getByText(said).waitFor();
     await fits(page);

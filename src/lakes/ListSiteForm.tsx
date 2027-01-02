@@ -38,6 +38,12 @@ export function ListSiteForm({ list, busy, isNew, onSave }: Props) {
           Second line
           <input value={text} maxLength={200} onChange={(e) => setText(e.target.value)} />
         </label>
+        {!list.isOnSite && list.siteUrl !== null && (
+          <div>
+            Its address, always the same
+            <p className="site-address">{list.siteUrl}</p>
+          </div>
+        )}
         <fieldset className="trip-parts">
           <label>
             <input type="checkbox" checked={isOnSite} onChange={(e) => setIsOnSite(e.target.checked)} /> Show the list on my site
