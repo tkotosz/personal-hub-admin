@@ -79,7 +79,8 @@ another object. `map.draw(content)` changes it, `map.go(focus)` moves it. Null, 
 
 - **Adventures** are bright lines with a glow, dashed where they are ahead, each with its name beside it where there is room. With an
   `href` the name is a link, else a button; both, and a tap on the line, call `onOpen(id)`. `lit` makes one stand out, as the mouse
-  and the focus do. `onPoint(id)` tells the page which one that is, or null.
+  and the focus do. `onPoint(id)` tells the page which one that is, or null. One with `isUnder` lies under the others, and its name only
+  gets a place they leave.
 - **`unlit`** names adventures that are not lit yet: they are as dim as the others are beside a lit one, and one that is taken off the list
   comes up softly, so an app can light them one after the other. `onDrawn()` tells once when the lines are there.
 - **Areas and routes with `isBackground`** are only to be seen: a tap goes to what is under them, and areas are fainter and without borders.

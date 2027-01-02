@@ -19,6 +19,26 @@ it('leaves out a name that would lie over another one, and one whose line is out
   expect(placesFor([label([200, 100]), label([202, 100]), label([500, 100])], small).map((p) => p !== null)).toEqual([true, false, false]);
 });
 
+it('gives one that is last only a place the others leave, wherever it is in the list', () => {
+  const small = { left: 100, top: 60, right: 300, bottom: 104 };
+  const last = { ...label([200, 100]), isLast: true };
+  expect(placesFor([last, label([202, 100])], small).map((p) => p !== null)).toEqual([false, true]);
+  expect(placesFor([last, label([100, 150])], ROOM)[0]).toEqual({ at: { x: 200, y: 100 }, middle: { x: 200, y: 78 } });
+  // the others do not keep clear of its line
+  const line = { ...label([190, 78], [200, 78], [210, 78]), isLast: true };
+  expect(placesFor([line, label([200, 100], [200, 200])], ROOM)[1]?.middle).toEqual({ x: 200, y: 78 });
+});
+
+it('lets one that is last stand anywhere along its line where its ends have no room', () => {
+  const points: [number, number][] = [[10, 10], [200, 150], [390, 290]];
+  const others = [label([50, 48]), label([350, 248])];
+  const room = { left: 0, top: 0, right: 400, bottom: 300 };
+  const ends = points.map(([x, y]) => label([x, y]));
+  const wide = { ...label(...points), width: 260 };
+  expect(placesFor([...others, ends[0], ends[2], wide], room)[4]).toBeNull();
+  expect(placesFor([...others, ends[0], ends[2], { ...wide, isLast: true }], room)[4]?.at).toEqual({ x: 200, y: 150 });
+});
+
 it('goes by the part of the line that is in sight', () => {
   expect(placesFor([label([200, -500], [200, 100])], ROOM)[0]?.at).toEqual({ x: 200, y: 100 });
 });

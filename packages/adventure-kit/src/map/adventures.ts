@@ -152,7 +152,7 @@ export function adventuresLayer(map: LiveMap, roomOf: () => Rect): AdventuresLay
           const seen = line.filter((c, i) => (i % every === 0 || i === line.length - 1) && isInSight(center, c));
           return closePoints(seen.map((c) => map.project(c)), room);
         });
-        return { points, width: at.offsetWidth, height: at.offsetHeight };
+        return { points, width: at.offsetWidth, height: at.offsetHeight, isLast: of.isUnder };
       }),
       room,
     );
@@ -167,7 +167,7 @@ export function adventuresLayer(map: LiveMap, roomOf: () => Rect): AdventuresLay
     if (!isAdded()) return light();
     setShown(map, [GLOW, ...ADVENTURE_LINES], shown !== undefined);
     const now = shown?.adventures ?? [];
-    if (now !== drawn) map.getSource<GeoJSONSource>('adventures')?.setData(data(now));
+    if (now !== drawn) map.getSource<GeoJSONSource>('adventures')?.setData(data([...now.filter((a) => a.isUnder), ...now.filter((a) => !a.isUnder)]));
     drawn = now;
     label();
     light();

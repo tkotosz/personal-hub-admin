@@ -1,7 +1,8 @@
 /** Where names go beside the lines they belong to: pure, so unit-tested. Everything is in pixels of the map. */
 export type Point = { x: number; y: number };
 export type Rect = { left: number; top: number; right: number; bottom: number };
-export type Label = { points: Point[]; width: number; height: number };
+/** `isLast`: it gets a place only after all others (`placesFor`). */
+export type Label = { points: Point[]; width: number; height: number; isLast?: boolean };
 
 /** Between the line and its name. */
 const GAP = 12;
@@ -42,29 +43,43 @@ export function closePoints(line: Point[], room: Rect, step = 8): Point[] {
   });
 }
 
+/** Of the points of a line, no more than these are tried for a name. */
+const TRIED = 60;
+
 /**
  * A place for each name, in the order they are given: at the outermost point of its line that is in `room`, on the side where it
  * covers the least of all lines. `at` is the point it belongs to, `middle` the middle of the name. Null when there is no room
- * beside those before it, or nothing of its line is in sight.
+ * beside those placed before it, or nothing of its line is in sight.
+ * One that `isLast` changes nothing for the others: they neither wait for it nor keep clear of its line. It may stand anywhere
+ * along its line when there is no room at the outermost points.
  */
 export function placesFor(labels: Label[], room: Rect): ({ at: Point; middle: Point } | null)[] {
-  const all = labels.flatMap((l) => l.points);
+  const [others, last] = [labels.filter((l) => !l.isLast), labels.filter((l) => l.isLast)];
   const taken: Rect[] = [];
-  return labels.map(({ points, width, height }) => {
+  const placeOf = ({ points, width, height }: Label, lines: Point[], isLast: boolean) => {
     const seen = points.filter((p) => isIn(p, room));
     if (seen.length === 0) return null;
-    let best: { at: Point; middle: Point; rect: Rect; cost: number } | null = null;
-    for (const [rank, [x, y]] of SIDES.entries()) {
-      const at = seen.reduce((a, b) => (b.x * x + b.y * y > a.x * x + a.y * y ? b : a));
-      const middle = { x: at.x + x * (GAP + width / 2), y: at.y + y * (GAP + height / 2) };
-      const rect = { left: middle.x - width / 2, right: middle.x + width / 2, top: middle.y - height / 2, bottom: middle.y + height / 2 };
-      const isOutside = rect.left < room.left || rect.right > room.right || rect.top < room.top || rect.bottom > room.bottom;
-      if (isOutside || taken.some((t) => areOver(rect, t, APART))) continue;
-      const cost = all.filter((p) => isIn(p, rect)).length * 2 + rank;
-      if (best === null || cost < best.cost) best = { at, middle, rect, cost };
-    }
+    const bestOf = (startsAt: (x: number, y: number) => Point[]) => {
+      let best: { at: Point; middle: Point; rect: Rect; cost: number } | null = null;
+      for (const [rank, [x, y]] of SIDES.entries()) {
+        for (const at of startsAt(x, y)) {
+          const middle = { x: at.x + x * (GAP + width / 2), y: at.y + y * (GAP + height / 2) };
+          const rect = { left: middle.x - width / 2, right: middle.x + width / 2, top: middle.y - height / 2, bottom: middle.y + height / 2 };
+          const isOutside = rect.left < room.left || rect.right > room.right || rect.top < room.top || rect.bottom > room.bottom;
+          if (isOutside || taken.some((t) => areOver(rect, t, APART))) continue;
+          const cost = lines.filter((p) => isIn(p, rect)).length * 2 + rank;
+          if (best === null || cost < best.cost) best = { at, middle, rect, cost };
+        }
+      }
+      return best;
+    };
+    const every = Math.ceil(seen.length / TRIED);
+    const best = bestOf((x, y) => [seen.reduce((a, b) => (b.x * x + b.y * y > a.x * x + a.y * y ? b : a))]) ?? (isLast ? bestOf(() => seen.filter((_, i) => i % every === 0)) : null);
     if (best === null) return null;
     taken.push(best.rect);
     return { at: best.at, middle: best.middle };
-  });
+  };
+  const [lines, all] = [others, labels].map((some) => some.flatMap((l) => l.points));
+  const places = new Map([...others.map((l) => [l, placeOf(l, lines, false)] as const), ...last.map((l) => [l, placeOf(l, all, true)] as const)]);
+  return labels.map((l) => places.get(l)!);
 }
