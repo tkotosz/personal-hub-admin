@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { lakeForSite, lakeMutations, lakeQueries, photosOfLap } from '../../mock/lakes.ts';
 import { siteMutations } from '../../mock/site.ts';
 import { spotQueries } from '../../mock/spots.ts';
+import { findForSite } from '../../mock/trails.ts';
 
 const LAP = `id name title from to dayCount startsAt endsAt activityIds distanceMeters durationSeconds elevationGainMeters rideMeters route isFastest notFastestBecause isByHand isOffSite photoCount
   photos { id takenAt isVideo caption alongMeters width height thumbnailPath position { latitude longitude } large { id } }`;
@@ -26,7 +27,7 @@ async function ask(session: string, source: string, variableValues: Record<strin
 const change = async (session: string, name: string, input: object): Promise<Answer> =>
   (await ask(session, `mutation ($input: ${name[0].toUpperCase()}${name.slice(1)}Input!) { ${name}(input: $input) ${PAYLOAD} }`, { input }))[name];
 const codes = ({ userErrors }: Answer) => userErrors.map((one: Answer) => [one.path.at(-1), one.code]);
-const mirror = async (session: string) => (await ask(session, `{ lake(id: "mirror") { ${LAKE} } }`)).lake;
+const mirror = async (session: string) => (await ask(session, `{ lake(id: "mirror-lake") { ${LAKE} } }`)).lake;
 
 describe('the lakes of the mock API', () => {
   it('has lakes of every kind, the longest loop first', async () => {
@@ -36,8 +37,9 @@ describe('the lakes of the mock API', () => {
     expect(lakes.lakes.map((one: Answer) => [one.name, one.sums.count])).toEqual([
       ['Mirror Lake', 9], ['Lantern Lake', 1], ['Umbrella Water', 0], ['Kettle Pond', 2], ['Three Geese Reservoir', 0], ['Fog Mere', 1], ['Marmalade Lake', 0], ['Quince Pond', 0],
     ]);
-    expect(lakes.lakes.filter((one: Answer) => one.way.length === 0).map((one: Answer) => one.id)).toEqual(['marmalade']);
-    expect(lakes.lakes.find((one: Answer) => one.id === 'fog').sums).toMatchObject({ fastestSeconds: null, elevationGainMeters: null, rideMeters: 128_200 });
+    expect(lakes.lakes.filter(({ id }: Answer) => findForSite('all', id) !== null), 'a trip or a trail has its id').toEqual([]);
+    expect(lakes.lakes.filter((one: Answer) => one.way.length === 0).map((one: Answer) => one.id)).toEqual(['marmalade-lake']);
+    expect(lakes.lakes.find((one: Answer) => one.id === 'fog-mere').sums).toMatchObject({ fastestSeconds: null, elevationGainMeters: null, rideMeters: 128_200 });
   });
 
   it('has laps of every kind around Mirror Lake', async () => {
@@ -52,7 +54,7 @@ describe('the lakes of the mock API', () => {
   });
 
   it('keeps what is said about a lap', async () => {
-    const of = { lakeId: 'mirror' };
+    const of = { lakeId: 'mirror-lake' };
     expect((await change('say', 'changeLap', { ...of, lapId: 'lap-mirror-7', notFastestBecause: 'The wind pushed me.' })).lake.laps.find((one: Answer) => one.isFastest).id).toBe('lap-mirror-9');
     expect((await change('say', 'changeLap', { ...of, lapId: 'lap-mirror-10', isLap: true })).lake.sums.count).toBe(10);
     expect((await change('say', 'changeLap', { ...of, lapId: 'lap-mirror-10', isLap: false })).lake.leftOut).toHaveLength(1);
@@ -61,7 +63,7 @@ describe('the lakes of the mock API', () => {
   });
 
   it('refuses as trips does', async () => {
-    const of = { lakeId: 'mirror' };
+    const of = { lakeId: 'mirror-lake' };
     expect(codes(await change('no', 'addLap', { ...of, activityIds: ['ride-mirror-2'] }))).toEqual([['activityIds', 'ALREADY_IN_LAP']]);
     expect(codes(await change('no', 'addLap', { ...of, activityIds: ['elsewhere'] }))).toEqual([['activityIds', 'NOT_FOUND']]);
     expect(codes(await change('no', 'changeLap', { ...of, lapId: 'lap-mirror-2', notFastestBecause: 'x'.repeat(201) }))).toEqual([['notFastestBecause', 'TOO_LONG']]);
@@ -77,9 +79,9 @@ describe('the lakes of the mock API', () => {
     expect(codes((await save({ title: 'My lakes', isOnSite: true }, 'site-none')).saveLakeList)).toEqual([['isOnSite', 'NO_SITE']]);
     const show = async (id: string) => (await ask('site', 'mutation ($input: ShowOnSiteInput!) { showOnSite(input: $input) { site { slug withNotes } userErrors { path code } } }', { input: { id, withNotes: false } })).showOnSite;
     expect(codes(await show('kettle-pond'))).toEqual([['id', 'NO_PAGE']]);
-    expect((await show('mirror')).site).toEqual({ slug: 'around-mirror-lake', withNotes: true });
+    expect((await show('mirror-lake')).site).toEqual({ slug: 'around-mirror-lake', withNotes: true });
     expect((await mirror('site')).site.slug).toBe('around-mirror-lake');
-    expect((await change('site', 'saveLake', { id: 'mirror', hasPage: false })).lake.site).toBeNull();
+    expect((await change('site', 'saveLake', { id: 'mirror-lake', hasPage: false })).lake.site).toBeNull();
   });
 
   it('puts a lake on the list and takes it off', async () => {
@@ -93,7 +95,7 @@ describe('the lakes of the mock API', () => {
   it('has photos for the picker of a lap, and the places to visit', async () => {
     const [first] = (await mirror('photos')).laps;
     expect(photosOfLap(first.startsAt)).toHaveLength(first.photoCount);
-    const { lake, spots } = await ask('photos', '{ lake(id: "geese") { spot { id note } } spots { id } }');
+    const { lake, spots } = await ask('photos', '{ lake(id: "geese-reservoir") { spot { id note } } spots { id } }');
     expect(lake.spot.id).toBe('geese-reservoir');
     expect(spots.map((one: Answer) => one.id)).not.toContain('geese-reservoir');
   });

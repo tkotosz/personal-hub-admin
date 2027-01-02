@@ -33,8 +33,9 @@ const lap = (rides: Ride[], more: Partial<Lap> = {}): Lap =>
 const lake = (id: string, name: string, shape: Parameters<typeof water>[0], laps: Lap[], more: Partial<Lake> = {}): Lake =>
   ({ id, name, loopKilometers: shape.loopKilometers, timeZone: 'Europe/Paris', text: null, hasPage: false, spotId: null, water: water(shape), hasWay: true, laps, ...more });
 
+/** No trip or trail has the id of one: the site is told only the id. */
 const LAKES: Lake[] = [
-  lake('mirror', 'Mirror Lake', { at: [45.62, 5.42], loopKilometers: 96, stretch: 3.1, turn: 24, bays: 1 }, [
+  lake('mirror-lake', 'Mirror Lake', { at: [45.62, 5.42], loopKilometers: 96, stretch: 3.1, turn: 24, bays: 1 }, [
     lap([
       ride('mirror-1a', 'Off around the lake', '2021-06-14', 22.4, 2.1, 90), ride('mirror-1b', 'To the ferry', '2021-06-15', 18.9, 1.7, 60), ride('mirror-1c', 'Ice cream at the pier', '2021-06-16', 14.2, 1.4, 45),
       ride('mirror-1d', 'The steep side', '2021-06-17', 20.6, 2.2, 210), ride('mirror-1e', 'Back to the tent', '2021-06-18', 23.3, 2.0, 80),
@@ -49,20 +50,20 @@ const LAKES: Lake[] = [
     lap([ride('mirror-9', 'Last warm day', '2026-10-04', 99.4, 5.05, 490)], { isByHand: true, photoCount: 8 }),
     lap([ride('mirror-10', 'Almost around', '2024-10-05', 83.1, 4.9, 390)], { isLap: false }),
   ], { text: 'The first time took five days. Now it fits between two meals.', hasPage: true }),
-  lake('lantern', 'Lantern Lake', { at: [45.02, 5.95], loopKilometers: 74, stretch: 2, turn: -38, bays: 2.2 }, [
+  lake('lantern-lake', 'Lantern Lake', { at: [45.02, 5.95], loopKilometers: 74, stretch: 2, turn: -38, bays: 2.2 }, [
     lap([ride('lantern-1', 'All the lanterns', '2025-08-23', 75.6, 4.3, 610)], { photoCount: 18 }),
   ], { spotId: 'lantern-lake' }),
-  lake('umbrella', 'Umbrella Water', { at: [45.55, 6.35], loopKilometers: 52, stretch: 2.6, turn: 70, bays: 4.1, isCut: true }, []),
+  lake('umbrella-water', 'Umbrella Water', { at: [45.55, 6.35], loopKilometers: 52, stretch: 2.6, turn: 70, bays: 4.1, isCut: true }, []),
   lake('kettle-pond', 'Kettle Pond', { at: [45.3, 5.05], loopKilometers: 31, stretch: 1.7, turn: 10, bays: 3.3 }, [
     lap([ride('kettle-1', 'Once around the pond', '2024-05-19', 31.8, 1.75, 140)]),
     lap([ride('kettle-2', 'Two kettles', '2026-04-12', 30.9, 1.6, 150)], { rideKilometers: 88.5 }),
   ]),
-  lake('geese', 'Three Geese Reservoir', { at: [45.18, 6.62], loopKilometers: 24, stretch: 2.2, turn: -15, bays: 5.2 }, [], { spotId: 'geese-reservoir' }),
-  lake('fog', 'Fog Mere', { at: [44.86, 5.3], loopKilometers: 14, stretch: 1.5, turn: 50, bays: 0.4 }, [
+  lake('geese-reservoir', 'Three Geese Reservoir', { at: [45.18, 6.62], loopKilometers: 24, stretch: 2.2, turn: -15, bays: 5.2 }, [], { spotId: 'geese-reservoir' }),
+  lake('fog-mere', 'Fog Mere', { at: [44.86, 5.3], loopKilometers: 14, stretch: 1.5, turn: 50, bays: 0.4 }, [
     lap([ride('fog-1', 'Through the fog and home', '2025-11-02', 14.3, 0.8, null)], { rideKilometers: 128.2 }),
   ]),
-  lake('marmalade', 'Marmalade Lake', { at: [44.78, 6.12], loopKilometers: 9, stretch: 1.3, turn: 0, bays: 2.9 }, [], { hasWay: false }),
-  lake('quince', 'Quince Pond', { at: [45.36, 5.72], loopKilometers: 6, stretch: 1.6, turn: -60, bays: 1.8 }, [], { spotId: 'quince-pond' }),
+  lake('marmalade-lake', 'Marmalade Lake', { at: [44.78, 6.12], loopKilometers: 9, stretch: 1.3, turn: 0, bays: 2.9 }, [], { hasWay: false }),
+  lake('quince-pond', 'Quince Pond', { at: [45.36, 5.72], loopKilometers: 6, stretch: 1.6, turn: -60, bays: 1.8 }, [], { spotId: 'quince-pond' }),
 ];
 /** Rides around Mirror Lake the hub did not find. */
 const OTHERS: Ride[] = [ride('mirror-night', 'Around it by night', '2025-07-19', 97, 5.5, 470), ride('mirror-rain', 'In the rain', '2022-10-09', 71.5, 4.4, 300)];
